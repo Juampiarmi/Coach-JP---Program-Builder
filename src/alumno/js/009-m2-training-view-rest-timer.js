@@ -672,6 +672,9 @@
   function jpEsBandaSB(l){
     return jpEsConsignaSB(l) || /^\s*(?:rest|descanso)\b/i.test(l) || (!/^\s*[-\u2022*]/.test(l) && !/^\s*min(?:ute|uto)?s?\s*\d/i.test(l) && !jpPartirEstacionSB(l) && String(l).trim().length > 48);
   }
+  /* v41 · la consigna de un bloque cronometrado («en cada minuto hacés UNA estación...») arranca con mayúscula: solo la primera letra, el resto queda como lo escribió el coach */
+  function jpMayusInicialSB(t){ return String(t == null ? '' : t).replace(/^([^A-Za-zÁÉÍÓÚÑáéíóúñü]*)([a-záéíóúñü])/, function(m, a, b){ return a + b.toUpperCase(); }); }
+  window.jpMayusInicial = jpMayusInicialSB;
   function jpFilaEstacionHtml(idTxt, nm, qty, nota){
     return '<div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">' + escSB(idTxt) + '</span><span class="jp-sb-plain-nombre">' + escSB(nm) + '</span>' +
       (qty ? '<span class="jp-sb-plain-pill">' + escSB(qty) + '</span>' : '') + (nota ? '<div class="jp-sb-nota">' + escSB(nota) + '</div>' : '') + '</div>';
@@ -681,7 +684,7 @@
     return c.detalle.map(function(l0){
       var l = String(l0 == null ? '' : l0).trim();
       if(!l.replace(/^[\s\-\u2013\u2014\u2022*]+/, '')) return '';      /* una viñeta suelta ("-") que deja el corte por minutos no es una estación */
-      if(jpEsBandaSB(l)) return '<div class="jp-sb-plain jp-sb-plain-fmt"><span class="jp-sb-fmt-ic" aria-hidden="true">⏱</span><span class="jp-sb-plain-nombre">' + escSB(l.replace(/^[\s\-–—•*]+/, '')) + '</span></div>';
+      if(jpEsBandaSB(l)) return '<div class="jp-sb-plain jp-sb-plain-fmt"><span class="jp-sb-fmt-ic" aria-hidden="true">⏱</span><span class="jp-sb-plain-nombre">' + escSB(jpMayusInicialSB(l.replace(/^[\s\-–—•*]+/, ''))) + '</span></div>';
       var mMin = l.match(/^\s*[-•*]?\s*min(?:ute|uto)?s?\s*(\d+(?:\s*[-–]\s*\d+)?)\s*[:.\-–—)]*\s*(.*)$/i);
       var idTxt = mMin ? 'M' + mMin[1].replace(/\s+/g, '') : jpIdx2(++n);
       var txt = jpLimpiarNombreEstacionSB(mMin ? mMin[2] : l), est = jpPartirEstacionSB(txt);
@@ -1330,6 +1333,17 @@
     return s0;
   }
   window.jpCorto = jpCortoSB;
+  /* v41 · la pista que se ve con el tip plegado nunca corta una palabra a la mitad: se recorta en el último espacio antes del tope y va en su propia línea, debajo
+     del rótulo. En un grupo se muestran los primeros rótulos y «+N» con el resto (la cantidad total ya está en el contador). */
+  function jpPrevPalabrasSB(t, max){
+    var s0 = String(t || '').replace(/\s+/g, ' ').trim(); max = max || 78; if(s0.length <= max) return s0;
+    var c = s0.slice(0, max + 1), fin = Math.max(c.lastIndexOf('. '), c.lastIndexOf('; '));
+    if(fin >= 40) return c.slice(0, fin).replace(/[\s,;:·\-–—]+$/, '') + '…';      /* mejor cortar donde termina una idea */
+    var sp = c.lastIndexOf(' ');
+    return (sp > 0 ? c.slice(0, sp) : s0.slice(0, max)).replace(/[\s,;:·\-–—]+$/, '') + '…';
+  }
+  function jpPrevRotulosSB(lbs){ return lbs.length > 3 ? lbs.slice(0, 3).join(' · ') + ' · +' + (lbs.length - 3) : lbs.join(' · '); }
+  window.jpPrevPalabras = jpPrevPalabrasSB;
   function jpTipPlegableSB(row){
     if(row.getAttribute('data-tipdet') === '1') return;
     var b = null;
@@ -1345,7 +1359,7 @@
     if(b){ sum.appendChild(b); }
     else {                                                                   /* renglón sin rótulo: «NOTA» y el arranque del texto como pista */
       var lb = document.createElement('b'); lb.className = 'jp-tip-k'; lb.textContent = 'Nota'; sum.appendChild(lb);
-      var pv = document.createElement('span'); pv.className = 'jp-tip-prev'; pv.textContent = plano; sum.appendChild(pv);
+      var pv = document.createElement('span'); pv.className = 'jp-tip-prev'; pv.textContent = jpPrevPalabrasSB(plano, 78); sum.appendChild(pv);
     }
     det.appendChild(sum); det.appendChild(tx); row.appendChild(det);
     row.classList.add('jp-tip-pleg'); if(row.title) row.removeAttribute('title');
@@ -1398,7 +1412,7 @@
       var cont = document.createElement('div'); cont.className = 'jp-tip-fase jp-tip-pleg jp-tip-grupo'; cont.setAttribute('data-tipdet', '1'); cont.setAttribute('data-grupo', k);
       var det = document.createElement('details'); det.className = 'jp-tip-det';
       var lbs = G.filas.map(function(r){ var b = r.querySelector(':scope > b'); return b ? String(b.textContent || '').replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, '').trim() : ''; }).filter(Boolean);
-      det.innerHTML = '<summary class="jp-tip-sum"><b class="jp-tip-lb">' + escSB(G.def.lb) + '</b><span class="jp-tip-prev">' + escSB(lbs.map(function(x){ return x.charAt(0) + x.slice(1).toLowerCase(); }).join(' · ')) + '</span><em class="jp-tip-n">' + G.filas.length + '</em></summary>';
+      det.innerHTML = '<summary class="jp-tip-sum"><b class="jp-tip-lb">' + escSB(G.def.lb) + '</b><span class="jp-tip-prev">' + escSB(jpPrevRotulosSB(lbs.map(function(x){ return x.charAt(0) + x.slice(1).toLowerCase(); }))) + '</span><em class="jp-tip-n">' + G.filas.length + '</em></summary>';
       var cuerpo = document.createElement('div'); cuerpo.className = 'jp-tip-tx jp-tip-items';
       G.filas.forEach(function(r){ r.classList.add('jp-tip-it'); r.setAttribute('data-tipdet', '1'); cuerpo.appendChild(r); });
       det.appendChild(cuerpo); cont.appendChild(det); txt.appendChild(cont);
@@ -4881,7 +4895,7 @@
         const esFormatoPlain = !esCalentamiento && !esEstacionPlain && jpEsLineaFormatoSB(nombrePlain, !!pillTxt);
         const claseEst = !esCalentamiento && !esFormatoPlain;
         if(esFormatoPlain){
-          filas += '<div class="jp-sb-plain jp-sb-plain-fmt"><span class="jp-sb-fmt-ic" aria-hidden="true">⏱</span><span class="jp-sb-plain-nombre">' + escSB(nombrePlain) + '</span></div>';
+          filas += '<div class="jp-sb-plain jp-sb-plain-fmt"><span class="jp-sb-fmt-ic" aria-hidden="true">⏱</span><span class="jp-sb-plain-nombre">' + escSB(jpMayusInicialSB(nombrePlain)) + '</span></div>';
           return;
         }
         const nomEst = (esEstacionPlain && estPartida) ? estPartida.nm : nombrePlain;
