@@ -70,6 +70,7 @@
 <script src="cases-v37.js"></script>
 <script src="cases-v38.js"></script>
 <script src="cases-v39.js"></script>
+<script src="cases-v40.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -135,6 +136,7 @@
     persistencia: { run: function(i){ return persistenciaCaso(i); }, valor: function(r){ return r; } },
     v28:          { run: function(i){ return v28Caso(i); }, valor: function(r){ return r; } },
     v30:          { run: function(i){ return v30Caso(i); }, valor: function(r){ return r; } },
+    v40:          { run: function(i){ return v40Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -764,7 +766,8 @@
         var buscar = function(rx){ return tips7.filter(function(t){ return rx.test(rot(t)); })[0]; };
         var nota = buscar(/NOTA DEL D[ÍI]A/i), apr = buscar(/APROXIMACI/i), porq = buscar(/CANTIDAD DE SERIES/i), cuid = buscar(/CUIDADO/i), tmp = det7.querySelector('.jp-pauta-ex > details[data-nota="tempo"]');
         var r7 = { unoPorTip: !!nota && !!apr && !!porq && !!cuid && !!tmp && tmp.classList.contains('jp-tip-det'),
-          plegadosDeEntrada: tips7.length >= 5 && tips7.every(function(t){ var cn = t.querySelector(':scope > :not(summary)'); return !t.open && (typeof cn.checkVisibility === 'function' ? !cn.checkVisibility() : cn.offsetHeight === 0); }),
+          agrupados: apr === porq && !!apr.closest('.jp-tip-grupo') && apr.querySelectorAll('.jp-tip-it').length === 2 && nota !== apr && cuid !== apr,
+          plegadosDeEntrada: tips7.length >= 4 && tips7.every(function(t){ var cn = t.querySelector(':scope > :not(summary)'); return !t.open && (typeof cn.checkVisibility === 'function' ? !cn.checkVisibility() : cn.offsetHeight === 0); }),
           rotuloALaVista: tips7.every(function(t){ var sm = t.querySelector(':scope > summary'); return cs(sm).display === 'flex' && sm.offsetHeight >= 36; }) && /Tempo\s*3010/i.test(rot(tmp)),
           idempotente: det7.querySelectorAll('details.jp-tip-det details.jp-tip-det').length === 0 && det7.querySelectorAll('.jp-tip-pleg').length === det7.querySelectorAll('.jp-tip-pleg > details.jp-tip-det').length,
           planIntacto: blq7.tips === TIPS7 };
@@ -773,7 +776,7 @@
         r7.seAbreCompleto = nota.open && txN.offsetHeight > 0 && /bajá 2,5 kg y seguí con el mismo tempo\./.test(txN.textContent) && txN.textContent.indexOf('\u2026') < 0 && ctx7.maxHeight === 'none' && ctx7.overflow === 'visible' && parseFloat(ctx7.paddingBottom) >= 10;
         r7.losDemasSiguenPlegados = !apr.open && !porq.open && !cuid.open && !tmp.open;
         porq.querySelector(':scope > summary').click(); tmp.querySelector(':scope > summary').click();
-        r7.cadaUnoPorSeparado = porq.open && nota.open && !apr.open && /arruine el resto de la sesión\./.test(porq.textContent) && tmp.open && tmp.querySelector('.jp-ex-box-b').offsetHeight > 0;
+        r7.cadaUnoPorSeparado = porq.open && nota.open && !cuid.open && /arruine el resto de la sesión\./.test(porq.textContent) && tmp.open && tmp.querySelector('.jp-ex-box-b').offsetHeight > 0;
         nota.querySelector(':scope > summary').click();
         r7.seVuelveAPlegar = !nota.open && porq.open;
         r7.margenAbajo = parseFloat(cs(det7.querySelector(':scope > .jp-details-content')).paddingBottom) >= 16;
@@ -1372,7 +1375,7 @@
         overlay.classList.add('open');
         var tabs = d.getElementById('guideTabs'), todas = tabs.querySelectorAll('.tm-tab'), mod = overlay.querySelector('.modal'), onT = tabs.querySelector('.tm-tab.on'), offT = tabs.querySelector('.tm-tab:not(.on)');
         var ics = Array.prototype.map.call(todas, function(b){ return b.querySelector('svg.gd-tab-ic'); });
-        return { tresIconosDeLinea: ics.length === 3 && ics.every(Boolean), mismoTamano: ics.every(function(i){ return i && cs(i).width === cs(ics[0]).width && i.getAttribute('stroke-width') === '1.8'; }), sinEmoji: Array.prototype.every.call(todas, function(b){ return !/[\u{1F300}-\u{1FAFF}❤]/u.test(b.textContent); }),
+        return { tresIconosDeLinea: ics.length === 4 && ics.every(Boolean), mismoTamano: ics.every(function(i){ return i && cs(i).width === cs(ics[0]).width && i.getAttribute('stroke-width') === '1.8'; }), sinEmoji: Array.prototype.every.call(todas, function(b){ return !/[\u{1F300}-\u{1FAFF}❤]/u.test(b.textContent); }),
           activaNaranja: /242, 106, 27/.test(cs(onT).backgroundImage) && cs(onT).color === 'rgb(255, 255, 255)', inactivaAzul: cs(offT).color === 'rgb(159, 176, 216)' && cs(offT).backgroundImage === 'none',
           barraAzulNoche: cs(tabs).backgroundColor === 'rgb(19, 31, 67)', barraAlBordeDeArriba: cs(tabs).position === 'sticky' && parseFloat(cs(tabs).top) === -parseFloat(cs(mod).paddingTop), barraAnchoCompleto: parseFloat(cs(tabs).marginLeft) === -parseFloat(cs(mod).paddingLeft) };
       }
@@ -3027,6 +3030,7 @@
         var seguir = function(){
           medirMesa(w2, S2, a, r).then(function(){ return medirPro(w2, S2, a, r).catch(function(e){ r.proError = String(e && e.message || e); }); }, function(e){ r.mesaError = String(e && e.message || e); })
             .then(function(){ return medirPresets(w2, S2, a, r).catch(function(e){ r.presetsError = String(e && e.message || e); }); })
+            .then(function(){ return medirV40(w2, S2, a, r).catch(function(e){ r.v40Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3078,9 +3082,9 @@
     var box = d2.querySelector('#dayPanel .jpm-dosis'), txt = box ? box.textContent.replace(/\s+/g, ' ') : '';
     r.dosis = { chips: /4\s*series/.test(txt) && /RIR 1-2/.test(txt) && /RPE 8-9/.test(txt) && /180 s/.test(txt) };
     chip('s+'); await espera(120); r.dosis.series = dia.bloques[0].items[1] === '5x5-7 | Tempo 3010 | RIR 1-2';
-    chip('s-'); await espera(120); chip('r-'); await espera(120); r.dosis.rir = dia.bloques[0].items[1] === '4x5-7 | Tempo 3010 | RIR 0-1';
+    chip('s-'); await espera(120); chip('p+'); await espera(120); r.dosis.rir = dia.bloques[0].items[1] === '4x5-7 | Tempo 3010 | RIR 0-1';
     r.dosis.guardando = (M().querySelector('.jpm-guard') || {}).textContent === 'Guardando…';
-    chip('r+'); await espera(120); chip('d+'); await espera(120); r.dosis.descanso = dia.bloques[0].items[2] === 'Rest 195s';
+    chip('p-'); await espera(120); chip('d+'); await espera(120); r.dosis.descanso = dia.bloques[0].items[2] === 'Rest 195s';
     chip('d-'); await espera(120);
     r.dosis.vuelve = P() === inicio;
     /* 5 · tips: rótulo y vista del alumno */
@@ -3196,6 +3200,109 @@
     M().querySelector('[data-jpmwk="0"]').click(); await espera(300);
     r.proPlanIntacto = P() === inicio;
   }
+  /* ---------- v40 · RPE de la semana 1, prompts, tips agrupados, aire en los encabezados, Guía «La app» y Builder (menú Plan, versión del bloque, orden del editor) ---------- */
+  function v40Caso(c){
+    if(c.caso === 'proyeccionS1'){
+      var CB = win.CoachBaseJP, P = CB.semanaProyeccion;
+      var el = ['Press de banca plano con barra', '4x5-7 | RIR 0-1', 'Rest 180s', 'Face pull con soga en polea alta', '3x15-20 | RIR 0', 'Elevaciones laterales con mancuernas', '3x12-15 | RIR 0'];
+      var s1E = P(el, 0, true), s2E = P(el, 1, true), s1I = P(['Sentadilla trasera con barra', '4x6-8 | RIR 1-2', 'Face pull con soga en polea alta', '3x15 | RIR 0'], 0, false);
+      /* plan de juguete (no es de ningún alumno): proyectar() completo */
+      var pj = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] }, bj = pj.dias[0].bloques[0];
+      CB.proyectar(pj, 'avanzado');
+      return { eliteS1MasMargen: s1E[1] === '4x5-7 | RIR 1-2', eliteAislamientoS1: s1E[6] === '3x12-15 | RIR 1', facePullNoAlFallo: s1E[4] === '3x15-20 | RIR 1-2',
+        intermedioS1: s1I[1] === '4x6-8 | RIR 2-3' && s1I[3] === '3x15 | RIR 2', s2ConservaLoEscrito: s2E[1] === '4x5-7 | RIR 0-1' && s2E[4] === '3x15-20 | RIR 1-2',
+        nombresIntactos: s1E[0] === el[0] && s1E[2] === 'Rest 180s' && s1E[3] === el[3],
+        proyectarS1: bj.items[1] === '4x5-7 | RIR 1-2' && bj.weekItems[1][1] === '4x5-7 | RIR 0-1' && Array.isArray(bj.weekItems[3]),
+        mesoEscalonado: pj.meso[0].rpe === 'RPE 8-9 (RIR 2-1)' && pj.meso[1].rpe === 'RPE 9-10 (RIR 1-0)' && pj.meso[2].fail === true && pj.meso[3].deload === true, _s1: s1E.join(' / ') };
+    }
+    if(c.caso === 'prompts'){
+      var src = [].map.call(win.document.scripts, function(s){ return s.textContent || ''; }).join('\n');
+      return { s1SinFallo: src.indexOf('la semana 1 tampoco arranca al fallo') >= 0, volumenS1: src.indexOf('en esta semana 1, a RIR 1-2') >= 0,
+        accesoriosNoRpe10: src.indexOf('un face pull o un cierre metabólico no van a RPE 10') >= 0, posturalesRir2: /posturales y de salud articular \(face pull[^)]*\): RIR 2, nunca al fallo/.test(src) };
+    }
+    var w = alumnoWin(); if(!w || !w.document) throw new Error('la app del alumno no cargó');
+    var d = w.document, cs = function(e){ return w.getComputedStyle(e); };
+    if(c.caso === 'agrupar'){
+      var fila = function(lb, tx){ return '<div class="jp-tip-fase"><b class="jp-tip-lb">' + lb + '</b> ' + tx + '</div>'; };
+      var caja = d.createElement('div'); caja.style.cssText = 'position:absolute;left:-9999px;width:380px'; d.body.appendChild(caja);
+      try{
+        caja.innerHTML = '<div class="jp-sb-pauta-txt">' + fila('NOTA DEL DÍA', 'Priorizá la técnica.') + fila('SERIES DE APROXIMACIÓN', '50% x 8, 70% x 5.') + fila('POR QUÉ ESTA CANTIDAD DE SERIES', 'Cuatro series alcanzan.') + fila('CUIDADO', 'Omóplatos juntos.') + '</div>' +
+          '<div class="jp-sb-pauta-txt">' + fila('SERIES DE APROXIMACIÓN', 'Dos rampas.') + fila('CUIDADO', 'Sin rebote.') + '</div>';
+        var t1 = caja.children[0], t2 = caja.children[1], antes2 = t2.innerHTML;
+        w.jpAgruparTips(t1); var una = t1.innerHTML; w.jpAgruparTips(t1);
+        var g = t1.querySelector(':scope > .jp-tip-grupo'), hijos = [].map.call(t1.children, function(x){ return x.getAttribute('data-grupo') || String(x.querySelector('b').textContent).trim(); });
+        w.jpAgruparTips(t2);
+        return { unGrupoPorTema: !!g && g.getAttribute('data-grupo') === 'prog' && g.querySelectorAll('.jp-tip-it').length === 2 && /Programación y carga/.test(g.querySelector('summary').textContent),
+          ordenNotaProgTec: hijos.join('|') === 'NOTA DEL DÍA|prog|CUIDADO', plegadoDeEntrada: !g.querySelector('details').open && /\b2\b/.test(g.querySelector('.jp-tip-n').textContent),
+          textoCompleto: /50% x 8, 70% x 5\./.test(g.textContent) && /Cuatro series alcanzan\./.test(g.textContent),
+          pocosNoSeAgrupan: t2.innerHTML === antes2, idempotente: t1.innerHTML === una, _hijos: hijos.join('|') };
+      } finally { caja.remove(); }
+    }
+    if(c.caso === 'aire'){
+      var cj = d.createElement('div'); cj.style.cssText = 'position:absolute;left:-9999px;width:380px';
+      cj.innerHTML = '<div class="jp-sb-board"><div class="jp-sb-tag">FUERZA</div><div class="jp-sb-biset"><div class="jp-sb-biset-title">BISET</div></div></div>'; d.body.appendChild(cj);
+      try{
+        var tg = cj.querySelector('.jp-sb-tag'), bs = cj.querySelector('.jp-sb-biset'), bt = cj.querySelector('.jp-sb-biset-title'), bd = cj.querySelector('.jp-sb-board');
+        return { tagConAire: parseFloat(cs(tg).paddingTop) >= 6 && parseFloat(cs(tg).marginBottom) >= 10, bisetSeparado: parseFloat(cs(bs).marginTop) >= 16 && parseFloat(cs(bs).paddingTop) >= 14,
+          tituloBisetConAire: parseFloat(cs(bt).marginBottom) >= 10, tableroMovil: w.innerWidth > 480 || parseFloat(cs(bd).paddingTop) >= 16 };
+      } finally { cj.remove(); }
+    }
+    if(c.caso === 'guia'){
+      var ov = d.getElementById('guideModal'), tabs = d.querySelectorAll('#guideTabs .tm-tab'), on = d.querySelector('#guideTabs .tm-tab.on'), pApp = ov.querySelector('.gd-panel[data-gdp="app"]');
+      var faqs = [].slice.call(pApp.querySelectorAll('details.gd-faq')), txt = pApp.textContent;
+      var abierto = ov.classList.contains('open'); ov.classList.add('open');
+      try{
+        var r = { primeraYActiva: tabs[0].getAttribute('data-gd') === 'app' && on === tabs[0] && pApp.classList.contains('on'), cuatroPestanas: tabs.length === 4 && !!tabs[0].querySelector('svg.gd-tab-ic'),
+          preguntasPlegadas: faqs.length >= 10 && faqs.every(function(f){ return !f.open; }),
+          cubreLaApp: ['SEMANA', 'ESTÁNDAR', 'EXTENDIDA', 'RPE 8 (RIR 2)', 'Registrar cargas', 'Cómo te fue', 'biset', '\u21c4', 'ESTRATEGIA BIOMECÁNICA', 'Objetivo del bloque', 'Voz del timer', 'Pantalla Completa', 'Pausar sesión', 'FINALIZAR DÍA', 'STORY CARD', 'Historial'].filter(function(s){ return txt.indexOf(s) < 0; }) };
+        r.faltan = r.cubreLaApp.join(', '); r.cubreLaApp = !r.cubreLaApp.length;
+        faqs[3].querySelector('summary').click(); var a3 = faqs[3].querySelector('.gd-faq-a');
+        r.seAbre = faqs[3].open && a3.offsetHeight > 0 && !faqs[2].open && parseFloat(cs(faqs[3].querySelector('summary')).minHeight) >= 44;
+        faqs[3].querySelector('summary').click();
+        tabs[1].click(); r.cambiaDePestana = !pApp.classList.contains('on') && ov.querySelector('.gd-panel[data-gdp="tecnica"]').classList.contains('on'); tabs[0].click();
+        r.vuelve = pApp.classList.contains('on') && tabs[0].classList.contains('on');
+        return r;
+      } finally { if(!abierto) ov.classList.remove('open'); }
+    }
+    if(c.caso === 'builder'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      if(BLD_RES.error) return { error: BLD_RES.error };
+      if(BLD_RES.v40Error) return { error: BLD_RES.v40Error };
+      return BLD_RES.v40 || { error: 'sin medidas v40' };
+    }
+    throw new Error('caso v40 desconocido: ' + c.caso);
+  }
+  /* pasada v40 en el Builder del sandbox (después de los presets): todo se deshace y el plan queda igual */
+  async function medirV40(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+    var p = S2.plans[a.id], P = function(){ return JSON.stringify(p, function(k, v){ return k === '_ts' ? undefined : v; }); }, dia = p.dias[0], M = function(){ return d2.getElementById('jpbMesa'); };
+    w2.renderBuilder(); await espera(400);
+    var d1 = d2.querySelector('#jpbMesa [data-jpmdia="0"]'); if(d1) d1.click(); await espera(400);
+    var inicio = P(), b0 = dia.bloques[0], o = {};
+    var pop = [].map.call(M().querySelectorAll('.jpm-pop [data-jpm]'), function(x){ return x.getAttribute('data-jpm'); });
+    o.menuPlan = /^Plan$/.test(String(M().querySelector('[data-jpm="copiar"]').textContent).trim()) && ['c-dia', 'c-sem', 'c-plan', 'p-proy', 'p-sede', 'p-rev'].every(function(k){ return pop.indexOf(k) >= 0; }) && !!M().querySelector('.jpm-pop .jpm-pop-sep');
+    var cmds = w2.JPP.comandos().map(function(x){ return x.t; });
+    o.enCtrlK = cmds.some(function(t){ return /^Proyectar S1/.test(t); }) && cmds.some(function(t){ return /^Adaptar a la sede/.test(t); }) && cmds.some(function(t){ return /^Revisar todo el plan/.test(t); });
+    var blq = function(){ return d2.querySelector('#dayPanel .block-h [data-b="' + b0.id + '"]').closest('.block'); }, bl = blq();
+    if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(400); bl = blq(); }
+    /* orden del editor: texto, dosis, herramientas y al final Objetivo + Tips / Notas (el botón de IA debajo de los dos) */
+    var top = function(s){ var e = bl.querySelector(s); return e ? e.getBoundingClientRect().top : NaN; };
+    var acc = bl.querySelector('.block-body > details.cf-acc');
+    o.editorOrdenado = top('textarea[data-bf="items"]') < top('.jpm-dosis') && top('.jpm-dosis') < top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') && top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') < top('.block-body > details.cf-acc');
+    o.objetivoYTipsAbajo = !!acc && /Objetivo del bloque · Tips \/ Notas/.test(acc.querySelector('summary').textContent) && !!acc.lastElementChild.matches('button[data-btipssports]') && !!acc.querySelector('textarea[data-bf="objective"]') && !!acc.querySelector('textarea[data-bf="tips"]');
+    o.pastillasEnRpe = [].map.call(bl.querySelectorAll('.sb-pill-rir'), function(x){ return x.textContent; }).join('|') === 'RPE 7 · RIR 3|RPE 8 · RIR 2|RPE 9 · RIR 1|RPE 10 · RIR 0';
+    o.chipsEnRpe = !!bl.querySelector('.jpm-dosis [data-jpmd="p+"]') && /RPE\s*8-9/.test(bl.querySelector('.jpm-dosis').textContent);
+    /* versión del bloque: complementario (solo EXTENDIDA) y vuelta */
+    var vb = bl.querySelector('[data-jpmd="ver"]');
+    o.botonVersion = !!vb && /Estándar y extendida/.test(vb.textContent) && vb.getAttribute('aria-pressed') === 'false';
+    vb.click(); await espera(500); bl = blq();
+    var vb2 = bl.querySelector('[data-jpmd="ver"]'), res = bl.querySelector('.block-h > .jpb-bres');
+    o.marcaExtendida = b0.optional === true && !!vb2 && /Solo versión extendida/.test(vb2.textContent) && vb2.getAttribute('aria-pressed') === 'true' && !!res && /Solo extendida/.test(res.textContent);
+    vb2.click(); await espera(500);
+    o.idaYVueltaIntacta = b0.optional === false && P() === inicio;
+    o.planIntacto = P() === inicio;
+    r.v40 = o;
+  }
   /* ---------- Fase 3 · presets del coach (clave aprobada coachjp_presets_v1), en el almacenamiento en memoria del sandbox ---------- */
   async function medirPresets(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, LS = w2.localStorage, CL = 'coachjp_presets_v1';
@@ -3259,7 +3366,7 @@
     if(c.caso === 'medidas') return { primerBloqueCerca: R.primerBloqueY > 0 && R.primerBloqueY <= BASE_Y * .65, menosBotones: R.botones > 0 && R.botones <= BASE_BT - 15, _medidas: 'primer bloque ' + R.primerBloqueY + ' px (antes ' + BASE_Y + ') · ' + R.botones + ' botones (antes ' + BASE_BT + ')' };
     if(c.caso === 'emojis') return { sinEmojis: R.emojis.length === 0, _quedan: R.emojis.join(' | ') };
     if(c.caso === 'naranja') return { soloAgregarBloque: R.naranjasPlegado.length === 1 && /AGREGAR BLOQUE/i.test(R.naranjasPlegado[0]), abiertoSoloPrincipales: R.naranjasAbierto.every(function(t){ return /AGREGAR BLOQUE|GENERAR PLAN COMPLETO/i.test(t); }), _llenos: R.naranjasAbierto.join(' | ') };
-    if(c.caso === 'bloque') return { recta: R.resumenes[0] === 'Serie recta \u00b7 4\u00d75-7 \u00b7 3 min \u00b7 RIR 1-2 (RPE 8-9)', biset: R.resumenes[1] === 'Biset \u00b7 3\u00d78-10 / 3\u00d712-20 \u00b7 90 s \u00b7 RIR 1 (RPE 9)', triset: R.resumenes[2] === 'Triset \u00b7 3\u00d712-15 / 3\u00d710-12 / 3\u00d712 \u00b7 75 s \u00b7 RIR 0-1 (RPE 9-10)', accionesAlPasar: R.accionesOcultas, _res: R.resumenes.join(' | ') };
+    if(c.caso === 'bloque') return { recta: R.resumenes[0] === 'Serie recta \u00b7 4\u00d75-7 \u00b7 3 min \u00b7 RPE 8-9 (RIR 1-2)', biset: R.resumenes[1] === 'Biset \u00b7 3\u00d78-10 / 3\u00d712-20 \u00b7 90 s \u00b7 RPE 9 (RIR 1)', triset: R.resumenes[2] === 'Triset \u00b7 3\u00d712-15 / 3\u00d710-12 / 3\u00d712 \u00b7 75 s \u00b7 RPE 9-10 (RIR 0-1)', accionesAlPasar: R.accionesOcultas, _res: R.resumenes.join(' | ') };
     if(c.caso === 'paneles') return { todosPlegados: R.todosPlegados, seAbren: R.seAbren, recuerdaAlRedibujar: R.recuerdaAlRedibujar, alumnoALaVista: R.alumnoALaVista, _paneles: R.paneles };
     /* Fase 2 · mesa de trabajo */
     if(R.mesaError) return { error: R.mesaError };

@@ -104,7 +104,8 @@
     if(tipo) partes.push(tipo);
     if(est.length) partes.push(est.join(' / '));
     if(rest) partes.push(rest);
-    if(rir){ var rp = rpeDeRir(rir); partes.push('RIR ' + rir.replace(/^\s*RIR\s*/i, '') + (rp ? ' (RPE ' + rp + ')' : '')); }
+    if(rir){ var rp = rpeDeRir(rir), rr = rir.replace(/^\s*RIR\s*/i, ''); partes.push(rp ? 'RPE ' + rp + ' (RIR ' + rr + ')' : 'RIR ' + rr); }      /* v40: RPE primero, como lo ve el alumno */
+    if(b.optional) partes.push('Solo extendida');      /* v40: bloque complementario (lo ve solo la versión EXTENDIDA) */
     return partes.join(' · ');
   }
   function bloqueDe(el){

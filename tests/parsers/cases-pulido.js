@@ -28,7 +28,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'Cada tarjeta de semana lleva título y badge de RPE/RIR en la primera línea y la descripción a todo el ancho debajo (el badge ya no parte el texto); la semana de pico es naranja relleno y la de descarga es cyan, distinta de las de carga (y la app genera esas clases desde las semanas reales del plan)' },
   { id: 'pulido.08', area: 'Pulido · pestañas', fn: 'alumnoPulido', input: { caso: 'pestanas' },
     expect: { tresIconosDeLinea: true, mismoTamano: true, sinEmoji: true, activaNaranja: true, inactivaAzul: true, barraAzulNoche: true, barraAlBordeDeArriba: true, barraAnchoCompleto: true }, modo: 'subset',
-    nota: 'Las pestañas Técnica / Glosario / Zonas FC llevan íconos de línea del mismo tamaño y trazo (sin emojis de colores), la activa va en naranja, y la barra es azul noche (no negra), llega al borde de arriba y a los costados del modal' },
+    nota: 'Las pestañas La app / Técnica / Glosario / Zonas FC (desde v40 son 4: «La app» suma las preguntas frecuentes) llevan íconos de línea del mismo tamaño y trazo (sin emojis de colores), la activa va en naranja, y la barra es azul noche (no negra), llega al borde de arriba y a los costados del modal' },
   { id: 'pulido.09', area: 'Story Card · datos', fn: 'alumnoPulido', input: { caso: 'storyDatos' },
     expect: { tonelaje: 1920, series: 4, reps: 28, sinTiempoInventado: true, tiempoMedido: true, mismoTonelaje: true, latidoSoloConAccion: true, latidoVencido: true, sesionSinHacer: true, sesionHecha: true, rpeSoloDelDia: true,
       prDeHoy: true, prViejoNoCuenta: true, prDeOtroDiaNoCuenta: true, sinHacerSinKilos: true, kilosRegistrados: true }, modo: 'subset',

@@ -29,6 +29,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v37.js` | Cada tip de las pautas plegable por separado; SEM / DÍA y reps centradas |
 | `cases-v38.js` | SEMANA / DÍA centrados con «SEMANA» completo; escudo amarillo en la Story Card |
 | `cases-v39.js` | RPE objetivo del día, íconos HUD, pautas del bloque una vez, timer grande y textos de duración |
+| `cases-v40.js` | RPE coherente en la semana 1 (Banco y prompts de IA), tips agrupados por tema, aire en los encabezados, Guía «La app» y Builder (menú Plan, versión del bloque, editor con lo operativo primero) |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 

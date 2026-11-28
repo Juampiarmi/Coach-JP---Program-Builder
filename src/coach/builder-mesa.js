@@ -96,8 +96,13 @@
       bar.innerHTML = '<div class="jpm-alumno"></div><div class="jpm-sem" role="group" aria-label="Semana"></div><div class="jpm-dia" role="group" aria-label="Día"></div>' +
         '<span class="jpm-sp"></span><span class="jpm-dur" hidden></span><span class="jpm-guard" aria-live="polite">Guardado</span>' +
         '<button type="button" class="jpm-b" data-jpm="vista" title="Vista dividida con la app del alumno en vivo (o vista rápida en pantallas chicas)">Vista alumno</button>' +
-        '<div class="jpm-menu"><button type="button" class="jpm-b" data-jpm="copiar" aria-haspopup="menu" aria-expanded="false">Copiar</button>' +
-          '<div class="jpm-pop" role="menu" hidden><button type="button" role="menuitem" data-jpm="c-dia">Copiar este día…</button><button type="button" role="menuitem" data-jpm="c-sem">Copiar la semana…</button><button type="button" role="menuitem" data-jpm="c-plan">Copiar el plan completo…</button></div></div>' +
+        /* v40: el menú «Plan» junta copiar con las acciones de semana / sede / revisión (los botones de siempre siguen haciendo el trabajo) */
+        '<div class="jpm-menu"><button type="button" class="jpm-b" data-jpm="copiar" aria-haspopup="menu" aria-expanded="false" title="Copiar, proyectar semanas, adaptar a la sede y revisar el plan">Plan</button>' +
+          '<div class="jpm-pop" role="menu" hidden><button type="button" role="menuitem" data-jpm="c-dia">Copiar este día…</button><button type="button" role="menuitem" data-jpm="c-sem">Copiar la semana…</button><button type="button" role="menuitem" data-jpm="c-plan">Copiar el plan completo…</button>' +
+          '<span class="jpm-pop-sep" aria-hidden="true"></span>' +
+          '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button></div></div>' +
         '<button type="button" class="jpm-b" data-jpm="herr" aria-expanded="false" title="Configuración, plantillas, IA, mesociclo, backup, auditoría y exportar">Herramientas</button>' +
         '<button type="button" class="jpm-b jpm-ayuda" data-jpm="ayuda" title="Atajos de teclado (?)" aria-label="Atajos de teclado">?</button>';
       v.insertBefore(bar, v.firstChild);
@@ -160,7 +165,8 @@
         (f.setsOk ? '<span class="jpm-ch"><button type="button" data-jpmd="s-" aria-label="Una serie menos">−</button><b>' + esc(f.sets) + '</b><small>series</small><button type="button" data-jpmd="s+" aria-label="Una serie más">+</button></span>'
                   : '<span class="jpm-ch jpm-ro"><b>' + esc(f.sets) + '</b><small>series</small></span>') +
         '<span class="jpm-x">× ' + esc(f.reps) + '</span>' +
-        '<span class="jpm-ch jpm-rir"><button type="button" data-jpmd="r-" aria-label="Un RIR menos (más duro)">−</button><b>' + (f.rir ? 'RIR ' + esc(f.rir) : 'RIR —') + '</b>' + (rp ? '<small>RPE ' + esc(rp) + '</small>' : '') + '<button type="button" data-jpmd="r+" aria-label="Un RIR más (más liviano)">+</button></span></div>';
+        /* v40: se trabaja en RPE (lo que ve el alumno); el texto del bloque sigue guardando el RIR equivalente (RIR = 10 − RPE), así no cambia el modelo */
+        '<span class="jpm-ch jpm-rir"><button type="button" data-jpmd="p-" aria-label="Un punto menos de RPE (más liviano)">−</button><b>' + (rp ? 'RPE ' + esc(rp) : 'RPE —') + '</b>' + (f.rir ? '<small>RIR ' + esc(f.rir) + '</small>' : '') + '<button type="button" data-jpmd="p+" aria-label="Un punto más de RPE (más duro)">+</button></span></div>';
     });
     if(an.resto >= 0){
       var d = dosis(plano(ls[an.resto])), s = d.restLabel || (d.rest ? d.rest + 's' : '');
@@ -170,9 +176,23 @@
   }
   function accionesHtml(blEl, b){
     var est = estaciones(b.items || []).est.length, sig = siguiente(b), puede = !!(sig && Array.isArray(sig.items) && sig.tipo === 'list');
+    var opt = !!b.optional;
     return '<div class="jpm-acc">' +
+      /* v40: duración ESTÁNDAR / EXTENDIDA desde el bloque (mismo campo «optional» de siempre: un bloque complementario solo aparece en la versión extendida) */
+      '<button type="button" class="jpm-b jpm-ver' + (opt ? ' on' : '') + '" data-jpmd="ver" aria-pressed="' + opt + '" title="Complementario: el alumno lo ve solo en la versión EXTENDIDA">' + (opt ? 'Solo versión extendida' : 'Estándar y extendida') + '</button>' +
       (puede ? '<button type="button" class="jpm-b" data-jpmd="unir" title="Junta este bloque y el siguiente en un biset / triset (A1, A2, A3) — se puede deshacer">Unir con el bloque siguiente</button>' : '') +
       (est >= 2 ? '<button type="button" class="jpm-b" data-jpmd="separar" title="Separa cada estación en su propio bloque — se puede deshacer">Separar estaciones</button>' : '') + '</div>';
+  }
+
+  /* v40 · bloque complementario (solo versión EXTENDIDA) o de las dos versiones: mismo campo b.optional que ya usan el Builder y la app del alumno */
+  function versionBloque(id, valor){
+    var b = null; try{ b = window.findBlock(id); }catch(e){}
+    if(!b) return null;
+    var on = valor == null ? !b.optional : !!valor;
+    b.optional = on;      /* false = de las dos versiones, el mismo valor con el que nace un bloque (newBlock) */
+    guardarYDibujar();
+    aviso(on ? 'Bloque complementario: el alumno lo ve solo en la versión EXTENDIDA' : 'El bloque va en las dos versiones (estándar y extendida)');
+    return on;
   }
 
   /* ---------- 4 · biset / triset ---------- */
@@ -265,6 +285,12 @@
         if(box.__h !== h){ box.__h = h; box.innerHTML = h; }
         box.hidden = !h.replace(/<div class="jpm-acc"><\/div>/, '');
       }
+      /* v40: el desplegable de abajo se nombra por lo que trae, en orden: objetivo del bloque y tips / notas */
+      var accS = el.querySelector('.block-body > details.cf-acc > summary.lb');
+      if(accS && !accS.hasAttribute('data-jpm-lb') && /objetivo/i.test(accS.textContent) && /tips/i.test(accS.textContent)){ accS.setAttribute('data-jpm-lb', '1'); accS.textContent = '▾ Objetivo del bloque · Tips / Notas'; }
+      /* y adentro: Objetivo, Tips / Notas y después el botón de IA que los completa (el clic es delegado: mover el nodo no cambia nada) */
+      var accIA = el.querySelector('.block-body > details.cf-acc > button[data-btipssports]');
+      if(accIA && accIA.nextElementSibling) accIA.parentNode.appendChild(accIA);
       var tt = el.querySelector('textarea[data-bf="tips"]');
       if(tt){
         var pal = tt.parentNode.querySelector(':scope > .jpm-rot');
@@ -334,6 +360,9 @@
       else if(k === 'c-dia'){ menuCopiar(false); clickId('btnCopiarDia'); }
       else if(k === 'c-sem'){ menuCopiar(false); clickId('btnCopiarSemana'); }
       else if(k === 'c-plan'){ menuCopiar(false); clickId('btnCopiarPlan'); }
+      else if(k === 'p-proy'){ menuCopiar(false); var bo = document.querySelector('#dayPanel [data-ondularmeso]'); if(bo) bo.click(); else aviso('Abrí un día con bloques para proyectar las semanas', 'warn'); }
+      else if(k === 'p-sede'){ menuCopiar(false); if(!clickId('sbSedeAdapt')) aviso('La adaptación a la sede está en Herramientas', 'warn'); }
+      else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'vista') vistaAlumno();
       else if(k === 'ayuda') ayuda();
       else if(k === 'ayuda-x') ayuda(false);
@@ -348,9 +377,10 @@
       var box = ch.closest('.jpm-dosis'), id = box.getAttribute('data-b'), a = ch.getAttribute('data-jpmd');
       if(a === 'unir'){ unir(id); return; }
       if(a === 'separar'){ separar(id); return; }
+      if(a === 'ver'){ versionBloque(id); return; }
       var ta = box.parentNode.querySelector('textarea[data-bf="items"][data-b="' + id + '"]'), fila = ch.closest('[data-l]'); if(!ta || !fila) return;
       var ls = String(ta.value).split('\n'), i = +fila.getAttribute('data-l'), l = ls[i]; if(l == null) return;
-      ls[i] = a === 's+' ? cambiarSets(l, 1) : a === 's-' ? cambiarSets(l, -1) : a === 'r+' ? cambiarRir(l, 1) : a === 'r-' ? cambiarRir(l, -1) : a === 'd+' ? cambiarDescanso(l, 15) : a === 'd-' ? cambiarDescanso(l, -15) : l;
+      ls[i] = a === 's+' ? cambiarSets(l, 1) : a === 's-' ? cambiarSets(l, -1) : a === 'r+' || a === 'p-' ? cambiarRir(l, 1) : a === 'r-' || a === 'p+' ? cambiarRir(l, -1) : a === 'd+' ? cambiarDescanso(l, 15) : a === 'd-' ? cambiarDescanso(l, -15) : l;
       if(ls[i] !== l){ escribir(ta, ls); programar(); }
       return;
     }
@@ -377,5 +407,5 @@
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
   [600, 2000, 5500].forEach(function(ms){ setTimeout(programar, ms); });      /* el selector de alumno se monta con retraso */
   window.JPM = { aplicar: aplicar, unir: unir, separar: separar, estaciones: estaciones, herramientas: herramientas, ayuda: ayuda, vistaAlumno: vistaAlumno,
-    cambiarSets: cambiarSets, cambiarRir: cambiarRir, cambiarDescanso: cambiarDescanso, estado: function(){ return { herr: UI.herr, ayuda: UI.ayuda, guardado: EST }; } };
+    cambiarSets: cambiarSets, cambiarRir: cambiarRir, cambiarDescanso: cambiarDescanso, versionBloque: versionBloque, estado: function(){ return { herr: UI.herr, ayuda: UI.ayuda, guardado: EST }; } };
 })();

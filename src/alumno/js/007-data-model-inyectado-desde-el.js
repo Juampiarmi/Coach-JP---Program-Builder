@@ -3643,6 +3643,7 @@ function jpOracionConTitulo(o){
    Solo cambia lo que se ve; el texto y el data-gd de cada pestaña quedan igual. */
 (function guiaPestanasIconos(){
   const IC = {
+    app: '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M10.5 18h3"/>',      /* v40: pestaña «La app» (preguntas frecuentes) */
     tecnica: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/>',
     glosario: '<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
     fc: '<path d="M3 12h4l2-5 4 10 2-5h6"/>'

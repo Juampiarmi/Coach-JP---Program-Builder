@@ -5907,7 +5907,7 @@ function sbFmtToolbar(bId){
      la posición del cursor, listo para pegarse al final de una línea de
      dosis ya escrita. */
   const rirBtns = [
-    { k:'rir3', lb:'RIR 3' }, { k:'rir2', lb:'RIR 2' }, { k:'rir1', lb:'RIR 1' }, { k:'rir0', lb:'RIR 0' }
+    { k:'rir3', lb:'RPE 7 · RIR 3' }, { k:'rir2', lb:'RPE 8 · RIR 2' }, { k:'rir1', lb:'RPE 9 · RIR 1' }, { k:'rir0', lb:'RPE 10 · RIR 0' }
   ];
   const restBtns = [
     { k:'rest60', lb:'Rest 60s' }, { k:'rest90', lb:'Rest 90s' }, { k:'rest120', lb:'Rest 120s' }
@@ -43405,8 +43405,9 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
 
   /* ---------- 3 · autocompletado ---------- */
   var PLANTILLAS = [
-    { k: 'biset',    lb: 'Biset · A1 + A2',                  texto: 'A1. \n4x10 | RIR 1\nA2. \n4x10 | RIR 1\nRest 90s', cursor: 4, tempo: '3010' },
-    { k: 'triset',   lb: 'Triset · A1 + A2 + A3',            texto: 'A1. \n3x12 | RIR 1\nA2. \n3x12 | RIR 1\nA3. \n3x12 | RIR 0\nRest 90s', cursor: 4 },
+    /* v40: biset y triset arrancan en RIR 1-2 (RPE 8-9) en todas las estaciones: nunca una estación forzada a RIR 0 (RPE 10) por defecto */
+    { k: 'biset',    lb: 'Biset · A1 + A2',                  texto: 'A1. \n3x10-12 | RIR 1-2\nA2. \n3x12-15 | RIR 1-2\nRest 90s', cursor: 4, tempo: '3010' },
+    { k: 'triset',   lb: 'Triset · A1 + A2 + A3',            texto: 'A1. \n3x10-12 | RIR 1-2\nA2. \n3x12-15 | RIR 1-2\nA3. \n3x12-15 | RIR 1-2\nRest 90s', cursor: 4 },
     { k: 'piramide', lb: 'Pirámide · 10-8-6-6',              texto: '10-8-6-6 reps | RIR 1\nRest 2 min', cursor: 0, tempo: '3010' },
     { k: 'tramos',   lb: 'Multi-serie · 1x3 + 1x6 + 2x8',    texto: '1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off)\nRest 120-180s', cursor: 0, tempo: '3010' },
     { k: 'myo',      lb: 'Myo-reps',                         texto: '3x12 | RIR 0 + 3 set myo-reps (5 respiraciones)\nRest 90s', cursor: 0, tempo: '2011' }
@@ -45102,17 +45103,50 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
   }
 
   /* ---------- asignación: kilos desde los 1RM de la ficha + proyección de las 4 semanas ---------- */
-  /* S1-S3 conservan el RIR escrito en la plantilla (avanzado 0-1, intermedio 1-2: el esfuerzo nunca sale de su banda) y la progresión va en los kilos; S4 es descarga activa (-1 serie, RIR 3-4) */
+  /* v40 · PROGRESIÓN DE ESFUERZO AL ASIGNAR UNA PLANTILLA (solo planes nuevos: un plan guardado nunca pasa por acá).
+     La plantilla escribe el esfuerzo de trabajo (avanzado RIR 0-1, intermedio 1-2). Antes S1, S2 y S3 lo repetían igual y el mesociclo decía
+     «RPE 9-10» desde la Semana 1, también en un face pull o en un aislamiento de cierre (RPE 10). Ahora:
+       · S1 (adaptación): un RIR más de margen. Avanzado 0-1 → 1-2 (RPE 8-9), 0 → 1; intermedio 1-2 → 2-3 (RPE 7-8)
+       · S2: lo que escribe la plantilla · S3: pico (lo escrito; el fallo técnico queda para la última serie de los aislamientos) · S4: descarga
+       · posturales y de salud articular (face pull, deltoides posterior, rotadores, Y-T-W, core): nunca por debajo de RIR 1 (en S1, RIR 2)
+     El kilo sigue progresando como antes (CoachGenSesion.cargasBloques). */
+  var RX_POSTURAL_PJ = /face\s*pull|tir[oó]n a la cara|deltoides posterior|p[aá]jaros?|vuelos posteriores|aperturas inversas|reverse\s*fly|rear\s*delt|rotaci[oó]n (?:externa|interna)|rotador|band pull|y-t-w|\bytw\b|pallof|plancha|dead\s*bug|bird\s*dog|hollow|rueda abdominal/i;
+  function rirLineaPJ(l, fn){
+    return String(l).replace(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i, function(m, a, b){
+      var r = fn(+a, b != null ? +b : +a), lo = r[0], hi = r[1];
+      return 'RIR ' + (lo === hi ? lo : lo + '-' + hi);
+    });
+  }
+  function semanaPJ(items, wk, av){
+    var nombre = '';
+    return items.map(function(l){
+      var t = String(l || '');
+      if(!/\bRIR\s*\d/i.test(t)){ if(/[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t) && !/^\s*\d+\s*[x×]/i.test(t)) nombre = t; return t; }
+      var post = RX_POSTURAL_PJ.test(nombre + ' ' + t);
+      return rirLineaPJ(t, function(lo, hi){
+        if(lo > hi){ var x = lo; lo = hi; hi = x; }
+        if(wk === 0){
+          if(av){ lo = Math.min(lo + 1, Math.max(lo, 1)); hi = Math.min(hi + 1, Math.max(hi, 2)); }      /* élite: un escalón de margen, sin pasar de RIR 1-2 (ni bajar lo que ya tenía más margen) */
+          else { lo = lo + 1; hi = hi + 1; }
+          if(post){ lo = Math.max(lo, av ? 1 : 2); hi = Math.max(hi, 2); }
+        }
+        else if(post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo + (lo < 2 ? 1 : 0)); }
+        return [lo, hi];
+      });
+    });
+  }
   function proyectar(p, niv){
     var n = 0, av = niv === 'avanzado' || niv === 'competitivo' || niv === 'alto';
     (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){
       if(b.tipo !== 'list' || !b.sportsPizarra || !Array.isArray(b.items) || !b.items.length || b.modalidad === 'calentamiento') return;
-      b.weekItems = [null, b.items.slice(), b.items.slice(), b.items.map(function(l){ return ondularLineaSports(l, 3); })]; n++;
+      var base = b.items.slice();
+      b.weekItems = [null, semanaPJ(base, 1, av), semanaPJ(base, 2, av), base.map(function(l){ return ondularLineaSports(l, 3); })];
+      b.items = semanaPJ(base, 0, av); n++;
     }); });
     if(Array.isArray(p.meso)){
-      var rr = av ? 'RPE 9-10 (RIR 1-0)' : 'RPE 8-9 (RIR 2-1)';
-      [{ phase: av ? 'Acumulación de élite' : 'Base de carga', rpe: rr, fail: false, deload: false }, { phase: 'Sobrecarga de carga', rpe: rr, fail: false, deload: false },
-       { phase: av ? 'Intensificación de carga' : 'Sobrecarga máxima', rpe: rr, fail: false, deload: false }, { phase: 'Descarga activa (Deload)', rpe: 'RPE 6-7 (RIR 3-4)', fail: false, deload: true }].forEach(function(m, i){
+      var S = av ? ['RPE 8-9 (RIR 2-1)', 'RPE 9-10 (RIR 1-0)', 'RPE 9-10 (RIR 1-0)'] : ['RPE 7-8 (RIR 3-2)', 'RPE 8-9 (RIR 2-1)', 'RPE 8-9 (RIR 2-1)'];
+      [{ phase: av ? 'Adaptación de élite' : 'Base de carga', rpe: S[0], fail: false, deload: false }, { phase: av ? 'Acumulación de élite' : 'Sobrecarga de carga', rpe: S[1], fail: false, deload: false },
+       { phase: av ? 'Pico de intensidad' : 'Sobrecarga máxima', rpe: S[2], fail: av, deload: false }, { phase: 'Descarga activa (Deload)', rpe: 'RPE 6-7 (RIR 3-4)', fail: false, deload: true }].forEach(function(m, i){
         var w = p.meso[i]; if(!w) return; w.phase = m.phase; w.rpe = m.rpe; w.fail = m.fail; w.deload = m.deload;
       });
     }
@@ -45265,6 +45299,7 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
 
   /* ---------- puertas de entrada viejas: las plantillas BB, "Plantillas profesionales" y el banco base abren la biblioteca unificada ---------- */
   window.CoachBaseJP = { detallePendientes: detallePendientes, logPendientes: logPendientes, completarGenero: completarGenero, lista: LISTA, asignar: asignar, posAsignar: posAsignar, sembrar: sembrarBanco, modernizarBanco: modernizarBanco, pendientes: pendientes, modernizarBloque: modernizarBloque, modernizarDia: modernizarDia, proyectar: proyectar, auditar: PB.auditar, texto: PB.textoSesion, dias: PB.construirDias };
+  window.CoachBaseJP.semanaProyeccion = semanaPJ;      /* v40: para los tests de la progresión S1-S3 */
   window.jpModernizarDia = modernizarDia;
   /* al cargar solo se suman las plantillas del sistema y se regeneran sus días en memoria: la modernización de lo que el coach ya guardó es SOLO a pedido (botón "Actualizar plantillas") */
   function arranque(){ try{ paraModal(); sembrarBanco(false); hidratarStd(); completarGenero(); logPendientes('al cargar'); }catch(e){ console.warn('plantillas base', e); } }
@@ -45968,7 +46003,7 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
   function perfilNivel(ath){
     var n = nz((fichaDe(ath).nivel) || ath.nivel);
     if(n === 'inicial') return 'PRINCIPIANTE: priorizá ejecución técnica sólida y progresiones simples. Volumen moderado (3-4 ejercicios principales, 2-3 series por ejercicio), RIR 2-4, tempos controlados, ejercicios guiados (máquinas, mancuernas, variantes estables). SIN técnicas avanzadas (nada de drop-sets, myo-reps ni bisets agresivos).';
-    if(esAvanzado(ath)) return 'AVANZADO / ÉLITE (alta demanda): este atleta ya domina su RIR y las sesiones "con margen" le quedan cortas. Volumen de élite (14 a 20 series efectivas por grupo principal, 24 a 32 series de trabajo en total), la gran mayoría de las series a RIR 0-1 (RIR 1 en básicos pesados, RIR 0 en aislamientos y en la última serie de cada ejercicio; RIR 2 solo en series de aproximación), técnicas de intensidad en cada sesión (drop-sets, myo-reps, rest-pause, parciales en el estiramiento, pausas isométricas), bisets/trisets para subir la densidad, tempos exigentes y un cierre metabólico real. Ondulá el estímulo (día pesado = menos reps y más carga con top set + back-off; día de volumen = más series y metabolitos), pero nunca bajes el nivel de exigencia.';
+    if(esAvanzado(ath)) return 'AVANZADO / ÉLITE (alta demanda): este atleta ya domina su RIR y las sesiones "con margen" le quedan cortas. Volumen de élite (14 a 20 series efectivas por grupo principal, 24 a 32 series de trabajo en total), con una progresión de esfuerzo por semana: la SEMANA 1 arranca en RIR 1-2 (RPE 8-9: básicos pesados RIR 1-2, aislamientos RIR 1, posturales y de salud articular como face pull, rotadores o deltoides posterior con banda en RIR 2, nunca al fallo) y el RIR 0 / fallo técnico queda para la última serie de los aislamientos en la semana de pico (la app proyecta S2-S4), técnicas de intensidad en cada sesión (drop-sets, myo-reps, rest-pause, parciales en el estiramiento, pausas isométricas), bisets/trisets para subir la densidad, tempos exigentes y un cierre metabólico real. Ondulá el estímulo (día pesado = menos reps y más carga con top set + back-off; día de volumen = más series y metabolitos), pero nunca bajes el nivel de exigencia.';
     return 'INTERMEDIO: doble progresión (reps y carga), RIR 1-3, bisets simples y una técnica de intensidad (myo-reps o drop-set) solo en el ÚLTIMO ejercicio de un grupo; volumen moderado-alto bien distribuido.';
   }
 
@@ -46319,11 +46354,11 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
       '3d) REGLA DE SALÓN · ESTACIÓN FIJA (el gimnasio puede estar lleno: cero peregrinaje entre ejercicios): una biserie, triserie o finisher agrupado SOLO puede juntar ejercicios que se resuelvan en UNA misma estación: dos de mancuernas con un solo banco, dos de colchoneta o una sola máquina que cubra ambos movimientos (ej: abductores y aductores). También combinan entre sí colchoneta, mancuernas, kettlebell, rack de barra y barra fija (están a pocos pasos). PROHIBIDO juntar ejercicios que obliguen a cruzar el gimnasio, mover un banco, rearmar una máquina o ir de una máquina a OTRA distinta (ej: jalón en su asiento + ejercicio en la torre; remo sentado + cruce de cables; prensa + curl femoral; banco con poleas + polea libre). En trisets TODAS las parejas deben cumplirlo. Si dos ejercicios usan estaciones distintas, ponelos en bloques consecutivos de series rectas. En la BIBLIOTECA cada ejercicio trae su equipamiento entre corchetes: usalo para decidir la estación.\n' +
       '3e) AUDITORÍA DE ALTO RENDIMIENTO (obligatoria en atletas intermedios, avanzados y de élite): ' +
       '(a) WARM-UP ESPECÍFICO: 1 ejercicio de movilidad del foco + 1 o 2 de activación de estabilizadores (escápulas, manguito rotador, core o glúteo medio según el día) y, en los TIPS del primer bloque de fuerza, un RAMP-UP de 2 o 3 series de aproximación progresivas (ej: 50% x 8, 70% x 5, 85% x 2) antes de las series efectivas. ' +
-      (av ? '(b) VOLUMEN DE ÉLITE: cada grupo principal del foco acumula 14 a 20 series efectivas (a RIR 0-1 o al fallo técnico) en la sesión; los sinergistas o de apoyo 6 a 9; la sesión completa suma entre 24 y 32 series de trabajo (sin contar warm-up ni core). Un 3x10 por ejercicio, o menos de 3 series por ejercicio de trabajo, es una sesión corta e inaceptable para este perfil. En los básicos pesados usá top set + back-off: 1 serie pesada a RIR 1 y 2 o 3 series de back-off con 5-10% menos de carga a RIR 0-1. '
+      (av ? '(b) VOLUMEN DE ÉLITE: cada grupo principal del foco acumula 14 a 20 series efectivas (en esta semana 1, a RIR 1-2; el fallo técnico queda para la semana de pico) en la sesión; los sinergistas o de apoyo 6 a 9; la sesión completa suma entre 24 y 32 series de trabajo (sin contar warm-up ni core). Un 3x10 por ejercicio, o menos de 3 series por ejercicio de trabajo, es una sesión corta e inaceptable para este perfil. En los básicos pesados usá top set + back-off: 1 serie pesada a RIR 1-2 y 2 o 3 series de back-off con 5-10% menos de carga a RIR 1-2. '
          : '(b) VOLUMEN: cada grupo principal del foco acumula 10 a 16 series efectivas en la sesión (los de apoyo o sinergistas 3 a 6) salvo que la ficha pida otra cosa; nada de ejercicios sueltos de 1-2 series ni de bloques que "no llegan" a estimular. ') +
       '(c) SIN REDUNDANCIA: cada ejercicio aporta un ángulo, una función o un perfil de resistencia NUEVO; no repitas el mismo movimiento con otro implemento (dos press inclinados, dos curls de bíceps iguales) ni dos patrones idénticos seguidos. ' +
       '(d) POSICIÓN ESTIRADA: al menos UN ejercicio por grupo grande en longitud larga (cruce o apertura en polea, press inclinado, curl inclinado, extensión de tríceps por encima de la cabeza, peso muerto rumano, curl femoral sentado, etc.). ' +
-      (av ? '(e) INTENSIDAD DE ÉLITE (cercanía al fallo): el margen de "2 o 3 repeticiones en reserva" NO se prescribe en series de trabajo. Fuerza principal: RIR 1 en el top set y RIR 0-1 en los back-off; hipertrofia compuesta: RIR 0-1; aislamiento: RIR 0 (fallo técnico) en todas las series efectivas o, como mínimo, en las últimas 2; RIR 2 solo en la serie de aproximación o de un ejercicio nuevo. Al menos el 70% de las series de trabajo van a RIR 0-1. Variá el tempo entre bloques (excéntrica de 3-4 s en aislamientos, pausa de 1-2 s en el estiramiento). '
+      (av ? '(e) INTENSIDAD DE ÉLITE CON PROGRESIÓN (la sesión que escribís es la SEMANA 1; la app proyecta S2 a RIR 0-1, S3 de pico con fallo técnico y S4 de descarga): el margen de "3 repeticiones en reserva" NO se prescribe en series de trabajo, pero la semana 1 tampoco arranca al fallo. Fuerza principal: RIR 1-2 en el top set y en los back-off; hipertrofia compuesta: RIR 1-2; aislamiento: RIR 1 (RIR 0 solo en la última serie del último aislamiento); posturales y de salud articular (face pull, rotadores, deltoides posterior con banda, core): RIR 2, nunca al fallo. Escribí el RIR de cada ejercicio según su intención real (un face pull o un cierre metabólico no van a RPE 10). Al menos el 70% de las series de trabajo van a RIR 1-2. Variá el tempo entre bloques (excéntrica de 3-4 s en aislamientos, pausa de 1-2 s en el estiramiento). '
          : '(e) INTENSIDAD: el RIR baja a lo largo de la sesión (fuerza principal RIR 1-3 sin llegar al fallo; hipertrofia compuesta RIR 1-2; aislamiento RIR 0-1 en la última serie) y variá el tempo entre bloques (excéntrica de 3-4 s en un aislamiento, pausa de 1-2 s en el estiramiento). ') +
       '(f) ORDEN Y FATIGA: lo más técnico y demandante primero; no fatigues un músculo antes de un ejercicio que lo necesita fresco (no tríceps pesado antes del press, no bíceps antes de las dominadas). ' +
       (av ? '(g) DURACIÓN REAL: el (N MIN) de cada bloque = series x (45 s de trabajo + descanso) / 60 + 2 min de preparación; la suma de todos los bloques ocupa entre el 90% y el 100% del tiempo máximo (una sesión que termina con más de 15 minutos de sobra está mal diseñada). ' +

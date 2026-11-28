@@ -12,11 +12,11 @@
     { k: 'intermedio', lb: 'Desarrollo-Intermedio',
       res: 'Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos, con progresión de carga: S1 base, S2 y S3 con más kilos y S4 descarga. Sesiones completas de 60 a 90 minutos: entrada en calor de 7 minutos, básico pesado, bisets de volumen, core y finisher.',
       suf: ' Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos: subí la carga solo cuando completes todas las series en el techo del rango de repeticiones.',
-      meso: 'Mesociclo de 4 semanas: S1 a S3 siempre a RIR 1-2 (nunca al fallo) con sobrecarga progresiva de kilos (S1 base, S2 +2,5%, S3 +5%) y S4 descarga activa (una serie menos, RIR 3-4). Los ejercicios se repiten las 4 semanas: progresan la carga y las repeticiones.' },
+      meso: 'Mesociclo de 4 semanas: S1 de adaptación a RIR 2-3 (RPE 7-8), S2 y S3 a RIR 1-2 (nunca al fallo) con sobrecarga progresiva de kilos (S1 base, S2 +2,5%, S3 +5%) y S4 descarga activa (una serie menos, RIR 3-4). Los ejercicios se repiten las 4 semanas: progresan la carga y las repeticiones.' },
     { k: 'avanzado', lb: 'Avanzado / Élite',
-      res: 'Volumen de élite con todas las series efectivas a RIR 0-1, básicos con descansos largos, trisets de cierre y técnicas de intensidad (drop-set) solo en los aislamientos. Sesiones de 75 a 105 minutos con entrada en calor de 7 minutos.',
-      suf: ' Nivel avanzado / élite: todas las series efectivas van a RIR 0-1 (las de aproximación no cuentan), con técnica de intensidad solo en aislamientos y descansos largos en los básicos para sostener la carga.',
-      meso: 'Mesociclo de 4 semanas para atleta avanzado: S1 a S3 a RIR 0-1 con sobrecarga progresiva de kilos (+2,5 a 5%) y técnica de intensidad en los aislamientos; S4 descarga activa (una serie menos por ejercicio, RIR 3-4).' }
+      res: 'Volumen de élite con las series efectivas a RIR 0-1 desde la semana 2 (la semana 1 arranca en RIR 1-2), básicos con descansos largos, trisets de cierre y técnicas de intensidad (drop-set) solo en los aislamientos. Sesiones de 75 a 105 minutos con entrada en calor de 7 minutos.',
+      suf: ' Nivel avanzado / élite: las series efectivas van a RIR 0-1 (las de aproximación no cuentan; la semana 1 arranca en RIR 1-2 y los posturales como el face pull nunca van al fallo), con técnica de intensidad solo en aislamientos y descansos largos en los básicos para sostener la carga.',
+      meso: 'Mesociclo de 4 semanas para atleta avanzado: S1 de adaptación a RIR 1-2 (RPE 8-9), S2 a RIR 0-1 y S3 de pico con fallo técnico en la última serie de los aislamientos, con sobrecarga progresiva de kilos (+2,5 a 5%); los posturales (face pull, rotadores) siempre a RIR 1-2; S4 descarga activa (una serie menos por ejercicio, RIR 3-4).' }
   ];
   var GEN = { m: 'Masculino', f: 'Femenino' };
 

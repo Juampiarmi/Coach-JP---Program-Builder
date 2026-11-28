@@ -1353,6 +1353,8 @@
   function jpPautasConcisasSB(board){
     if(!board || !board.querySelectorAll) return;
     var cont = board.querySelector(':scope > .jp-block-details > .jp-details-content'); if(!cont) return;
+    /* 0 · v40: ESTRATEGIA & TIPS del bloque agrupada por tema (menos acordeones seguidos antes de la técnica del ejercicio) */
+    try{ Array.prototype.forEach.call(cont.querySelectorAll('.jp-sb-pauta-txt:not([data-agrupado])'), jpAgruparTipsSB); }catch(eG){}
     /* 1 · renglones con rótulo: pautas del bloque (.jp-tip-fase) y COACHING TIPS del ejercicio (.jp-ex-tip) */
     Array.prototype.forEach.call(cont.querySelectorAll('.jp-tip-fase:not([data-tipdet]), .jp-ex-tip:not([data-tipdet])'), jpTipPlegableSB);
     /* 2 · OBJETIVO y TEMPO de cada ejercicio: su caja se pliega detrás del mismo rótulo que tenía arriba («Objetivo», «Tempo 3010») */
@@ -1365,6 +1367,44 @@
     });
     try{ jpPautasDelBloqueUnicasSB(cont); }catch(eU){}
   }
+  /* v40 · TIPS DEL BLOQUE AGRUPADOS POR TEMA: en vez de un acordeón por renglón (NOTA DEL DÍA, SERIES DE APROXIMACIÓN, POR QUÉ ESTA CANTIDAD DE SERIES,
+     PROGRESIÓN, SENSACIÓN, TRANSICIÓN...), los del mismo tema van juntos en UN desplegable con cada tip como renglón (rótulo + texto completo):
+       Nota del día · Programación y carga · Técnica · Transición y descanso · Notas del coach
+     Un tema con un solo tip queda como estaba (su propio desplegable). Nada se recorta ni se pierde. Idempotente (data-agrupado). */
+  var GRUPOS_TIP_SB = [
+    { k: 'nota', lb: 'Nota del día', rx: /^nota(?: del d.a)?$|foco del d.a/i },
+    { k: 'prog', lb: 'Programación y carga', rx: /aproximaci|rampa|por qu[eé]|progresi|series|volumen|top\s*set|back-?off|carga|intensidad|rpe|rir|sensaci[oó]n|objetivo|calentamiento|descarga|semana|est[ií]mulo/i },
+    { k: 'tec', lb: 'Técnica', rx: /set-?up|clave|cuidado|ejecuci|error|\bcue\b|control|intenci|respiraci|t[eé]cnica|postura|agarre|tempo|biomec|rango|foco motor/i },
+    { k: 'trans', lb: 'Transición y descanso', rx: /transici|descanso|pausa|ritmo|densidad|reloj/i }
+  ];
+  function jpAgruparTipsSB(txt){
+    txt.setAttribute('data-agrupado', '1');
+    var filas = Array.prototype.filter.call(txt.children, function(r){ return r.classList.contains('jp-tip-fase') && r.getAttribute('data-tipdet') !== '1'; });
+    if(filas.length < 3) return;      /* con 1 o 2 tips no hace falta agrupar */
+    var porGrupo = {}, orden = [];
+    filas.forEach(function(r){
+      var b = r.querySelector(':scope > b'), lb = b ? String(b.textContent || '').replace(/[^\wÁÉÍÓÚÑáéíóúñ\s\-·]/g, ' ').replace(/\s+/g, ' ').trim() : '';
+      var g = null;
+      for(var i = 0; i < GRUPOS_TIP_SB.length && lb; i++){ if(GRUPOS_TIP_SB[i].rx.test(lb)){ g = GRUPOS_TIP_SB[i]; break; } }
+      var k = g ? g.k : 'otros';
+      if(!porGrupo[k]){ porGrupo[k] = { def: g || { k: 'otros', lb: 'Notas del coach' }, filas: [] }; orden.push(k); }
+      porGrupo[k].filas.push(r);
+    });
+    var ORD = ['nota', 'prog', 'tec', 'trans', 'otros'];
+    orden.sort(function(a, b){ return ORD.indexOf(a) - ORD.indexOf(b); });
+    orden.forEach(function(k){
+      var G = porGrupo[k];
+      if(G.filas.length < 2){ txt.appendChild(G.filas[0]); return; }      /* tema con un solo tip: queda como estaba */
+      var cont = document.createElement('div'); cont.className = 'jp-tip-fase jp-tip-pleg jp-tip-grupo'; cont.setAttribute('data-tipdet', '1'); cont.setAttribute('data-grupo', k);
+      var det = document.createElement('details'); det.className = 'jp-tip-det';
+      var lbs = G.filas.map(function(r){ var b = r.querySelector(':scope > b'); return b ? String(b.textContent || '').replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, '').trim() : ''; }).filter(Boolean);
+      det.innerHTML = '<summary class="jp-tip-sum"><b class="jp-tip-lb">' + escSB(G.def.lb) + '</b><span class="jp-tip-prev">' + escSB(lbs.map(function(x){ return x.charAt(0) + x.slice(1).toLowerCase(); }).join(' · ')) + '</span><em class="jp-tip-n">' + G.filas.length + '</em></summary>';
+      var cuerpo = document.createElement('div'); cuerpo.className = 'jp-tip-tx jp-tip-items';
+      G.filas.forEach(function(r){ r.classList.add('jp-tip-it'); r.setAttribute('data-tipdet', '1'); cuerpo.appendChild(r); });
+      det.appendChild(cuerpo); cont.appendChild(det); txt.appendChild(cont);
+    });
+  }
+  window.jpAgruparTips = jpAgruparTipsSB;
   /* v39 · LO QUE ES DEL BLOQUE, UNA SOLA VEZ: el OBJETIVO del bloque (que colgaba del primer ejercicio, o del A1 en un biset) y el RPE cuando todas las
      estaciones de un biset / triset pautan el mismo («RPE 10 · al máximo» repetido en A1, A2 y A3) pasan a una franja propia arriba de las pautas.
      Un OBJETIVO repetido (mismo texto) no se muestra dos veces. Solo presentación; idempotente. */

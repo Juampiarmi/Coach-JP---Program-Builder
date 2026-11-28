@@ -249,6 +249,9 @@
       ['Duplicar este día como variante B', duplicarVariante],
       ['Copiar este día…', clickId('btnCopiarDia')], ['Copiar la semana…', clickId('btnCopiarSemana')], ['Copiar el plan completo…', clickId('btnCopiarPlan')],
       ['Vista del alumno', function(){ if(window.JPM) window.JPM.vistaAlumno(); }], ['Herramientas (mostrar u ocultar)', function(){ if(window.JPM) window.JPM.herramientas(); }],
+      /* v40: las mismas acciones del menú «Plan» de la mesa */
+      ['Proyectar S1 → S2–S4 (RPE y volumen por semana)', function(){ var x = document.querySelector('#dayPanel [data-ondularmeso]'); if(x) x.click(); else aviso('Abrí un día con bloques para proyectar el mesociclo'); }],
+      ['Adaptar a la sede / equipamiento del alumno', clickId('sbSedeAdapt')],
       ['Revisar todo el plan', revisar], ['Indicadores de la sesión', function(){ indicador(true); }], ['Atajos de teclado', function(){ if(window.JPM) window.JPM.ayuda(true); }],
       ['Guardar ahora', function(){ try{ window.save(); aviso('Guardado'); }catch(e){} }], ['Ir a Exportar', function(){ try{ window.go('exportar'); }catch(e){} }],
       ['Búsqueda global (vistas y acciones de toda la app)', function(){ try{ PASO_K = true; document.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); }catch(e){} PASO_K = false; }]
