@@ -1363,7 +1363,44 @@
       if(lb) sec.removeChild(lb);
       dn.open = false; dn.classList.add('jp-tip-det'); dn.setAttribute('data-tipdet', '1');
     });
+    try{ jpPautasDelBloqueUnicasSB(cont); }catch(eU){}
   }
+  /* v39 · LO QUE ES DEL BLOQUE, UNA SOLA VEZ: el OBJETIVO del bloque (que colgaba del primer ejercicio, o del A1 en un biset) y el RPE cuando todas las
+     estaciones de un biset / triset pautan el mismo («RPE 10 · al máximo» repetido en A1, A2 y A3) pasan a una franja propia arriba de las pautas.
+     Un OBJETIVO repetido (mismo texto) no se muestra dos veces. Solo presentación; idempotente. */
+  function jpPautasDelBloqueUnicasSB(cont){
+    var arriba = cont.querySelector(':scope > .jp-pauta-bloque');
+    var crear = function(){ if(!arriba){ arriba = document.createElement('div'); arriba.className = 'jp-pauta-bloque'; cont.insertBefore(arriba, cont.firstChild); } return arriba; };
+    /* 1 · objetivo del bloque */
+    var vistos = {};
+    if(arriba) Array.prototype.forEach.call(arriba.querySelectorAll(':scope > [data-nota="obj"]'), function(x){ vistos[String(x.textContent || '').replace(/\s+/g, ' ').trim()] = 1; });
+    Array.prototype.forEach.call(cont.querySelectorAll('.jp-pauta-ex > details.jp-pauta-ex-nota[data-nota="obj"]'), function(dn){
+      var sm = dn.querySelector(':scope > summary'), cuerpo = String(dn.textContent || '').replace(sm ? sm.textContent : '', '').replace(/\s+/g, ' ').trim();
+      if(vistos[cuerpo]){ dn.parentNode.removeChild(dn); return; }
+      vistos[cuerpo] = 1;
+      if(sm) sm.innerHTML = '<span class="jp-tip-k">' + escSB(jpT('app.notas.objBloque')) + '</span>';
+      crear().appendChild(dn);
+    });
+    /* 2 · RPE común a todas las estaciones */
+    var secs = Array.prototype.slice.call(cont.querySelectorAll(':scope > .jp-pauta-ex')), filas = secs.map(function(s){ return s.querySelector(':scope > .jp-pauta-rir'); });
+    var comun = arriba ? arriba.querySelector(':scope > .jp-pauta-rir') : null;
+    if(secs.length >= 2 && filas.every(Boolean)){
+      var tx = filas.map(function(f){ return String(f.textContent || '').replace(/\s+/g, ' ').trim(); });
+      var iguales = tx.every(function(t){ return t === tx[0]; });
+      filas.forEach(function(f){ f.classList.toggle('jp-rir-en-bloque', iguales); });
+      if(iguales && !comun){
+        comun = filas[0].cloneNode(true); comun.classList.remove('jp-rir-en-bloque'); comun.classList.add('jp-pauta-rir-bloque');
+        var b0 = comun.querySelector('b'); if(b0) b0.insertAdjacentHTML('afterend', '<i class="jp-rir-todas">' + escSB(secs.length === 2 ? 'en las 2 estaciones' : 'en las ' + secs.length + ' estaciones') + '</i>');
+        var obj = crear().querySelector(':scope > [data-nota="obj"]');
+        if(obj && obj.nextSibling) arriba.insertBefore(comun, obj.nextSibling); else arriba.appendChild(comun);
+      }
+      if(!iguales && comun) comun.parentNode.removeChild(comun);
+    }
+    var o1 = arriba && arriba.querySelector(':scope > [data-nota="obj"]');
+    if(o1 && arriba.firstChild !== o1) arriba.insertBefore(o1, arriba.firstChild);      /* el objetivo siempre primero (la caja llega después del RPE) */
+    if(arriba && !arriba.children.length) arriba.parentNode.removeChild(arriba);
+  }
+  window.jpPautasDelBloqueUnicas = jpPautasDelBloqueUnicasSB;
   /* al abrir un tip, si su final queda debajo del botón flotante se desplaza lo justo para leerlo entero */
   document.addEventListener('toggle', function(ev){
     var d = ev.target; if(!d || !d.classList || !d.classList.contains('jp-tip-det')) return;

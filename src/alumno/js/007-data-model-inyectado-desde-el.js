@@ -2338,7 +2338,7 @@ function jpVersionHtml(day){
     btn('quick', jpT('app.ver.std'), jpT('app.ver.m60'), !ext) + btn('complete', jpT('app.ver.ext'), jpT('app.ver.m90'), ext) +
     '</div><p class="jp-ver-h">' + hint + '</p>' +
     /* las duraciones son una referencia: dependen del estado del alumno/a ese día (una línea discreta, debajo de la explicación de la versión) */
-    '<p class="jp-ver-est">⏱ ' + jpT('app.ver.est') + '</p></div>';
+    '<p class="jp-ver-est"><span class="jp-emo">⏱</span> ' + jpT('app.ver.est') + '</p></div>';      /* v39: el reloj lo pasa a ícono de línea 091-iconos-hud.js */
 }
 function jpSetVersion(modo){
   if((modo !== 'quick' && modo !== 'complete') || state.mode === modo) return;

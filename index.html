@@ -10982,12 +10982,12 @@ JP_I18N.add('es', {
   'app.card.obj.s': 'Qué trabajás y por qué',
   'app.card.tempo.t': 'TEMPO (CADENCIA)',
   /* notas del ejercicio agrupadas, versión de la sesión y plan de cargas */
-  'app.notas.lb': 'Notas', 'app.notas.tips': 'Coaching', 'app.notas.obj': 'Objetivo', 'app.notas.tempo': 'Tempo',
+  'app.notas.lb': 'Notas', 'app.notas.tips': 'Coaching', 'app.notas.obj': 'Objetivo', 'app.notas.objBloque': 'Objetivo del bloque', 'app.notas.tempo': 'Tempo',
   'app.ver.t': 'Versión de la sesión', 'app.ver.std': 'ESTÁNDAR', 'app.ver.ext': 'EXTENDIDA', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',
   'app.ver.h.std': 'Solo los bloques principales de la sesión. Lo complementario ({n}) queda para la versión extendida.',
   'app.ver.h.ext': 'Sesión completa: suma {n} complementario(s) a los bloques principales.',
-  'app.ver.h.igual': 'Esta sesión no tiene bloques complementarios: las dos versiones son iguales.',
-  'app.ver.est': 'Los tiempos son estimados: según tu energía, tu recuperación, tu nivel y tu ritmo del día, la sesión puede llevarte un poco más o un poco menos.',
+  'app.ver.h.igual': 'Sin bloques complementarios: las dos versiones son iguales.',
+  'app.ver.est': 'Tiempos estimados: varían con tu energía, recuperación, nivel y ritmo del día.',
   'app.plan.t': 'PLAN DE CARGAS · según tu historial', 'app.plan.hecho': '✓ hecho', 'app.plan.desc': 'DESCARGA', 'app.plan.pico': 'PICO',
   /* voz del timer (088-voz-del-timer.js) */
   /* avisos del sistema con el teléfono bloqueado y aviso de pantalla encendida */
@@ -11024,12 +11024,12 @@ JP_I18N.add('en', {
   'app.card.obj.t': 'PHYSIOLOGICAL GOAL',
   'app.card.obj.s': 'What you train and why',
   'app.card.tempo.t': 'TEMPO (CADENCE)',
-  'app.notas.lb': 'Notes', 'app.notas.tips': 'Coaching', 'app.notas.obj': 'Goal', 'app.notas.tempo': 'Tempo',
+  'app.notas.lb': 'Notes', 'app.notas.tips': 'Coaching', 'app.notas.obj': 'Goal', 'app.notas.objBloque': 'Block goal', 'app.notas.tempo': 'Tempo',
   'app.ver.t': 'Session version', 'app.ver.std': 'STANDARD', 'app.ver.ext': 'EXTENDED', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',
   'app.ver.h.std': 'Main blocks only. The complementary work ({n}) is kept for the extended version.',
   'app.ver.h.ext': 'Full session: adds {n} complementary block(s) to the main ones.',
-  'app.ver.h.igual': 'This session has no complementary blocks: both versions are the same.',
-  'app.ver.est': 'Times are estimates: depending on your energy, recovery, level and pace on the day, the session may take you a little more or a little less.',
+  'app.ver.h.igual': 'No complementary blocks: both versions are the same.',
+  'app.ver.est': 'Time estimates: they vary with your energy, recovery, level and pace on the day.',
   'app.plan.t': 'LOAD PLAN · based on your history', 'app.plan.hecho': '✓ done', 'app.plan.desc': 'DELOAD', 'app.plan.pico': 'PEAK',
   'app.notif.work': '💪 Go! · Round {r}/{n}',
   'app.notif.work.simple': '💪 Go!',
@@ -15650,7 +15650,7 @@ function jpVersionHtml(day){
     btn('quick', jpT('app.ver.std'), jpT('app.ver.m60'), !ext) + btn('complete', jpT('app.ver.ext'), jpT('app.ver.m90'), ext) +
     '</div><p class="jp-ver-h">' + hint + '</p>' +
     /* las duraciones son una referencia: dependen del estado del alumno/a ese día (una línea discreta, debajo de la explicación de la versión) */
-    '<p class="jp-ver-est">⏱ ' + jpT('app.ver.est') + '</p></div>';
+    '<p class="jp-ver-est"><span class="jp-emo">⏱</span> ' + jpT('app.ver.est') + '</p></div>';      /* v39: el reloj lo pasa a ícono de línea 091-iconos-hud.js */
 }
 function jpSetVersion(modo){
   if((modo !== 'quick' && modo !== 'complete') || state.mode === modo) return;
@@ -19004,7 +19004,44 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       if(lb) sec.removeChild(lb);
       dn.open = false; dn.classList.add('jp-tip-det'); dn.setAttribute('data-tipdet', '1');
     });
+    try{ jpPautasDelBloqueUnicasSB(cont); }catch(eU){}
   }
+  /* v39 · LO QUE ES DEL BLOQUE, UNA SOLA VEZ: el OBJETIVO del bloque (que colgaba del primer ejercicio, o del A1 en un biset) y el RPE cuando todas las
+     estaciones de un biset / triset pautan el mismo («RPE 10 · al máximo» repetido en A1, A2 y A3) pasan a una franja propia arriba de las pautas.
+     Un OBJETIVO repetido (mismo texto) no se muestra dos veces. Solo presentación; idempotente. */
+  function jpPautasDelBloqueUnicasSB(cont){
+    var arriba = cont.querySelector(':scope > .jp-pauta-bloque');
+    var crear = function(){ if(!arriba){ arriba = document.createElement('div'); arriba.className = 'jp-pauta-bloque'; cont.insertBefore(arriba, cont.firstChild); } return arriba; };
+    /* 1 · objetivo del bloque */
+    var vistos = {};
+    if(arriba) Array.prototype.forEach.call(arriba.querySelectorAll(':scope > [data-nota="obj"]'), function(x){ vistos[String(x.textContent || '').replace(/\\s+/g, ' ').trim()] = 1; });
+    Array.prototype.forEach.call(cont.querySelectorAll('.jp-pauta-ex > details.jp-pauta-ex-nota[data-nota="obj"]'), function(dn){
+      var sm = dn.querySelector(':scope > summary'), cuerpo = String(dn.textContent || '').replace(sm ? sm.textContent : '', '').replace(/\\s+/g, ' ').trim();
+      if(vistos[cuerpo]){ dn.parentNode.removeChild(dn); return; }
+      vistos[cuerpo] = 1;
+      if(sm) sm.innerHTML = '<span class="jp-tip-k">' + escSB(jpT('app.notas.objBloque')) + '</span>';
+      crear().appendChild(dn);
+    });
+    /* 2 · RPE común a todas las estaciones */
+    var secs = Array.prototype.slice.call(cont.querySelectorAll(':scope > .jp-pauta-ex')), filas = secs.map(function(s){ return s.querySelector(':scope > .jp-pauta-rir'); });
+    var comun = arriba ? arriba.querySelector(':scope > .jp-pauta-rir') : null;
+    if(secs.length >= 2 && filas.every(Boolean)){
+      var tx = filas.map(function(f){ return String(f.textContent || '').replace(/\\s+/g, ' ').trim(); });
+      var iguales = tx.every(function(t){ return t === tx[0]; });
+      filas.forEach(function(f){ f.classList.toggle('jp-rir-en-bloque', iguales); });
+      if(iguales && !comun){
+        comun = filas[0].cloneNode(true); comun.classList.remove('jp-rir-en-bloque'); comun.classList.add('jp-pauta-rir-bloque');
+        var b0 = comun.querySelector('b'); if(b0) b0.insertAdjacentHTML('afterend', '<i class="jp-rir-todas">' + escSB(secs.length === 2 ? 'en las 2 estaciones' : 'en las ' + secs.length + ' estaciones') + '</i>');
+        var obj = crear().querySelector(':scope > [data-nota="obj"]');
+        if(obj && obj.nextSibling) arriba.insertBefore(comun, obj.nextSibling); else arriba.appendChild(comun);
+      }
+      if(!iguales && comun) comun.parentNode.removeChild(comun);
+    }
+    var o1 = arriba && arriba.querySelector(':scope > [data-nota="obj"]');
+    if(o1 && arriba.firstChild !== o1) arriba.insertBefore(o1, arriba.firstChild);      /* el objetivo siempre primero (la caja llega después del RPE) */
+    if(arriba && !arriba.children.length) arriba.parentNode.removeChild(arriba);
+  }
+  window.jpPautasDelBloqueUnicas = jpPautasDelBloqueUnicasSB;
   /* al abrir un tip, si su final queda debajo del botón flotante se desplaza lo justo para leerlo entero */
   document.addEventListener('toggle', function(ev){
     var d = ev.target; if(!d || !d.classList || !d.classList.contains('jp-tip-det')) return;
@@ -45040,6 +45077,39 @@ body.jp-mission .hdc-chip-row .jp-status-pill{ padding:1px 6px !important; }
       try{ wrap.scrollLeft = Math.max(0, act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2); }catch(e){}
     }
   }
+  /* v39 · RPE objetivo del día (función pura, para los tests): rirs = RIR que pautan los ejercicios del día (en la semana activa);
+     semana = índice de la semana; ondulado = el día trae texto propio para esa semana (block.weekItems); metas = WEEKS_META.
+     RPE = 10 − RIR. Sin ondular, se suma la diferencia de esfuerzo de la semana respecto de la S1 según el mesociclo (S2 +1, S3 +2, descarga −1...). */
+  function rpeMedioSemana(txt){
+    var s = String(txt || ''), m = /RPE\\s*([\\d.,]+)(?:\\s*[-–]\\s*([\\d.,]+))?/i.exec(s);
+    if(m){ var a = parseFloat(m[1].replace(',', '.')), b = m[2] ? parseFloat(m[2].replace(',', '.')) : a; return (a + b) / 2; }
+    var r = /RIR\\s*(\\d+)(?:\\s*[-–]\\s*(\\d+))?/i.exec(s);
+    if(r){ var x = +r[1], y = r[2] != null ? +r[2] : x; return 10 - (x + y) / 2; }
+    return null;
+  }
+  function jpRpeObjetivo(rirs, semana, ondulado, metas){
+    rirs = (rirs || []).filter(function(n){ return typeof n === 'number' && !isNaN(n); });
+    if(!rirs.length) return '';
+    var lo = 10 - Math.max.apply(null, rirs), hi = 10 - Math.min.apply(null, rirs), d = 0;
+    if(semana > 0 && !ondulado && metas){
+      var m0 = rpeMedioSemana((metas[0] || {}).rpe), mw = rpeMedioSemana((metas[semana] || {}).rpe);
+      if(m0 != null && mw != null) d = Math.round(mw - m0);
+    }
+    lo = Math.max(1, Math.min(10, lo + d)); hi = Math.max(1, Math.min(10, hi + d));
+    return lo === hi ? String(lo) : lo + '-' + hi;
+  }
+  window.jpRpeObjetivo = jpRpeObjetivo;
+  function rpeObjetivoDelDia(){
+    var rirs = [];
+    [].forEach.call(document.querySelectorAll('.day-view .jp-db-rir b'), function(b){
+      var m = /^(\\d+)\\s*(?:[-–]\\s*(\\d+))?\\s*\\+?$/.exec(String(b.textContent || '').replace(/^\\s*RIR\\s*/i, '').trim()); if(!m) return;
+      rirs.push(+m[1]); if(m[2] != null) rirs.push(+m[2]);
+    });
+    var w = state.currentWeek || 0, dia = null;
+    try{ dia = (DAYS || []).filter(function(d){ return d && d.id === state.currentDay; })[0] || null; }catch(e){}
+    var ondulado = !!(w > 0 && dia && (dia.blocks || []).some(function(b){ return b && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length; }));
+    return jpRpeObjetivo(rirs, w, ondulado, typeof WEEKS_META !== 'undefined' ? WEEKS_META : null);
+  }
   function brief(){
     var dh = $('.day-view .day-header'); if(!dh) return;
     var nB = document.querySelectorAll('.day-view .blocks-stack > .block').length;
@@ -45051,8 +45121,12 @@ body.jp-mission .hdc-chip-row .jp-status-pill{ padding:1px 6px !important; }
     var pildora = function(v, l, x){ return '<span><b>' + v + '</b><small>' + l + '</small>' + (x ? '<em class="jp-rir-hint">' + x + '</em>' : '') + '</span>'; };
     /* v36: el alumno ve RPE (esfuerzo del 1 al 10) en lugar de RIR; si la semana ya pauta RPE se muestra tal cual */
     var rpe = '';
+    /* v39: el RPE OBJETIVO sale de lo que PAUTA EL DÍA en la semana activa (el RIR de sus ejercicios), no del texto general de la semana: las plantillas
+       avanzadas escriben «RPE 9-10» en S1, S2 y S3 por igual (la progresión va en los kilos) y la cabecera quedaba clavada en 9-10 desde la S1.
+       Si el plan no trae texto propio por semana (sin ondular), se suma la progresión del mesociclo respecto de la S1. Sin RIR en el día: el texto de la semana. */
+    try{ rpe = rpeObjetivoDelDia(); }catch(eD){ rpe = ''; }
     try{
-      if(rir !== 'RIR OBJ' && typeof window.jpRpeDeRir === 'function') rpe = window.jpRpeDeRir(rir.replace('RIR ', ''));
+      if(!rpe && rir !== 'RIR OBJ' && typeof window.jpRpeDeRir === 'function') rpe = window.jpRpeDeRir(rir.replace('RIR ', ''));
       if(!rpe){ var mR = /RPE\\s*([0-9][0-9.,–-]*)/i.exec((WEEKS_META[state.currentWeek] || {}).rpe || ''); if(mR) rpe = mR[1]; }
     }catch(eR){}
     var h = pildora(kg, 'KG TONELAJE') + pildora(nB, nB === 1 ? 'BLOQUE' : 'BLOQUES') + pildora(rpe ? escHtmlSafe(rpe) : '&mdash;', 'RPE OBJETIVO', rpe ? 'esfuerzo del 1 al 10' : '');
@@ -48866,6 +48940,101 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   try{ pintar(); }catch(e){ console.warn('header·contexto', e); }
   window.jpHeaderContexto = pintar;
 })();
+/* =========================================================
+   v39 · ÍCONOS DEL HUD EN LUGAR DE EMOJIS DE SISTEMA (app del alumno)
+   Los emojis sueltos que todavía se veían (🔥 de ACTIVACIÓN, ⏱ de los tiempos estimados, 🗣 de «VOZ: ON» del HUD TIMER, ⏸ de pausa, 📖, 📲,
+   los de las filas de Ajustes...) pasan a íconos de línea SVG en el color del texto, como el resto del HUD. 083 ya envuelve los emojis del día y
+   del encabezado en <span class="jp-emo">; acá se cambian esos y los de los controles fijos (lista SELECTORES). El emoji desconocido se quita.
+   Solo presentación: el texto («VOZ: ON», «ACTIVACIÓN · 2 EJERCICIOS»...) y el estado de cada control no cambian. API: window.jpIconosHud.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.jpIconosHud) return;
+  var P = {
+    flame: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.07-2.14-.22-4.05 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.15.43-2.29 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+    timer: '<line x1="10" x2="14" y1="2" y2="2"/><line x1="12" x2="15" y1="14" y2="11"/><circle cx="12" cy="14" r="8"/>',
+    hourglass: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/>',
+    bulb: '<path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.3 1 2.1V17h6v-.2c0-.8.4-1.6 1-2.1A7 7 0 0 0 12 2z"/>',
+    voz: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>',
+    mute: '<path d="M11 5 6 9H2v6h4l5 4V5z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>',
+    bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+    pause: '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>',
+    play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+    book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/>',
+    phone: '<rect width="14" height="20" x="5" y="2" rx="2"/><path d="M12 18h.01"/>',
+    bar: '<path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/>',
+    trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+    zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+    target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+    pin: '<path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/>',
+    eye: '<path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/>',
+    clap: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9"/><path d="m12.4 3.4 3.1 4"/><path d="M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    alert: '<circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/>',
+    dumb: '<path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/>',
+    utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
+    user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    cal: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'
+  };
+  var MAPA = {
+    '🔥': 'flame', '⏱': 'timer', '⏲': 'timer', '⏰': 'timer', '⌛': 'hourglass', '⏳': 'hourglass', '💡': 'bulb',
+    '🗣': 'voz', '🔊': 'voz', '🔈': 'voz', '🔇': 'mute', '🔔': 'bell', '⏸': 'pause', '▶': 'play', '⏯': 'play',
+    '📖': 'book', '📚': 'book', '📲': 'phone', '📱': 'phone', '📊': 'bar', '📈': 'bar', '🏆': 'trophy', '🥇': 'trophy',
+    '⚡': 'zap', '🎯': 'target', '📌': 'pin', '👁': 'eye', '🎬': 'clap', '✅': 'check', '⚠': 'alert', '🛑': 'alert',
+    '💪': 'dumb', '🏋': 'dumb', '🥗': 'utensils', '🍽': 'utensils', '👤': 'user', '📅': 'cal', '📆': 'cal'
+  };
+  /* emojis y símbolos de media (sin la flecha ▶︎ de las miniaturas de video, que no entra en la lista de controles) */
+  var RX = /(?:\\uD83C[\\uDC00-\\uDFFF]|\\uD83D[\\uDC00-\\uDFFF]|\\uD83E[\\uDC00-\\uDFFF]|[☀-➿⌀-⏿⭐▶])(?:️|︎)?(?:‍[♀♂]️?)?/g;
+  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb';
+  function base(ch){ return String(ch).replace(/[️︎]|‍[♀♂]️?/g, ''); }
+  function svg(n){ return '<span class="jp-svgi" data-i="' + n + '" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' + P[n] + '</svg></span>'; }
+  function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+  function cambiarNodo(n){
+    var t = n.nodeValue; RX.lastIndex = 0; if(!RX.test(t)) return;
+    RX.lastIndex = 0;
+    var html = '', ult = 0, m;
+    while((m = RX.exec(t))){ var k = MAPA[base(m[0])]; html += esc(t.slice(ult, m.index)) + (k ? svg(k) : ''); ult = m.index + m[0].length; }
+    html += esc(t.slice(ult));
+    var tpl = document.createElement('template'); tpl.innerHTML = html;
+    if(n.parentNode) n.parentNode.replaceChild(tpl.content, n);
+  }
+  function aplicar(raiz){
+    raiz = raiz || document;
+    var els = [];
+    try{ els = Array.prototype.slice.call(raiz.querySelectorAll(SELECTORES)); }catch(e){ return; }
+    els.forEach(function(el){
+      if(el.closest && el.closest('.jp-ux-vid, .jp-ux-vp, textarea, input')) return;
+      /* .jp-emo de 083: el ícono reemplaza al emoji completo */
+      if(el.classList.contains('jp-emo')){
+        if(el.querySelector('.jp-svgi')) return;      /* ya tiene su ícono */
+        var k = MAPA[base(String(el.textContent || '').trim())];
+        if(el.getAttribute('data-svgi') === (k || '-')) return;
+        el.setAttribute('data-svgi', k || '-');
+        el.innerHTML = k ? svg(k) : '';
+        el.classList.toggle('jp-emo-svg', !!k);
+        return;
+      }
+      var tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n, nodos = [];
+      while((n = tw.nextNode())){ if(n.parentNode && n.parentNode.closest && n.parentNode.closest('.jp-svgi, .jp-emo')) continue; RX.lastIndex = 0; if(RX.test(n.nodeValue)) nodos.push(n); }      /* los .jp-emo se cambian enteros (rama de arriba) */
+      nodos.forEach(cambiarNodo);
+    });
+  }
+  var obs = null, pend = 0;
+  function correr(){
+    pend = 0;
+    if(obs) obs.disconnect();
+    try{ aplicar(document); }catch(e){}
+    if(obs) obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+  function programar(){ if(!pend) pend = setTimeout(correr, 90); }
+  function montar(){
+    if(!document.body) return;
+    if(!obs && window.MutationObserver) obs = new MutationObserver(programar);
+    correr();
+  }
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', montar); else montar();
+  window.jpIconosHud = { aplicar: aplicar, correr: correr, mapa: MAPA };
+})();
 <\/script>
 <!--/UX-FINAL-JP-->
 <style id="jpDayMenu">
@@ -50633,6 +50802,91 @@ html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) #jpWkBtn > b{ lett
 html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) #jpDayBtn > b{ flex:0 1 auto !important; min-width:0 !important; text-align:center !important; overflow:hidden !important; text-overflow:ellipsis !important; white-space:nowrap !important; }
 html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) #jpWkBtn > i,
 html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) #jpDayBtn > i{ flex:0 0 auto !important; margin:0 !important; }
+/* v39 · AJUSTES FINALES DE CLARIDAD, RITMO Y ESTÉTICA HUD (app del alumno). Va al final de la cascada (después de 105). Solo presentación.
+     1 · íconos de línea en lugar de emojis (091-iconos-hud.js)      2 · versión ESTÁNDAR / EXTENDIDA y tiempos estimados más compactos
+     3 · pautas: lo del bloque una vez (objetivo y RPE común), sin el rótulo «Coaching» repetido y sin rótulos partidos
+     4 · biset / triset táctico: [ BISET · N RONDAS ] // SIN PAUSA, placas A1 / A2 / A3 y UNILATERAL · POR LADO como indicador técnico
+     5 · timer en pantalla grande: barra dentro del escudo, rayo sutil detrás del reloj, aire vertical y botón principal naranja */
+
+/* ---------- 1 · íconos ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-svgi{ display:inline-flex; align-items:center; justify-content:center; width:1.05em; height:1.05em; vertical-align:-.16em; flex:0 0 auto; color:currentColor; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-svgi svg{ width:100%; height:100%; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-svgi[data-i="play"] svg, html body:not(#_):not(#__):not(#___):not(#____) .jp-svgi[data-i="pause"] svg{ fill:currentColor; stroke-width:1.4; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-emo.jp-emo-svg{ filter:none !important; opacity:1 !important; font-size:inherit !important; display:inline-flex; margin-right:.35em; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-emo:empty{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-lb .jp-svgi, html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-lb .jp-emo{ color:#FF8A4C; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtVoz .jp-svgi{ margin-right:.4em; color:#5CE1FF; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtVoz.off .jp-svgi{ color:#94A4CB; }
+html body:not(#_):not(#__):not(#___):not(#____) .hud-ray .jp-svgi{ width:1.15em; height:1.15em; color:#EE5A12; }
+
+/* ---------- 2 · ESTÁNDAR / EXTENDIDA y tiempos estimados: dos líneas cortas y apretadas ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-ver{ margin-bottom:12px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-ver .jp-ver-h{ margin:8px 2px 0 !important; font-size:.76rem !important; line-height:1.35 !important; color:#B9C6E4 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-ver .jp-ver-est{ margin:3px 2px 0 !important; font-size:.7rem !important; line-height:1.35 !important; color:#8C9BC4 !important; font-style:normal !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-ver .jp-ver-est .jp-svgi, html body:not(#_):not(#__):not(#___):not(#____) .jp-ver .jp-ver-est .jp-emo{ color:#5CE1FF; margin-right:.3em; }
+
+/* ---------- 3 · pautas: lo del bloque una vez ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-ex > .jp-pauta-ex-lb[data-lb="tips"]{ display:none !important; }      /* cada tip ya trae su rótulo */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-ex > .jp-pauta-rir.jp-rir-en-bloque{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-bloque{ display:flex; flex-direction:column; gap:6px; margin:0 0 10px; padding:0 0 10px; border-bottom:1px solid rgba(150,178,240,.14); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-bloque > .jp-pauta-rir-bloque{ margin:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-bloque .jp-rir-todas{ margin:0 6px; font-style:normal; font:600 .64rem/1 'Chakra Petch',sans-serif; letter-spacing:.1em; text-transform:uppercase; color:#94A4CB; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-bloque > details.jp-tip-det{ margin:0 !important; }
+/* rótulo del bloque en una sola línea, sin cortarse (los corchetes los pone la piel; el texto no se parte) */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-pauta-lb{ white-space:nowrap !important; overflow:hidden !important; text-overflow:ellipsis !important; font-size:.66rem !important; letter-spacing:.12em !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-ex-tit{ align-items:flex-start !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-ex-tit > span:last-child{ min-width:0; overflow-wrap:break-word; word-break:normal; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-pauta-ex-id{ flex:0 0 auto; }
+
+/* ---------- 4 · biset / triset táctico ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset-title{ display:flex !important; flex-wrap:wrap !important; align-items:baseline !important; gap:4px 10px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset .jp-sb-biset-pill{
+  display:inline-flex !important; align-items:center !important; padding:0 !important; margin:0 !important; border:0 !important; border-radius:0 !important;
+  background:none !important; box-shadow:none !important; color:#FF8A4C !important;
+  font:700 .86rem/1.2 'Chakra Petch','Barlow Condensed',sans-serif !important; letter-spacing:.16em !important; text-transform:uppercase !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset .jp-sb-biset-pill::before{ content:'[\\00a0'; color:#EE5A12; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset .jp-sb-biset-pill::after{ content:'\\00a0]'; color:#EE5A12; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset .jp-sb-biset-sub{
+  color:#C9D6F5 !important; font:600 .66rem/1.3 'Chakra Petch',sans-serif !important; letter-spacing:.14em !important; text-transform:uppercase !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset .jp-sb-biset-sub::before{ content:'//\\00a0'; color:#5CE1FF; }
+/* placas de estación A1 / A2 / A3: placa táctica cuadrada, no pastilla */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-biset .jp-sb-letra{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; min-width:34px !important; height:26px !important; padding:0 6px !important;
+  border-radius:4px !important; border:1px solid #EE5A12 !important; border-left-width:3px !important; background:rgba(238,90,18,.12) !important; box-shadow:none !important;
+  color:#FF8A4C !important; font:700 .8rem/1 'Chakra Petch',sans-serif !important; letter-spacing:.08em !important;
+}
+/* UNILATERAL · POR LADO: indicador técnico debajo de las reps (no un segundo botón debajo del descanso) */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar:not(.jp-cont-pill) > .jp-db-r1{ order:0; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar:not(.jp-cont-pill) > .jp-db-uni{ order:1; flex:1 1 100% !important; display:flex !important; justify-content:center !important; margin:-2px 0 4px !important; padding:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar:not(.jp-cont-pill) .jp-db-rest{ order:2; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar:not(.jp-cont-pill) .jp-db-r3 > *{ order:3; }
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-row.jp-db-uni .jp-sb-unilateral{
+  display:inline-flex !important; align-items:center !important; gap:6px !important; min-height:0 !important; height:auto !important; padding:2px 0 !important; margin:0 !important;
+  border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important;
+  color:#8FE6FA !important; font:700 .64rem/1.2 'Chakra Petch',sans-serif !important; letter-spacing:.16em !important; text-transform:uppercase !important; cursor:default !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-row.jp-db-uni .jp-sb-unilateral::before{ content:''; display:inline-block; width:14px; height:1px; background:rgba(92,225,255,.6); }
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-row.jp-db-uni .jp-sb-unilateral::after{ content:''; display:inline-block; width:14px; height:1px; background:rgba(92,225,255,.6); }
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-row.jp-db-uni .jp-uni-ic{ font-style:normal; color:#5CE1FF; }
+
+/* ---------- 5 · timer en pantalla grande ---------- */
+/* la barra queda dentro del ancho del escudo (el escudo mide 85vw con tope de 380 px y se angosta hacia abajo) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-bar{ width:min(52vw, 228px) !important; margin:22px auto 0 !important; }
+/* rayo interior sutil: el contorno del escudo sigue dorado, el rayo apenas se insinúa detrás del reloj */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-shield path:nth-of-type(2){ stroke-opacity:.16 !important; stroke-width:1px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-round{ margin-top:10px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-acts{ margin-top:30px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-phase{ margin-bottom:6px !important; }
+/* botón principal (EMPEZAR / PAUSAR) en el naranja de la app */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-acts .cf-go{
+  background:linear-gradient(180deg,#FF7A3A,#EE5A12) !important; border-color:#EE5A12 !important; color:#FFFFFF !important;
+  box-shadow:0 10px 24px -12px rgba(238,90,18,.65) !important;
+}
+/* rótulo del bloque «[ BIOMECÁNICA APLICADA · HIPERTROFIA ]»: más compacto para que el corchete no quede solo en otra línea a 375 px */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-tag{ letter-spacing:.12em !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cfGo .jp-svgi, html body:not(#_):not(#__):not(#___):not(#____) #cwtGo .jp-svgi{ width:.9em; height:.9em; margin-right:.35em; }
 </style>
 
 </body>

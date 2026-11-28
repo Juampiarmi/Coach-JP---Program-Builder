@@ -69,6 +69,7 @@
 <script src="cases-v36.js"></script>
 <script src="cases-v37.js"></script>
 <script src="cases-v38.js"></script>
+<script src="cases-v39.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -643,7 +644,7 @@
         dibujar('tv30j', 'Hipertrofia – Biset', ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s']);
         var vrB = caja.querySelector('.jp-sb-subex-resumen .jp-db-vol b.jp-vr'), gB = parseFloat(cs(vrB).fontSize);
         return { seriesYRepsGrandes: gS >= 32 && gN >= 32, estacionGrande: gB >= 30, rirFueraDeLaEstacion: [].every.call(caja.querySelectorAll('.jp-sb-subex-resumen .jp-db-rir'), function(x){ return cs(x).display === 'none'; }),
-          rirEnLasPautas: caja.querySelectorAll('.jp-block-details .jp-pauta-rir').length === 2 };
+          rirEnLasPautas: [].filter.call(caja.querySelectorAll('.jp-block-details .jp-pauta-rir'), function(x){ return cs(x).display !== 'none'; }).length === 1 && caja.querySelectorAll('.jp-block-details .jp-pauta-ex .jp-pauta-rir').length === 2 && /en las 2 estaciones/.test((caja.querySelector('.jp-block-details .jp-pauta-bloque .jp-pauta-rir') || {}).textContent || '') };
       }
       if(c.caso === 'sinSemanas'){
         dibujar('tv30k', 'Fuerza', PRESS);
@@ -670,6 +671,56 @@
           nadaSeSaca: /POR QU[ÉE] EST[ÁA] AC[ÁA]/i.test(tx) && /se puede cargar más/.test(tx) && filas.some(function(r){ return /SET-?UP/i.test(r.textContent); }) && /bajá controlado en tres segundos/.test(tx) && /sobrecarga el hombro/.test(tx),
           nadaSeRecorta: filas.length > 0 && tx.indexOf('\u2026') < 0,
           planIntacto: blq.tips === TIPS, corto: w.jpCorto('Una frase corta. Y otra más.') === 'Una frase corta. Y otra más.' || w.jpCorto('Una frase bastante larga de prueba. Y otra más.') === 'Una frase bastante larga de prueba.' };
+      }
+      /* ---- v39: RPE objetivo del día, íconos HUD, pautas del bloque una vez, timer grande y textos de duración ---- */
+      if(c.caso === 'rpeObjetivo'){
+        var R = w.jpRpeObjetivo, DEF = [{ rpe: 'RPE 7-8 (RIR 3-2)' }, { rpe: 'RPE 8-9 (RIR 2-1)' }, { rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 6-7 (RIR 4)' }];
+        var ELITE = [{ rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 6-7 (RIR 3-4)' }];
+        return { s1DelDia: R([1, 2], 0, false, ELITE) === '8-9', s1Rango: R([1, 2, 1, 0, 0], 0, false, DEF) === '8-10',
+          progresaSinOndular: R([1, 2], 1, false, DEF) === '9-10' && R([1, 2], 2, false, DEF) === '10' && R([1, 2], 3, false, DEF) === '7-8',
+          onduladoUsaElDia: R([1, 2], 1, true, DEF) === '8-9' && R([3, 4], 3, true, DEF) === '6-7',
+          eliteSinSaltos: R([1, 2], 1, false, ELITE) === '8-9' && R([1, 2], 2, false, ELITE) === '8-9',
+          explicito910: R([0, 1], 0, false, DEF) === '9-10', sinRirVacio: R([], 0, false, DEF) === '' };
+      }
+      if(c.caso === 'iconosHud'){
+        caja.innerHTML = '<p class="jp-ver-est"><span class="jp-emo">\u23F1</span> Tiempos estimados</p><span class="jp-warm-lb"><span class="jp-emo">\uD83D\uDD25</span> ACTIVACIÓN · 2 EJERCICIOS</span>' +
+          '<button type="button" class="ses-pause">\u23F8 Pausar sesión</button><span class="hdp-row-lb">\uD83D\uDDE3 Voz del timer</span><span class="jp-ux-vp">\u25B6\uFE0E</span>';
+        w.jpIconosHud.aplicar(caja);
+        var EMO9 = /\p{Extended_Pictographic}/u, sv = function(sel){ var e = caja.querySelector(sel); return e ? e.querySelector('.jp-svgi') : null; }, tx = function(sel){ var e = caja.querySelector(sel); return e ? String(e.textContent).replace(/\s+/g, ' ').trim() : ''; };
+        return { reloj: !!sv('.jp-ver-est') && sv('.jp-ver-est').getAttribute('data-i') === 'timer', fuego: !!sv('.jp-warm-lb') && sv('.jp-warm-lb').getAttribute('data-i') === 'flame',
+          pausa: !!sv('.ses-pause') && tx('.ses-pause') === 'Pausar sesión', voz: !!sv('.hdp-row-lb') && sv('.hdp-row-lb').getAttribute('data-i') === 'voz' && tx('.hdp-row-lb') === 'Voz del timer',
+          sinEmojis: ['.jp-ver-est', '.jp-warm-lb', '.ses-pause', '.hdp-row-lb'].every(function(s9){ return !EMO9.test(tx(s9)); }), videoIntacto: /\u25B6/.test(tx('.jp-ux-vp')) && !caja.querySelector('.jp-ux-vp .jp-svgi'),
+          chipVozReal: (function(){ var cv = doc.getElementById('cwtVoz'); if(!cv) return true; w.jpIconosHud.aplicar(doc); return !!cv.querySelector('.jp-svgi') && !EMO9.test(cv.textContent) && /VOZ/.test(cv.textContent); })() };
+      }
+      if(c.caso === 'pautasDelBloque'){
+        caja.innerHTML = '<div class="block"><div class="block-body"></div></div>';
+        w.jpPizarraSports(caja.querySelector('.block'), { id: 'tv30t', title: 'Triset de cierre', category: 'strength', items: ['A1. Peso muerto rumano con mancuernas', '3x12 | RIR 0', 'A2. Curl femoral acostado en máquina', '3x12-15 | RIR 0', 'A3. Patada de glúteo en polea', '3x15 por lado | RIR 0', 'Rest 75s'], objective: 'Cerrar con volumen en isquios y glúteo.', tips: 'A1 · CLAVE: cadera atrás.\nA2 · CUIDADO: sin rebote.\nA3 · SET-UP: tobillera firme.' }, 0, 'dia1');      /* el objetivo llega en el bloque, como en la app real */
+        var det9 = caja.querySelector('.jp-block-details'); det9.open = true;
+        var ar = det9.querySelector('.jp-pauta-bloque'), filas9 = det9.querySelectorAll('.jp-pauta-ex .jp-pauta-rir'), lbT = det9.querySelectorAll('.jp-pauta-ex > .jp-pauta-ex-lb[data-lb="tips"]');
+        var lbB = det9.querySelector('.jp-sb-pauta-lb');
+        return { objetivoArriba: !!ar && ar.querySelectorAll('[data-nota="obj"]').length === 1 && det9.querySelectorAll('[data-nota="obj"]').length === 1 && /Objetivo del bloque/.test(ar.textContent) && ar.firstElementChild.getAttribute('data-nota') === 'obj',
+          rpeUnaVez: !!ar && !!ar.querySelector('.jp-pauta-rir') && /RPE 10/.test(ar.textContent) && /en las 3 estaciones/.test(ar.textContent) && filas9.length === 3 && [].every.call(filas9, function(x){ return cs(x).display === 'none'; }),
+          sinCoachingRepetido: lbT.length === 0 || [].every.call(lbT, function(x){ return cs(x).display === 'none'; }),
+          rotuloEnUnaLinea: !lbB || cs(lbB).whiteSpace === 'nowrap',
+          idempotente: (function(){ w.jpPautasDelBloqueUnicas(det9.querySelector('.jp-details-content')); return det9.querySelectorAll('.jp-pauta-bloque').length === 1 && det9.querySelectorAll('.jp-pauta-bloque .jp-pauta-rir').length === 1; })() };
+      }
+      if(c.caso === 'timerGrande'){
+        var FS9 = w.CoachTimerFull, cls9 = doc.body.className, st9 = doc.createElement('style');
+        st9.textContent = '#cwtFull, #cwtFull *{ transition:none !important; animation:none !important; }'; doc.head.appendChild(st9);
+        try{
+          FS9.entrar();
+          var fu = doc.getElementById('cwtFull'), sh9 = fu.querySelector('.cf-shield').getBoundingClientRect(), br9 = fu.querySelector('.cf-bar').getBoundingClientRect(), pa = fu.querySelectorAll('.cf-shield path');
+          var cx9 = function(r){ return r.left + r.width / 2; }, go9 = cs(fu.querySelector('#cfGo'));
+          return { barraDentroDelEscudo: br9.width > 0 && br9.width <= sh9.width * .75 && Math.abs(cx9(br9) - cx9(sh9)) <= 2,
+            rayoSutil: pa.length >= 2 && parseFloat(cs(pa[1]).strokeOpacity) <= .2 && parseFloat(cs(pa[0]).strokeOpacity) >= .5,
+            botonNaranja: /238, 90, 18/.test(go9.backgroundImage + ' ' + go9.backgroundColor) && go9.color === 'rgb(255, 255, 255)',
+            aire: parseFloat(cs(fu.querySelector('.cf-acts')).marginTop) >= 24 };
+        } finally { FS9.salir(); doc.body.className = cls9; st9.remove(); }
+      }
+      if(c.caso === 'duracionCompacta'){
+        var es9 = w.jpT('app.ver.est'), ig9 = w.jpT('app.ver.h.igual');
+        return { estimadaCorta: es9.length <= 90 && /energía/.test(es9) && /recuperación/.test(es9) && /nivel/.test(es9) && /ritmo/.test(es9), igualCorta: ig9.length <= 64 && /las dos versiones son iguales/.test(ig9),
+          sinEmojiEnElHtml: !/\u23F1/.test(w.jpVersionHtml({ blocks: [{ id: 'a', title: 'Fuerza' }] }).replace(/<span class="jp-emo">[^<]*<\/span>/g, '')) };
       }
       /* ---- v38: SEMANA completo y selectores centrados; escudo amarillo en la Story Card ---- */
       if(c.caso === 'semanaCentrada'){
@@ -793,7 +844,7 @@
         return { sinAgregarSerie: !caja.querySelector('.jp-qc-add') && !/AGREGAR SERIE/.test(caja.textContent),
           fichaActivaLiviana: !!t0 && !t0.querySelector('em') && /^Serie 1$/.test(t0.querySelector('small').textContent.trim()),
           descansoClaro: !!rest && /INICIAR DESCANSO/.test(rest.textContent) && /75s/.test(rest.textContent) && !EMO.test(rest.textContent) && !!rest.querySelector('.jp-rest-ic') && parseFloat(cR.minHeight) >= 44 && parseFloat(cR.borderTopWidth) > 0.5,
-          unilateralChip: !!uniC && parseFloat(cU.minHeight) <= 36 && parseFloat(cU.fontSize) <= 11 && rest.getBoundingClientRect().width > uniC.getBoundingClientRect().width * 1.6,
+          unilateralChip: !!uniC && parseFloat(cU.fontSize) <= 11 && parseFloat(cU.borderTopWidth) === 0 && (cU.backgroundColor === 'rgba(0, 0, 0, 0)' || cU.backgroundColor === 'transparent') && uniC.getBoundingClientRect().height <= 24 && uniC.getBoundingClientRect().bottom <= rest.getBoundingClientRect().top + 1,
           cierreSinEmojis: (!fin || !EMO.test(fin.textContent)) && (!sto || !EMO.test(sto.textContent)) && (!cri || !EMO.test(cri.textContent)) };
       }
       if(c.caso === 'fichas4'){
@@ -1635,7 +1686,7 @@
           FS.entrar();
           var full = d.getElementById('cwtFull'), q = function(s){ return w.getComputedStyle(d.querySelector(s)); };
           var fondo = w.getComputedStyle(full).backgroundColor, go = q('#cfGo'), rs = q('#cfReset'), rd = q('#cfRound'), tm = q('#cfTime');
-          return { fondoAzul: fondo === 'rgb(11, 19, 43)', botonDorado: go.backgroundColor === 'rgb(255, 194, 75)' && go.color === 'rgb(11, 19, 43)', secundarioAzul: rs.backgroundColor === 'rgb(26, 40, 80)' && /150, 178, 240/.test(rs.borderColor),
+          return { fondoAzul: fondo === 'rgb(11, 19, 43)', botonNaranja: /238, 90, 18/.test(go.backgroundImage + ' ' + go.backgroundColor) && go.color === 'rgb(255, 255, 255)', secundarioAzul: rs.backgroundColor === 'rgb(26, 40, 80)' && /150, 178, 240/.test(rs.borderColor),
             rondaSinPastilla: parseFloat(rd.borderTopWidth) === 0 && (rd.backgroundColor === 'rgba(0, 0, 0, 0)' || rd.backgroundColor === 'transparent'), tipografia: /Chakra Petch/.test(tm.fontFamily) && /Chakra Petch/.test(go.fontFamily) && /Chakra Petch/.test(rd.fontFamily), sinNaranjaDeFondo: !/255, 85, 0/.test(w.getComputedStyle(full).backgroundImage) };
         } finally { FS.salir(); d.body.className = cls; sinAnim2.remove(); }
       }
@@ -2513,7 +2564,7 @@
         (i.dos ? '<div class="jp-sb-ex"><div class="jp-dose-bar"><span class="jp-db-seg jp-db-tempo"><small>TEMPO</small> <b>2011</b></span></div></div>' : '') + '</div>';
       w.jpCajasTarjeta(cont, i.objetivo);
       var ex = cont.querySelectorAll('.jp-block-details .jp-pauta-ex'), q = function(u, s){ return u ? u.querySelectorAll(s).length : 0; };
-      return { objetivoEnPrimera: q(ex[0], '.jp-ex-box-obj'), objetivoEnSegunda: q(ex[1], '.jp-ex-box-obj'),
+      return { objetivoEnPrimera: q(ex[0], '.jp-ex-box-obj'), objetivoEnSegunda: q(ex[1], '.jp-ex-box-obj'), objetivoEnElBloque: cont.querySelectorAll('.jp-block-details .jp-pauta-bloque .jp-ex-box-obj').length,
         tempoEnPrimera: q(ex[0], '.jp-ex-box-tempo'), explica: !!ex[0] && /3 s bajada/.test(ex[0].textContent) && /1 s pausa abajo/.test(ex[0].textContent), tempoEnSegunda: q(ex[1], '.jp-ex-box-tempo'),
         tarjetasLimpias: !cont.querySelector('.jp-sb-ex .jp-ex-cajas') };
     }
@@ -2955,7 +3006,8 @@
       r.todosPlegados = pans.length >= 7 && pans.every(function(p){ return p.classList.contains('jpb-cerrado') && [].every.call(p.children, function(ch){ return ch.classList.contains('jpb-head') || ch.classList.contains('jpb-keep') || cs2(ch).display === 'none'; }); });
       r.alumnoALaVista = !!d2.getElementById('bPick') && visible(d2.getElementById('bPickBtn'));
       /* el plan no cambia y save() no se llama al plegar / desplegar */
-      var antes = JSON.stringify(S2.plans[a.id]), saves = 0, save0 = w2.save;
+      /* el contenido del plan (sin _ts: el guardado diferido de cuando se armó el alumno puede sellar la hora en el medio) */
+      var antes = JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }), saves = 0, save0 = w2.save;
       w2.save = function(){ saves++; return save0.apply(this, arguments); };
       try{
         [].forEach.call(d2.querySelectorAll('.jpb-tog'), function(t){ t.click(); });
@@ -2968,7 +3020,7 @@
       setTimeout(function(){
         w2.JPB.aplicar();
         r.recuerdaAlRedibujar = [].every.call(d2.querySelectorAll('.jpb-pleg'), function(p){ return !p.classList.contains('jpb-cerrado'); });
-        r.planIntacto = JSON.stringify(S2.plans[a.id]) === antes;
+        r.planIntacto = JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }) === antes;
         w2.JPB.paneles.forEach(function(k){ w2.JPB.cerrar(k); });
         r.cargo = true;
         /* los íconos los pone jpConsoleHud con una pausa de 90 ms tras cada cambio: si un texto se redibujó justo antes de medir, se cuenta otra vez */
@@ -3254,15 +3306,15 @@
       var uni = q('.jp-db-uni .jp-sb-unilateral'), uniEnTecnica = !!caja.querySelector('.jp-db-r3 .jp-sb-unilateral');
       var NAR = 'rgb(238, 90, 18)', TXT = 'rgb(255, 138, 76)';
       var todos = [cs(bis).borderTopColor, cs(bis).backgroundImage, cs(pill).backgroundColor, cs(sub).color, cs(br).borderLeftColor, cs(le[0]).backgroundColor, tp ? cs(tp).color + ' ' + cs(tp).borderTopColor : ''].join(' ');
-      return { recuadro: /238, 90, 18/.test(cs(bis).borderTopColor) && /238, 90, 18/.test(cs(bis).backgroundImage), pastilla: cs(pill).backgroundColor === NAR && cs(pill).color === 'rgb(11, 19, 43)',
-        lineaGuia: cs(br).borderLeftColor === NAR, letras: le.length === 2 && [].every.call(le, function(x){ return cs(x).backgroundColor === NAR && cs(x).color === 'rgb(11, 19, 43)'; }),
-        textosLegibles: cs(sub).color === TXT,
+      return { recuadro: /238, 90, 18/.test(cs(bis).borderTopColor) && /238, 90, 18/.test(cs(bis).backgroundImage), pastilla: (cs(pill).backgroundColor === 'rgba(0, 0, 0, 0)' || cs(pill).backgroundColor === 'transparent') && cs(pill).color === TXT && /\[/.test(cs(pill, '::before').content) && /\]/.test(cs(pill, '::after').content) && /Chakra Petch/.test(cs(pill).fontFamily),
+        lineaGuia: cs(br).borderLeftColor === NAR, letras: le.length === 2 && [].every.call(le, function(x){ return cs(x).borderTopColor === NAR && cs(x).backgroundColor !== NAR && cs(x).color === TXT && parseFloat(cs(x).borderTopLeftRadius) <= 6; }),
+        textosLegibles: cs(sub).color === 'rgb(201, 214, 245)' && /\/\//.test(cs(sub, '::before').content),
         /* transición: un solo elemento entre A1 y A2, pastilla de borde sólido que nombra la estación siguiente, sin el recuadro punteado viejo */
         transicion: trans.length === 1 && !!tp && /SIN PAUSA · PASÁ AL A2/.test(tp.textContent) && cs(tp).color === TXT && cs(tp).borderTopStyle === 'solid' && /238, 90, 18/.test(cs(tp).borderTopColor) && (viejo.content === 'none' || viejo.display === 'none'),
         /* A1 sin tempo: no se inventa una celda «RITMO · CONTROL»; la técnica muestra solo el RIR pautado */
         sinRitmoInventado: !ritmo && !/RITMO/.test(caja.textContent) && !!r3a1 && r3a1.children.length === 1 && /RIR/.test(r3a1.textContent),
         /* unilateral: badge propio en su fila, con ⇄ y sin el ⚡ de «sin descanso» */
-        unilateral: !!uni && !uniEnTecnica && /⇄/.test(uni.textContent) && !/⚡/.test(uni.textContent) && /UNILATERAL · POR LADO/.test(uni.textContent) && parseFloat(cs(uni).borderTopLeftRadius) > 10 && !/238, 90, 18|255, 194, 75/.test(cs(uni).color),
+        unilateral: !!uni && !uniEnTecnica && /⇄/.test(uni.textContent) && !/⚡/.test(uni.textContent) && /UNILATERAL · POR LADO/.test(uni.textContent) && parseFloat(cs(uni).borderTopWidth) === 0 && !/238, 90, 18|255, 194, 75/.test(cs(uni).color),
         sinAmbar: !/255, 194, 75/.test(todos) };
     } finally { caja.remove(); }
   }

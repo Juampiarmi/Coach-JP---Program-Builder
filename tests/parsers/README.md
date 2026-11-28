@@ -28,6 +28,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v36.js` | RPE en lugar de RIR y registro de cargas plegado |
 | `cases-v37.js` | Cada tip de las pautas plegable por separado; SEM / DÍA y reps centradas |
 | `cases-v38.js` | SEMANA / DÍA centrados con «SEMANA» completo; escudo amarillo en la Story Card |
+| `cases-v39.js` | RPE objetivo del día, íconos HUD, pautas del bloque una vez, timer grande y textos de duración |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 
@@ -176,6 +177,7 @@ Nota v30/v31: los casos que registran series borran sus claves de prueba (`tv30*
 - `v37.hdr.01`: SEM y DÍA con letra más grande sin cambiar contorno ni alineado; repeticiones centradas en series rectas y en cada estación del biset / triset.
 - `v38.sem.01`: «SEMANA 1» completo (también en su menú), sin recortes ni solapamientos, contenido de cada botón y barra centrados, alto 40 px y margen del escudo.
 - `v38.esc.01`: el escudo de la Story Card (vista previa y HD usan el mismo dibujo) es amarillo dorado con el rayo oscuro, como el del encabezado.
+- `v39.rpe.01`–`v39.dur.01`: RPE OBJETIVO con lo que pauta el día (10 − RIR) más la progresión del mesociclo si no está ondulado (S1 ya no queda en 9-10 por el texto general de la semana); emojis sueltos → íconos de línea (sin tocar la ▶ de los videos); objetivo y RPE común del bloque una sola vez arriba de las pautas, sin «Coaching» repetido; timer grande con la barra dentro del escudo, rayo sutil y botón naranja; textos de duración más cortos. Se actualizaron `pau.cajas.01`, `voz.18`, `vista.biset.01` (cabecera táctica), `v32.num.01` y `v34.lim.01` (unilateral como indicador).
 - `bld.01`: el Builder carga en sandbox (`?jpSandbox=1`, iframe propio de 1440 × 900) con un alumno de ejemplo; dibujarlo, plegar / desplegar y redibujar no cambia el plan ni llama a `save()`. La pasada asíncrona `prepararBuilder` deja las medidas en `window.__jpBuilderMedidas`.
 - `bld.02`–`bld.06` (Fase 1): medidas contra la línea de base (primer bloque ≤ 65 % de 2948 px, ≥ 15 botones menos que 65), sin emojis de sistema, un solo naranja lleno (AGREGAR BLOQUE; abierto el generador, también GENERAR PLAN COMPLETO), resumen del bloque plegado («Biset · 3×8-10 / 3×12-20 · 90 s · RIR 1 (RPE 9)») con acciones al pasar el mouse, y paneles secundarios plegados que recuerdan lo abierto al redibujar.
 - `bld.07`–`bld.12` (Fase 2 · mesa de trabajo, pasada `medirMesa` en el mismo iframe): barra fija en una línea (alumno, S1–S4 con RPE, días, duración, guardado, Vista alumno, Copiar, Herramientas, ?) con el primer bloque sin scroll (≤ 900 px); herramientas plegadas y un solo «Copiar…»; semanas / días desde la barra (Alt+1…4); chips de dosis (series, RIR·RPE, descanso) que escriben el mismo texto; paleta de rótulos y vista plegada de tips; unir / separar bisets con deshacer; hoja de atajos (?) y Alt+↑/↓; vista dividida. Todo lo que edita se deshace y el plan queda idéntico (sin contar `_ts`, el sello del guardado).
