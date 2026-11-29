@@ -3599,36 +3599,37 @@
       return HOJA44;
     }
     if(c.caso === 'escaleraRondas'){
-      /* numeración #1… (no S1, que son semanas), paso actual marcado, pareja en escalera como biset y su cuadro «ronda por ronda»; lo sembrado se deshace */
+      /* escalera en un solo renglón («20 - 18 - 16 - 14 - 12 REPS»), sin «S1…» ni casillas; pareja en escalera como biset enlazado; el número que sigue, marcado */
       var st54 = w.eval('state'), salv54 = JSON.stringify(st54.loads), cajas54 = [], id54 = 'tv54' + Date.now();
       var arma54 = function(id, tit, items){ var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas54.push(caja); var b = caja.querySelector('.block'); w.jpPizarraSports(b, { id: id, title: tit, category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1'); return b; };
+      var nums54 = function(e){ return e ? [].map.call(e.querySelectorAll('.jp-esc-s b'), function(x){ return x.textContent; }).join('-') : ''; };
+      var lineas54 = function(b){ return [].map.call(b.querySelectorAll('.jp-sb-subex-resumen .jp-esc'), nums54).join('|'); };
+      var renglon54 = function(e){ var tops = [].map.call(e.querySelectorAll('.jp-esc-s'), function(x){ return Math.round(x.getBoundingClientRect().top); }); return tops.length > 1 && tops.every(function(t){ return Math.abs(t - tops[0]) <= 2; }); };
       try{
-        var o = {}, P1 = arma54(id54 + 'p', 'Fuerza', ['Sentadilla en multipower', '4x12-10-8-8 | RIR 1-2', 'Rest 150s']);
-        var et = [].map.call(P1.querySelectorAll('.jp-esc-s small'), function(x){ return x.textContent; }).join(',');
-        o.numeracionSinSemanas = et === '#1,#2,#3,#4' && !/\bS\d\b/.test(P1.querySelector('.jp-esc').textContent);
+        var o = {}, P1 = arma54(id54 + 'p', 'Fuerza', ['Sentadilla en multipower', '4x12-10-8-8 | RIR 1-2', 'Rest 150s']), e1 = P1.querySelector('.jp-esc');
+        o.numeracionSinSemanas = !!e1 && !/#\d|\bS\d\b/.test(e1.textContent) && !e1.querySelector('small');
+        o.unSoloRenglon = !!e1 && renglon54(e1) && e1.querySelectorAll('.jp-esc-t > i').length === 3 && /^12-10-8-8REPS$/.test(e1.textContent.replace(/\s+/g, ''));
         var HT = ['Hip thrust con mancuerna (Dumbbell Hip Thrust)', '5x20-18-16-14-12 | RIR 2', 'Kettlebell swing', '5x20-18-16-14-12 | RIR 2', 'Rest 90s'];
-        var B1 = arma54(id54 + 'b', 'Cadera y glúteo', HT), rb = B1.querySelector('.jp-rb');
-        var celdas = rb ? [].map.call(rb.querySelectorAll('.jp-rb-v'), function(x){ return x.textContent; }).join(',') : '';
-        o.parejaEnEscaleraEsBiset = !!B1.querySelector('.jp-sb-biset') && B1.querySelectorAll('.jp-sb-subex-resumen').length === 2 && B1.querySelectorAll('.jp-rest-go').length === 1;
-        o.cuadroRondaPorRonda = celdas === '20,18,16,14,12,20,18,16,14,12' && /A1 → A2/.test(rb.querySelector('.jp-rb-h').textContent) && /90 s/.test(rb.querySelector('.jp-rb-h').textContent) &&
-          [].map.call(rb.querySelectorAll('.jp-rb-n'), function(x){ return x.textContent; }).join(',') === '#1,#2,#3,#4,#5' && /20→12/.test(B1.querySelector('.jp-sb-subex-resumen').textContent);
+        var B1 = arma54(id54 + 'b', 'Cadera y glúteo', HT);
+        o.parejaEnEscaleraEsBiset = !!B1.querySelector('.jp-sb-biset') && B1.querySelectorAll('.jp-sb-subex-resumen').length === 2 && B1.querySelectorAll('.jp-rest-go').length === 1 && !!B1.querySelector('.jp-sb-trans');
+        o.renglonEnCadaEstacion = lineas54(B1) === '20-18-16-14-12|20-18-16-14-12' && !B1.querySelector('.jp-rb') && B1.textContent.indexOf('→') < 0 &&
+          [].every.call(B1.querySelectorAll('.jp-sb-subex-resumen .jp-esc'), renglon54);
         var Dif = arma54(id54 + 'd', 'Cadera y glúteo', ['Hip thrust con mancuerna', '3x20-18-16 | RIR 2', 'Kettlebell swing', '3x15-12-10 | RIR 2', 'Rest 90s']);
         var Rec = arma54(id54 + 'r', 'Cadera y glúteo', ['Hip thrust con mancuerna', '5x20-18-16-14-12 | RIR 2', 'Rest 60s', 'Kettlebell swing', '5x20-18-16-14-12 | RIR 2', 'Rest 90s']);
         o.soloConLaMismaEscaleraYSinPausa = !Dif.querySelector('.jp-sb-biset') && !Rec.querySelector('.jp-sb-biset');
         var Tit = arma54(id54 + 't', 'Biset glúteo', HT);
-        o.bisetPorTituloConservaLaEscalera = !!Tit.querySelector('.jp-rb') && [].map.call(Tit.querySelectorAll('.jp-rb-v'), function(x){ return x.textContent; }).join(',') === celdas;
+        o.bisetPorTituloConservaLaEscalera = lineas54(Tit) === '20-18-16-14-12|20-18-16-14-12';
         var tiles = [].map.call(B1.querySelectorAll('.jp-qc')[0].querySelectorAll('.jp-tb-t'), function(t){ return t.textContent.replace(/\s+/g, ' '); });
         o.registroConRepsDeCadaRonda = tiles.length === 5 && /18/.test(tiles[1]) && /12/.test(tiles[4]);
-        /* paso actual: ronda 1 registrada en las dos estaciones → la #2 queda marcada; la pirámide con la serie 1 hecha marca el escalón #2 */
         st54.loads['0|dia1|' + id54 + 'b|e0|1'] = { kg: '30', reps: '20', done: true }; st54.loads['0|dia1|' + id54 + 'b|e1|1'] = { kg: '16', reps: '20', done: true };
         st54.loads['0|dia1|' + id54 + 'p|e0|1'] = { kg: '60', reps: '12', done: true };
         var B2 = arma54(id54 + 'b', 'Cadera y glúteo', HT), P2 = arma54(id54 + 'p', 'Fuerza', ['Sentadilla en multipower', '4x12-10-8-8 | RIR 1-2', 'Rest 150s']);
         w.jpEscaleraMarcar();
-        var actB = [].map.call(B2.querySelectorAll('.jp-rb .act'), function(x){ return x.textContent; }).join(','), okB = [].map.call(B2.querySelectorAll('.jp-rb .ok'), function(x){ return x.textContent; }).join(',');
+        var actB = [].map.call(B2.querySelectorAll('.jp-sb-subex-resumen .jp-esc .act'), function(x){ return x.textContent; }).join(','), okB = [].map.call(B2.querySelectorAll('.jp-sb-subex-resumen .jp-esc .ok'), function(x){ return x.textContent; }).join(',');
         var pasos = [].map.call(P2.querySelectorAll('.jp-esc-s'), function(x){ return (x.classList.contains('ok') ? 'ok' : '') + (x.classList.contains('act') ? 'act' : ''); }).join(',');
-        o.rondaActualMarcada = actB === '#2,18,18' && okB === '#1,20,20';
+        o.rondaActualMarcada = actB === '18,18' && okB === '20,20';
         o.escalonActualMarcado = pasos === 'ok,act,,';
-        o.sinEmojis = sinEmoji(B1.querySelector('.jp-rb').textContent) && sinEmoji(P1.querySelector('.jp-esc').textContent);
+        o.sinEmojis = sinEmoji([].map.call(B1.querySelectorAll('.jp-esc'), function(x){ return x.textContent; }).join(' ')) && sinEmoji(e1.textContent);      /* solo los renglones nuevos: el registro del biset ya trae el ✓ */
         return o;
       } finally { st54.loads = JSON.parse(salv54); cajas54.forEach(function(x){ x.remove(); }); }
     }
@@ -3639,12 +3640,12 @@
       try{
         var bP = arma53('Fuerza', ['Sentadilla en multipower', '4x12-10-8-8 | RIR 1-2', 'Rest 150s']), eP = bP.querySelector('.jp-esc'), o = {};
         var nums = function(e){ return e ? [].map.call(e.querySelectorAll('.jp-esc-s b'), function(x){ return x.textContent; }).join('-') : ''; };
-        var rT = eP && eP.querySelector('.jp-esc-t').getBoundingClientRect(), rC = eP && eP.closest('.jp-sb-ex').getBoundingClientRect(), rH = eP && eP.querySelector('.jp-esc-h').getBoundingClientRect();
-        o.piramideEnTira = nums(eP) === '12-10-8-8' && /escalera/i.test(eP.querySelector('.jp-esc-h').textContent) && /4 series/i.test(eP.querySelector('.jp-esc-h').textContent) && /reps por serie/i.test(eP.querySelector('.jp-esc-u').textContent) && !!bP.querySelector('.jp-db-pir .jp-rest-go[data-rest-go="150"]');
-        o.tiraCentrada = !!rT && Math.abs((rT.left + rT.right) / 2 - (rC.left + rC.right) / 2) <= 3 && Math.abs((rH.left + rH.right) / 2 - (rC.left + rC.right) / 2) <= 3 && cs(eP.querySelector('.jp-esc-h')).justifyContent === 'center';
+        var rT = eP && eP.querySelector('.jp-esc-t').getBoundingClientRect(), rC = eP && eP.closest('.jp-sb-ex').getBoundingClientRect(), rH = rT;
+        o.piramideEnTira = nums(eP) === '12-10-8-8' && /reps/i.test(eP.querySelector('.jp-esc-u').textContent) && !!bP.querySelector('.jp-db-pir .jp-rest-go[data-rest-go="150"]');
+        o.tiraCentrada = !!rT && Math.abs((rT.left + rT.right) / 2 - (rC.left + rC.right) / 2) <= 3 && Math.abs((rH.left + rH.right) / 2 - (rC.left + rC.right) / 2) <= 3 && cs(eP.querySelector('.jp-esc-t')).justifyContent === 'center';
         var bL = arma53('Hipertrofia', ['Prensa 45°', '3x15-12-10 | RIR 1', 'Rest 120s']), eL = bL.querySelector('.jp-dose-bar .jp-esc');      /* «3x15-12-10» puede ir por la escalera o por la pirámide: las dos usan la misma tira */
         var altos = eL ? [].map.call(eL.querySelectorAll('.jp-esc-s > i'), function(x){ return parseFloat(x.style.height); }) : [];
-        o.escaleraEnTira = nums(eL) === '15-12-10' && eL.closest('.jp-dose-bar').textContent.split(' ').join('').indexOf('RIR1') >= 0 && altos.length === 3 && altos[0] > altos[1] && altos[1] > altos[2] && sinEmoji(eL.textContent);
+        o.escaleraEnTira = nums(eL) === '15-12-10' && eL.closest('.jp-dose-bar').textContent.split(' ').join('').indexOf('RIR1') >= 0 && eL.querySelectorAll('.jp-esc-t > i').length === 2 && sinEmoji(eL.textContent);
         var bBi = bis53(arma53('Biserie pecho', ['Press inclinado con mancuernas', '3x10', 'Aperturas en banco plano', '3x12', 'Rest 90s']));
         var bLe = bis53(arma53('Hipertrofia – Espalda', ['C1 - Jalón al pecho con agarre ancho', '3x10', 'C2 - Remo sentado con agarre estrecho', '3x12', 'Rest 90s']));
         var bCe = bis53(arma53('Accesorios', ['Curl de bíceps con barra Z', '3x10 | Rest 0s', 'Extensión tríceps tras nuca a 2 manos', '3x12', 'Rest 60s']));
@@ -3816,7 +3817,7 @@
         var db = cj.querySelector('.jp-dose-bar'), vol = db && db.querySelector('.jp-db-vol');
         var tiles = [].map.call(cj.querySelectorAll('.jp-tb-t'), function(t){ return (t.querySelector('.jp-tb-v') || t).textContent.replace(/\s+/g, ' ').trim(); });
         var escP = db && db.querySelector('.jp-esc'), numP = escP ? [].map.call(escP.querySelectorAll('.jp-esc-s b'), function(x){ return x.textContent; }).join('-') : '';
-        return { bloqueCentrado: !!db && db.classList.contains('jp-db-pir') && numP === '12-10-8-8' && /4 series/i.test((escP.querySelector('.jp-esc-h') || {}).textContent || ''),
+        return { bloqueCentrado: !!db && db.classList.contains('jp-db-pir') && numP === '12-10-8-8' && /reps/i.test(escP.textContent),
           sinRenglonesApilados: !cj.querySelector('.jp-tr-chip') && !cj.querySelector('.jp-tr-total'), chakra: !!escP && /Chakra Petch/.test(cs(escP.querySelector('.jp-esc-s b')).fontFamily),
           fichasPorSerie: tiles.length === 4 && /12/.test(tiles[0]) && /10/.test(tiles[1]) && /8/.test(tiles[2]) && /8/.test(tiles[3]),
           descansoIgual: !!cj.querySelector('.jp-db-pir .jp-rest-go[data-rest-go="150"]'),
