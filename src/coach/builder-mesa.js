@@ -152,13 +152,13 @@
   /* ---------- 3 · chips de dosis ---------- */
   var RX_RESTO = /^(?:rest|descanso|pausa)\b/i, RX_META = /^(?:tempo|rir|rpe|nota|notas|obs)\b/i, RX_PREF = /^(?:[A-F]?\d+[.)]\s+)/i;
   function analizar(lineas){
-    var filas = [], resto = -1, nombre = '';
+    var filas = [], resto = -1, nombre = '', ni = -1;      /* ni = línea del nombre del ejercicio (v49: «Cambiar» reemplaza solo esa línea) */
     lineas.forEach(function(l, i){
       var t = plano(l); if(!t) return;
       if(RX_RESTO.test(t)){ if(resto < 0) resto = i; return; }
       var d = dosis(t);
-      if(d.sets && d.reps){ filas.push({ i: i, nombre: nombre, sets: d.sets, reps: d.reps, rir: d.rir ? String(d.rir).replace(/^\s*RIR\s*/i, '') : '', setsOk: /^\s*\d+\s*[x×]/i.test(t) }); return; }
-      if(!RX_META.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t)) nombre = t;
+      if(d.sets && d.reps){ filas.push({ i: i, nombre: nombre, ni: ni, sets: d.sets, reps: d.reps, rir: d.rir ? String(d.rir).replace(/^\s*RIR\s*/i, '') : '', setsOk: /^\s*\d+\s*[x×]/i.test(t) }); return; }
+      if(!RX_META.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t)){ nombre = t; ni = i; }
     });
     return { filas: filas, resto: resto };
   }
@@ -186,9 +186,18 @@
     if(uno && p.nm && normT(titulo).indexOf(normT(p.nm)) >= 0) return '<span class="jpm-ej jpm-ej-dosis" title="' + esc(f.nombre) + '">Dosis</span>';
     return '<span class="jpm-ej" title="' + esc(f.nombre) + '">' + (p.cod ? '<em class="jpm-cod">' + esc(p.cod) + '</em>' : '') + esc(p.nm || 'Ejercicio') + '</span>';
   }
+  /* v49 · «Cambiar»: reemplaza el ejercicio por otro (buscador del bloque en modo reemplazo, builder-buscador.js) sin tocar series, reps, RPE, descanso ni tips.
+     Va en la primera fila de cada ejercicio que tiene su propia línea de nombre. */
+  var SVG_CAMBIAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
+  function botonCambiar(f, vistos){
+    if(f.ni < 0 || vistos[f.ni]) return ''; vistos[f.ni] = 1;
+    var p = partesEj(f.nombre);
+    return '<button type="button" class="jpm-swap" data-jpqcambiar="' + f.ni + '" aria-label="Cambiar ' + esc(p.nm || 'el ejercicio') + ' por otro (mantiene series, reps, RPE y descanso)" title="Cambiar por otro ejercicio: se mantienen series, reps, RPE y descanso">' + SVG_CAMBIAR + '<span>Cambiar</span></button>';
+  }
   function chipsHtml(ta){
     var ls = String(ta.value).split('\n'), an = analizar(ls), h = '';
     var blq = ta.closest && ta.closest('.block'), tit = blq && blq.querySelector('.block-h input.bt') ? blq.querySelector('.block-h input.bt').value : '', uno = an.filas.length === 1;
+    var vistosNi = {};
     an.filas.forEach(function(f){
       var rp = rpeDeRir(f.rir);
       h += '<div class="jpm-fila" data-l="' + f.i + '">' + etiquetaEj(f, uno, tit) +
@@ -196,7 +205,7 @@
                   : '<span class="jpm-ch jpm-ro"><b>' + esc(f.sets) + '</b><small>series</small></span>') +
         '<span class="jpm-x">× ' + esc(f.reps) + '</span>' +
         /* v40: se trabaja en RPE (lo que ve el alumno); el texto del bloque sigue guardando el RIR equivalente (RIR = 10 − RPE), así no cambia el modelo */
-        '<span class="jpm-ch jpm-rir"><button type="button" data-jpmd="p-" aria-label="Un punto menos de RPE (más liviano)">−</button><b>' + (rp ? 'RPE ' + esc(rp) : 'RPE —') + '</b>' + (f.rir ? '<small>RIR ' + esc(f.rir) + '</small>' : '') + '<button type="button" data-jpmd="p+" aria-label="Un punto más de RPE (más duro)">+</button></span></div>';
+        '<span class="jpm-ch jpm-rir"><button type="button" data-jpmd="p-" aria-label="Un punto menos de RPE (más liviano)">−</button><b>' + (rp ? 'RPE ' + esc(rp) : 'RPE —') + '</b>' + (f.rir ? '<small>RIR ' + esc(f.rir) + '</small>' : '') + '<button type="button" data-jpmd="p+" aria-label="Un punto más de RPE (más duro)">+</button></span>' + botonCambiar(f, vistosNi) + '</div>';
     });
     if(an.resto >= 0){
       var d = dosis(plano(ls[an.resto])), s = d.restLabel || (d.rest ? d.rest + 's' : '');
