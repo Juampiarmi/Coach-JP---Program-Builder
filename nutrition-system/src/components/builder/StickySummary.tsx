@@ -71,7 +71,7 @@ export function StickySummary() {
     await publish();
   };
   return (
-    <div data-sticky-summary style={{ top }} className="z-20 -mx-1 rounded-xl border border-line bg-carbon/95 px-3 py-2.5 shadow-[0_12px_30px_-18px_rgba(0,0,0,.9)] backdrop-blur lg:sticky">
+    <div data-sticky-summary style={{ top }} className="z-20 -mx-1 rounded-xl border border-line bg-carbon/95 px-3 py-2.5 shadow-[0_12px_30px_-18px_rgba(0,0,0,.9)] backdrop-blur lg:sticky lg:before:pointer-events-none lg:before:absolute lg:before:inset-x-[-4px] lg:before:-top-[10px] lg:before:h-[10px] lg:before:bg-carbon lg:before:content-['']">
       <div className="flex flex-wrap items-center gap-3">
         {day('on')}
         {day('off')}

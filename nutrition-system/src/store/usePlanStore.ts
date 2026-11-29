@@ -19,6 +19,7 @@ import { useFoodDbStore } from '@/store/useFoodDbStore';
 import { setPartnerResolver } from '@/lib/exportHtml';
 import { acceptForPlan, allergenConflicts, allergiesOf, fixPlanAllergens, planIsMeatFree, protocolOf, type DietProtocol } from '@/lib/allergens';
 import { setDefaultCapDiet, setDefaultCapSex } from '@/lib/portionCaps';
+import { applyMidMorningPrefs, excludeMidMorning, includeMidMorning } from '@/lib/midMorning';
 import { equivalentOptions } from '@/lib/planBuild';
 import { applyBankPlan, BANK_GOALS, goalOf, type BankGoal, type BankSelection } from '@/lib/planBank';
 import { precalc, sessionKcalFor, sportOf } from '@/lib/precalc';
@@ -153,6 +154,8 @@ interface PlanState {
   applyTemplate: (sel: BankSelection) => void;
   /** Anamnesis Pro & Lifestyle del atleta activo (se guarda dentro del plan → localStorage y backup JSON). */
   setAnamnesis: (patch: Partial<Anamnesis>) => void;
+  /** Incluye / excluye la «Colación de media mañana» en el día de entreno o de descanso (reparte sus kcal). */
+  setMidMorning: (day: DayMode, include: boolean) => number;
 
   toggleSupplement: (id: string) => void;
   updateSupplement: (id: string, patch: Partial<Supplement>) => void;
@@ -646,7 +649,7 @@ export const usePlanStore = create<PlanState>()(
         };
         const base = { ...s.plan, anamnesis };
         // Horarios: agenda argentina según el entreno del alumno; si el coach fijó desayuno / almuerzo / cena, esos.
-        const next = applyBankPlan(base, sel, fixedFromAnamnesis(anamnesis));
+        const next = applyMidMorningPrefs(applyBankPlan(base, sel, fixedFromAnamnesis(anamnesis)));
         set({ plan: touch(next), builderTab: 'meals' });
       },
       applyAnamnesisToMeals: () => {
@@ -657,6 +660,20 @@ export const usePlanStore = create<PlanState>()(
         const timed = retimeMeals(kept, s.plan.profile, s.plan.anamnesis);
         set({ plan: balancePlan(touch({ ...s.plan, meals: timed })).plan });
         return removed;
+      },
+      setMidMorning: (day, include) => {
+        const s = get();
+        const an = sanitizeAnamnesis(s.plan.anamnesis);
+        const off = new Set(an.noMidMorning ?? []);
+        if (include) off.delete(day);
+        else off.add(day);
+        const withPref: AthletePlan = { ...s.plan, anamnesis: { ...an, noMidMorning: [...off] as DayMode[] } };
+        let next: AthletePlan = withPref;
+        let n = 0;
+        if (include) next = includeMidMorning(withPref, day);
+        else ({ plan: next, removed: n } = excludeMidMorning(withPref, day));
+        set({ plan: touch(next) });
+        return n;
       },
       setAnamnesis: (patch) => set((s) => ({ plan: touch({ ...s.plan, anamnesis: { ...sanitizeAnamnesis(s.plan.anamnesis), ...patch } }) })),
 

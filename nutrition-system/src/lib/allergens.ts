@@ -60,6 +60,11 @@ export const FOOD_ALLERGENS: Record<string, Allergen[]> = {
   'harina-avena': ['gluten'],
   'fideos-integrales': ['gluten'],
   'tapa-tarta': ['gluten'],
+  'tapa-tarta-comun': ['gluten'],
+  rapiditas: ['gluten'],
+  'rapiditas-integrales': ['gluten'],
+  'queso-fetas': ['lactose', 'dairy'],
+  'queso-fetas-light': ['lactose', 'dairy'],
   'fideos-legumbres': ['legumes'],
   hummus: ['legumes'],
   almendras: ['nuts'],
@@ -103,7 +108,7 @@ export const FOOD_ALLERGENS: Record<string, Allergen[]> = {
 // azúcares y frutas muy dulces (se mantienen avena, pan integral, quinoa, legumbres, calabaza y frutas enteras).
 const KETO_FRUIT_OK = new Set(['frutillas']);
 const KETO_OUT = new Set(['leche', 'leche-deslactosada', 'yogur', 'yogur-deslactosado', 'yogur-vegetal', 'yogur-proteico', 'hummus', 'soja-texturizada']);
-const LOWCARB_OUT = new Set(['pan-lactal', 'pan-arabe', 'pan-sin-tacc', 'galletitas-agua', 'galletas-arroz', 'tutucas', 'copos-maiz', 'tostadas-arroz', 'harina-arroz', 'tapa-tarta', 'tapa-tarta-sin-tacc', 'granola', 'granola-sin-tacc', 'fideos', 'fideos-sin-tacc', 'noquis', 'polenta', 'arroz', 'pan-rallado', 'tortillas-maiz', 'avena-instantanea', 'papa', 'batata', 'choclo', 'pasas', 'banana']);
+const LOWCARB_OUT = new Set(['pan-lactal', 'pan-arabe', 'pan-sin-tacc', 'galletitas-agua', 'galletas-arroz', 'tutucas', 'copos-maiz', 'tostadas-arroz', 'harina-arroz', 'tapa-tarta', 'tapa-tarta-sin-tacc', 'tapa-tarta-comun', 'rapiditas', 'rapiditas-integrales', 'granola', 'granola-sin-tacc', 'fideos', 'fideos-sin-tacc', 'noquis', 'polenta', 'arroz', 'pan-rallado', 'tortillas-maiz', 'avena-instantanea', 'papa', 'batata', 'choclo', 'pasas', 'banana']);
 export const ketoBanned = (id: string) => {
   const f = FOOD_BY_ID[id];
   if (!f || f.custom) return false;
@@ -211,6 +216,11 @@ const SUBS: Record<string, (c: SubCtx) => string[]> = {
   'fideos-integrales': () => ['fideos-sin-tacc', 'arroz'],
   'fideos-legumbres': () => ['fideos-sin-tacc', 'arroz'],
   'tapa-tarta': () => ['tapa-tarta-sin-tacc', 'papa'],
+  'tapa-tarta-comun': () => ['tapa-tarta-sin-tacc', 'papa'],
+  rapiditas: () => ['tortillas-maiz', 'pan-sin-tacc'],
+  'rapiditas-integrales': () => ['tortillas-maiz', 'pan-sin-tacc'],
+  'queso-fetas': CHEESE_SUBS,
+  'queso-fetas-light': CHEESE_SUBS,
   // Pasta de maní untada (galletas, tostadas, pan) → palta; en el resto (postre, licuado) → semillas.
   mani: (c) => (/galletas|tostadas|pan|sándwich/i.test(c.title ?? '') ? ['palta', 'semillas'] : ['semillas', 'palta']),
   granola: () => ['granola-sin-tacc', 'avena-sin-tacc', 'galletas-arroz'],

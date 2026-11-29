@@ -63,6 +63,9 @@ export const CROSS_TARGETS: Record<CrossMacro, CrossTarget[]> = {
     { id: 'tapa-tarta-sin-tacc', label: 'Masa de tarta sin TACC', family: 'Masas y panes', parts: [['tapa-tarta-sin-tacc', 1]], fill: ['papa', 'batata'] },
     { id: 'pan', label: 'Pan integral', family: 'Masas y panes', parts: [['pan', 1]], fill: ['papa'] },
     { id: 'pan-sin-tacc', label: 'Pan sin TACC', family: 'Masas y panes', parts: [['pan-sin-tacc', 1]], fill: ['papa'] },
+    { id: 'rapiditas', label: 'Rapiditas (tortillas de trigo)', family: 'Masas y panes', parts: [['rapiditas', 1]], fill: ['papa'] },
+    { id: 'rapiditas-integrales', label: 'Rapiditas integrales', family: 'Masas y panes', parts: [['rapiditas-integrales', 1]], fill: ['papa'] },
+    { id: 'tapa-tarta-comun', label: 'Masa de tarta común', family: 'Masas y panes', parts: [['tapa-tarta-comun', 1]], fill: ['papa', 'batata'] },
     { id: 'tortillas-maiz', label: 'Tortillas de maíz', family: 'Masas y panes', parts: [['tortillas-maiz', 1]], fill: ['papa'] },
     { id: 'lentejas', label: 'Lentejas', family: 'Legumbres', parts: [['lentejas', 1]], fill: ['arroz'] },
     { id: 'garbanzos', label: 'Garbanzos', family: 'Legumbres', parts: [['garbanzos', 1]], fill: ['arroz'] },
@@ -76,7 +79,7 @@ export const CROSS_MEATS = ['pollo', 'cuadril', 'lomo', 'nalga', 'picada', 'cerd
 const MEATS = new Set(CROSS_MEATS);
 
 /** Fuentes que sirven en cualquier comida aunque su franja habitual sea otra (huevos, whey, masa de tarta, pan). */
-export const CROSS_ANY_SLOT = ['yogur', 'banana', 'huevo', 'claras', 'ricota', 'whey', 'whey-isolate', 'proteina-vegetal', 'tapa-tarta', 'tapa-tarta-sin-tacc', 'pan', 'pan-sin-tacc'];
+export const CROSS_ANY_SLOT = ['yogur', 'banana', 'huevo', 'claras', 'ricota', 'whey', 'whey-isolate', 'proteina-vegetal', 'tapa-tarta', 'tapa-tarta-sin-tacc', 'tapa-tarta-comun', 'rapiditas', 'rapiditas-integrales', 'pan', 'pan-sin-tacc'];
 const ANY_SLOT = new Set(CROSS_ANY_SLOT);
 
 /** Macro que define al alimento para el reemplazo cruzado (proteína o carbos); grasas no tienen reemplazo cruzado. */

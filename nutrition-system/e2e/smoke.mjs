@@ -107,6 +107,46 @@ try {
     check((await page.locator('[data-cross-modal]').count()) === 0, 'Reemplazo cruzado: se aplica en un clic');
     check((await page.getByText('Antes de entrenar', { exact: true }).count()) === 0, 'Comidas: «Antes de entrenar» pasó a llamarse «Merienda»');
   }
+  // Colación de media mañana ON / OFF (día de entreno) y reparto de macros por porcentajes.
+  {
+    const midNames = async () => (await page.locator('input[type="time"] + input').evaluateAll((els) => els.map((e) => e.value))).filter((n) => /media ma/i.test(n)).length;
+    const flip = async () => {
+      await page.locator('[data-builder-tabs] button', { hasText: /Alumno/ }).click();
+      await page.waitForTimeout(200);
+      const t = page.locator('[data-mid-toggle="on"] [role="switch"]').first();
+      const was = (await t.getAttribute('aria-checked')) === 'true';
+      await t.click();
+      await page.waitForTimeout(300);
+      const msg = await page.locator('[data-mid-msg]').first().innerText();
+      await page.locator('[data-builder-tabs] button', { hasText: /Comidas/ }).click();
+      await page.waitForTimeout(200);
+      return { was, msg, n: await midNames() };
+    };
+    await page.locator('[data-builder-tabs] button', { hasText: /Comidas/ }).click();
+    const n0m = await midNames();
+    const a = await flip();
+    const b = await flip();
+    // Un cambio agrega la colación (si no estaba) y el otro la quita: siempre vuelve al estado inicial.
+    const added = a.was ? b : a;
+    const removed = a.was ? a : b;
+    check(added.n === n0m + (a.was ? 0 : 1) && /incluida/.test(added.msg), `Horarios: incluir la colación de media mañana la agrega al día de entreno (${n0m} → ${added.n})`);
+    check(/excluida/.test(removed.msg) && removed.n === (a.was ? n0m - 1 : n0m), `Horarios: excluirla la quita y reparte sus kcal (${removed.msg.slice(0, 60)})`);
+    await page.locator('[data-builder-tabs] button', { hasText: /Alumno/ }).click();
+    await page.waitForTimeout(200);
+    // Reparto 40 / 30 / 30.
+    const ed = page.locator('[data-pct-editor="on"]').first();
+    await ed.locator('button', { hasText: '40/30/30' }).click();
+    check((await ed.locator('[data-pct-sum]').innerText()).includes('Suma 100'), 'Macros: reparto 40/30/30 suma 100 %');
+    await ed.locator('[data-pct-apply="on"]').click();
+    await page.waitForTimeout(200);
+    const vals = await ed.locator('input[data-pct]').evaluateAll((els) => els.map((e) => +e.value));
+    check(Math.abs(vals[0] - 40) <= 1 && Math.abs(vals[1] - 30) <= 1 && Math.abs(vals[2] - 30) <= 1, `Macros: aplicado 40 % HC / 30 % P / 30 % G (${vals.join(' / ')})`);
+    await ed.locator('input[data-pct="p"]').fill('50');
+    await ed.locator('input[data-pct="f"]').fill('40');
+    const sumTxt = await ed.locator('[data-pct-sum]').innerText();
+    const dis = await ed.locator('[data-pct-apply="on"]').isDisabled();
+    check(/Suma 100/.test(sumTxt) || dis, `Macros: la suma se auto-balancea o bloquea el aplicar (${sumTxt.slice(0, 40)})`);
+  }
 
   // Exportación + indicador de plan desactualizado (con la nube, la descarga manual está en «Opciones avanzadas»).
   const openPublish = async () => {
@@ -425,6 +465,19 @@ try {
       if (o) overs.push(`${t} (${o})`);
     }
     check(!overs.length, `Builder ${w} px: cero scroll horizontal en todas las pestañas${overs.length ? ' · ' + overs.join(', ') : ''}`);
+    // Comidas: el resumen de macros no flota encima de otros paneles en el celular (sólo es fijo en escritorio).
+    await mp.locator('[data-mobile-tab="meals"]').click();
+    await mp.waitForTimeout(250);
+    const sumOver = await mp.evaluate(() => {
+      const e = document.querySelector('[data-sticky-summary]');
+      if (!e) return 0;
+      const r = e.getBoundingClientRect();
+      const prev = e.previousElementSibling, next = e.nextElementSibling;
+      const a = prev ? prev.getBoundingClientRect().bottom - r.top : 0;
+      const b = next ? r.bottom - next.getBoundingClientRect().top : 0;
+      return Math.max(0, Math.round(a), Math.round(b));
+    });
+    check(sumOver <= 1, `Builder ${w} px: el resumen de Comidas no se superpone con los paneles vecinos (${sumOver} px)`);
     // Banco Global: la ficha y la asignación se abren como panel desde abajo.
     await mp.locator('[data-mobile-tab="global"]').click();
     await mp.locator('[data-bank-item]').first().click();

@@ -78,6 +78,7 @@ export function sanitizeAnamnesis(raw: unknown): Anamnesis {
     mealTimesAuto: typeof a.mealTimesAuto === 'boolean' ? a.mealTimesAuto : true,
     mealTimes: times,
     disabledSlots: strs(a.disabledSlots, []).filter((x): x is MealSlot => (SLOTS as string[]).includes(x)),
+    noMidMorning: strs(a.noMidMorning, []).filter((x): x is 'on' | 'off' => x === 'on' || x === 'off'),
     fasting: a.fasting && a.fasting in FASTING_LABEL ? a.fasting : 'none',
     anxiety: a.anxiety === 'morning' || a.anxiety === 'night' ? a.anxiety : 'afternoon',
     conditions: strs(a.conditions, d.conditions),

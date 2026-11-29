@@ -1189,7 +1189,7 @@ export function buildBankPlan(sel: BankSelection, weightKg: number, tr: BankTrai
 }
 
 /** Alimentos con gluten (prohibidos en la variante Sin TACC) y carnes (prohibidas en la vegetariana). */
-export const GLUTEN_FOODS = new Set(['fideos-integrales', 'tapa-tarta', 'harina-avena', 'pan', 'pan-lactal', 'pan-arabe', 'pan-rallado', 'fideos', 'noquis', 'avena', 'avena-instantanea', 'granola', 'galletitas-agua', 'alfajor-proteico', 'barra-proteica', 'barrita-cereal', 'copos-maiz']);
+export const GLUTEN_FOODS = new Set(['fideos-integrales', 'tapa-tarta', 'tapa-tarta-comun', 'rapiditas', 'rapiditas-integrales', 'harina-avena', 'pan', 'pan-lactal', 'pan-arabe', 'pan-rallado', 'fideos', 'noquis', 'avena', 'avena-instantanea', 'granola', 'galletitas-agua', 'alfajor-proteico', 'barra-proteica', 'barrita-cereal', 'copos-maiz']);
 export const MEAT_FOODS = new Set(['pollo', 'cuadril', 'lomo', 'nalga', 'picada', 'merluza', 'atun', 'cerdo', 'jamon']);
 
 export const planLabel = (sel: BankSelection) => `${goalOf(sel.plan).label} · ${SEX_LABEL[sexOf(sel.plan)]} · ${BANK_VARIANTS.find((v) => v.id === sel.variant)!.label}`;

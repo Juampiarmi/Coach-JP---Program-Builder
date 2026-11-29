@@ -61,6 +61,11 @@ const FOOD_SLOTS: Record<string, FoodSlot[]> = {
   pasas: ['am', 'peri'],
   quinoa: ['main'],
   'tapa-tarta': ['main'],
+  'tapa-tarta-comun': ['main'],
+  rapiditas: ['main', 'am'],
+  'rapiditas-integrales': ['main', 'am'],
+  'queso-fetas': ['am', 'main'],
+  'queso-fetas-light': ['am', 'main'],
   'tapa-tarta-sin-tacc': ['main'],
   'tortillas-maiz': ['main'],
 };

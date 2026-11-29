@@ -134,6 +134,8 @@ export interface Anamnesis {
   mealTimes: Record<MealSlot, string>;
   /** Ingestas desactivadas (ej. no come Pre-WOD): sus kcal y macros se redistribuyen en las restantes. */
   disabledSlots: MealSlot[];
+  /** Días sin «Colación de media mañana» (entreno / descanso): sus kcal se reparten en el resto. */
+  noMidMorning?: DayMode[];
   fasting: Fasting;
   /** Franja crítica de ansiedad: ahí se ubican los snacks tácticos. */
   anxiety: AnxietyZone;

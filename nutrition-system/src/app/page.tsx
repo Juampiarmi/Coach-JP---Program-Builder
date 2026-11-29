@@ -193,15 +193,15 @@ export default function Home() {
             </div>
             <QuickAssignButton />
           </div>
-          <div className="mb-4 flex items-start gap-2">
-          <nav className="scroll-thin hidden min-w-0 flex-1 gap-1 overflow-x-auto rounded-xl border border-line bg-panel p-1 lg:flex">
+          <div className="mb-4 flex flex-wrap items-start justify-end gap-2">
+          <nav data-builder-tabs className="hidden min-w-[min(100%,520px)] flex-1 flex-wrap gap-1 rounded-xl border border-line bg-panel p-1 lg:flex">
             {BUILDER_TABS.map(({ id, label, icon: Icon, block }) => (
               <button
                 key={id}
                 onClick={() => setBuilderTab(id)}
                 title={`Bloque ${BLOCKS[block].n} · ${BLOCKS[block].label}`}
                 className={cx(
-                  'flex flex-none items-center gap-2 rounded-lg px-3.5 py-2.5 font-mono text-[10.5px] font-bold uppercase tracking-[0.12em] transition',
+                  'flex flex-none items-center gap-2 rounded-lg px-3 py-2 font-mono text-[10.5px] font-bold uppercase tracking-[0.1em] transition',
                   builderTab === id
                     ? 'bg-cyan-hud/[0.08] text-ink ring-1 ring-inset ring-cyan-hud/60'
                     : 'text-mute hover:bg-white/[0.03] hover:text-steel',

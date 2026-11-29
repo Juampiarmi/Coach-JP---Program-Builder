@@ -150,6 +150,13 @@ export const FOODS: FoodRef[] = [
   { id: 'fideos-legumbres', name: 'Fideos de legumbres sin TACC (cocidos)', group: 'starch', p: 11, c: 25, f: 1.5, leucine: 0.8, equiv: ['fideos-sin-tacc'] },
   { id: 'tapa-tarta', name: 'Tapa de tarta integral', group: 'cereal', unit: { label: 'porción (¼ tapa)', grams: 50 }, p: 8, c: 50, f: 14, leucine: 0.55 },
   { id: 'tapa-tarta-sin-tacc', name: 'Tapa de tarta sin TACC', group: 'cereal', unit: { label: 'porción (¼ tapa)', grams: 50 }, p: 4, c: 55, f: 12, leucine: 0.3 },
+  // Queso en fetas (tipo Danbo): 1 feta ≈ 18 g. Rapiditas / tortillas de trigo: 1 u ≈ 40 g.
+  // Tapa de tarta común: 1 tapa ≈ 200 g, porción individual (¼ de tarta) ≈ 50 g.
+  { id: 'queso-fetas-light', name: 'Queso en fetas magro (tipo Danbo light)', group: 'dairy-protein', unit: { label: 'feta', grams: 18 }, p: 27, c: 1, f: 15, leucine: 2.4, equiv: ['queso-light'] },
+  { id: 'queso-fetas', name: 'Queso en fetas (tipo Danbo)', group: 'dairy-protein', unit: { label: 'feta', grams: 18 }, p: 25, c: 1, f: 27, leucine: 2.2, equiv: ['queso-fetas-light'] },
+  { id: 'rapiditas', name: 'Rapiditas / tortillas de trigo', group: 'cereal', unit: { label: 'u', grams: 40 }, p: 8, c: 52, f: 8, leucine: 0.6, equiv: ['pan-arabe', 'tortillas-maiz'] },
+  { id: 'rapiditas-integrales', name: 'Rapiditas integrales (tortillas de trigo integral)', group: 'cereal', unit: { label: 'u', grams: 40 }, p: 9, c: 46, f: 7.5, leucine: 0.65, equiv: ['rapiditas', 'pan-arabe'] },
+  { id: 'tapa-tarta-comun', name: 'Tapa de tarta común', group: 'cereal', unit: { label: 'porción (¼ tapa)', grams: 50 }, p: 7, c: 52, f: 15, leucine: 0.5, equiv: ['tapa-tarta'] },
   { id: 'tortillas-maiz', name: 'Tortillas de maíz', group: 'cereal', unit: { label: 'u', grams: 30 }, p: 5.7, c: 45, f: 2.9, leucine: 0.7 },
   { id: 'hummus', name: 'Hummus de garbanzos', group: 'fat', unit: { label: 'cda', grams: 20 }, p: 8, c: 14, f: 10, leucine: 0.55 },
   { id: 'cottage', name: 'Queso cottage', group: 'dairy-protein', p: 11, c: 3.4, f: 4, leucine: 1.1, equiv: ['ricota'] },
@@ -386,6 +393,11 @@ function matchAlias(n: string): FoodRef | undefined {
     [/queso (cremoso|fresco|port salut)/, 'queso-light'],
     [/galletit.*agua|criollita|crackers?/, 'galletitas-agua'],
     [/pan lactal|lactal/, 'pan-lactal'],
+    [/queso (en )?fetas? (magro|light|descremad)|danbo light|tybo light/, 'queso-fetas-light'],
+    [/queso (en )?fetas?|danbo|tybo|queso de maquina|queso de sandwich/, 'queso-fetas'],
+    [/rapidita integral|tortillas? (de trigo )?integral|wrap integral/, 'rapiditas-integrales'],
+    [/rapidita|tortillas? de (trigo|harina)|wraps?\b|fajita/, 'rapiditas'],
+    [/tapa de tarta comun|tapa de tarta criolla|masa de tarta comun/, 'tapa-tarta-comun'],
     // Variantes y cortes del Recetario / Banco a su alimento base (para que el cambio de alimento funcione siempre).
     [/fideos? integral|pasta integral|spaghetti integral/, 'fideos-integrales'],
     [/fideos? de (arroz|maiz)|fideos? sin tacc|pasta sin tacc/, 'fideos-sin-tacc'],
@@ -474,6 +486,7 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
  * usan los protocolos Keto (≤ 30-50 g netos/día) y Low Carb (~50-100 g netos/día). Fuente: tablas USDA / ARGENFOOD.
  */
 export const FIBER: Record<string, number> = {
+  rapiditas: 2.5, 'rapiditas-integrales': 6, 'tapa-tarta-comun': 2,
   palta: 6.7, nueces: 6.7, almendras: 12.5, mani: 6, semillas: 15, aceitunas: 3.2, frutillas: 2, arandanos: 2.4, manzana: 2.4, pera: 3.1, kiwi: 3, naranja: 2.4, banana: 2.6,
   lentejas: 7.9, garbanzos: 7.6, porotos: 6.4, arvejas: 5.5, quinoa: 2.8, avena: 10, 'avena-sin-tacc': 10, 'harina-avena': 10, pan: 7, 'fideos-integrales': 4, 'fideos-legumbres': 7, yamani: 1.8, choclo: 2.7, batata: 3, papa: 1.8, calabaza: 2,
   espinaca: 2.2, brocoli: 2.6, lechuga: 1.3, tomate: 1.2, zucchini: 1, zapallito: 1.1, champinones: 1, morron: 2, rucula: 1.6, pepino: 0.5, apio: 1.6, cebolla: 1.7, berenjena: 3, zanahoria: 2.8, vegetales: 2.5,

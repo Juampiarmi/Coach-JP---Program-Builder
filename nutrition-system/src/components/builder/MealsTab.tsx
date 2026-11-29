@@ -185,10 +185,12 @@ function Equivalences({ mealId, item }: { mealId: string; item: FoodItem }) {
             type="button"
             onClick={() => swapItem(mealId, item.id, food.id)}
             title={note ? `Reemplazar · compensa: ${note}` : 'Reemplazar por esta opción (mismos macros)'}
-            className={chipCls}
+            className={cx(chipCls, 'text-left')}
           >
-            o <b className="font-semibold text-ink/90">{grams} g</b> {shortName(food.name)}
-            {adj.length > 0 && <span className="ml-1 font-mono text-[9px] text-cyan-hud">↺ {note}</span>}
+            <span className="block">
+              o <b className="font-semibold text-ink/90">{grams} g</b> {shortName(food.name)}
+            </span>
+            {adj.length > 0 && <span className="block font-mono text-[9px] leading-tight text-cyan-hud">↺ compensa: {note}</span>}
           </button>
         );
       })}
@@ -489,7 +491,7 @@ function OptionHeader({ meal }: { meal: Meal }) {
         onChange={(e) => setMealOption(meal.id, { title: e.target.value || undefined })}
         placeholder={auto}
         aria-label="Nombre del plato · Opción 1"
-        className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-ink/70"
+        className="min-w-0 flex-1 basis-full bg-transparent text-[14px] font-semibold text-ink outline-none placeholder:text-ink/70 sm:basis-auto"
       />
       {!meal.title && <span className="font-mono text-[9px] text-mute" title="Nombre armado solo a partir de los ingredientes. Escribí uno propio si querés.">AUTOMÁTICO</span>}
       <OptionBadges items={meal.items} className="w-full sm:w-auto" />
@@ -723,7 +725,7 @@ function AltCard({ meal, alt, slot }: { meal: Meal; alt: MealOption; slot: numbe
           value={alt.title}
           onChange={(e) => setAlt(meal.id, slot, { title: e.target.value })}
           aria-label={`Nombre del plato · Opción ${n}`}
-          className="min-w-0 flex-1 bg-transparent text-[14px] font-semibold text-ink outline-none"
+          className="min-w-0 flex-1 basis-full bg-transparent text-[14px] font-semibold text-ink outline-none sm:basis-auto"
         />
         <button
           type="button"
@@ -813,7 +815,7 @@ function DayCompare({ day }: { day: DayMode }) {
           // Tolerancia táctica: ±10 % se considera calibrado; sólo desvíos mayores se marcan en naranja.
           const off = abs > 10;
           return (
-            <div key={l} className="grid grid-cols-[56px_1fr_84px_112px] items-center gap-2 text-[11.5px]">
+            <div key={l} data-day-compare-row className="grid grid-cols-[minmax(52px,auto)_minmax(28px,1fr)_auto_auto] items-center gap-2 text-[11.5px]">
               <span className="text-steel">{l}</span>
               <div className="h-1.5 overflow-hidden rounded bg-white/[0.06]">
                 <div className={cx('h-full rounded transition-all', off ? 'bg-fire' : 'bg-cyan-hud')} style={{ width: `${Math.min(100, (g / (tg || 1)) * 100)}%` }} />
@@ -822,7 +824,7 @@ function DayCompare({ day }: { day: DayMode }) {
                 {fmt0(g)}/{fmt0(tg)}
               </span>
               <span className={cx('tnum whitespace-nowrap text-right font-mono text-[9px] tracking-[0.04em]', off ? 'text-fire' : 'text-cyan-hud')}>
-                {off ? `DESVÍO ${diff > 0 ? '+' : ''}${fmt0(diff)}%` : abs <= 5 ? 'CALIBRADO (±5%)' : 'TOLERANCIA (±10%)'}
+                {off ? `${diff > 0 ? '+' : ''}${fmt0(diff)} %` : abs <= 5 ? '✓ ±5 %' : '±10 %'}
               </span>
             </div>
           );

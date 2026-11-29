@@ -66,7 +66,7 @@ const F = (id: string, extra: Partial<ComboPart> = {}): ComboPart => ({ id, r: '
 const X = (id: string, g: number): ComboPart => ({ id, r: 'x', g });
 
 /** Sin TACC: mismos pasos con los ingredientes aptos (ids y texto). */
-const SIN_TACC: Record<string, string> = { pan: 'pan-sin-tacc', avena: 'avena-sin-tacc', granola: 'granola-sin-tacc', fideos: 'fideos-sin-tacc', 'fideos-integrales': 'fideos-sin-tacc', 'tapa-tarta': 'tapa-tarta-sin-tacc' };
+const SIN_TACC: Record<string, string> = { pan: 'pan-sin-tacc', avena: 'avena-sin-tacc', granola: 'granola-sin-tacc', fideos: 'fideos-sin-tacc', 'fideos-integrales': 'fideos-sin-tacc', 'tapa-tarta': 'tapa-tarta-sin-tacc', 'tapa-tarta-comun': 'tapa-tarta-sin-tacc', rapiditas: 'tortillas-maiz', 'rapiditas-integrales': 'tortillas-maiz' };
 const TEXT_STACC: [RegExp, string][] = [
   [/pan integral( o de masa madre)?/g, 'pan sin TACC'],
   [/de pan\b(?! sin TACC)/g, 'de pan sin TACC'],
@@ -100,6 +100,9 @@ function dish(d0: Omit<CatalogDish, 'stacc'> & { stacc?: CatRecipe | true }): Ca
 
 /** Platos cuyo rendimiento no se deduce del nombre. */
 const YIELD_OVERRIDE: Record<string, YieldInfo> = {
+  // Wraps: porción individual (las rapiditas que indique la receta), armados en el momento.
+  'pp-wrap-pollo': { yieldType: 'individual', servings: 1, unit: '1 porción = los wraps de la receta (1 rapidita ≈ 40 g)', storage: 'Armalo en el momento; el pollo grillado se conserva 3 días en heladera.' },
+  'pp-wrap-carne': { yieldType: 'individual', servings: 1, unit: '1 porción = los wraps de la receta (1 rapidita ≈ 40 g)', storage: 'Armalo en el momento; el salteado se conserva 3 días en heladera.' },
   'pp-polenta-bolognesa': { yieldType: 'batch', servings: 4, unit: '1 olla de salsa bolognesa (la polenta se hace en el momento)', storage: 'La salsa se conserva 4 días en heladera o hasta 3 meses freezada en porciones; la polenta, hacela fresca.' },
   'pp-pasta-albondigas': { yieldType: 'batch', servings: 4, unit: '1 tanda de albóndigas con salsa (la pasta se hace en el momento)', storage: 'Albóndigas con salsa: 3 días en heladera o hasta 3 meses freezadas en porciones; la pasta, hacela fresca.' },
   'pp-solomillo-cerdo-batatas': { yieldType: 'batch', servings: 3, unit: '1 solomillo entero (~500 g crudo) con su bandeja de batatas y manzanas', storage: 'Se conserva 3 días en heladera en recipiente hermético o hasta 2 meses freezado en porciones (en fetas con su jugo).' },
@@ -385,6 +388,46 @@ const DESAYUNOS: CatalogDish[] = [
 // 2 · PLATOS PRINCIPALES
 // =====================================================================================================
 const PRINCIPALES: CatalogDish[] = [
+  dish({
+    id: 'pp-wrap-pollo',
+    title: 'Wrap de pollo grillado con vegetales y queso',
+    category: 'plato_principal',
+    complexity: 'rapida',
+    variants: STD_STACC,
+    base: ['pechuga de pollo', 'rapiditas de trigo (o tortillas de maíz sin TACC)', 'queso en fetas magro', 'lechuga', 'tomate', 'morrón', 'cebolla morada'],
+    prep: 'Grillá la pechuga en tiras con pimentón y ajo. Calentá las rapiditas en sartén seca 20 s por lado. Rellená con hojas verdes, tomate, morrón y cebolla morada, las tiras de pollo y el queso en fetas; enrollá cerrando los extremos y dorá 1 min para que se funda el queso.',
+    adjust: 'Escalá gramos de pollo para proteína y la cantidad de rapiditas (de a una) para carbohidratos.',
+    std: {
+      title: 'Wrap de pollo grillado con vegetales y queso',
+      parts: [P('pollo'), C('rapiditas', { step: 40 }), X('queso-fetas-light', 36), X('lechuga', 30), X('tomate', 80), X('morron', 40), X('cebolla', 20)],
+      steps: [
+        'Grillá {pollo} de pechuga en tiras con pimentón, ajo y sal, 3-4 min por lado.',
+        'Calentá {rapiditas} de rapiditas en sartén seca, 20 s por lado.',
+        'Rellená cada rapidita con {lechuga} de lechuga, {tomate} de tomate, {morron} de morrón y {cebolla} de cebolla morada en tiras, el pollo y {queso-fetas-light} de queso en fetas magro.',
+        'Enrollá cerrando los extremos y dorá 1 min en la sartén para que se funda el queso.',
+      ],
+    },
+  }),
+  dish({
+    id: 'pp-wrap-carne',
+    title: 'Wrap de carne magra salteada con vegetales',
+    category: 'plato_principal',
+    complexity: 'rapida',
+    variants: STD_STACC,
+    base: ['carne magra (cuadril o nalga)', 'rapiditas de trigo (o tortillas de maíz sin TACC)', 'cebolla', 'morrón', 'zucchini', 'aceite de oliva', 'limón'],
+    prep: 'Saltéa la carne magra en tiras finas a fuego fuerte con apenas aceite, cebolla y morrón en juliana y zucchini. Condimentá con comino, pimentón y limón. Calentá las rapiditas, rellená y enrollá.',
+    adjust: 'Escalá gramos de carne para proteína y la cantidad de rapiditas (de a una) para carbohidratos.',
+    std: {
+      title: 'Wrap de carne magra salteada con vegetales',
+      parts: [P('cuadril'), C('rapiditas', { step: 40 }), F('oliva'), X('cebolla', 50), X('morron', 50), X('zucchini', 60), X('lechuga', 20)],
+      steps: [
+        'Cortá {cuadril} de carne magra en tiras finas y salteala a fuego fuerte con {oliva} de aceite de oliva, 2-3 min.',
+        'Sumá {cebolla} de cebolla, {morron} de morrón y {zucchini} de zucchini en juliana; condimentá con comino, pimentón y limón y cociná 3 min más.',
+        'Calentá {rapiditas} de rapiditas en sartén seca, 20 s por lado.',
+        'Rellená con {lechuga} de lechuga y el salteado, y enrollá cerrando los extremos.',
+      ],
+    },
+  }),
   dish({
     id: 'pp-pollo-arroz-ensalada',
     title: 'Pollo a la plancha con arroz y ensalada fresca',

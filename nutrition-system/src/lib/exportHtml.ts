@@ -98,6 +98,11 @@ export const SHOP_RULES: Record<string, { name?: string; key?: string; factor?: 
   choclo: { section: 'Verdulería' },
   'tapa-tarta': { name: 'Tapas de tarta integrales', byUnit: 200, unitLabel: 'tapas' },
   'tapa-tarta-sin-tacc': { name: 'Tapas de tarta sin TACC', byUnit: 200, unitLabel: 'tapas' },
+  'tapa-tarta-comun': { name: 'Tapas de tarta comunes', byUnit: 200, unitLabel: 'tapas' },
+  rapiditas: { name: 'Rapiditas / tortillas de trigo', byUnit: 40, unitLabel: 'rapiditas' },
+  'rapiditas-integrales': { name: 'Rapiditas integrales', byUnit: 40, unitLabel: 'rapiditas' },
+  'queso-fetas-light': { name: 'Queso en fetas magro', byUnit: 18, unitLabel: 'fetas' },
+  'queso-fetas': { name: 'Queso en fetas', byUnit: 18, unitLabel: 'fetas' },
   almendras: { name: 'Almendras', min: 100, minLabel: '1 bolsita (100 g)' },
 };
 const SHOP_ORDER_FALLBACK = 'Otros';

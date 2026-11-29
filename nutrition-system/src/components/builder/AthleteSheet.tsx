@@ -7,9 +7,9 @@ import { BANK_GOALS } from '@/lib/planBank';
 import { goalFor, sessionKcalFor, sportFor, SPORTS } from '@/lib/precalc';
 import { usePlanStore } from '@/store/usePlanStore';
 import { cx, Label, NumberField, Panel, Segmented, TextField } from '../hud/primitives';
-import { AnamnesisForm } from './AnamnesisForm';
+import { AnamnesisForm, MidMorningToggle } from './AnamnesisForm';
 import { MacroSplitBars } from './MacroSplit';
-import { PeriodizationTab } from './PeriodizationTab';
+import { PctEditors, PeriodizationTab } from './PeriodizationTab';
 import { addMinutes, AllergyChips, PrecalcPanel, ProfileTab, toMinutes, WeekdayPicker } from './ProfileTab';
 
 const chip = (on: boolean, tone: 'cyan' | 'fire' = 'cyan') =>
@@ -137,11 +137,13 @@ export function AthleteSheet() {
             ))}
           </div>
         </div>
+        <MidMorningToggle className="mt-4" />
       </Panel>
 
       <PrecalcPanel title="3 · MACROS PRECALCULADOS · ENTRENO VS. DESCANSO" />
       <Panel block="macros" title="EN USO · EL 100 % DE LAS CALORÍAS POR MACRO">
         <MacroSplitBars />
+        <PctEditors />
       </Panel>
 
       <div className="pt-2 font-mono text-[10px] tracking-[0.2em] text-mute">DETALLE AVANZADO</div>

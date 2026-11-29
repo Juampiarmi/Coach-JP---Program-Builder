@@ -1,6 +1,8 @@
 'use client';
 
 import { useMemo, useState, type ReactNode } from 'react';
+import { mealsForDay } from '@/lib/bioenergetics';
+import { isMidMorning } from '@/lib/midMorning';
 import { ChevronDown, Clock3, Eye, HeartPulse, Plus, Trophy, UtensilsCrossed } from 'lucide-react';
 import { BasketMatrix } from './BasketMatrix';
 import { GOALS, SEASON_LABEL, sportLabel, SPORT_GROUPS, ALLERGIES, ANXIETY_LABEL, BUDGET_LABEL, CONDITIONS, COOKING_LABEL, FASTING_LABEL, FASTING_WINDOW_H, presetPatch, PRESETS, sanitizeAnamnesis, SLOT_LABEL, SLOTS, SNACK_OPTIONS, sleepHours, type PresetId } from '@/lib/anamnesisPro';
@@ -219,6 +221,7 @@ export function AnamnesisForm() {
             );
           })}
         </div>
+        <MidMorningToggle className="mt-4" />
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <span className={cx('font-mono text-[10px]', orderOk && !outside.length ? 'text-cyan-hud' : 'text-fire')}>
             {orderOk ? '✓ Orden cronológico correcto' : '⚠ El orden no es Desayuno → Almuerzo → Pre → Post → Cena'}
@@ -408,5 +411,46 @@ export function AnamnesisForm() {
 
       <BasketMatrix />
     </div>
+  );
+}
+
+/** Interruptor «Colación de media mañana» por día de entreno y de descanso (reparte sus kcal al excluirla). */
+export function MidMorningToggle({ className }: { className?: string }) {
+  const meals = usePlanStore((s) => s.plan.meals);
+  const setMidMorning = usePlanStore((s) => s.setMidMorning);
+  const [midMsg, setMidMsg] = useState('');
+  return (
+    <div className={cx('rounded-lg border border-line bg-carbon/60 p-3', className)} data-mid-morning>
+          <Label>Colación de media mañana</Label>
+          <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
+            {(['on', 'off'] as const).map((d) => {
+              // Refleja el plan real: incluida = ese día tiene la colación de media mañana.
+              const included = mealsForDay(meals, d).some(isMidMorning);
+              return (
+                <div key={d} data-mid-toggle={d}>
+                  <Toggle
+                    checked={included}
+                    tone={d === 'on' ? 'fire' : 'cyan'}
+                    onChange={(v) => {
+                      const n = setMidMorning(d, v);
+                      setMidMsg(
+                        v
+                          ? `✓ Colación de media mañana incluida en el día de ${d === 'on' ? 'entreno' : 'descanso'} · el resto de las comidas cedió sus kcal`
+                          : `✓ Colación de media mañana excluida del día de ${d === 'on' ? 'entreno' : 'descanso'}${n ? ' · sus kcal y macros se repartieron en las demás comidas' : ''}`,
+                      );
+                    }}
+                    label={
+                      <span className="text-[13px] text-steel">
+                        {d === 'on' ? 'Día de entreno' : 'Día de descanso'}: <b className={included ? 'text-ink' : 'text-fire'}>{included ? 'incluida' : 'excluida'}</b>
+                      </span>
+                    }
+                  />
+                </div>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[11.5px] text-mute">Al excluirla desaparece del Builder, de la app y de la lista de compras, y sus kcal y macros se reparten en forma proporcional en las demás comidas de ese día (el cierre sigue en el 100 %).</p>
+          {midMsg && <p className="mt-1 font-mono text-[10px] text-cyan-hud" data-mid-msg>{midMsg}</p>}
+        </div>
   );
 }

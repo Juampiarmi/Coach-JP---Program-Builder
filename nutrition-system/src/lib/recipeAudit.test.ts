@@ -48,7 +48,7 @@ const TITLE_WORDS: [RegExp, string[]][] = [
 /** Proteína y carbo que definen el plato → cómo se los nombra en el título. */
 const NAMED: Record<string, RegExp> = {
   pollo: /pollo|pechuga/i,
-  cuadril: /cuadril|bife/i,
+  cuadril: /cuadril|bife|carne magra/i,
   lomo: /lomo/i,
   nalga: /peceto|nalga|milanesa|carne|bife/i,
   picada: /picada|bolognesa|hamburguesa|carne|alb[oó]ndiga/i,
@@ -81,7 +81,10 @@ const NAMED: Record<string, RegExp> = {
   'fideos-integrales': /fideos/i,
   'fideos-legumbres': /fideos/i,
   'tapa-tarta': /tarta/i,
-  'tortillas-maiz': /tortillas/i,
+  'tortillas-maiz': /tortillas|wrap/i,
+  rapiditas: /wrap|rapidita|tortilla/i,
+  'rapiditas-integrales': /wrap|rapidita|tortilla/i,
+  'tapa-tarta-comun': /tarta/i,
   leche: /leche|licuado/i,
   cerdo: /cerdo|solomillo|bondiola|carr[eé]/i,
   yogur: /yogur/i,

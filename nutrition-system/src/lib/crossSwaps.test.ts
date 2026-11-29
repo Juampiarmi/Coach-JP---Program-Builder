@@ -51,6 +51,7 @@ for (const sex of ['F', 'M'] as const) {
       if (!al.length && id === 'pollo' && !opts.some((o) => /huevo|claras|atun|tofu|whey/.test(o.target.id))) fails.push(`${sex}: el pollo no ofrece familias cruzadas`);
       if (!al.length && id === 'arroz' && !opts.some((o) => o.target.id === 'tapa-tarta')) fails.push(`${sex}: el arroz no ofrece masa de tarta`);
       if (!al.length && id === 'arroz' && !opts.some((o) => o.target.id === 'papa')) fails.push(`${sex}: el arroz no ofrece papa`);
+      if (!al.length && id === 'arroz' && !opts.some((o) => o.target.id === 'rapiditas')) fails.push(`${sex}: el arroz no ofrece rapiditas (wrap)`);
       // Omnívoro: al reemplazar carne siempre hay opciones vegetarianas (huevos, claras, tofu, soja, legumbres…).
       if (['pollo', 'cuadril'].includes(id) && !al.includes('egg') && !al.includes('keto') && opts.filter((o) => o.veg).length < 3) fails.push(`${sex} ${al.join('+') || 'std'}: ${id} con sólo ${opts.filter((o) => o.veg).length} opciones vegetarianas`);
       if (al.includes('keto') && id === 'arroz' && opts.some((o) => o.items.some((x) => (FOOD_BY_ID[x.foodId!]?.c ?? 0) > 15))) fails.push(`${sex} keto: el arroz ofrece carbos densos`);
@@ -58,6 +59,15 @@ for (const sex of ['F', 'M'] as const) {
   }
 }
 // Claras + ricota: en reemplazos rápidos y en el catálogo de desayuno y merienda (salado y dulce).
+// Wraps de pollo y de carne en el Recetario (almuerzo / cena) con rapiditas; queso en fetas, rapiditas y tapa común con alérgenos.
+for (const id of ['pp-wrap-pollo', 'pp-wrap-carne']) {
+  const d = CATALOG.find((x) => x.id === id);
+  if (!d || d.category !== 'plato_principal' || !d.std.parts.some((p) => p.id === 'rapiditas')) fails.push(`Recetario: falta ${id} con rapiditas`);
+}
+for (const [id, al, unit] of [['queso-fetas-light', 'lactose', 18], ['queso-fetas', 'dairy', 18], ['rapiditas', 'gluten', 40], ['rapiditas-integrales', 'gluten', 40], ['tapa-tarta-comun', 'gluten', 50]] as const) {
+  const f = FOOD_BY_ID[id];
+  if (!f || f.unit?.grams !== unit || foodIsSafe(id, [al])) fails.push(`Alimento ${id}: falta, unidad ${f?.unit?.grams} g o sin alérgeno ${al}`);
+}
 if (!QUICK_SWAPS.find((g) => g.k === 'p')?.items.some((x) => x.id === 'claras-ricota')) fails.push('Reemplazos rápidos: falta claras + ricota magra');
 if (!CATALOG.some((d) => d.category === 'desayuno' && /claras y ricota/i.test(d.title))) fails.push('Recetario: falta el revuelto de claras y ricota (desayuno)');
 if (!CATALOG.some((d) => d.category === 'merienda' && /claras y ricota/i.test(d.title) && /canela/i.test(d.title))) fails.push('Recetario: falta la versión dulce de claras y ricota con canela (merienda)');
