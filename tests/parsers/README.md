@@ -43,6 +43,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v51.js` | «Máquina ocupada»: botón y hoja de alternativas en la app del alumno, clave aprobada `state.cambiosEj` ({ de, a, en, v, ts }), aviso `cambio_ejercicio` al coach, reemplazo solo esa semana, cargas que no se mezclan, volver al original; alternativas compiladas por género y sede y cambios en el tablero de cumplimiento (pasada `medirV51`). |
 | `cases-v52.js` | Cierre del mesociclo en la tarjeta de fin de sesión: sesiones, tonelaje total y por semana, un PR por ejercicio, tendencia y lectura para el próximo bloque; solo al completar la última semana y sin emojis. |
 | `cases-v53.js` | Tira de escalera centrada (pirámide y escalera), bisets enlazados (biserie, letras con guion, pausa 0) y vista rápida del bloque o del día en el Builder sin exportar (pasada `medirV53`). |
+| `cases-v54.js` | Escalera numerada #1… con el paso actual marcado y biset en escalera «ronda por ronda» (pareja con la misma escalera, cuadro, registro por ronda, ronda actual). |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 

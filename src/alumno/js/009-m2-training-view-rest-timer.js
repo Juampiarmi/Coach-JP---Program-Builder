@@ -4655,10 +4655,51 @@
     var max = Math.max.apply(null, ns.concat([1])), muchos = ns.length > 6;
     return '<div class="jp-esc' + (muchos ? ' muchos' : (ns.length > 4 ? ' medio' : '')) + '" role="group" aria-label="Escalera de ' + ns.length + ' series: ' + escSB(ns.join(', ')) + ' ' + escSB(String(un).toLowerCase()) + '">' +
       '<div class="jp-esc-h"><i aria-hidden="true"></i><span>Escalera</span><b>' + ns.length + ' series</b><i aria-hidden="true"></i></div>' +
-      '<div class="jp-esc-t">' + ns.map(function(n, i){ return '<span class="jp-esc-s"><b>' + n + '</b><i aria-hidden="true" style="height:' + Math.max(22, Math.round(n / max * 100)) + '%"></i><small>S' + (i + 1) + '</small></span>'; }).join('') + '</div>' +
+      '<div class="jp-esc-t">' + ns.map(function(n, i){ return '<span class="jp-esc-s"><b>' + n + '</b><i aria-hidden="true" style="height:' + Math.max(22, Math.round(n / max * 100)) + '%"></i><small>#' + (i + 1) + '</small></span>'; }).join('') + '</div>' +
       '<div class="jp-esc-u">' + escSB(un) + ' por serie' + (extra ? ' · ' + escSB(extra) : '') + '</div></div>';
   }
   window.jpEscalera = jpEscaleraSB;
+  /* v54 · reps de cada ronda de una estación en escalera («20-18-16-14-12» con 5 rondas → ['20', …]); null si no es escalera */
+  function jpEscRepsSB(reps, n){
+    var m = String(reps || '').split(/\s*[-–]\s*/);
+    if(m.length < 3 || !m.every(function(x){ return /^\d+$/.test(x); })) return null;
+    return (!n || m.length === n) ? m : null;
+  }
+  /* v54 · BISET EN ESCALERA, RONDA POR RONDA: una columna por ronda (#1, #2…) y una fila por estación (A1, A2) con sus reps de esa ronda;
+     se lee de arriba abajo (A1 → A2) y de izquierda a derecha (ronda tras ronda). La ronda actual se marca sola (jpEscaleraMarcar). */
+  function jpRondasBisetSB(entry, subsInfo, rondasN){
+    var filas = subsInfo.map(function(o){ return { l: (entry.letra || 'A') + (o.si + 1), r: jpEscRepsSB(o.sub.reps, rondasN), base: String(o.sub.reps || '') }; });
+    if(!filas.some(function(x){ return x.r; }) || rondasN < 2 || rondasN > 10) return '';
+    var rest = parseInt(entry.restSeconds, 10) || 0, cols = 'grid-template-columns:auto repeat(' + rondasN + ', minmax(0, 1fr))';
+    var h = '<div class="jp-rb" data-jprb="1" role="group" aria-label="Ronda por ronda: ' + filas.map(function(x){ return x.l; }).join(' y ') + ' en cada ronda">' +
+      '<div class="jp-rb-h"><i aria-hidden="true"></i><span>Ronda por ronda</span><b>' + filas.map(function(x){ return x.l; }).join(' → ') + (rest ? ' · pausa ' + rest + ' s' : '') + '</b><i aria-hidden="true"></i></div>' +
+      '<div class="jp-rb-g" style="' + cols + '"><span class="jp-rb-c" aria-hidden="true"></span>';
+    for(var r = 0; r < rondasN; r++) h += '<span class="jp-rb-n" data-r="' + r + '">#' + (r + 1) + '</span>';
+    filas.forEach(function(x){
+      h += '<span class="jp-rb-l">' + escSB(x.l) + '</span>';
+      for(var r2 = 0; r2 < rondasN; r2++) h += '<span class="jp-rb-v" data-r="' + r2 + '">' + escSB(x.r ? x.r[r2] : x.base) + '</span>';
+    });
+    return h + '</div></div>';
+  }
+  /* v54 · PASO ACTUAL: en cada tira el escalón que sigue (los hechos, tenues) y en cada biset en escalera la ronda que sigue, leídos de las fichas
+     ya registradas de la tarjeta (.jp-tb-t.on). Solo marca clases: no guarda nada. */
+  function jpEscaleraMarcar(){
+    Array.prototype.forEach.call(document.querySelectorAll('.jp-sb-board .jp-esc'), function(esc){
+      var ex = esc.closest('.jp-sb-ex'), card = ex && ex.querySelector('.jp-qc'), hechas = card ? card.querySelectorAll('.jp-tb-t.on').length : 0;
+      Array.prototype.forEach.call(esc.querySelectorAll('.jp-esc-s'), function(p, i){ p.classList.toggle('ok', i < hechas); p.classList.toggle('act', i === hechas); });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('.jp-sb-board .jp-rb'), function(rb){
+      var bis = rb.closest('.jp-sb-biset') || rb.parentNode, cont = bis && (bis.closest('.jp-sb-board') || bis);
+      var cards = cont ? Array.prototype.filter.call(cont.querySelectorAll('.jp-qc'), function(c){ return !!c.querySelector('.jp-tb-t'); }) : [];
+      var hechas = cards.length ? Math.min.apply(null, cards.map(function(c){ return c.querySelectorAll('.jp-tb-t.on').length; })) : 0;
+      Array.prototype.forEach.call(rb.querySelectorAll('[data-r]'), function(c){ var r = parseInt(c.getAttribute('data-r'), 10); c.classList.toggle('ok', r < hechas); c.classList.toggle('act', r === hechas); });
+    });
+  }
+  window.jpEscaleraMarcar = jpEscaleraMarcar;
+  (function(){
+    var pend = 0;
+    try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; try{ jpEscaleraMarcar(); }catch(e){} }, 150); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); }catch(e){}
+  })();
   /* ejercicio con tramos de carga (aclimatación / top set / back-off): total de sets, un chip por tramo y la fila de pausa y cadencia */
   function tramosHtmlSB(en){
     var lad = en.tramos.length >= 3 && en.tramos.every(function(t){ return t.sets == 1 && /^\d+$/.test(String(t.reps)) && !t.etq; });
@@ -4898,13 +4939,17 @@
     var sim0 = entries.filter(function(e){ return e && e.tipo === 'simple'; });
     var letras = sim0.map(function(e){ var m = RX_LETRA_GUION_SB.exec(String(e.titulo || '')); return m ? m[1].toUpperCase() : ''; });
     var porLetra = sim0.length >= 2 && letras.every(function(x){ return x && x === letras[0]; });
-    if(!porLetra && !enlazado && !/\b(?:bi-?sets?|tri-?sets?|bi-?series?|tri-?series?|super-?series?|super-?sets?)\b/i.test(String(titulo || ''))) return entries;
+    /* v54 · pareja en escalera: 2 o 3 ejercicios con LA MISMA escalera (3 o más escalones de 1 serie), sin descanso propio salvo el último: se hacen ronda por ronda */
+    var escDe = function(e){ return (e && Array.isArray(e.tramos) && e.tramos.length >= 3 && e.tramos.every(function(t){ return parseInt(t.sets, 10) === 1 && /^\d+$/.test(String(t.reps)); })) ? e.tramos.map(function(t){ return String(t.reps); }).join('-') : ''; };
+    var esc0 = sim0.length ? escDe(sim0[0]) : '';
+    var parEscalera = sim0.length >= 2 && sim0.length <= 3 && !!esc0 && sim0.every(function(e){ return escDe(e) === esc0; }) && sim0.slice(0, -1).every(function(e){ return !(+e.restSeconds > 0); });
+    if(!porLetra && !enlazado && !parEscalera && !/\b(?:bi-?sets?|tri-?sets?|bi-?series?|tri-?series?|super-?series?|super-?sets?)\b/i.test(String(titulo || ''))) return entries;
     if(entries.some(function(e){ return e && e.tipo === 'biserie'; })) return entries;
     var simples = entries.filter(function(e){ return e && e.tipo === 'simple'; });
     if(simples.length < 2 || simples.length > 4) return entries;
     if(!simples.every(function(e){ return e.dosisAsignada && (e.reps || e.sets) && !e.int && !e.tecnica; })) return entries;
     var subs = simples.map(function(e){
-      return { nombre: porLetra ? String(e.titulo).replace(RX_LETRA_GUION_SB, '') : e.titulo, reps: e.reps || '', tempo: e.tempo || '', tecnica: '', nota: (e.notas || []).join(' · '), unilateral: e.unilateral || '', unidad: e.unidad || 'reps',
+      return { nombre: porLetra ? String(e.titulo).replace(RX_LETRA_GUION_SB, '') : e.titulo, reps: escDe(e) || e.reps || '', tempo: e.tempo || '', tecnica: '', nota: (e.notas || []).join(' · '), unilateral: e.unilateral || '', unidad: e.unidad || 'reps',
                rir: e.rir || '', restSeconds: 0, sets: e.sets, carga: e.carga || '', idxOrig: entries.indexOf(e) };
     });
     var rest = +simples[simples.length - 1].restSeconds || Math.max.apply(null, simples.map(function(e){ return +e.restSeconds || 0; })) || 0;
@@ -5095,15 +5140,15 @@
           return trans + '<div class="jp-sb-subex-resumen">' +
               '<div class="jp-sb-subex-head"><span class="jp-sb-letra">' + (entry.letra || 'A') + (o.si + 1) + '</span>' +
                 '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + jpBotonCambioSB(weekIdx, dayId, block.id, (o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si), o.sub.nombre, o.sub.cambio) + '</div>' + subEsSB(o.sub.nombre, block) +
-              dosisCompletaSB(entry.rondas, o.sub.reps, o.sub.unidad, o.sub.tempo, o.sub.rir, o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0), o.sub.carga ? '@ ' + o.sub.carga : '', o.sub.unilateral, o.si < subsInfo.length - 1, undefined, true) +
+              dosisCompletaSB(entry.rondas, (function(){ var lr = jpEscRepsSB(o.sub.reps, rondasN); return lr ? lr[0] + '→' + lr[lr.length - 1] : o.sub.reps; })(), o.sub.unidad, o.sub.tempo, o.sub.rir, o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0), o.sub.carga ? '@ ' + o.sub.carga : '', o.sub.unilateral, o.si < subsInfo.length - 1, undefined, true) +
               (o.sub.tecnica && o.sub.tecnica !== 'fallo' ? estructuraTecnicaSB({ tecnica: o.sub.tecnica, sets: rondasN, ronda: true, pct: o.sub.tecnicaPct, microReps: o.sub.myoInfo && o.sub.myoInfo.microReps }) : '') +
               (o.sub.nota && !o.sub.tecnica ? '<div class="jp-sb-nota">' + escSB(o.sub.nota) + '</div>' : '') +
             '</div>';
         }).join('');
         subsInfo.forEach(function(o){
-          regCfg.push({ grp: 'b' + idx, gn: subsInfo.length, idx: o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si, nombre: o.sub.nombre, sets: rondasN, reps: o.sub.reps || '', carga: o.sub.carga || '', u: o.sub.unidad && o.sub.unidad !== 'reps' ? o.sub.unidad : '', rir: String(o.sub.rir != null ? o.sub.rir : (entry.rir || '')), r: String(o.restSub) === '0' ? -1 : (parseInt(o.restSub, 10) || 0), tec: o.sub.tecnica || '', uni: o.sub.unilateral || '' });
+          regCfg.push({ grp: 'b' + idx, gn: subsInfo.length, idx: o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si, nombre: o.sub.nombre, sets: rondasN, reps: o.sub.reps || '', rp: jpEscRepsSB(o.sub.reps, rondasN) || undefined, carga: o.sub.carga || '', u: o.sub.unidad && o.sub.unidad !== 'reps' ? o.sub.unidad : '', rir: String(o.sub.rir != null ? o.sub.rir : (entry.rir || '')), r: String(o.restSub) === '0' ? -1 : (parseInt(o.restSub, 10) || 0), tec: o.sub.tecnica || '', uni: o.sub.unilateral || '' });
         });
-        const subsHtml = cabeceras + subsInfo.map(function(o){ return o.myo; }).join('');
+        const subsHtml = cabeceras + subsInfo.map(function(o){ return o.myo; }).join('') + jpRondasBisetSB(entry, subsInfo, rondasN);
         const tituloBiset = entry.titulo === 'Biset / Triset' ? (entry.subs.length === 2 ? 'Biset' : (entry.subs.length === 3 ? 'Triset' : 'Superserie')) : entry.titulo;
         filas += '<div class="jp-sb-biset">' +
             '<div class="jp-sb-biset-title"><span class="jp-sb-biset-pill">' + (subsInfo.length === 2 ? 'BISET' : (subsInfo.length === 3 ? 'TRISET' : 'SUPERSERIE')) + ' \u00b7 ' + rondasN + (rondasN === 1 ? ' RONDA' : ' RONDAS') + '</span><span class="jp-sb-biset-sub">EJERCICIOS ENCADENADOS \u00b7 SIN PAUSA ENTRE ELLOS</span></div>' +
