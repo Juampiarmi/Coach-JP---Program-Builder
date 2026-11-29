@@ -121,12 +121,19 @@
     var l = document.getElementById('cwtLaps');
     if(!t) return;
     t.textContent = (modo === 'fortime' && fase !== 'prep') ? mmss(transcurrido) : mmss(restante);
-    var etiqueta = fase === 'prep' ? '⏳ PREPARACIÓN'
+    var etiqueta = fase === 'prep' ? 'PREPARACIÓN'
                  : (modo === 'tabata' || modo === 'intervalos') ? (fase === 'work' ? 'TRABAJO' : 'DESCANSO')
                  : modo === 'emom'   ? 'EMOM · MINUTO ' + ronda
                  : modo === 'amrap'  ? 'AMRAP'
                  : 'FOR TIME';
-    f.textContent = corriendo ? etiqueta : (transcurrido || restante ? etiqueta + ' · en pausa' : 'Listo para arrancar');
+    var txtFase = corriendo ? etiqueta : (transcurrido || restante ? etiqueta + ' · en pausa' : 'Listo para arrancar');
+    /* v41 · la preparación lleva un reloj de arena de LÍNEA (SVG, color del texto) en vez del emoji ⏳; el texto queda limpio («PREPARACIÓN · en pausa»)
+       y la pantalla grande lo copia igual (el espejo toma solo el texto). Se reescribe solo cuando cambia. */
+    var htmlFase = (fase === 'prep' && (corriendo || transcurrido || restante))
+      ? '<span class="jp-svgi cwt-ph-ic" data-i="hourglass" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22"/><path d="M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></svg></span>' + txtFase
+      : '';
+    if(htmlFase){ if(f.getAttribute('data-ph') !== txtFase || !f.querySelector('.cwt-ph-ic')){ f.innerHTML = htmlFase; f.setAttribute('data-ph', txtFase); } }
+    else { if(f.textContent !== txtFase || f.firstElementChild) f.textContent = txtFase; f.removeAttribute('data-ph'); }
     f.className = 'cwt-phase' + (corriendo ? (fase === 'rest' ? ' rest' : ' work') : '');
     if(modo === 'tabata' || modo === 'intervalos' || modo === 'emom') r.innerHTML = 'Ronda <b>' + ronda + '</b> de <b>' + rondas + '</b>';
     else if(modo === 'amrap') r.innerHTML = 'Tiempo total <b>' + mmss(cfg().total * 60) + '</b>';

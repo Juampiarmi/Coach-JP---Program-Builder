@@ -21,6 +21,24 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v28.js` | Bisets con registro al final y marcado por título, casilleros neutros hasta completarlos, video junto al nombre, Pizarra del Coach con la misma fuente que el alumno y plan() que completa sin pisar |
 | `cases-v30.js` | Tablero de series · hoja rápida (fichas, hoja inferior, rondas del biset / triset) y Story Card en HD |
 | `cases-v31.js` | Refinamiento de la vista del alumno: RIR explicado, biset limpio, fichas en 4 columnas, header, botón flotante y cierre |
+| `cases-v32.js` | Series × reps protagonistas, RIR en las pautas del bloque y sin referencias a otras semanas |
+| `cases-v33.js` | Fichas «Serie N» y pautas cortas |
+| `cases-v34.js` | Limpieza «menos es más»: sin agregar serie, descanso claro, unilateral como chip, cierre sin emojis |
+| `cases-v35.js` | Vista para principiantes: panel extra plegado y simple, tempo a las pautas |
+| `cases-v36.js` | RPE en lugar de RIR y registro de cargas plegado |
+| `cases-v37.js` | Cada tip de las pautas plegable por separado; SEM / DÍA y reps centradas |
+| `cases-v38.js` | SEMANA / DÍA centrados con «SEMANA» completo; escudo amarillo en la Story Card |
+| `cases-v39.js` | RPE objetivo del día, íconos HUD, pautas del bloque una vez, timer grande y textos de duración |
+| `cases-v40.js` | RPE coherente en la semana 1 (Banco y prompts de IA), tips agrupados por tema, aire en los encabezados, Guía «La app» y Builder (menú Plan, versión del bloque, editor con lo operativo primero) |
+| `cases-v41.js` | Reloj con grilla y vidrio (HUD TIMER y pantalla grande con el escudo encuadrado), rótulos de tips enteros y pista cortada entre palabras, aire entre bloques, RONDAS NORMALES centradas, EMOM con mayúscula y M1-M3 parejas, Perfil sin voz ni tamaño de texto y Guía arriba (adaptador `v42`). |
+| `cases-v42.js` | Sesión ágil: hoja de registro con KG / LBS, −5 / +5 y «% RM» que devuelve la carga sin registrar nada; Cargas de RM y %; descanso con −/+ tiempo, Pausa / Seguir, Saltar y «Sigue»; piel HUD común en todo lo que se abre; pirámides `4x12-10-8-8` con el bloque centrado (adaptador `v42`). |
+| `cases-v43.js` | Piel HUD en CrossFit & Hyrox (tableros con grilla, Chakra Petch, INICIAR WOD naranja, SCORE vidriado, pautas sin emojis, ícono de ACTIVACIÓN con medida, estaciones naranja / cian); memoria local del Builder (panel, liberar SOLO copias auxiliares, rotación de rescate sin planes, vista previa que se descarta) y Builder a 375 px (pasada `medirV43`). |
+| `cases-v44.js` | La suite corre en GitHub antes de publicar (`tools/test-runner.mjs`, job `suite`); hoja de registro con discos por lado y aproximación con barra, «✓ y descansar» y paso al ejercicio siguiente (pasada asíncrona `prepararHoja44`, deshace lo registrado). Local: `node tools/test-runner.mjs`. |
+| `cases-v45.js` | Rótulos de tips tolerantes (Builder y app), ejercicios sin título propio en el Builder (pasada `medirV45`), video al lado del ejercicio, selectores de Semana / Día, RPE objetivo por semana, proyección S1-S4 con cargas computadas y las 6 sesiones base de Running del Banco. |
+| `cases-v46.js` | Builder: desplegables sin emojis y «Versiones de esta sesión» (fotos solo en memoria, volver con dos toques, sin claves nuevas; pasada `medirV46`). |
+| `cases-v47.js` | Selector 60 / 90 min solo en días con cardio (sin él se ven todos los bloques; state.mode intacto) y su control manual en el menú «Plan» del Builder (pasada `medirV47`). |
+| `cases-v48.js` | Tablero de cumplimiento del alumno (cálculo puro: semanas, RPE vs objetivo, PRs sin repetir, alertas y estados; vista de solo lectura en «Plan» y Ctrl+K) y buscador con autocompletado del editor de bloques (pasada `medirV48`). |
+| `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 
 ## Correr
@@ -151,3 +169,26 @@ Adaptador `fichaPlan` (runner.html) sobre el Builder real (`CoachMantenimiento`,
 - `v31.cierre.01`: cierre de la sesión en la paleta de la Revisión 4 (Finalizar naranja, Story Card cian, resumen con barra).
 
 Nota v30/v31: los casos que registran series borran sus claves de prueba (`tv30*`) antes y después: el progreso de la app del alumno de prueba persiste entre recargas.
+
+## v32: lectura en el gimnasio (`cases-v32.js`, adaptador `v30`)
+
+- `v32.num.01`: series × reps ≥ 32 px (≥ 30 px en estaciones del biset); el RIR sale de la tarjeta y queda en las pautas del bloque (`.jp-pauta-rir`), uno por ejercicio / estación.
+- `v32.sem.01`: ni la hoja rápida, ni la pastilla, ni la pista de carga muestran referencias a otras semanas.
+- Actualizados: `v31.rir.01` (el RIR se verifica en las pautas), `v31.bis.01` y `v30.tb.03` (rondas sin «A1 + A2 · N estaciones»).
+
+## v33 / v34: pautas cortas y limpieza (`cases-v33.js`, `cases-v34.js`, adaptador `v30`)
+
+- `v33.pau.01`: al mostrar las pautas quedan NOTA DEL DÍA, aproximación y la última indicación clave, a una frase; fuera POR QUÉ ESTÁ ACÁ y SET-UP; el texto guardado no cambia.
+- `v34.lim.01`: sin «+ AGREGAR SERIE», ficha activa liviana («Serie 1»), botón INICIAR DESCANSO claro (≥ 44 px, ícono vectorial), UNILATERAL como chip y cierre sin emojis de sistema.
+- `v35.pri.01`: el panel «Cómo te fue · reps que te sobraron» no aparece hasta la primera serie, arranca plegado y solo trae el RIR; el tempo sale de la tarjeta y su caja sigue en las pautas; fichas pendientes sin borde punteado.
+- `v36.rpe.01`: RPE = 10 − RIR en lo que ve el alumno (encabezado, pautas, «Cómo te fue» con botones 10 · 9 · 8 · ≤7 que guardan el mismo valor); el registro de cargas arranca plegado detrás de «Registrar cargas» (también las rondas del biset). Los casos que prueban las fichas las abren primero (`abrirRegistro` dentro de `dibujar`).
+- `v37.tips.01`: cada tip de «Pautas técnicas & tips del bloque» y de las notas del ejercicio (NOTA DEL DÍA, SERIES DE APROXIMACIÓN, POR QUÉ ESTA CANTIDAD DE SERIES, CUIDADO, TEMPO…) arranca plegado con su rótulo y se abre solo, con el texto completo. `v33.pau.01` pasó a exigir que nada se recorte ni se saque.
+- `v37.hdr.01`: SEM y DÍA con letra más grande sin cambiar contorno ni alineado; repeticiones centradas en series rectas y en cada estación del biset / triset.
+- `v38.sem.01`: «SEMANA 1» completo (también en su menú), sin recortes ni solapamientos, contenido de cada botón y barra centrados, alto 40 px y margen del escudo.
+- `v38.esc.01`: el escudo de la Story Card (vista previa y HD usan el mismo dibujo) es amarillo dorado con el rayo oscuro, como el del encabezado.
+- `v39.rpe.01`–`v39.dur.01`: RPE OBJETIVO con lo que pauta el día (10 − RIR) más la progresión del mesociclo si no está ondulado (S1 ya no queda en 9-10 por el texto general de la semana); emojis sueltos → íconos de línea (sin tocar la ▶ de los videos); objetivo y RPE común del bloque una sola vez arriba de las pautas, sin «Coaching» repetido; timer grande con la barra dentro del escudo, rayo sutil y botón naranja; textos de duración más cortos. Se actualizaron `pau.cajas.01`, `voz.18`, `vista.biset.01` (cabecera táctica), `v32.num.01` y `v34.lim.01` (unilateral como indicador).
+- `bld.01`: el Builder carga en sandbox (`?jpSandbox=1`, iframe propio de 1440 × 900) con un alumno de ejemplo; dibujarlo, plegar / desplegar y redibujar no cambia el plan ni llama a `save()`. La pasada asíncrona `prepararBuilder` deja las medidas en `window.__jpBuilderMedidas`.
+- `bld.02`–`bld.06` (Fase 1): medidas contra la línea de base (primer bloque ≤ 65 % de 2948 px, ≥ 15 botones menos que 65), sin emojis de sistema, un solo naranja lleno (AGREGAR BLOQUE; abierto el generador, también GENERAR PLAN COMPLETO), resumen del bloque plegado («Biset · 3×8-10 / 3×12-20 · 90 s · RIR 1 (RPE 9)») con acciones al pasar el mouse, y paneles secundarios plegados que recuerdan lo abierto al redibujar.
+- `bld.07`–`bld.12` (Fase 2 · mesa de trabajo, pasada `medirMesa` en el mismo iframe): barra fija en una línea (alumno, S1–S4 con RPE, días, duración, guardado, Vista alumno, Copiar, Herramientas, ?) con el primer bloque sin scroll (≤ 900 px); herramientas plegadas y un solo «Copiar…»; semanas / días desde la barra (Alt+1…4); chips de dosis (series, RIR·RPE, descanso) que escriben el mismo texto; paleta de rótulos y vista plegada de tips; unir / separar bisets con deshacer; hoja de atajos (?) y Alt+↑/↓; vista dividida. Todo lo que edita se deshace y el plan queda idéntico (sin contar `_ts`, el sello del guardado).
+- `bld.13`–`bld.17` (Fase 3 · funciones nuevas, pasada `medirPro`): indicadores en la barra (un biset de dos poleas suma un error y enciende el rojo; el detalle trae duración, series por grupo y avisos con «Ir»), vista previa fiel (la vista dividida abre en el día editado y se recompila con cada guardado), duplicar día como variante B (al final, ids nuevos; al borrarla el plan queda igual), revisión «listo para enviar» al marcar COMPLETADA (frena con la lista por día y deja marcar igual; volver a borrador no se revisa) y paleta Ctrl+K del Builder (sin abrir a la vez la búsqueda global). El plan queda idéntico al final (sin `_ts`).
+- `bld.18`–`bld.19` (presets del coach, pasada `medirPresets` en el almacenamiento en memoria del sandbox): «Guardar como preset» escribe SOLO la clave aprobada `coachjp_presets_v1` con su estructura exacta (ninguna otra clave del almacenamiento cambia y el plan tampoco); mismo nombre = se actualiza; el preset aparece en «/», en Ctrl+K y en el panel «Desde preset»; «Usar» agrega el bloque con id nuevo y suma un uso; «Borrar» pide un segundo toque.

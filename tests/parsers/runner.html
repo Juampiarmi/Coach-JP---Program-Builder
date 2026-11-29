@@ -62,6 +62,24 @@
 <script src="cases-v28.js"></script>
 <script src="cases-v30.js"></script>
 <script src="cases-v31.js"></script>
+<script src="cases-v32.js"></script>
+<script src="cases-v33.js"></script>
+<script src="cases-v34.js"></script>
+<script src="cases-v35.js"></script>
+<script src="cases-v36.js"></script>
+<script src="cases-v37.js"></script>
+<script src="cases-v38.js"></script>
+<script src="cases-v39.js"></script>
+<script src="cases-v40.js"></script>
+<script src="cases-v41.js"></script>
+<script src="cases-v42.js"></script>
+<script src="cases-v43.js"></script>
+<script src="cases-v44.js"></script>
+<script src="cases-v45.js"></script>
+<script src="cases-v46.js"></script>
+<script src="cases-v47.js"></script>
+<script src="cases-v48.js"></script>
+<script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
    Hay que servirlo por http (file:// bloquea el acceso al iframe):   npx http-server -p 8765   o   python -m http.server 8765
@@ -116,6 +134,7 @@
     alumnoVersion: { run: function(i){ return alumnoVersion(i); }, valor: function(r){ return r; } },
     bancoFemenino: { run: function(i){ return bancoFemenino(i); }, valor: function(r){ return r; } },
     iaMotor:      { run: function(i){ return iaMotor(i); }, valor: function(r){ return r; } },
+    builderHud:   { run: function(i){ return builderHud(i); }, valor: function(r){ return r; } },
     audioSuite:   { run: function(i){ return audioSuite(i); }, valor: function(r){ return r; } },
     fichaPlan:    { run: function(i){ return fichaPlan(i); }, valor: function(r){ return r; } },
     revisadas:    { run: function(){ return auditarRevisadas(); }, valor: function(r){ return r; } },
@@ -125,6 +144,8 @@
     persistencia: { run: function(i){ return persistenciaCaso(i); }, valor: function(r){ return r; } },
     v28:          { run: function(i){ return v28Caso(i); }, valor: function(r){ return r; } },
     v30:          { run: function(i){ return v30Caso(i); }, valor: function(r){ return r; } },
+    v40:          { run: function(i){ return v40Caso(i); }, valor: function(r){ return r; } },
+    v42:          { run: function(i){ return v42Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -527,7 +548,8 @@
     var w = alumnoWin(); if(!w || typeof w.jpPizarraSports !== 'function') throw new Error('no hay app del alumno');
     var doc = w.document, cs = function(el){ return w.getComputedStyle(el); }, caja = doc.createElement('div'), T = w.jpTablero;
     caja.className = 'blocks-stack'; (doc.getElementById('mainContent') || doc.body).appendChild(caja);
-    var dibujar = function(id, titulo, items){ caja.innerHTML = '<div class="block"><div class="block-body"></div></div>'; w.jpPizarraSports(caja.querySelector('.block'), { id: id, title: titulo, category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1'); };
+    var abrirRegistro = function(){ [].forEach.call(caja.querySelectorAll('.jp-tb-abrir'), function(b){ if(b.getAttribute('aria-expanded') !== 'true') b.click(); }); };
+    var dibujar = function(id, titulo, items){ caja.innerHTML = '<div class="block"><div class="block-body"></div></div>'; w.jpPizarraSports(caja.querySelector('.block'), { id: id, title: titulo, category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1'); abrirRegistro(); };
     var hoja = function(){ return doc.getElementById('jpTbSheet'); };
     var poner = function(inp, v){ inp.value = v; inp.dispatchEvent(new w.Event('input', { bubbles: true })); };
     var PRESS = ['Press de banca plano con barra', '4x5-7 | RIR 1', 'Rest 150s'];
@@ -540,10 +562,10 @@
       if(c.caso === 'fichas'){
         dibujar('tv30c', 'Fuerza', PRESS);
         var tiles = caja.querySelectorAll('.jp-tb-t'), card = caja.querySelector('.jp-qc'), sg = tiles[1] && tiles[1].querySelector('.jp-tb-sg'), st = sg && cs(sg);
-        return { unaFichaPorSerie: tiles.length === 4, laQueSigue: tiles[0].classList.contains('nx') && /sigue/.test(tiles[0].textContent) && !tiles[1].classList.contains('nx'),
-          sugerenciaTenue: !!st && st.fontStyle === 'italic' && /0\.34\)/.test(st.color) && /sug\./i.test(tiles[1].querySelector('small').textContent),
+        return { unaFichaPorSerie: tiles.length === 4, laQueSigue: tiles[0].classList.contains('nx') && /sigue/.test(tiles[0].getAttribute('aria-label')) && !tiles[1].classList.contains('nx'),
+          sugerenciaTenue: !!st && st.fontStyle === 'italic' && /0\.34\)/.test(st.color) && /^Serie 2$/.test(tiles[1].querySelector('small').textContent.trim()),
           filasViejasOcultas: cs(card.querySelector('.jp-qc-rows')).display === 'none' && card.querySelectorAll('.jp-qc-r').length === 4,
-          pastillaSecundaria: !!card.querySelector(':scope > .jp-qc-tg') && /RIR/.test(card.querySelector('.jp-qc-tg').textContent),
+          pastillaSecundaria: !!card.querySelector(':scope > .jp-qc-tg') && /RPE/.test(card.querySelector('.jp-qc-tg').textContent),
           chakra: /Chakra Petch/.test(cs(tiles[0]).fontFamily) };
       }
       if(c.caso === 'hoja'){
@@ -573,7 +595,7 @@
       if(c.caso === 'rondas'){
         dibujar('tv30e', 'Hipertrofia – Triset', TRISET);
         var reg = caja.querySelector('.jp-sb-biset-reg'), rt = caja.querySelectorAll('.jp-tb-rt');
-        var r2 = { unaFilaPorRonda: rt.length === 3, estaciones: /D1 \+ D2 \+ D3/.test(rt[0].textContent) && /3 estaciones/.test(rt[0].textContent),
+        var r2 = { unaFilaPorRonda: rt.length === 3, estaciones: [].map.call(rt[0].querySelectorAll('.jp-tb-est b'), function(x){ return x.textContent; }).join(',') === 'D1,D2,D3',
           enCurso: rt[0].classList.contains('nx') && /EN CURSO/.test(rt[0].textContent) && /PENDIENTE/.test(rt[1].textContent),
           sinTablerosRepetidos: reg.querySelectorAll('.jp-qc > .jp-tb').length === 3 && [].every.call(reg.querySelectorAll('.jp-qc > .jp-tb'), function(x){ return cs(x).display === 'none'; }),
           filaAncha: rt[0].getBoundingClientRect().width >= reg.getBoundingClientRect().width * .9 };
@@ -609,9 +631,10 @@
       if(c.caso === 'rir'){
         var R = w.jpRirTexto;
         dibujar('tv30f', 'Fuerza', ['Press de banca plano con barra', '4x5-7 | Tempo 3110 | RIR 1-2', 'Rest 150s']);
-        var celda = caja.querySelector('.jp-db-rir'), tx = celda && celda.querySelector('.jp-rir-tx');
+        var celda = caja.querySelector('.jp-db-rir'), nota = caja.querySelector('.jp-block-details .jp-pauta-ex .jp-pauta-rir');
         return { uno: R('1') === 'te guardás 1 rep', rango: R('1-2') === 'te guardás 1–2 reps', fallo: /al fallo/.test(R('0')), ceroUno: R('0-1') === 'te guardás 0–1 rep', conPrefijo: R('RIR 2') === 'te guardás 2 reps', invalido: R('alto') === '',
-          enLaTarjeta: !!tx && tx.textContent === 'te guardás 1–2 reps' && /1-2/.test((celda.querySelector('b') || {}).textContent || ''),
+          /* v32: el RIR ya no ocupa la tarjeta: va a «Pautas técnicas & tips del bloque», con su aclaración */
+          enLaTarjeta: !!celda && cs(celda).display === 'none' && !!nota && /RPE 8-9/.test(nota.textContent) && /duro a muy duro/.test(nota.textContent),
           dosisIntacta: /RIR 2$/.test(w.jpDosisHtml(4, '5-7', 'reps', '', '2', 90, '', null, false, '', false).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()) };
       }
       if(c.caso === 'bisetLimpio'){
@@ -621,14 +644,226 @@
         return { dosisPropia: !!vn && cs(vn).display === 'none' && !!vr && cs(vr).display !== 'none' && /8-10/.test(vr.textContent),
           unSoloSinPausa: (!np || cs(np).display === 'none') && caja.querySelectorAll('.jp-sb-trans').length === 1,
           valorPorEstacion: rt3.length === 3 && rt3[0].querySelectorAll('.jp-tb-est').length === 2 && /^A1/.test(rt3[0].querySelector('.jp-tb-est').textContent.trim()),
-          cantidadExplicita: /2 estaciones/.test(rt3[0].querySelector('em').textContent),
-          masPlegado: !!mas && !mas.open && mas.querySelectorAll('.jp-qc').length === 2 && !caja.querySelector('.jp-sb-biset-reg > .jp-qc') && /Más del registro/.test(mas.querySelector('summary').textContent) };
+          cantidadExplicita: !/estaciones|sugerido|A1 \+ A2/.test(rt3[0].querySelector('.jp-tb-rv').textContent),      /* v32: sin etiquetas repetidas (la cantidad solo aparece si la ronda tiene menos estaciones) */
+          masPlegado: !!mas && !mas.open && mas.querySelectorAll('.jp-qc').length === 2 && !caja.querySelector('.jp-sb-biset-reg > .jp-qc') && /Cómo te fue/.test(mas.querySelector('summary').textContent) };
+      }
+      /* ---- v32: números protagonistas, RIR en las pautas y sin referencias a otras semanas ---- */
+      if(c.caso === 'numeros'){
+        dibujar('tv30i', 'Fuerza', PRESS);
+        var vrS = caja.querySelector('.jp-sb-ex .jp-db-vol b.jp-vr'), vnS = caja.querySelector('.jp-sb-ex .jp-db-vol b.jp-vn'), chip = caja.querySelector('.jp-db-rest b, .jp-db-tempo b');
+        var gS = parseFloat(cs(vrS).fontSize), gN = parseFloat(cs(vnS).fontSize);
+        dibujar('tv30j', 'Hipertrofia – Biset', ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s']);
+        var vrB = caja.querySelector('.jp-sb-subex-resumen .jp-db-vol b.jp-vr'), gB = parseFloat(cs(vrB).fontSize);
+        return { seriesYRepsGrandes: gS >= 32 && gN >= 32, estacionGrande: gB >= 30, rirFueraDeLaEstacion: [].every.call(caja.querySelectorAll('.jp-sb-subex-resumen .jp-db-rir'), function(x){ return cs(x).display === 'none'; }),
+          rirEnLasPautas: [].filter.call(caja.querySelectorAll('.jp-block-details .jp-pauta-rir'), function(x){ return cs(x).display !== 'none'; }).length === 1 && caja.querySelectorAll('.jp-block-details .jp-pauta-ex .jp-pauta-rir').length === 2 && /en las 2 estaciones/.test((caja.querySelector('.jp-block-details .jp-pauta-bloque .jp-pauta-rir') || {}).textContent || '') };
+      }
+      if(c.caso === 'sinSemanas'){
+        dibujar('tv30k', 'Fuerza', PRESS);
+        caja.querySelector('.jp-tb-t').click();
+        var refH = (hoja().querySelector('.jp-tbs-a') || {}).textContent || '';
+        T.cerrar();
+        var cardS = caja.querySelector('.jp-qc');
+        return { hojaSoloHoy: !/Semana|Sem \d/.test(refH) && /objetivo 5-7/.test(refH), pastillaSoloHoy: !/Sem(ana)? \d/.test(cardS.querySelector('.jp-qc-tg').textContent), pistaSinSemana: !/Sem(ana)? \d/.test((cardS.querySelector('.jp-qc-hint') || {}).textContent || '') };
+      }
+      /* ---- v33: pautas cortas («menos es más») ---- */
+      if(c.caso === 'pautasCortas'){
+        var TIPS = 'POR QUÉ ESTÁ ACÁ: es el básico del día y el que más estímulo mecánico aporta al pectoral, por eso va primero cuando el sistema nervioso está fresco y se puede cargar más.\n' +
+          'NOTA DEL DÍA: hoy priorizá la técnica antes que el peso. Si la barra se frena a mitad de camino, bajá 2,5 kg y seguí con el mismo tempo.\n' +
+          'SERIES DE APROXIMACIÓN: 2 series de 5 con el 50 % y el 70 % de la carga de trabajo antes de la primera serie efectiva.\n' +
+          'SET-UP: escápulas retraídas y deprimidas, pies firmes en el piso y glúteos apoyados durante toda la serie, sin despegarlos.\n' +
+          'CLAVE: bajá controlado en tres segundos hasta tocar el pecho a la altura del esternón y empujá explosivo.\n' +
+          'CUIDADO: no rebotes la barra en el pecho ni despegues la cadera del banco para mover más kilos, porque sobrecarga el hombro.';
+        var blq = { id: 'tv30l', title: 'Fuerza', category: 'strength', items: PRESS, objective: '', tips: TIPS };
+        caja.innerHTML = '<div class="block"><div class="block-body"></div></div>';
+        w.jpPizarraSports(caja.querySelector('.block'), blq, 0, 'dia1');
+        var det = caja.querySelector('.jp-block-details'), tx = det ? det.textContent.replace(/\s+/g, ' ') : '';
+        var filas = det ? [].slice.call(det.querySelectorAll('.jp-tip-fase, .jp-ex-tip')) : [];
+        return { conservaNotaDelDia: /NOTA DEL D[ÍI]A/i.test(tx) && /bajá 2,5 kg y seguí con el mismo tempo\./.test(tx), conservaAproximacion: /APROXIMACI[ÓO]N/i.test(tx) && /antes de la primera serie efectiva/.test(tx),
+          nadaSeSaca: /POR QU[ÉE] EST[ÁA] AC[ÁA]/i.test(tx) && /se puede cargar más/.test(tx) && filas.some(function(r){ return /SET-?UP/i.test(r.textContent); }) && /bajá controlado en tres segundos/.test(tx) && /sobrecarga el hombro/.test(tx),
+          nadaSeRecorta: filas.length > 0 && tx.indexOf('\u2026') < 0,
+          planIntacto: blq.tips === TIPS, corto: w.jpCorto('Una frase corta. Y otra más.') === 'Una frase corta. Y otra más.' || w.jpCorto('Una frase bastante larga de prueba. Y otra más.') === 'Una frase bastante larga de prueba.' };
+      }
+      /* ---- v39: RPE objetivo del día, íconos HUD, pautas del bloque una vez, timer grande y textos de duración ---- */
+      if(c.caso === 'rpeObjetivo'){
+        var R = w.jpRpeObjetivo, DEF = [{ rpe: 'RPE 7-8 (RIR 3-2)' }, { rpe: 'RPE 8-9 (RIR 2-1)' }, { rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 6-7 (RIR 4)' }];
+        var ELITE = [{ rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 9-10 (RIR 1-0)' }, { rpe: 'RPE 6-7 (RIR 3-4)' }];
+        return { s1DelDia: R([1, 2], 0, false, ELITE) === '8-9', s1Rango: R([1, 2, 1, 0, 0], 0, false, DEF) === '8-10',
+          progresaSinOndular: R([1, 2], 1, false, DEF) === '9-10' && R([1, 2], 2, false, DEF) === '10' && R([1, 2], 3, false, DEF) === '7-8',
+          onduladoUsaElDia: R([1, 2], 1, true, DEF) === '8-9' && R([3, 4], 3, true, DEF) === '6-7',
+          eliteSinSaltos: R([1, 2], 1, false, ELITE) === '8-9' && R([1, 2], 2, false, ELITE) === '8-9',
+          explicito910: R([0, 1], 0, false, DEF) === '9-10', sinRirVacio: R([], 0, false, DEF) === '' };
+      }
+      if(c.caso === 'iconosHud'){
+        caja.innerHTML = '<p class="jp-ver-est"><span class="jp-emo">\u23F1</span> Tiempos estimados</p><span class="jp-warm-lb"><span class="jp-emo">\uD83D\uDD25</span> ACTIVACIÓN · 2 EJERCICIOS</span>' +
+          '<button type="button" class="ses-pause">\u23F8 Pausar sesión</button><span class="hdp-row-lb">\uD83D\uDDE3 Voz del timer</span><span class="jp-ux-vp">\u25B6\uFE0E</span>';
+        w.jpIconosHud.aplicar(caja);
+        var EMO9 = /\p{Extended_Pictographic}/u, sv = function(sel){ var e = caja.querySelector(sel); return e ? e.querySelector('.jp-svgi') : null; }, tx = function(sel){ var e = caja.querySelector(sel); return e ? String(e.textContent).replace(/\s+/g, ' ').trim() : ''; };
+        return { reloj: !!sv('.jp-ver-est') && sv('.jp-ver-est').getAttribute('data-i') === 'timer', fuego: !!sv('.jp-warm-lb') && sv('.jp-warm-lb').getAttribute('data-i') === 'flame',
+          pausa: !!sv('.ses-pause') && tx('.ses-pause') === 'Pausar sesión', voz: !!sv('.hdp-row-lb') && sv('.hdp-row-lb').getAttribute('data-i') === 'voz' && tx('.hdp-row-lb') === 'Voz del timer',
+          sinEmojis: ['.jp-ver-est', '.jp-warm-lb', '.ses-pause', '.hdp-row-lb'].every(function(s9){ return !EMO9.test(tx(s9)); }), videoIntacto: /\u25B6/.test(tx('.jp-ux-vp')) && !caja.querySelector('.jp-ux-vp .jp-svgi'),
+          chipVozReal: (function(){ var cv = doc.getElementById('cwtVoz'); if(!cv) return true; w.jpIconosHud.aplicar(doc); return !!cv.querySelector('.jp-svgi') && !EMO9.test(cv.textContent) && /VOZ/.test(cv.textContent); })() };
+      }
+      if(c.caso === 'pautasDelBloque'){
+        caja.innerHTML = '<div class="block"><div class="block-body"></div></div>';
+        w.jpPizarraSports(caja.querySelector('.block'), { id: 'tv30t', title: 'Triset de cierre', category: 'strength', items: ['A1. Peso muerto rumano con mancuernas', '3x12 | RIR 0', 'A2. Curl femoral acostado en máquina', '3x12-15 | RIR 0', 'A3. Patada de glúteo en polea', '3x15 por lado | RIR 0', 'Rest 75s'], objective: 'Cerrar con volumen en isquios y glúteo.', tips: 'A1 · CLAVE: cadera atrás.\nA2 · CUIDADO: sin rebote.\nA3 · SET-UP: tobillera firme.' }, 0, 'dia1');      /* el objetivo llega en el bloque, como en la app real */
+        var det9 = caja.querySelector('.jp-block-details'); det9.open = true;
+        var ar = det9.querySelector('.jp-pauta-bloque'), filas9 = det9.querySelectorAll('.jp-pauta-ex .jp-pauta-rir'), lbT = det9.querySelectorAll('.jp-pauta-ex > .jp-pauta-ex-lb[data-lb="tips"]');
+        var lbB = det9.querySelector('.jp-sb-pauta-lb');
+        return { objetivoArriba: !!ar && ar.querySelectorAll('[data-nota="obj"]').length === 1 && det9.querySelectorAll('[data-nota="obj"]').length === 1 && /Objetivo del bloque/.test(ar.textContent) && ar.firstElementChild.getAttribute('data-nota') === 'obj',
+          rpeUnaVez: !!ar && !!ar.querySelector('.jp-pauta-rir') && /RPE 10/.test(ar.textContent) && /en las 3 estaciones/.test(ar.textContent) && filas9.length === 3 && [].every.call(filas9, function(x){ return cs(x).display === 'none'; }),
+          sinCoachingRepetido: lbT.length === 0 || [].every.call(lbT, function(x){ return cs(x).display === 'none'; }),
+          rotuloEnUnaLinea: !lbB || cs(lbB).whiteSpace === 'nowrap',
+          idempotente: (function(){ w.jpPautasDelBloqueUnicas(det9.querySelector('.jp-details-content')); return det9.querySelectorAll('.jp-pauta-bloque').length === 1 && det9.querySelectorAll('.jp-pauta-bloque .jp-pauta-rir').length === 1; })() };
+      }
+      if(c.caso === 'timerGrande'){
+        var FS9 = w.CoachTimerFull, cls9 = doc.body.className, st9 = doc.createElement('style');
+        st9.textContent = '#cwtFull, #cwtFull *{ transition:none !important; animation:none !important; }'; doc.head.appendChild(st9);
+        try{
+          FS9.entrar();
+          var fu = doc.getElementById('cwtFull'), sh9 = fu.querySelector('.cf-shield').getBoundingClientRect(), br9 = fu.querySelector('.cf-bar').getBoundingClientRect(), pa = fu.querySelectorAll('.cf-shield path');
+          var cx9 = function(r){ return r.left + r.width / 2; }, go9 = cs(fu.querySelector('#cfGo'));
+          return { barraDentroDelEscudo: br9.width > 0 && br9.width <= sh9.width * .75 && Math.abs(cx9(br9) - cx9(sh9)) <= 2,
+            rayoSutil: pa.length >= 2 && parseFloat(cs(pa[1]).strokeOpacity) <= .2 && parseFloat(cs(pa[0]).strokeOpacity) >= .5,
+            botonNaranja: /238, 90, 18/.test(go9.backgroundImage + ' ' + go9.backgroundColor) && go9.color === 'rgb(255, 255, 255)',
+            aire: parseFloat(cs(fu.querySelector('.cf-acts')).marginTop) >= 24 };
+        } finally { FS9.salir(); doc.body.className = cls9; st9.remove(); }
+      }
+      if(c.caso === 'duracionCompacta'){
+        var es9 = w.jpT('app.ver.est'), ig9 = w.jpT('app.ver.h.igual');
+        return { estimadaCorta: es9.length <= 90 && /energía/.test(es9) && /recuperación/.test(es9) && /nivel/.test(es9) && /ritmo/.test(es9), igualCorta: ig9.length <= 64 && /las dos versiones son iguales/.test(ig9),
+          sinEmojiEnElHtml: !/\u23F1/.test(w.jpVersionHtml({ blocks: [{ id: 'a', title: 'Fuerza' }] }).replace(/<span class="jp-emo">[^<]*<\/span>/g, '')) };
+      }
+      /* ---- v38: SEMANA completo y selectores centrados; escudo amarillo en la Story Card ---- */
+      if(c.caso === 'semanaCentrada'){
+        var fila9 = doc.querySelector('.hdc-days-row'), creados9 = [];
+        [['jpWkBtn', 'jp-wk-btn', 'SEMANA 1'], ['jpDayBtn', 'jp-wk-btn jp-day-btn', 'DÍA 1: EMPUJE']].forEach(function(p){ if(!doc.getElementById(p[0]) && fila9){ var bt = doc.createElement('button'); bt.id = p[0]; bt.className = p[1]; bt.innerHTML = '<b>' + p[2] + '</b><i>\u25BE</i>'; fila9.appendChild(bt); creados9.push(bt); } });
+        try{
+          var wk9 = doc.getElementById('jpWkBtn'), dy9 = doc.getElementById('jpDayBtn'), sh9 = doc.querySelector('.hdc-shield'), pop9 = doc.getElementById('jpWkPop');
+          var rc9 = function(e){ return e.getBoundingClientRect(); };
+          var centro = function(bt){ var b = rc9(bt.querySelector('b')), i = bt.querySelector('i') ? rc9(bt.querySelector('i')) : b, r = rc9(bt); return Math.abs(((Math.min(b.left, i.left) + Math.max(b.right, i.right)) / 2) - (r.left + r.width / 2)) <= 2; };
+          var bw9 = wk9.querySelector('b');
+          return { semanaCompleta: /^SEMANA \d+$/.test(bw9.textContent.trim()) && (!pop9 || !pop9.children.length || [].every.call(pop9.querySelectorAll('[data-wk] b'), function(x){ return /^SEMANA \d+$/.test(x.textContent.trim()); })),
+            sinRecorte: bw9.scrollWidth <= bw9.clientWidth + 1 && rc9(bw9).right <= rc9(wk9).right,
+            sinSolaparse: rc9(wk9).right <= rc9(dy9).left && rc9(dy9).right <= rc9(fila9).right + 1,
+            contenidoCentrado: centro(wk9) && centro(dy9),
+            barraCentrada: cs(fila9).justifyContent === 'center' && (!sh9 || Math.abs(rc9(wk9).left - rc9(sh9).left) <= 1),
+            mismoAlto: Math.abs(rc9(wk9).height - 48) <= 1 && Math.abs(rc9(dy9).height - 48) <= 1 };      /* v45: 48 px táctiles (antes 40) */
+        } finally { creados9.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
+      }
+      if(c.caso === 'escudoStory'){
+        var cv = doc.createElement('canvas'); cv.width = 64; cv.height = 74; var g9 = cv.getContext('2d');
+        if(typeof w.jpStoryEscudo !== 'function') return { hayEscudo: false };
+        w.jpStoryEscudo(g9, 0, 0, 1);
+        var px = function(x, y){ var d9 = g9.getImageData(x, y, 1, 1).data; return [d9[0], d9[1], d9[2]]; };
+        var amarillo = function(p){ return p[0] > 180 && p[1] > 140 && p[2] < 110 && p[1] > p[0] * .6; };
+        var a9 = px(14, 28), b9 = px(48, 22), r9 = px(32, 44);
+        return { hayEscudo: true, amarillo: amarillo(a9) && amarillo(b9), noNaranja: a9[1] > 120 && b9[1] > 120, rayoOscuro: r9[0] < 60 && r9[1] < 60 && r9[2] < 60, _px: [a9, b9, r9].join(' | ') };
+      }
+      /* ---- v37: cada tip desplegable por separado; SEM / DÍA y reps centradas ---- */
+      if(c.caso === 'tipsPlegables'){
+        var TIPS7 = 'NOTA DEL DÍA: hoy priorizá la técnica antes que el peso. Si la barra se frena a mitad de camino, bajá 2,5 kg y seguí con el mismo tempo.\n' +
+          'SERIES DE APROXIMACIÓN: son tu calentamiento específico: la primera con la mitad del peso de trabajo y 8 repeticiones, la segunda con el 70% y 5, la tercera con el 85% y 2 o 3. No se anotan ni cuentan como volumen.\n' +
+          'POR QUÉ ESTA CANTIDAD DE SERIES: cuatro series pesadas alcanzan para estimular la fuerza sin acumular tanta fatiga que te arruine el resto de la sesión.\n' +
+          'CUIDADO: los omóplatos quedan juntos y abajo durante toda la serie; si se despegan del banco, cortá la serie y bajá el peso.';
+        var blq7 = { id: 'tv30q', title: 'Fuerza', category: 'strength', items: ['Press de banca plano con barra', '4x5-7 | Tempo 3010 | RIR 1', 'Rest 150s'], objective: '', tips: TIPS7 };
+        caja.innerHTML = '<div class="block"><div class="block-body"></div></div>';
+        w.jpPizarraSports(caja.querySelector('.block'), blq7, 0, 'dia1');
+        try{ w.jpCajasTarjeta(caja, ''); }catch(eC){}
+        var board7 = caja.querySelector('[data-sportsboard]'); w.jpTipsPlegables(board7); w.jpTipsPlegables(board7);      /* idempotente */
+        var det7 = board7.querySelector(':scope > .jp-block-details'); det7.open = true;
+        var tips7 = [].slice.call(det7.querySelectorAll('details.jp-tip-det')), rot = function(t){ return String(t.querySelector(':scope > summary').textContent).replace(/\s+/g, ' ').trim(); };
+        var buscar = function(rx){ return tips7.filter(function(t){ return rx.test(rot(t)); })[0]; };
+        var nota = buscar(/NOTA DEL D[ÍI]A/i), apr = buscar(/APROXIMACI/i), porq = buscar(/CANTIDAD DE SERIES/i), cuid = buscar(/CUIDADO/i), tmp = det7.querySelector('.jp-pauta-ex > details[data-nota="tempo"]');
+        var r7 = { unoPorTip: !!nota && !!apr && !!porq && !!cuid && !!tmp && tmp.classList.contains('jp-tip-det'),
+          agrupados: apr === porq && !!apr.closest('.jp-tip-grupo') && apr.querySelectorAll('.jp-tip-it').length === 2 && nota !== apr && cuid !== apr,
+          plegadosDeEntrada: tips7.length >= 4 && tips7.every(function(t){ var cn = t.querySelector(':scope > :not(summary)'); return !t.open && (typeof cn.checkVisibility === 'function' ? !cn.checkVisibility() : cn.offsetHeight === 0); }),
+          rotuloALaVista: tips7.every(function(t){ var sm = t.querySelector(':scope > summary'); return /^(flex|grid)$/.test(cs(sm).display) && sm.offsetHeight >= 36; }) && /Tempo\s*3010/i.test(rot(tmp)),
+          idempotente: det7.querySelectorAll('details.jp-tip-det details.jp-tip-det').length === 0 && det7.querySelectorAll('.jp-tip-pleg').length === det7.querySelectorAll('.jp-tip-pleg > details.jp-tip-det').length,
+          planIntacto: blq7.tips === TIPS7 };
+        nota.querySelector(':scope > summary').click();
+        var txN = nota.querySelector('.jp-tip-tx'), ctx7 = cs(txN);
+        r7.seAbreCompleto = nota.open && txN.offsetHeight > 0 && /bajá 2,5 kg y seguí con el mismo tempo\./.test(txN.textContent) && txN.textContent.indexOf('\u2026') < 0 && ctx7.maxHeight === 'none' && ctx7.overflow === 'visible' && parseFloat(ctx7.paddingBottom) >= 10;
+        r7.losDemasSiguenPlegados = !apr.open && !porq.open && !cuid.open && !tmp.open;
+        porq.querySelector(':scope > summary').click(); tmp.querySelector(':scope > summary').click();
+        r7.cadaUnoPorSeparado = porq.open && nota.open && !cuid.open && /arruine el resto de la sesión\./.test(porq.textContent) && tmp.open && tmp.querySelector('.jp-ex-box-b').offsetHeight > 0;
+        nota.querySelector(':scope > summary').click();
+        r7.seVuelveAPlegar = !nota.open && porq.open;
+        r7.margenAbajo = parseFloat(cs(det7.querySelector(':scope > .jp-details-content')).paddingBottom) >= 16;
+        return r7;
+      }
+      if(c.caso === 'semDiaReps'){
+        var fila8 = doc.querySelector('.hdc-days-row'), creados8 = [];
+        [['jpWkBtn', 'jp-wk-btn', 'SEM 1'], ['jpDayBtn', 'jp-wk-btn jp-day-btn', 'DÍA 1: EMPUJE']].forEach(function(p){ if(!doc.getElementById(p[0]) && fila8){ var bt = doc.createElement('button'); bt.id = p[0]; bt.className = p[1]; bt.innerHTML = '<b>' + p[2] + '</b><i>\u25BE</i>'; fila8.appendChild(bt); creados8.push(bt); } });
+        try{
+          var wk8 = doc.getElementById('jpWkBtn'), dy8 = doc.getElementById('jpDayBtn'), sh8 = doc.querySelector('.hdc-shield'), mn8 = doc.querySelector('.jp-ux-menu-btn');
+          var fz = function(e){ return parseFloat(cs(e).fontSize); }, bw = wk8.querySelector('b'), bd = dy8.querySelector('b');
+          var r8 = { semMasGrande: fz(bw) >= 15.5 && parseInt(cs(bw).fontWeight, 10) >= 800, diaMasGrande: fz(bd) >= 14 && parseInt(cs(bd).fontWeight, 10) >= 800 && cs(bd).textOverflow === 'ellipsis',
+            mismaLinea: Math.abs(wk8.getBoundingClientRect().top - dy8.getBoundingClientRect().top) <= 1 && Math.abs(wk8.getBoundingClientRect().height - 48) <= 1 && Math.abs(dy8.getBoundingClientRect().height - 48) <= 1 && (!sh8 || Math.abs(wk8.getBoundingClientRect().left - sh8.getBoundingClientRect().left) <= 1),
+            mismoContorno: !mn8 || cs(mn8).borderTopColor === cs(wk8).borderTopColor };
+        } finally { creados8.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
+        var centrado = function(){ var vs = [].slice.call(caja.querySelectorAll('.jp-db-r1 > .jp-db-vol')); return vs.length > 0 && vs.every(function(v){ var a = v.getBoundingClientRect(), p = v.parentNode.getBoundingClientRect(); return p.width > a.width + 20 && Math.abs((a.left + a.width / 2) - (p.left + p.width / 2)) <= 2; }); };
+        dibujar('tv30r', 'Fuerza', PRESS); r8.repsCentradasRectas = centrado();
+        dibujar('tv30s', 'Hipertrofia – Triset', TRISET); r8.repsCentradasEstaciones = caja.querySelectorAll('.jp-sb-subex-resumen .jp-db-vol').length === 3 && centrado();
+        return r8;
+      }
+      /* ---- v36: RPE en lugar de RIR y registro de cargas plegado ---- */
+      if(c.caso === 'rpePlegado'){
+        var P = w.jpRpeDeRir;
+        caja.innerHTML = '<div class="block"><div class="block-body"></div></div>';
+        w.jpPizarraSports(caja.querySelector('.block'), { id: 'tv30o', title: 'Fuerza', category: 'strength', items: ['Press de banca plano con barra', '4x5-7 | RIR 1-2', 'Rest 150s'], objective: '', tips: '' }, 0, 'dia1');
+        var tb = caja.querySelector('.jp-tb'), tog = caja.querySelector('.jp-qc > .jp-tb-abrir'), vr = caja.querySelector('.jp-db-vol b.jp-vr'), rest = caja.querySelector('.jp-db-rest');
+        var r = { conversion: P('1') === '9' && P('1-2') === '8-9' && P('0') === '10' && P('0-1') === '9-10' && P('3+') === '\u22647' && P('RIR 2') === '8' && P('alto') === '',
+          plegadoDeEntrada: !!tb && cs(tb).display === 'none' && !!tog && tog.getAttribute('aria-expanded') === 'false' && /Registrar cargas/.test(tog.textContent) && /0\/4/.test(tog.textContent),
+          seriesYDescansoALaVista: !!vr && cs(vr).display !== 'none' && !!rest && cs(rest).display !== 'none',
+          rpeEnLasPautas: /RPE 8-9/.test((caja.querySelector('.jp-pauta-rir') || {}).textContent || '') };
+        tog.click();
+        r.seAbre = cs(caja.querySelector('.jp-tb')).display !== 'none' && caja.querySelector('.jp-qc > .jp-tb-abrir').getAttribute('aria-expanded') === 'true';
+        caja.querySelector('.jp-tb-t').click(); poner(hoja().querySelector('.jp-tbs-stp[data-f="kg"] input'), '80'); hoja().querySelector('[data-tba="ok"]').click();
+        var card2 = caja.querySelector('.jp-qc'), btns = [].map.call(card2.querySelectorAll('.jp-qc-rirb'), function(b){ return b.textContent; }).join(',');
+        r.sigueAbiertoYCuenta = cs(caja.querySelector('.jp-tb')).display !== 'none' && /1\/4/.test(caja.querySelector('.jp-qc > .jp-tb-abrir').textContent);
+        r.panelEnRpe = /RPE/.test((card2.querySelector('.jp-qc-rir-lb') || {}).textContent || '') && btns === '10,9,8,\u22647' && /esfuerzo del 1 al 10/.test(card2.querySelector('.jp-qc-rir').textContent) && card2.querySelector('.jp-qc-rirb').getAttribute('data-rirx') === '0';
+        caja.innerHTML = '<div class="block"><div class="block-body"></div></div>';
+        w.jpPizarraSports(caja.querySelector('.block'), { id: 'tv30p', title: 'Hipertrofia – Biset', category: 'strength', items: ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s'], objective: '', tips: '' }, 0, 'dia1');
+        var regB = caja.querySelector('.jp-sb-biset-reg'), rondasB = caja.querySelector('.jp-tb-rondas'), togB = regB && regB.querySelector(':scope > .jp-tb-abrir');
+        r.bisetPlegado = !!rondasB && cs(rondasB).display === 'none' && !!togB && /0\/3 rondas/.test(togB.textContent);
+        if(togB) togB.click();
+        r.bisetSeAbre = !!rondasB && cs(caja.querySelector('.jp-tb-rondas')).display !== 'none';
+        return r;
+      }
+      /* ---- v35: vista para principiantes ---- */
+      if(c.caso === 'principiante'){
+        dibujar('tv30n', 'Fuerza', ['Press de banca plano con barra', '4x5-7 | Tempo 3010 | RIR 1', 'Rest 180s']);
+        var card = function(){ return caja.querySelector('.jp-qc'); }, tg = function(){ return card().querySelector(':scope > .jp-qc-tg'); };
+        try{ w.jpCajasTarjeta(caja, ''); }catch(eC){}      /* como al dibujar el día: arma las cajas de tempo / objetivo de las pautas */
+        var tempo = caja.querySelector('.jp-db-tempo'), pend = caja.querySelectorAll('.jp-tb-t')[1];
+        var r = { panelOcultoSinSeries: cs(tg()).display === 'none' && cs(card().querySelector('.jp-qc-body')).display === 'none',
+          tempoFueraDeLaTarjeta: !!tempo && cs(tempo).display === 'none' && !!caja.querySelector('.jp-ex-box-tempo, .jp-pauta-ex [data-nota="tempo"]'),
+          fichaPendienteLimpia: !!pend && !/dashed/.test(cs(pend).borderTopStyle) };
+        caja.querySelector('.jp-tb-t').click(); poner(hoja().querySelector('.jp-tbs-stp[data-f="kg"] input'), '80'); hoja().querySelector('[data-tba="ok"]').click();
+        var t2 = tg(), body = card().querySelector('.jp-qc-body');
+        r.apareceTrasLaPrimeraSerie = cs(t2).display !== 'none' && /Cómo te fue/.test(t2.textContent) && /esfuerzo/.test(t2.textContent) && !card().classList.contains('jp-open');
+        r.soloPreguntaRir = !!card().querySelector('.jp-qc-rir') && ['.jp-qc-guia', '.jp-qc-m', '.jp-qc-plan', '.jp-qc-top'].every(function(sel){ var e = card().querySelector(sel); return !e || cs(e).display === 'none'; });
+        r.sinAgregarSerie = !caja.querySelector('.jp-qc-add') && !/AGREGAR SERIE|\+ serie/i.test(caja.textContent);
+        return r;
+      }
+      /* ---- v34: limpieza «menos es más» ---- */
+      if(c.caso === 'limpieza'){
+        dibujar('tv30m', 'Fuerza', ['Extensión de tríceps sobre la cabeza a una mano', '3x10-12 por lado | RIR 1', 'Rest 75s']);
+        var rest = caja.querySelector('.jp-db-rest.jp-rest-go'), uniC = caja.querySelector('.jp-db-uni .jp-sb-unilateral'), t0 = caja.querySelector('.jp-tb-t.nx');
+        var cR = rest && cs(rest), cU = uniC && cs(uniC);
+        var fin = doc.getElementById('jpCerrarDiaBtn'), sto = doc.getElementById('storyCtaBtn'), cri = doc.querySelector('.jp-criterio .cr-ic');
+        var EMO = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+        return { sinAgregarSerie: !caja.querySelector('.jp-qc-add') && !/AGREGAR SERIE/.test(caja.textContent),
+          fichaActivaLiviana: !!t0 && !t0.querySelector('em') && /^Serie 1$/.test(t0.querySelector('small').textContent.trim()),
+          descansoClaro: !!rest && /INICIAR DESCANSO/.test(rest.textContent) && /75s/.test(rest.textContent) && !EMO.test(rest.textContent) && !!rest.querySelector('.jp-rest-ic') && parseFloat(cR.minHeight) >= 44 && parseFloat(cR.borderTopWidth) > 0.5,
+          unilateralChip: !!uniC && parseFloat(cU.fontSize) <= 11 && parseFloat(cU.borderTopWidth) === 0 && (cU.backgroundColor === 'rgba(0, 0, 0, 0)' || cU.backgroundColor === 'transparent') && uniC.getBoundingClientRect().height <= 24 && uniC.getBoundingClientRect().bottom <= rest.getBoundingClientRect().top + 1,
+          cierreSinEmojis: (!fin || !EMO.test(fin.textContent)) && (!sto || !EMO.test(sto.textContent)) && (!cri || !EMO.test(cri.textContent)) };
       }
       if(c.caso === 'fichas4'){
         dibujar('tv30h', 'Fuerza', PRESS);
         var tb = caja.querySelector('.jp-tb'), cols = cs(tb).gridTemplateColumns.split(' ').length, tl = caja.querySelectorAll('.jp-tb-t');
         var largo = [].some.call(tl, function(x){ return /registrada|Sug\.|5-7 reps/.test(x.textContent); });
-        return { cuatroColumnas: cols === 4, etiquetasCortas: !largo && /S2 · sug\./i.test(tl[1].querySelector('small').textContent), soloHoy: !caja.querySelector('.jp-qc-tg .jp-qc-tg-r') };
+        return { cuatroColumnas: cols === 4, etiquetasCortas: !largo && /^Serie 2$/.test(tl[1].querySelector('small').textContent.trim()) && /^Serie 1/.test(tl[0].querySelector('small').textContent.trim()), soloHoy: !caja.querySelector('.jp-qc-tg .jp-qc-tg-r') };
       }
       if(c.caso === 'header'){
         var dy = doc.getElementById('jpDayBtn'), ctx = doc.getElementById('hdcCtx');
@@ -1149,7 +1384,7 @@
         overlay.classList.add('open');
         var tabs = d.getElementById('guideTabs'), todas = tabs.querySelectorAll('.tm-tab'), mod = overlay.querySelector('.modal'), onT = tabs.querySelector('.tm-tab.on'), offT = tabs.querySelector('.tm-tab:not(.on)');
         var ics = Array.prototype.map.call(todas, function(b){ return b.querySelector('svg.gd-tab-ic'); });
-        return { tresIconosDeLinea: ics.length === 3 && ics.every(Boolean), mismoTamano: ics.every(function(i){ return i && cs(i).width === cs(ics[0]).width && i.getAttribute('stroke-width') === '1.8'; }), sinEmoji: Array.prototype.every.call(todas, function(b){ return !/[\u{1F300}-\u{1FAFF}❤]/u.test(b.textContent); }),
+        return { tresIconosDeLinea: ics.length === 4 && ics.every(Boolean), mismoTamano: ics.every(function(i){ return i && cs(i).width === cs(ics[0]).width && i.getAttribute('stroke-width') === '1.8'; }), sinEmoji: Array.prototype.every.call(todas, function(b){ return !/[\u{1F300}-\u{1FAFF}❤]/u.test(b.textContent); }),
           activaNaranja: /242, 106, 27/.test(cs(onT).backgroundImage) && cs(onT).color === 'rgb(255, 255, 255)', inactivaAzul: cs(offT).color === 'rgb(159, 176, 216)' && cs(offT).backgroundImage === 'none',
           barraAzulNoche: cs(tabs).backgroundColor === 'rgb(19, 31, 67)', barraAlBordeDeArriba: cs(tabs).position === 'sticky' && parseFloat(cs(tabs).top) === -parseFloat(cs(mod).paddingTop), barraAnchoCompleto: parseFloat(cs(tabs).marginLeft) === -parseFloat(cs(mod).paddingLeft) };
       }
@@ -1463,7 +1698,7 @@
           FS.entrar();
           var full = d.getElementById('cwtFull'), q = function(s){ return w.getComputedStyle(d.querySelector(s)); };
           var fondo = w.getComputedStyle(full).backgroundColor, go = q('#cfGo'), rs = q('#cfReset'), rd = q('#cfRound'), tm = q('#cfTime');
-          return { fondoAzul: fondo === 'rgb(11, 19, 43)', botonDorado: go.backgroundColor === 'rgb(255, 194, 75)' && go.color === 'rgb(11, 19, 43)', secundarioAzul: rs.backgroundColor === 'rgb(26, 40, 80)' && /150, 178, 240/.test(rs.borderColor),
+          return { fondoAzul: fondo === 'rgb(11, 19, 43)', botonNaranja: /238, 90, 18/.test(go.backgroundImage + ' ' + go.backgroundColor) && go.color === 'rgb(255, 255, 255)', secundarioAzul: rs.backgroundColor === 'rgb(26, 40, 80)' && /150, 178, 240/.test(rs.borderColor),
             rondaSinPastilla: parseFloat(rd.borderTopWidth) === 0 && (rd.backgroundColor === 'rgba(0, 0, 0, 0)' || rd.backgroundColor === 'transparent'), tipografia: /Chakra Petch/.test(tm.fontFamily) && /Chakra Petch/.test(go.fontFamily) && /Chakra Petch/.test(rd.fontFamily), sinNaranjaDeFondo: !/255, 85, 0/.test(w.getComputedStyle(full).backgroundImage) };
         } finally { FS.salir(); d.body.className = cls; sinAnim2.remove(); }
       }
@@ -2050,6 +2285,14 @@
   }
   /* versión de la sesión (ESTÁNDAR · 60 MIN / EXTENDIDA · 90 MIN), notas del ejercicio compactas, plan de cargas por semana y valores por defecto del Banco */
   function alumnoVersion(c){
+    /* v47: el selector 60 / 90 min solo aparece en días con cardio; estos casos prueban el selector en sí (y el día del runner no tiene cardio): se fuerza visible y se restaura */
+    if(/^(?:selector|estimada|preserva|filtra)$/.test(c.caso)){
+      var PCx = alumnoWin().eval('PROGRAM_CONFIG'), pvx = PCx.selectorVersion; PCx.selectorVersion = 'mostrar';
+      try{ return alumnoVersion0(c); } finally { PCx.selectorVersion = pvx; try{ alumnoWin().renderMain(); }catch(eR){} }
+    }
+    return alumnoVersion0(c);
+  }
+  function alumnoVersion0(c){
     if(c.caso === 'bancoVersion'){
       var PB = win.__jpPB, f = win.jpEsBloqueComplementario; if(!PB || typeof f !== 'function') throw new Error('el Builder no expone jpEsBloqueComplementario');
       var tpl = PB.LISTA.filter(function(x){ return x.id === 'jp26_m4_i'; })[0], dias = PB.construirDias(tpl);
@@ -2172,7 +2415,7 @@
           activoSobrio: !!pill && cs(pill).borderTopWidth === '0px' && cs(pill).backgroundImage === 'none' && (cs(pill).backgroundColor === 'rgba(0, 0, 0, 0)' || cs(pill).backgroundColor === 'transparent') && fs(pill) <= 9.5,
           nombreDeFicha: parseInt(cs(nmH).fontWeight, 10) >= 800 && cs(nmH).textTransform === 'uppercase' && fs(nmH) >= 18 && fs(nmH) > fs(mk) * 1.4,
           contextoSutil: !!ctx && /^(Bodybuilding|CrossFit|Hyrox|[A-Za-zÁÉÍÓÚáéíóú ]+)( · [A-Za-zÁÉÍÓÚáéíóú ]+)?$/.test(ctx.textContent) && fs(ctx) < fs(nmH) / 1.8 && cs(ctx).fontVariantNumeric.indexOf('tabular') >= 0,
-          controlesMismoContorno: [menu, wk, dy].every(function(b){ return cs(b).borderTopLeftRadius === '10px' && parseFloat(cs(b).borderTopWidth) > 0.5 && Math.abs(rc(b).height - 40) <= 1; }) && cs(menu).borderTopColor === cs(wk).borderTopColor && cs(wk).borderTopColor === cs(dy).borderTopColor,
+          controlesMismoContorno: [menu, wk, dy].every(function(b){ return cs(b).borderTopLeftRadius === cs(wk).borderTopLeftRadius && parseFloat(cs(b).borderTopWidth) > 0.5 && Math.abs(rc(b).height - 48) <= 1; }) && cs(menu).borderTopColor === cs(wk).borderTopColor && cs(wk).borderTopColor === cs(dy).borderTopColor,
           margenesParejos: Math.abs(rc(wk).left - rc(sh).left) <= 1 && Math.abs((rc(top1).right - rc(menu).right) - parseFloat(cs(fila).paddingRight)) <= 1,
           _pill: [cs(pill).borderTopWidth, cs(pill).backgroundImage, cs(pill).backgroundColor, cs(pill).fontSize, pill.className, pill.textContent].join(' | '), _mg: [rc(wk).left, rc(sh).left, rc(top1).right - rc(menu).right, cs(fila).paddingRight].join(' | '),
           numerosTabulares: cs(wk).fontVariantNumeric.indexOf('tabular') >= 0 };
@@ -2341,7 +2584,7 @@
         (i.dos ? '<div class="jp-sb-ex"><div class="jp-dose-bar"><span class="jp-db-seg jp-db-tempo"><small>TEMPO</small> <b>2011</b></span></div></div>' : '') + '</div>';
       w.jpCajasTarjeta(cont, i.objetivo);
       var ex = cont.querySelectorAll('.jp-block-details .jp-pauta-ex'), q = function(u, s){ return u ? u.querySelectorAll(s).length : 0; };
-      return { objetivoEnPrimera: q(ex[0], '.jp-ex-box-obj'), objetivoEnSegunda: q(ex[1], '.jp-ex-box-obj'),
+      return { objetivoEnPrimera: q(ex[0], '.jp-ex-box-obj'), objetivoEnSegunda: q(ex[1], '.jp-ex-box-obj'), objetivoEnElBloque: cont.querySelectorAll('.jp-block-details .jp-pauta-bloque .jp-ex-box-obj').length,
         tempoEnPrimera: q(ex[0], '.jp-ex-box-tempo'), explica: !!ex[0] && /3 s bajada/.test(ex[0].textContent) && /1 s pausa abajo/.test(ex[0].textContent), tempoEnSegunda: q(ex[1], '.jp-ex-box-tempo'),
         tarjetasLimpias: !cont.querySelector('.jp-sb-ex .jp-ex-cajas') };
     }
@@ -2729,6 +2972,1014 @@
     })();
   }
   function iaMotor(c){ if(!IA_RES) throw new Error('la pasada de IA no corrió'); return IA_RES; }
+
+  /* ---------- Builder HUD (Fase 0 y 1): test de humo en sandbox ----------
+     Abre OTRO iframe del Builder en tamaño escritorio (1440 × 900, ?jpSandbox=1: memoria aparte, nunca el almacenamiento real), arma un alumno de ejemplo
+     con un básico recto, un biset y un triset, entra al Builder y mide: altura hasta el primer bloque, botones a la vista, emojis de sistema, botones
+     naranjas llenos, resúmenes de bloque y paneles plegados. Comprueba además que dibujar, plegar y desplegar NO cambia el plan ni llama a save(). */
+  var BLD_RES = null;
+  function prepararBuilder(listo){
+    var fr = document.createElement('iframe'), t0 = Date.now(), hecho = false;
+    fr.src = (window.JP_BUILDER_URL || '../../index.html') + '?jpSandbox=1'; fr.setAttribute('aria-hidden', 'true'); fr.style.cssText = 'position:absolute;left:-99999px;top:0;width:1440px;height:900px;border:0';
+    var fin = function(r){ if(hecho) return; hecho = true; BLD_RES = r; window.__jpBuilderMedidas = r; try{ fr.parentNode.removeChild(fr); }catch(e){} listo(); };
+    document.body.appendChild(fr);
+    var esperar = function(){
+      var w2 = fr.contentWindow, ok = false;
+      try{ ok = !!(w2 && w2.JPB && typeof w2.renderBuilder === 'function' && typeof w2.newPlan === 'function' && typeof w2.newBlock === 'function' && w2.document.getElementById('v-builder')); }catch(e){}
+      if(!ok){ if(Date.now() - t0 > 40000) return fin({ error: 'el Builder no cargó' }); return setTimeout(esperar, 250); }
+      setTimeout(function(){ try{ medirBuilder(w2, fin); }catch(e){ fin({ error: String(e && e.message || e) }); } }, 1500);
+    };
+    esperar();
+  }
+  function medirBuilder(w2, fin){
+    var S2 = w2.eval('S'), d2 = w2.document, cs2 = function(e){ return w2.getComputedStyle(e); };
+    if(!w2.JP_SANDBOX_OK) return fin({ error: 'el iframe no está en sandbox' });
+    /* v44 · medidas estables: sin transiciones ni animaciones en el Builder del sandbox (bld.02 / bld.05 contaban botones y opacidades a mitad de un fundido de 0,2 s) */
+    (function(){ var st = d2.createElement('style'); st.id = 'jpSinTransiciones'; st.textContent = '*, *::before, *::after{ transition:none !important; animation:none !important; }'; d2.head.appendChild(st); })();
+    [].forEach.call(d2.querySelectorAll('.modal-bg.on, .jp-modal.on'), function(m){ m.classList.remove('on'); });
+    [].forEach.call(d2.querySelectorAll('button'), function(b){ if(/^CERRAR$/i.test(String(b.textContent).trim()) && b.offsetParent) b.click(); });
+    var a = { id: 'ath_hud_smoke', nombre: 'Alumno', apellido: 'Ejemplo', freq: 4, nivel: 'Intermedio', genero: 'M', createdAt: Date.now(), foco: 'Hipertrofia' };
+    S2.athletes.push(a); var pl = w2.newPlan(a); S2.plans[a.id] = pl;
+    var mk = function(t, items){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = t; b.category = 'strength'; b.items = items; return b; };
+    pl.dias[0].bloques = [ mk('Fuerza', ['Press de banca plano con barra', '4x5-7 | Tempo 3010 | RIR 1-2', 'Rest 180s']),
+      mk('Hipertrofia – Biset', ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-20 | RIR 1', 'Rest 90s']),
+      mk('Hombro y tríceps – Triset', ['D1. Elevaciones laterales con mancuernas', '3x12-15 | RIR 1', 'D2. Extensión de tríceps en polea con soga', '3x10-12 | RIR 1', 'D3. Fondos en banco', '3x12 | RIR 0', 'Rest 75s']) ];
+    S2.activeId = a.id; w2.go('builder');
+    setTimeout(function(){
+      var r = {}, v = d2.getElementById('v-builder');
+      var visible = function(e){ if(!e.offsetParent) return false; if(typeof e.checkVisibility === 'function' && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false; var q = e.getBoundingClientRect(), c = cs2(e); return q.width > 0 && q.height > 0 && c.visibility !== 'hidden' && c.opacity !== '0'; };      /* checkVisibility: lo de un <details> cerrado no cuenta */
+      var b1 = d2.querySelector('#dayPanel .block');
+      r.primerBloqueY = b1 ? Math.round(b1.getBoundingClientRect().top + w2.scrollY) : -1;
+      r.botones = [].filter.call(v.querySelectorAll('button'), visible).length;
+      /* emojis de sistema en lo que se lee del Builder (botones, títulos, rótulos, pastillas); quedan permitidas las flechas y los símbolos de texto */
+      var EP = /\p{Extended_Pictographic}/u;
+      var emojis = function(){ var emo = []; [].forEach.call(v.querySelectorAll('button, summary, h2, h3, h4, label, .pill, .tab, .lb'), function(e){ if(!visible(e)) return; var t = String(e.textContent || '').replace(/[\u25B6\u25C0\u2197\u2194\u2640\u2642\u26A7\u2122\u00A9\u00AE]/gu, ''); if(EP.test(t)) emo.push(t.trim().slice(0, 30)); }); return emo.slice(0, 8); };
+      r.emojis = emojis();
+      /* acciones con relleno naranja (los estados elegidos —semana, modalidad— no cuentan) */
+      var naranja = function(e){ var c = cs2(e), m = (c.backgroundImage + ' ' + c.backgroundColor).match(/rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)/g) || []; return m.some(function(x){ var n = x.match(/[\d.]+/g).map(Number), al = n[3] == null ? 1 : n[3]; return al > .5 && n[0] > 180 && n[0] - n[1] > 50 && n[1] > n[2]; }); };
+      var llenos = function(){ return [].filter.call(v.querySelectorAll('button, .btn'), function(e){ return visible(e) && !e.matches('.on, [aria-current], .cf-wk-activa, [aria-pressed="true"], .s') && naranja(e); }).map(function(e){ return String(e.textContent).replace(/\s+/g, ' ').trim().slice(0, 34); }); };
+      r.naranjasPlegado = llenos();
+      r.resumenes = [].map.call(d2.querySelectorAll('#dayPanel .block > .block-h > .jpb-bres'), function(x){ return x.textContent; });
+      var hb = d2.querySelector('#dayPanel .block.jp-col > .block-h > .icon-btn');
+      r.accionesOcultas = !!hb && cs2(hb).opacity === '0';
+      /* paneles: todos plegados de entrada, con el cuerpo oculto */
+      var pans = [].slice.call(d2.querySelectorAll('.jpb-pleg'));
+      r.paneles = pans.map(function(p){ return p.getAttribute('data-jpb'); }).sort().join(',');
+      r.todosPlegados = pans.length >= 7 && pans.every(function(p){ return p.classList.contains('jpb-cerrado') && [].every.call(p.children, function(ch){ return ch.classList.contains('jpb-head') || ch.classList.contains('jpb-keep') || cs2(ch).display === 'none'; }); });
+      r.alumnoALaVista = !!d2.getElementById('bPick') && visible(d2.getElementById('bPickBtn'));
+      /* el plan no cambia y save() no se llama al plegar / desplegar */
+      /* el contenido del plan (sin _ts: el guardado diferido de cuando se armó el alumno puede sellar la hora en el medio) */
+      var antes = JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }), saves = 0, save0 = w2.save;
+      w2.save = function(){ saves++; return save0.apply(this, arguments); };
+      try{
+        [].forEach.call(d2.querySelectorAll('.jpb-tog'), function(t){ t.click(); });
+        w2.JPB.aplicar();
+        r.seAbren = [].every.call(d2.querySelectorAll('.jpb-pleg'), function(p){ return !p.classList.contains('jpb-cerrado'); });
+        r.naranjasAbierto = llenos();
+        r.sinGuardar = saves === 0;
+      } finally { w2.save = save0; }
+      w2.renderBuilder();
+      setTimeout(function(){
+        w2.JPB.aplicar();
+        r.recuerdaAlRedibujar = [].every.call(d2.querySelectorAll('.jpb-pleg'), function(p){ return !p.classList.contains('jpb-cerrado'); });
+        r.planIntacto = JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }) === antes;
+        w2.JPB.paneles.forEach(function(k){ w2.JPB.cerrar(k); });
+        r.cargo = true;
+        /* los íconos los pone jpConsoleHud con una pausa de 90 ms tras cada cambio: si un texto se redibujó justo antes de medir, se cuenta otra vez */
+        var seguir = function(){
+          medirMesa(w2, S2, a, r).then(function(){ return medirPro(w2, S2, a, r).catch(function(e){ r.proError = String(e && e.message || e); }); }, function(e){ r.mesaError = String(e && e.message || e); })
+            .then(function(){ return medirPresets(w2, S2, a, r).catch(function(e){ r.presetsError = String(e && e.message || e); }); })
+            .then(function(){ return medirV40(w2, S2, a, r).catch(function(e){ r.v40Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV43(w2, S2, a, r).catch(function(e){ r.v43Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV45(w2, S2, a, r).catch(function(e){ r.v45Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV46(w2, S2, a, r).catch(function(e){ r.v46Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV47(w2, S2, a, r).catch(function(e){ r.v47Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV48(w2, S2, a, r).catch(function(e){ r.v48Error = String(e && e.message || e); }); })
+            .then(function(){ fin(r); });
+        };
+        if(!r.emojis.length) return seguir();
+        setTimeout(function(){ r.emojis = emojis(); seguir(); }, 400);
+      }, 400);
+    }, 1500);
+  }
+  /* ---------- Fase 2 · mesa de trabajo: misma pasada en sandbox, sobre el mismo alumno de ejemplo ----------
+     Cada interacción que edita (chips de dosis, unir / separar, rótulos de tips, mover bloques) se hace y se deshace: al final el plan
+     tiene que quedar IDÉNTICO al de antes. Las que solo navegan (semanas, días, herramientas, copiar, vista, atajos) no lo tocan. */
+  async function medirMesa(w2, S2, a, r){
+    var d2 = w2.document, cs2 = function(e){ return w2.getComputedStyle(e); }, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+    /* el contenido del plan, sin _ts: el guardado blindado sella la hora de cada edición (acá se edita y se deshace a propósito) */
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, dia = S2.plans[a.id].dias[0], M = function(){ return d2.getElementById('jpbMesa'); };
+    var tecla = function(el, k, alt){ el.dispatchEvent(new w2.KeyboardEvent('keydown', { key: k, altKey: !!alt, bubbles: true })); };
+    w2.renderBuilder(); await espera(400); w2.scrollTo(0, 0);
+    var inicio = P(), b1 = d2.querySelector('#dayPanel .block');
+    /* 1 · la barra */
+    var m = M();
+    r.mesa = { existe: !!m, fija: !!m && cs2(m).position === 'sticky', alumno: !!(m && m.querySelector('#bPick #bPickBtn')), semanas: m ? m.querySelectorAll('[data-jpmwk]').length : 0, dias: m ? m.querySelectorAll('[data-jpmdia]').length : 0,
+      acciones: !!(m && ['vista', 'copiar', 'herr', 'ayuda'].every(function(k){ return m.querySelector('[data-jpm="' + k + '"]'); })), guardado: !!(m && m.querySelector('.jpm-guard')), unaLinea: !!m && m.getBoundingClientRect().height <= 60,
+      primerBloqueY: b1 ? Math.round(b1.getBoundingClientRect().top + w2.scrollY) : -1 };
+    /* 2 · herramientas plegadas; un solo «Copiar…» */
+    var gs = d2.getElementById('gsCard'), tb = d2.querySelector('#v-builder > .topbar');
+    r.herr = { ocultas: cs2(gs).display === 'none' && cs2(tb).display === 'none' };
+    m.querySelector('[data-jpm="herr"]').click(); await espera(150);
+    r.herr.seAbren = cs2(gs).display !== 'none' && cs2(tb).display !== 'none';
+    M().querySelector('[data-jpm="herr"]').click(); await espera(150);
+    r.herr.seCierran = cs2(gs).display === 'none';
+    r.copiar = { soloEnLaBarra: ['btnCopiarPlan', 'btnCopiarSemana', 'btnCopiarDia'].every(function(id){ var e = d2.getElementById(id); return !e || !e.checkVisibility || !e.checkVisibility(); }) };
+    M().querySelector('[data-jpm="copiar"]').click();
+    r.copiar.menu = !M().querySelector('.jpm-pop').hidden && M().querySelectorAll('.jpm-pop [data-jpm^="c-"]').length === 3;
+    M().querySelector('[data-jpm="c-dia"]').click(); await espera(300);
+    var modal = d2.querySelector('#mCopiarDiaBg.on, #mCopiarDia.on, .modal-bg.on');
+    r.copiar.abreCopiaDia = !!modal;
+    [].forEach.call(d2.querySelectorAll('.modal-bg.on, #mCopiarDiaBg.on'), function(x){ x.classList.remove('on'); });
+    /* 3 · semanas y días desde la barra (y Alt+2 / Alt+1) */
+    M().querySelector('[data-jpmwk="1"]').click(); await espera(300);
+    var on = M().querySelector('.jpm-s.on');
+    r.nav = { semana: (S2.ui.week === 1 || S2.ui.cfWeek === 1) && !!on && on.textContent === 'S2' };
+    tecla(d2.body, '1', true); await espera(300);
+    r.nav.altSemana = (S2.ui.week || 0) === 0 && (M().querySelector('.jpm-s.on') || {}).textContent === 'S1';
+    M().querySelector('[data-jpmdia="1"]').click(); await espera(300);
+    r.nav.dia = S2.ui.day === 1 && (M().querySelector('.jpm-d.on') || {}).textContent === 'D2';
+    M().querySelector('[data-jpmdia="0"]').click(); await espera(300);
+    /* 4 · chips de dosis: + / − sobre el texto del bloque */
+    var bl = d2.querySelector('#dayPanel .block'); if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(300); }
+    var chip = function(k){ var x = d2.querySelector('#dayPanel .jpm-dosis [data-jpmd="' + k + '"]'); if(x) x.click(); return !!x; };
+    var box = d2.querySelector('#dayPanel .jpm-dosis'), txt = box ? box.textContent.replace(/\s+/g, ' ') : '';
+    r.dosis = { chips: /4\s*series/.test(txt) && /RIR 1-2/.test(txt) && /RPE 8-9/.test(txt) && /180 s/.test(txt) };
+    chip('s+'); await espera(120); r.dosis.series = dia.bloques[0].items[1] === '5x5-7 | Tempo 3010 | RIR 1-2';
+    chip('s-'); await espera(120); chip('p+'); await espera(120); r.dosis.rir = dia.bloques[0].items[1] === '4x5-7 | Tempo 3010 | RIR 0-1';
+    r.dosis.guardando = (M().querySelector('.jpm-guard') || {}).textContent === 'Guardando…';
+    chip('p-'); await espera(120); chip('d+'); await espera(120); r.dosis.descanso = dia.bloques[0].items[2] === 'Rest 195s';
+    chip('d-'); await espera(120);
+    r.dosis.vuelve = P() === inicio;
+    /* 5 · tips: rótulo y vista del alumno */
+    var acc = d2.querySelector('#dayPanel .block details.cf-acc'); if(acc) acc.open = true;
+    var tt = d2.querySelector('#dayPanel .block textarea[data-bf="tips"]'), tips0 = dia.bloques[0].tips || '';
+    tt.value = 'NOTA DEL DÍA: técnica antes que peso.\nrenglón sin rótulo'; tt.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(200);
+    var pv = d2.querySelector('#dayPanel .block .jpm-tprev');
+    r.tips = { vista: !!pv && pv.querySelectorAll('details.jpm-tip').length === 2 && pv.querySelectorAll('details.jpm-tip[open]').length === 0 && /1 sin rótulo/.test(pv.textContent), paleta: d2.querySelectorAll('#dayPanel .block .jpm-rot [data-jpmrot]').length >= 7 };
+    d2.querySelector('#dayPanel .block .jpm-rot [data-jpmrot="CUIDADO"]').click(); await espera(150);
+    r.tips.inserta = /\nCUIDADO: $/.test(dia.bloques[0].tips || '');
+    tt = d2.querySelector('#dayPanel .block textarea[data-bf="tips"]'); tt.value = tips0; tt.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(150);
+    /* 6 · unir / separar (con dos bloques de prueba que después se sacan) */
+    var mk = function(t, items){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = t; b.category = 'strength'; b.items = items; return b; };
+    var X = mk('Curl', ['Curl con barra', '3x10-12 | RIR 1', 'Rest 60s']), Y = mk('Tríceps', ['Extensión de tríceps en polea con soga', '3x12-15 | RIR 1', 'Rest 60s']);
+    var antesUnir = JSON.stringify([X.items, Y.items]);
+    dia.bloques.push(X, Y); w2.renderBuilder(); await espera(300);
+    var nB = dia.bloques.length, pila0 = w2.CoachUndo && w2.CoachUndo.pila ? w2.CoachUndo.pila() : 0;
+    w2.JPM.unir(X.id); await espera(300);
+    r.bisets = { unir: dia.bloques.length === nB - 1 && JSON.stringify(X.items) === JSON.stringify(['D1. Curl con barra', '3x10-12 | RIR 1', 'D2. Extensión de tríceps en polea con soga', '3x12-15 | RIR 1', 'Rest 60s']) };
+    w2.JPM.separar(X.id); await espera(300);
+    r.bisets.separar = dia.bloques.length === nB && JSON.stringify([dia.bloques[nB - 2].items, dia.bloques[nB - 1].items]) === antesUnir;
+    await espera(1600);      /* CoachUndo registra la foto 1,4 s después de cada acción */
+    r.bisets.deshacer = !!(w2.CoachUndo && w2.CoachUndo.pila && w2.CoachUndo.pila() >= pila0 + 2);
+    dia.bloques.splice(nB - 2, 2); w2.renderBuilder(); await espera(300);
+    /* 7 · atajos */
+    tecla(d2.body, '?'); r.atajos = { hoja: !!d2.getElementById('jpbAtajos') && !d2.getElementById('jpbAtajos').hidden && d2.querySelectorAll('#jpbAtajos kbd').length >= 7 };
+    tecla(d2.body, 'Escape'); r.atajos.cierra = d2.getElementById('jpbAtajos').hidden;
+    var id0 = dia.bloques[0].id, t0 = d2.querySelector('#dayPanel .block-h [data-bf="titulo"][data-b="' + id0 + '"]'); t0.focus();
+    tecla(t0, 'ArrowDown', true); await espera(300);
+    r.atajos.baja = dia.bloques[1].id === id0;
+    var t1 = d2.querySelector('#dayPanel .block-h [data-bf="titulo"][data-b="' + id0 + '"]');
+    r.atajos.foco = d2.activeElement === t1;
+    tecla(t1, 'ArrowUp', true); await espera(300);
+    r.atajos.sube = dia.bloques[0].id === id0;
+    /* 8 · vista del alumno (dividida en pantallas ≥ 1200 px) */
+    M().querySelector('[data-jpm="vista"]').click(); await espera(400);
+    r.vista = { abre: d2.body.classList.contains('split-view-on') };
+    M().querySelector('[data-jpm="vista"]').click(); await espera(300);
+    r.vista.cierra = !d2.body.classList.contains('split-view-on');
+    /* 9 · el plan quedó igual (los bloques de prueba ya no están) */
+    r.mesaPlanIntacto = P() === inicio;
+    if(!r.mesaPlanIntacto){
+      /* diagnóstico: qué parte del plan cambió */
+      var A0 = JSON.parse(inicio), A1 = JSON.parse(P()), dif = [];
+      var cmp = function(x, y, ruta){ if(dif.length > 6) return; if(JSON.stringify(x) === JSON.stringify(y)) return; if(x && y && typeof x === 'object' && typeof y === 'object'){ Object.keys(Object.assign({}, x, y)).forEach(function(k){ cmp(x[k], y[k], ruta + '.' + k); }); } else dif.push(ruta + ': ' + JSON.stringify(x) + ' → ' + JSON.stringify(y)); };
+      cmp(A0, A1, 'plan'); r.mesaDif = dif.join(' | ').slice(0, 600);
+    }
+  }
+  /* ---------- Fase 3 · funciones nuevas: misma pasada en sandbox; todo lo que edita se deshace y el plan queda igual (sin _ts) ---------- */
+  async function medirPro(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+    var p = S2.plans[a.id], P = function(){ return JSON.stringify(p, function(k, v){ return k === '_ts' ? undefined : v; }); }, M = function(){ return d2.getElementById('jpbMesa'); };
+    var mk = function(t, items){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = t; b.category = 'strength'; b.items = items; return b; };
+    w2.renderBuilder(); await espera(400);
+    var inicio = P(), estado0 = p.estado;
+    /* 1 · indicadores: un biset de dos poleas enciende el semáforo en rojo */
+    var e0 = w2.JPP.datosIndicador().errores;
+    var X = mk('Poleas', ['C1. Jalón al pecho', '3x10-12 | RIR 1', 'C2. Face pull en polea', '3x12-15 | RIR 1', 'Rest 60s']);
+    p.dias[0].bloques.push(X); w2.renderBuilder(); await espera(500); w2.JPP.aplicar();
+    var ind = M().querySelector('.jpp-ind');
+    r.ind = { boton: !!ind && /min/.test(ind.textContent) && /series/.test(ind.textContent), rojo: !!ind && ind.getAttribute('data-estado') === 'rojo' && w2.JPP.datosIndicador().errores === e0 + 1 };
+    ind.click(); await espera(150);
+    var pop = d2.getElementById('jppIndPop');
+    r.ind.popover = !!pop && !pop.hidden && /Estaciones incompatibles/.test(pop.textContent) && pop.querySelectorAll('.jpp-grupos i').length > 0 && !!pop.querySelector('[data-jpp="ir"]');
+    d2.querySelector('#jppIndPop [data-jpp="ind-x"]').click();
+    p.dias[0].bloques.pop(); w2.renderBuilder(); await espera(500);
+    for(var z = 0; z < 15; z++){ w2.JPP.aplicar(); if(w2.JPP.datosIndicador().errores === e0) break; await espera(200); }      /* el panel de alertas del Builder se actualiza con debounce */
+    r.ind.vuelve = w2.JPP.datosIndicador().errores === e0;
+    /* 2 · vista previa fiel: abre en el día que se edita y se refresca con el guardado */
+    var Y = mk('Pierna', ['Sentadilla con barra', '4x6-8 | RIR 2', 'Rest 150s']);
+    p.dias[1].bloques.push(Y); w2.renderBuilder(); await espera(300);
+    M().querySelector('[data-jpmdia="1"]').click(); await espera(400);
+    M().querySelector('[data-jpm="vista"]').click();
+    var ifr = null, dia = null;
+    for(var i = 0; i < 40; i++){ await espera(250); ifr = d2.getElementById('splitViewFrame'); try{ var tA = ifr && ifr.contentWindow.document.querySelector('.day-tab.active'); dia = tA && tA.getAttribute('data-day'); if(dia === p.dias[1].id) break; }catch(e){} }
+    r.vistaFiel = { diaEditado: dia === p.dias[1].id };
+    var bl = d2.querySelector('#dayPanel .block'); if(bl && bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(300); }
+    var mas = d2.querySelector('#dayPanel .jpm-dosis [data-jpmd="s+"]'); if(mas) mas.click();
+    var ok = false; for(var j = 0; j < 20 && !ok; j++){ await espera(200); ifr = d2.getElementById('splitViewFrame'); ok = !!ifr && (ifr.srcdoc || '').indexOf('5x6-8') >= 0; }
+    r.vistaFiel.refresca = ok;
+    var menos = d2.querySelector('#dayPanel .jpm-dosis [data-jpmd="s-"]'); if(menos) menos.click(); await espera(200);
+    M().querySelector('[data-jpm="vista"]').click(); await espera(300);
+    r.vistaFiel.cierra = !d2.body.classList.contains('split-view-on');
+    p.dias[1].bloques.pop(); M().querySelector('[data-jpmdia="0"]').click(); await espera(400);
+    /* 3 · duplicar día como variante B */
+    var n0 = p.dias.length, src = p.dias[0], c = w2.JPP.duplicarVariante(); await espera(400);
+    r.variante = { creada: p.dias.length === n0 + 1 && !!c && /^Variante B · /.test(c.title) && S2.ui.day === n0,
+      copiaFiel: !!c && JSON.stringify(c.bloques.map(function(b){ return b.items; })) === JSON.stringify(src.bloques.map(function(b){ return b.items; })),
+      idsNuevos: !!c && c.id !== src.id && c.bloques.every(function(b, k){ return b.id !== src.bloques[k].id; }), alFinal: p.dias[n0] === c,
+      enLaBarra: M().querySelectorAll('[data-jpmdia]').length === n0 + 1 && !!M().querySelector('.jpm-pop [data-jpp="variante"]') };
+    w2.eliminarDiaActivo(); await espera(400);
+    r.variante.seBorra = P() === inicio;
+    /* 4 · revisión «listo para enviar» */
+    p.estado = 'borrador'; w2.renderBuilder(); await espera(300);
+    d2.getElementById('btnPlanEstado').click(); await espera(200);
+    var rev = d2.getElementById('jppRevision');
+    r.revision = { frena: !!rev && !rev.hidden && p.estado === 'borrador', lista: !!rev && /D[IÍ]A 3/.test(rev.textContent) && /Día sin bloques/.test(rev.textContent) && rev.querySelectorAll('[data-jpp="rev-ir"]').length >= 2 };
+    rev.querySelector('[data-jpp="rev-ok"]').click(); await espera(300);
+    r.revision.marcaIgual = p.estado === 'listo' && rev.hidden;
+    d2.getElementById('btnPlanEstado').click(); await espera(300);
+    r.revision.volverSinRevisar = p.estado === 'borrador' && d2.getElementById('jppRevision').hidden;
+    if(estado0 === undefined) delete p.estado; else p.estado = estado0;
+    w2.renderBuilder(); await espera(300);
+    /* 5 · paleta de comandos (Ctrl + K en el Builder) */
+    d2.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true })); await espera(100);
+    var cmd = d2.getElementById('jppCmd'), q = cmd && cmd.querySelector('input');
+    r.paleta = { abre: !!cmd && !cmd.hidden && d2.activeElement === q, sinBusquedaGlobal: !d2.getElementById('mSearch') || !d2.getElementById('mSearch').classList.contains('on'),
+      tieneTodo: (function(){ var cs = w2.JPP.comandos(), g = {}; cs.forEach(function(x){ g[x.g] = 1; }); return !!(g['Día'] && g['Semana'] && g['Acción'] && g['Alumno']) && cs.some(function(x){ return /Búsqueda global/.test(x.t); }); })() };
+    q.value = 'semana s3'; q.dispatchEvent(new w2.Event('input'));
+    r.paleta.filtra = /S3/.test((cmd.querySelector('.jpp-cmd-i.on') || {}).textContent || '');
+    q.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await espera(400);
+    r.paleta.corre = (S2.ui.week || 0) === 2 && cmd.hidden && S2.ui.view === 'builder' && S2.activeId === a.id;
+    M().querySelector('[data-jpmwk="0"]').click(); await espera(300);
+    r.proPlanIntacto = P() === inicio;
+  }
+  /* ---------- v40 · RPE de la semana 1, prompts, tips agrupados, aire en los encabezados, Guía «La app» y Builder (menú Plan, versión del bloque, orden del editor) ---------- */
+  function v40Caso(c){
+    if(c.caso === 'proyeccionS1'){
+      var CB = win.CoachBaseJP, P = CB.semanaProyeccion;
+      var el = ['Press de banca plano con barra', '4x5-7 | RIR 0-1', 'Rest 180s', 'Face pull con soga en polea alta', '3x15-20 | RIR 0', 'Elevaciones laterales con mancuernas', '3x12-15 | RIR 0'];
+      var s1E = P(el, 0, true), s2E = P(el, 1, true), s1I = P(['Sentadilla trasera con barra', '4x6-8 | RIR 1-2', 'Face pull con soga en polea alta', '3x15 | RIR 0'], 0, false);
+      /* plan de juguete (no es de ningún alumno): proyectar() completo */
+      var pj = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] }, bj = pj.dias[0].bloques[0];
+      CB.proyectar(pj, 'avanzado');
+      return { eliteS1MasMargen: s1E[1] === '4x5-7 | RIR 1-2', eliteAislamientoS1: s1E[6] === '3x12-15 | RIR 1', facePullNoAlFallo: s1E[4] === '3x15-20 | RIR 1-2',
+        intermedioS1: s1I[1] === '4x6-8 | RIR 2-3' && s1I[3] === '3x15 | RIR 2', /* v45: S2 queda un escalón antes del pico (sin fallo: RIR 0-1 → 1); la S3 conserva lo escrito y es el pico */
+        s2ConservaLoEscrito: s2E[1] === '4x5-7 | RIR 1' && s2E[4] === '3x15-20 | RIR 1-2',
+        nombresIntactos: s1E[0] === el[0] && s1E[2] === 'Rest 180s' && s1E[3] === el[3],
+        proyectarS1: bj.items[1] === '4x5-7 | RIR 1-2' && bj.weekItems[1][1] === '4x5-7 | RIR 1' && bj.weekItems[2][1] === '4x5-7 | RIR 0-1' && Array.isArray(bj.weekItems[3]),
+        mesoEscalonado: pj.meso[0].rpe === 'RPE 8-9 (RIR 2-1)' && pj.meso[1].rpe === 'RPE 9 (RIR 1)' && pj.meso[2].rpe === 'RPE 9-10 (RIR 1-0)' && pj.meso[2].fail === true && pj.meso[3].deload === true, _s1: s1E.join(' / ') };
+    }
+    if(c.caso === 'prompts'){
+      var src = [].map.call(win.document.scripts, function(s){ return s.textContent || ''; }).join('\n');
+      return { s1SinFallo: src.indexOf('la semana 1 tampoco arranca al fallo') >= 0, volumenS1: src.indexOf('en esta semana 1, a RIR 1-2') >= 0,
+        accesoriosNoRpe10: src.indexOf('un face pull o un cierre metabólico no van a RPE 10') >= 0, posturalesRir2: /posturales y de salud articular \(face pull[^)]*\): RIR 2, nunca al fallo/.test(src) };
+    }
+    var w = alumnoWin(); if(!w || !w.document) throw new Error('la app del alumno no cargó');
+    var d = w.document, cs = function(e){ return w.getComputedStyle(e); };
+    if(c.caso === 'agrupar'){
+      var fila = function(lb, tx){ return '<div class="jp-tip-fase"><b class="jp-tip-lb">' + lb + '</b> ' + tx + '</div>'; };
+      var caja = d.createElement('div'); caja.style.cssText = 'position:absolute;left:-9999px;width:380px'; d.body.appendChild(caja);
+      try{
+        caja.innerHTML = '<div class="jp-sb-pauta-txt">' + fila('NOTA DEL DÍA', 'Priorizá la técnica.') + fila('SERIES DE APROXIMACIÓN', '50% x 8, 70% x 5.') + fila('POR QUÉ ESTA CANTIDAD DE SERIES', 'Cuatro series alcanzan.') + fila('CUIDADO', 'Omóplatos juntos.') + '</div>' +
+          '<div class="jp-sb-pauta-txt">' + fila('SERIES DE APROXIMACIÓN', 'Dos rampas.') + fila('CUIDADO', 'Sin rebote.') + '</div>';
+        var t1 = caja.children[0], t2 = caja.children[1], antes2 = t2.innerHTML;
+        w.jpAgruparTips(t1); var una = t1.innerHTML; w.jpAgruparTips(t1);
+        var g = t1.querySelector(':scope > .jp-tip-grupo'), hijos = [].map.call(t1.children, function(x){ return x.getAttribute('data-grupo') || String(x.querySelector('b').textContent).trim(); });
+        w.jpAgruparTips(t2);
+        return { unGrupoPorTema: !!g && g.getAttribute('data-grupo') === 'prog' && g.querySelectorAll('.jp-tip-it').length === 2 && /Programación y carga/.test(g.querySelector('summary').textContent),
+          ordenNotaProgTec: hijos.join('|') === 'NOTA DEL DÍA|prog|CUIDADO', plegadoDeEntrada: !g.querySelector('details').open && /\b2\b/.test(g.querySelector('.jp-tip-n').textContent),
+          textoCompleto: /50% x 8, 70% x 5\./.test(g.textContent) && /Cuatro series alcanzan\./.test(g.textContent),
+          pocosNoSeAgrupan: t2.innerHTML === antes2, idempotente: t1.innerHTML === una, _hijos: hijos.join('|') };
+      } finally { caja.remove(); }
+    }
+    if(c.caso === 'aire'){
+      var cj = d.createElement('div'); cj.style.cssText = 'position:absolute;left:-9999px;width:380px';
+      cj.innerHTML = '<div class="jp-sb-board"><div class="jp-sb-tag">FUERZA</div><div class="jp-sb-biset"><div class="jp-sb-biset-title">BISET</div></div></div>'; d.body.appendChild(cj);
+      try{
+        var tg = cj.querySelector('.jp-sb-tag'), bs = cj.querySelector('.jp-sb-biset'), bt = cj.querySelector('.jp-sb-biset-title'), bd = cj.querySelector('.jp-sb-board');
+        return { tagConAire: parseFloat(cs(tg).paddingTop) >= 6 && parseFloat(cs(tg).marginBottom) >= 10, bisetSeparado: parseFloat(cs(bs).marginTop) >= 16 && parseFloat(cs(bs).paddingTop) >= 14,
+          tituloBisetConAire: parseFloat(cs(bt).marginBottom) >= 10, tableroMovil: w.innerWidth > 480 || parseFloat(cs(bd).paddingTop) >= 16 };
+      } finally { cj.remove(); }
+    }
+    if(c.caso === 'guia'){
+      var ov = d.getElementById('guideModal'), tabs = d.querySelectorAll('#guideTabs .tm-tab'), on = d.querySelector('#guideTabs .tm-tab.on'), pApp = ov.querySelector('.gd-panel[data-gdp="app"]');
+      var faqs = [].slice.call(pApp.querySelectorAll('details.gd-faq')), txt = pApp.textContent;
+      var abierto = ov.classList.contains('open'); ov.classList.add('open');
+      try{
+        var r = { primeraYActiva: tabs[0].getAttribute('data-gd') === 'app' && on === tabs[0] && pApp.classList.contains('on'), cuatroPestanas: tabs.length === 4 && !!tabs[0].querySelector('svg.gd-tab-ic'),
+          preguntasPlegadas: faqs.length >= 10 && faqs.every(function(f){ return !f.open; }),
+          cubreLaApp: ['SEMANA', 'ESTÁNDAR', 'EXTENDIDA', 'RPE 8 (RIR 2)', 'Registrar cargas', 'Cómo te fue', 'biset', '\u21c4', 'ESTRATEGIA BIOMECÁNICA', 'Objetivo del bloque', 'Voz del timer', 'Pantalla Completa', 'Pausar sesión', 'FINALIZAR DÍA', 'STORY CARD', 'Historial'].filter(function(s){ return txt.indexOf(s) < 0; }) };
+        r.faltan = r.cubreLaApp.join(', '); r.cubreLaApp = !r.cubreLaApp.length;
+        faqs[3].querySelector('summary').click(); var a3 = faqs[3].querySelector('.gd-faq-a');
+        r.seAbre = faqs[3].open && a3.offsetHeight > 0 && !faqs[2].open && parseFloat(cs(faqs[3].querySelector('summary')).minHeight) >= 44;
+        faqs[3].querySelector('summary').click();
+        tabs[1].click(); r.cambiaDePestana = !pApp.classList.contains('on') && ov.querySelector('.gd-panel[data-gdp="tecnica"]').classList.contains('on'); tabs[0].click();
+        r.vuelve = pApp.classList.contains('on') && tabs[0].classList.contains('on');
+        return r;
+      } finally { if(!abierto) ov.classList.remove('open'); }
+    }
+    if(c.caso === 'builder'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      if(BLD_RES.error) return { error: BLD_RES.error };
+      if(BLD_RES.v40Error) return { error: BLD_RES.v40Error };
+      return BLD_RES.v40 || { error: 'sin medidas v40' };
+    }
+    throw new Error('caso v40 desconocido: ' + c.caso);
+  }
+  /* v41 / v42 · app del alumno: reloj con grilla y vidrio, tips sin cortes, EMOM y rondas, Perfil; sesión ágil (hoja, Cargas de RM y %, descanso), piel HUD común y pirámides.
+     Todo se mide sobre la app compilada del runner y se deshace: la hoja nunca registra, la unidad vuelve a la que estaba y los bloques de prueba se quitan. */
+  /* v44 · pasada asíncrona de la hoja (registrar y descansar, pasar al siguiente): corre antes de los casos y deja el resultado en HOJA44 */
+  var HOJA44 = null;
+  function prepararHoja44(listo){
+    var hecho = false, fin = function(r){ if(hecho) return; hecho = true; HOJA44 = r; listo(); };
+    try{ Promise.resolve(v42Caso({ caso: 'hojaV44pasada' })).then(fin, function(e){ fin({ error: String(e && e.message || e) }); }); }catch(e){ fin({ error: String(e && e.message || e) }); }
+    setTimeout(function(){ fin({ error: 'la pasada de la hoja no terminó a tiempo' }); }, 8000);
+  }
+  function v42Caso(c){
+    var w = alumnoWin(); if(!w || !w.document) throw new Error('la app del alumno no cargó');
+    var d = w.document, cs = function(e, p){ return w.getComputedStyle(e, p || null); }, R = function(e){ return e.getBoundingClientRect(); };
+    var poner = function(html, donde){ var t = d.createElement('div'); t.innerHTML = html; var e = t.firstElementChild; (donde || d.getElementById('mainContent') || d.body).appendChild(e); return e; };
+    var sinEmoji = function(s){ return !/(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]|[☀-➿⌀-⏿])/.test(String(s || '')); };
+    var naranja = function(e){ var x = cs(e); return /238, 90, 18|255, 122, 58|255, 85, 0/.test(x.backgroundImage + ' ' + x.backgroundColor); };
+    var bloque = function(items){
+      var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>');
+      w.jpPizarraSports(caja.querySelector('.block'), { id: 'tv42' + Math.round(Math.random() * 1e6), title: 'Fuerza', category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1');
+      return caja;
+    };
+    if(c.caso === 'timerChico'){
+      var TM = w.CoachWodTimer, st = poner('<style>#cwtWrap, #cwtWrap *{ transition:none !important; animation:none !important; }</style>', d.head);
+      try{
+        try{ TM.cerrar(); }catch(e0){}
+        TM.abrir(); TM.configurar({ modo: 'tabata', work: 20, rest: 10, rondas: 2 }); TM.arrancar();
+        var ph = d.getElementById('cwtPhase'), ic = ph.querySelector('.cwt-ph-ic svg'), go = d.getElementById('cwtGo'), sk = d.getElementById('cwtSkip');
+        var mn = d.getElementById('cwtMin'), cx = d.getElementById('cwtX'), scr = d.querySelector('#cwtWrap .cwt-screen');
+        return { relojDeArenaDeLinea: !!ic && /PREPARACI/.test(ph.textContent) && ph.textContent.indexOf('⏳') < 0,
+          continuarNaranja: naranja(go) && cs(go).color === 'rgb(255, 255, 255)', saltarSinDorado: !/255, 194, 75/.test(cs(sk).color + cs(sk).borderTopColor) && /238, 90, 18|255, 138, 76/.test(cs(sk).color + ' ' + cs(sk).borderTopColor),
+          minimizarYCerrarPareja: !!mn.querySelector('svg') && !!cx.querySelector('svg') && cs(mn).width === cs(cx).width && cs(mn).borderTopLeftRadius === cs(cx).borderTopLeftRadius,
+          grillaYVidrio: /linear-gradient/.test(cs(scr, '::before').backgroundImage) && /blur/.test(cs(scr).backdropFilter || cs(scr).webkitBackdropFilter || ''),
+          aireAbajo: parseFloat(cs(d.getElementById('cwtBackRun')).marginTop) >= 14 };
+      } finally { try{ TM.reset(); TM.cerrar(); }catch(e9){} w.jpBox && w.jpBox.reiniciar && w.jpBox.reiniciar(); st.remove(); }
+    }
+    if(c.caso === 'timerGrande'){
+      var FS = w.CoachTimerFull, cls = d.body.className, st2 = poner('<style>#cwtFull, #cwtFull *{ transition:none !important; animation:none !important; }</style>', d.head);
+      try{
+        FS.entrar();
+        var fu = d.getElementById('cwtFull'), core = fu.querySelector('.cf-core'), sh = R(fu.querySelector('.cf-shield')), fa = R(fu.querySelector('.cf-phase')), tm = R(fu.querySelector('.cf-time')), ac = R(fu.querySelector('.cf-acts'));
+        var rayo = fu.querySelectorAll('.cf-shield path')[1];
+        return { nucleoConElEscudo: !!core && ['.cf-shield', '.cf-time', '.cf-round', '.cf-bar'].every(function(s){ return !!core.querySelector(':scope > ' + s); }),
+          faseSeparada: fa.bottom <= sh.top - 10, relojHolgado: tm.width > 0 && tm.left >= sh.left + sh.width * .05 && tm.right <= sh.right - sh.width * .05,
+          botonesDebajo: ac.top >= sh.bottom + 15, rayoSutil: parseFloat(cs(rayo).strokeOpacity) <= .12,
+          vidrioConForma: /polygon/.test(cs(core, '::before').clipPath) && /linear-gradient/.test(cs(core, '::before').backgroundImage) };
+      } finally { FS.salir(); d.body.className = cls; st2.remove(); }
+    }
+    if(c.caso === 'tipsRotulo'){
+      var bx = poner('<div style="position:absolute;left:0;top:0;width:300px"><div class="jp-tip-fase jp-tip-pleg jp-tip-grupo"><details class="jp-tip-det"><summary class="jp-tip-sum"><b class="jp-tip-lb">Programación y carga</b><span class="jp-tip-prev">Por qué está acá · Series de aproximación · Por qué esta cantidad de series · +3</span><em class="jp-tip-n">6</em></summary></details></div></div>');
+      try{
+        var lb = R(bx.querySelector('.jp-tip-lb')), pv = R(bx.querySelector('.jp-tip-prev')), P = w.jpPrevPalabras;
+        var largo = 'TOP SET + BACK-OFF: la primera serie efectiva es el top set a RIR 1; en las siguientes bajá 5-8% la carga y mantené RIR 0-1.';
+        var sinPunto = 'Bajá controlado en tres segundos hasta tocar el pecho a la altura del esternón y empujá explosivo sin rebotar nunca';
+        var r2 = P(sinPunto, 78), base = r2.replace(/…$/, '');
+        return { rotuloEntero: lb.width >= 120 && lb.height <= 40, pistaDebajo: pv.top >= lb.bottom - 1,
+          cortaDondeTerminaLaIdea: P(largo, 78) === 'TOP SET + BACK-OFF: la primera serie efectiva es el top set a RIR 1…',
+          nuncaAMitadDePalabra: /…$/.test(r2) && sinPunto.indexOf(base) === 0 && sinPunto.charAt(base.length) === ' ', cortoQuedaIgual: P('Sin rebote.', 78) === 'Sin rebote.' };
+      } finally { bx.remove(); }
+    }
+    if(c.caso === 'bloques'){
+      var cajaE = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board"><div class="jp-sb-plain jp-sb-plain-est jp-ux-has-vid"><span class="jp-sb-ex-id">M1</span><span class="jp-sb-plain-nombre">Remo ergómetro</span><span class="jp-sb-plain-pill">300 M</span><button type="button" class="jp-ux-vid"></button></div><div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">M2</span><span class="jp-sb-plain-nombre">Assault bike</span><span class="jp-sb-plain-pill">15 CAL</span></div><div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">M3</span><span class="jp-sb-plain-nombre">Arrastre de trineo</span></div><div class="jp-tec-strip jp-tec-norm"><span class="jp-tec-lb">RONDAS NORMALES</span><span class="jp-tec-p">1</span><span class="jp-tec-p">2</span></div></div></div><div class="block"></div></div>');
+      try{
+        var ids = [].map.call(cajaE.querySelectorAll('.jp-sb-ex-id'), function(e){ return R(e); }), nms = [].map.call(cajaE.querySelectorAll('.jp-sb-plain-nombre'), function(e){ return Math.round(R(e).left); });
+        var strip = cajaE.querySelector('.jp-tec-strip'), mid = function(e){ var q = R(e); return q.top + q.height / 2; };
+        var lbS = strip.querySelector('.jp-tec-lb'), ps = strip.querySelectorAll('.jp-tec-p');
+        return { mayusculaInicial: w.jpMayusInicial('en cada minuto hacés UNA estación') === 'En cada minuto hacés UNA estación' && w.jpMayusInicial('¿cuánto?') === '¿Cuánto?' && w.jpMayusInicial('EMOM') === 'EMOM',
+          placasMismoAncho: ids.every(function(q){ return Math.abs(q.width - ids[0].width) < .5; }), nombresAlineados: nms.every(function(x){ return x === nms[0]; }),
+          rondasCentradas: [].every.call(ps, function(p){ return Math.abs(mid(p) - mid(lbS)) <= 1; }), aireAntesDelDropSet: parseFloat(cs(strip).marginBottom) >= 12,
+          aireEntreBloques: parseFloat(cs(cajaE.querySelector('.block')).marginBottom) >= 24 };
+      } finally { cajaE.remove(); }
+    }
+    if(c.caso === 'perfil'){
+      var slot = d.getElementById('hdpGuideSlot'), gb = d.getElementById('guideBtn'), faq = [].filter.call(d.querySelectorAll('#guideModal .gd-faq'), function(f){ return /timer/.test(f.textContent); })[0];
+      return { sinBloqueDeVoz: cs(d.getElementById('hdpVozGrupo')).display === 'none' && !!d.getElementById('hdpVozToggle') && !!d.getElementById('cwtVoz'),
+        sinTamanoDeTexto: cs(d.getElementById('hdpFzSlot')).display === 'none',
+        guiaArriba: !!slot && !!slot.previousElementSibling && slot.previousElementSibling.classList.contains('hdp-athlete') && !!gb && gb.parentNode === slot,
+        subtituloAlDia: !!gb && /La app · Técnica · RPE\/RIR · Zonas FC y Glosario/.test(gb.textContent),
+        faqVozEnElTimer: !!faq && /botón VOZ/.test(faq.textContent) };
+    }
+    if(c.caso === 'hoja'){
+      var cajaH = bloque(['Press de banca plano con barra', '4x8 | RIR 2', 'Rest 90s']);
+      var card = [].filter.call(cajaH.querySelectorAll('.jp-qc'), function(q){ return q.querySelector('.jp-qc-kg'); })[0];
+      if(!card){ cajaH.remove(); return { sinEjercicio: true }; }
+      var U = w.CoachUnidad, u0 = U.actual(), T = w.jpTablero, sav = JSON.stringify([w.eval('state').loads, w.eval('state').completed]);
+      try{
+        T.abrir([{ qk: card.getAttribute('data-qk'), qi: parseInt(card.getAttribute('data-qi'), 10), j: 1 }], 'Prueba', '01 · serie 1', 'serie 1');
+        var sh = d.getElementById('jpTbSheet'), chips = [].map.call(sh.querySelectorAll('.jp-tbs-chip'), function(b){ return b.textContent; });
+        var o = { unidadEnLaHoja: sh.querySelectorAll('.jp-tbs-uni [data-u]').length === 2, atajos: chips.indexOf('−5') >= 0 && chips.indexOf('+5') >= 0 && chips.indexOf('% RM') >= 0 };
+        T.fijar(0, 'kg', '77,5'); o.fijarCarga = sh.querySelector('input[data-f="kg"]').value === '77.5';
+        sh.querySelector('.jp-tbs-chip[data-d="5"]').click(); o.masCinco = sh.querySelector('input[data-f="kg"]').value === '82.5';
+        sh.querySelector('.jp-tbs-uni [data-u="lb"]').click();
+        o.cambiaALbs = U.actual() === 'lb' && /LBS/.test(sh.querySelector('.jp-tbs-stp[data-f="kg"] small').textContent) && !!sh.querySelector('.jp-tbs-chip[data-d="10"]');
+        U.fijar('kg');
+        /* % RM desde la hoja: abre la calculadora con esta serie y el porcentaje tocado vuelve a la hoja */
+        w.jpRM.abrir({ kg: 100, reps: 10, nombre: 'Prueba', destino: 0 });
+        var m = d.getElementById('calcModal'), c75 = [].filter.call(m.querySelectorAll('#calcTable .calc-cell'), function(x){ return /^75%/.test(x.textContent.trim()); })[0];
+        o.calculadoraArriba = m.classList.contains('open') && parseInt(cs(m).zIndex, 10) > parseInt(cs(sh).zIndex, 10) && !d.getElementById('jpRmDest').hidden;
+        c75.click(); o.porcentajeALaHoja = !m.classList.contains('open') && sh.querySelector('input[data-f="kg"]').value === '100';
+        o.nadaRegistrado = JSON.stringify([w.eval('state').loads, w.eval('state').completed]) === sav;
+        return o;
+      } finally { try{ T.cerrar(); }catch(e1){} try{ U.fijar(u0); }catch(e2){} try{ w.jpRM.cerrar(); }catch(e3){} cajaH.remove(); }
+    }
+    if(c.caso === 'rm'){
+      try{
+        w.jpRM.abrir({ kg: 100, reps: 10 });
+        var mm = d.getElementById('calcModal'), rm1 = d.querySelector('#calc1rm b'), on = d.querySelector('#calcModal [data-rmreps].on');
+        var r = { titulo: /Cargas de RM y %/.test(mm.querySelector('.modal-head h2').textContent), unoRmGrande: !!rm1 && rm1.textContent === '132.5' && parseFloat(cs(rm1).fontSize) >= 26,
+          repsDeUnToque: !!on && on.textContent === '10' && d.querySelectorAll('#calcModal [data-rmreps]').length === 6,
+          tablaCuatroColumnas: cs(d.getElementById('calcTable')).gridTemplateColumns.split(' ').length === 4, sueltaSinDestino: d.getElementById('jpRmDest').hidden && !d.getElementById('calcTable').classList.contains('jp-rm-usable') };
+        d.querySelector('#calcModal [data-rmreps="5"]').click(); r.cambiaReps = d.getElementById('calcReps').value === '5' && /^11[0-9]/.test(d.querySelector('#calc1rm b').textContent);
+        return r;
+      } finally { w.jpRM.cerrar(); }
+    }
+    if(c.caso === 'descanso'){
+      var tv = w.CoachTV, h = d.getElementById('restHud'), st3 = poner('<style>#restHud, #restHud *{ transition:none !important; animation:none !important; }</style>', d.head);
+      var cajaD = bloque(['Press de banca plano con barra', '4x8 | RIR 2', 'Rest 90s']), go = cajaD.querySelector('.jp-rest-go');
+      try{
+        if(!go) return { sinDescanso: true };
+        go.click();
+        var t0 = d.getElementById('rhTime').textContent, mi = d.getElementById('rhMinus');
+        var o2 = { abre: h.classList.contains('on'), menosVisible: !!mi && cs(mi).display !== 'none' && R(mi).width > 0 };
+        mi.click(); var seg = function(t){ var p = t.split(':'); return +p[0] * 60 + +p[1]; };
+        o2.restaTiempo = seg(t0) - seg(d.getElementById('rhTime').textContent) >= 9;
+        var tg = d.getElementById('rhToggle'); o2.pausaConTexto = /Pausa/.test(tg.textContent); tg.click(); o2.seguirConTexto = /Seguir/.test(tg.textContent);
+        o2.saltarNaranja = naranja(d.getElementById('rhSkip'));
+        o2.sigue = !!d.getElementById('rhNext') && typeof w.jpRestSigue === 'function';
+        d.getElementById('rhSkip').click(); o2.saltarCierra = !h.classList.contains('on');
+        return o2;
+      } finally { try{ if(h.classList.contains('on')) d.getElementById('rhX').click(); }catch(e4){} st3.remove(); cajaD.remove(); }
+    }
+    if(c.caso === 'piel'){
+      var paneles = ['#calcModal > .modal', '#guideModal > .modal', '#prHubWrap > .prhub', '#restHud'].map(function(s){ return d.querySelector(s); });
+      var o3 = { mismaPiel: paneles.every(function(p){ return p && /linear-gradient/.test(cs(p).backgroundImage) && cs(p).backgroundImage.split('linear-gradient').length >= 4; }),
+        tituloChakra: [d.querySelector('#calcModal .modal-head h2'), d.querySelector('#prHubWrap .ph-head h3')].every(function(e){ return /Chakra Petch/.test(cs(e).fontFamily); }),
+        cerrarIgual: [d.querySelector('#calcModal .modal-close'), d.querySelector('#prHubWrap .ph-x')].every(function(e){ return cs(e).width === '34px' && cs(e).borderTopLeftRadius === '10px'; }),
+        historialSinEmojis: sinEmoji(d.querySelector('#prHubWrap .ph-head h3').textContent) && [].every.call(d.querySelectorAll('#prHubWrap .ph-tab'), function(t){ return sinEmoji(t.textContent); }),
+        activoNaranja: (function(){ var x = d.querySelector('#prHubWrap .ph-day.on') || poner('<button class="ph-day on">D1</button>', d.querySelector('#prHubWrap .prhub')); var ok = naranja(x); if(!x.closest('#phDays')) x.remove(); return ok; })() };
+      w.jpIconosHud && w.jpIconosHud.aplicar && w.jpIconosHud.aplicar();
+      var mb = d.getElementById('jpUxMenuBtn');
+      if(mb){ mb.click(); var its = [].slice.call(d.querySelectorAll('#jpUxMenu [data-uxm]')); o3.menuConRm = its.some(function(b){ return b.getAttribute('data-uxm') === 'rm'; }); o3.menuSinEmojis = its.every(function(b){ return sinEmoji(b.textContent); }); var bg = d.getElementById('jpUxMenuBg'); if(bg) bg.click(); }
+      else { o3.menuConRm = true; o3.menuSinEmojis = true; }
+      return o3;
+    }
+    /* ---- v45 ---- */
+    if(c.caso === 'tipsTolerantes'){
+      var CASOS45 = [['- SET-UP: pies firmes', 'SET-UP: pies firmes'], ['**EJECUCIÓN:** bajá en 3 s', 'EJECUCIÓN: bajá en 3 s'], ['Set-up — escápulas atrás', 'SET-UP: escápulas atrás'],
+        ['[CUIDADO] no rebotes', 'CUIDADO: no rebotes'], ['Control / cuidado: frená arriba', 'CONTROL / CUIDADO: frená arriba'], ['1) PROGRESIÓN: +2,5 kg', 'PROGRESIÓN: +2,5 kg'],
+        ['\ud83c\udfaf SET-UP: banco a 30°', 'SET-UP: banco a 30°'], ['a2 - ejecución: lento', 'A2 · EJECUCIÓN: lento'], ['NOTA DEL DÍA: técnica', 'NOTA DEL DÍA: técnica'],
+        ['texto suelto sin rótulo', 'texto suelto sin rótulo'], ['Bajá controlado: siempre', 'Bajá controlado: siempre']];
+      var fallaA = CASOS45.filter(function(x){ return w.jpRotularTip(x[0]) !== x[1]; }).map(function(x){ return x[0] + ' → ' + w.jpRotularTip(x[0]); });
+      var fallaB = CASOS45.filter(function(x){ return !win.jpRotularTip || win.jpRotularTip(x[0]) !== x[1]; }).map(function(x){ return x[0]; });
+      /* render real del alumno: un bloque con tips «sucios» muestra cada rótulo (ninguno cae como Nota) */
+      var cjT = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>');
+      try{
+        w.jpPizarraSports(cjT.querySelector('.block'), { id: 'tv45t', title: 'Fuerza', category: 'strength', items: ['Press de banca plano con barra', '3x8 | RIR 2', 'Rest 120s'], objective: '',
+          tips: '- SET-UP: pies firmes y escápulas atrás.\n**EJECUCIÓN:** bajá en tres segundos.\nControl / cuidado: no rebotes la barra.\nProgresión — sumá 2,5 kg cuando llegues a 8.' }, 0, 'dia1');
+        var lbs = [].map.call(cjT.querySelectorAll('.jp-tip-lb, .jp-tip-fase b, .jp-ex-tip b'), function(b){ return String(b.textContent || '').toUpperCase(); }).join('|');
+        /* el renglón «Control / cuidado» queda bajo CUIDADO (en un ejercicio suelto los tips van a COACHING TIPS: Set-up · Ejecución · Cuidado) */
+        var filaCu = [].filter.call(cjT.querySelectorAll('.jp-ex-tip, .jp-tip-fase'), function(r){ return /no rebotes la barra/.test(r.textContent); })[0];
+        return { alumnoRotula: !fallaA.length, builderRotula: !fallaB.length, sinRotuloSigueSiendoNota: w.jpRotularTip('texto suelto') === 'texto suelto',
+          renderConRotulos: ['SET-UP', 'EJECUCI', 'CUIDADO', 'PROGRESI'].every(function(k){ return lbs.indexOf(k) >= 0; }) && !!filaCu && /CUIDADO/i.test((filaCu.querySelector('b') || {}).textContent || ''), _fallas: fallaA.concat(fallaB).join(' ; '), _lbs: lbs };
+      } finally { cjT.remove(); }
+    }
+    if(c.caso === 'videoAlLado'){
+      var tk = w.jpVidTokens, comun = function(a, b){ var B = tk(b); return tk(a).filter(function(x){ return B.indexOf(x) >= 0; }); };
+      var cjV = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board">' +
+        '<div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">M1</span><span class="jp-sb-plain-nombre">Remo ergómetro</span><span class="jp-sb-plain-pill">300 M</span></div>' +
+        '<div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">M2</span><span class="jp-sb-plain-nombre">Assault bike</span></div>' +
+        '<div class="jp-sb-vid-title">Videos técnicos del bloque</div><div class="jp-sb-vid-cards"><div class="jp-sb-vid-card" data-yt="abc123xyz00"><span class="jp-sb-vid-nombre">Rowing Erg</span></div></div></div></div></div>');
+      try{
+        w.__jpUxVideosEnLinea(cjV);
+        var fila = cjV.querySelectorAll('.jp-sb-plain-est')[0], btn = fila.querySelector(':scope > .jp-ux-vid[data-yt="abc123xyz00"]');
+        return { equivalencias: comun('Remo ergómetro', 'Rowing Erg').length >= 2 && comun('Cinta de correr', 'Treadmill run').length >= 1 && comun('Arrastre de trineo', 'Sled pull').length >= 2,
+          videoAlLadoDelEjercicio: !!btn && !cjV.querySelectorAll('.jp-sb-plain-est')[1].querySelector('.jp-ux-vid'),
+          cajonVacio: !!cjV.querySelector('.jp-sb-vid-card.jp-ux-gone') && !!cjV.querySelector('.jp-sb-vid-cards.jp-ux-gone') };
+      } finally { cjV.remove(); }
+    }
+    if(c.caso === 'rpeSemanal'){
+      var RS = w.jpRpeObjetivoSemana, META = [{ rpe: 'RPE 8-9' }, { rpe: 'RPE 9' }, { rpe: 'RPE 9-10' }, { rpe: 'RPE 6-7', deload: true }];
+      var elite = [[1.5, 1.5, 1.5, 1, 1, 1.5], [1, 1, 1, 1, 0.5, 1], [0.5, 0.5, 1, 0, 0, 1], [3.5, 3.5, 3.5]], inter = [[2.5, 2.5, 2, 2.5], [2, 2, 2], [1.5, 1.5, 2], [3.5, 3.5]];
+      var e = [0, 1, 2, 3].map(function(k){ return RS(elite, k, META); }), i = [0, 1, 2, 3].map(function(k){ return RS(inter, k, META); });
+      var num = function(t){ var p = String(t).split('-').map(Number); return (p[0] + (p[1] || p[0])) / 2; };
+      return { eliteGradual: e.join(' / ') === '8-9 / 9 / 9-10 / 6-7', intermedioGradual: i.join(' / ') === '7-8 / 8 / 8-9 / 6-7',
+        s3MayorQueS2: num(e[2]) > num(e[1]) && num(i[2]) > num(i[1]), descargaMenor: num(e[3]) < num(e[0]), sinDatos: RS([[]], 0, META) === '',
+        descargaSinPauta: RS([[2, 2], [], [], []], 3, [{}, {}, {}, { deload: true }]) === '6', _e: e.join(' / '), _i: i.join(' / ') };
+    }
+    if(c.caso === 'proyeccionV45'){
+      var CB = win.CoachBaseJP, PJ = CB.semanaProyeccion, esc45 = win.jpEscalarCargaSemana;
+      var el = ['Press de banca plano con barra', '4x5-7 | RIR 0-1', 'Elevaciones laterales con mancuernas', '3x12-15 | RIR 0'];
+      var pj = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] };
+      CB.proyectar(pj, 'avanzado'); var pi = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] }; CB.proyectar(pi, 'intermedio');
+      return { s2SinFallo: PJ(el, 1, true)[1] === '4x5-7 | RIR 1' && PJ(el, 1, true)[3] === '3x12-15 | RIR 1', s3EsElPico: PJ(el, 2, true)[1] === '4x5-7 | RIR 0-1',
+        rpeMesoElite: pj.meso.map(function(m){ return m.rpe; }).join(' / ') === 'RPE 8-9 (RIR 2-1) / RPE 9 (RIR 1) / RPE 9-10 (RIR 1-0) / RPE 6-7 (RIR 3-4)',
+        rpeMesoIntermedio: pi.meso.map(function(m){ return m.rpe; }).join(' / ') === 'RPE 7-8 (RIR 3-2) / RPE 8 (RIR 2) / RPE 8-9 (RIR 2-1) / RPE 6-7 (RIR 3-4)',
+        cargaComputadaPorSemana: esc45('4x6 | RIR 2 | 100 kg', 1) === '4x6 | RIR 2 | 102.5 kg' && esc45('4x6 | RIR 2 | 100 kg', 2) === '4x6 | RIR 2 | 105 kg' && esc45('4x6 | RIR 2 | 100 kg', 3) === '4x6 | RIR 2 | 85 kg' && esc45('4x6 | RIR 2 | 100 kg', 0) === '4x6 | RIR 2 | 100 kg',
+        sinCargaNoCambia: esc45('4x6 | RIR 2', 2) === '4x6 | RIR 2' && esc45('Sentadilla 80 kg de base', 2) === 'Sentadilla 80 kg de base',
+        ondularAcompana: /\| 105 kg\b/.test(win.ondularLineaSports('4x6 | RIR 2 | 100 kg', 2)) && /\| 85 kg\b/.test(win.ondularLineaSports('4x6 | RIR 2 | 100 kg', 3)) };
+    }
+    if(c.caso === 'running'){
+      var S45 = getS(), r = (S45.banco || []).filter(function(x){ return x && x.id === 'bkdep_run_0_u_6'; })[0];
+      if(!r) return { sinPlantilla: true };
+      var dias = r.dias || [], nombres = dias.map(function(d){ return d.label; });
+      var EP = /\p{Extended_Pictographic}/u, RXL = /^(?:SET-UP|EJECUCIÓN|CUIDADO|PROGRESIÓN|NOTA DEL DÍA|CONTROL \/ CUIDADO):/;
+      var todos = [].concat.apply([], dias.map(function(d){ return d.bloques || []; }));
+      var principales = todos.filter(function(b){ return b.modalidad === 'metcon' && /Parte principal/.test(b.titulo || ''); });
+      return { seisSesiones: nombres.join(' | ') === 'Rodaje Base Z2 | Intervalos VO2 Máx | Tempo / Umbral | Fartlek | Cuestas + Técnica | Sesión Corta / Post-Fuerza',
+        tresBloques: dias.every(function(d){ var b = d.bloques || []; return b.length === 3 && b[0].modalidad === 'calentamiento' && /Parte principal/.test(b[1].titulo) && /Vuelta a la calma/.test(b[2].titulo) && b[2].modalidad !== 'calentamiento'; }),
+        objetivoYTips: todos.every(function(b){ return String(b.objective || '').length > 40 && String(b.tips || '').split('\n').filter(Boolean).length >= 3; }),
+        tipsConRotulo: todos.every(function(b){ return String(b.tips || '').split('\n').filter(Boolean).every(function(l){ return RXL.test(l); }); }),
+        guiaDeEsfuerzo: principales.length === 6 && principales.every(function(b){ return /esfuerzo \d/.test((b.items || []).join(' ')); }) && principales.every(function(b){ return /PROGRESIÓN:/.test(b.tips || ''); }),
+        sinEmojis: !EP.test(JSON.stringify(dias, function(k, v){ return k === 'icon' ? undefined : v; })) && !EP.test(r.nombre),      /* icon: campo interno de todos los bloques (el Builder lo dibuja como ícono de línea) */ seccionDeportes: /Running/.test(r.nombre) && r.depDeporte === 'run',
+        sinDosisDeFuerza: principales.every(function(b){ return !(b.items || []).some(function(l){ return /^\s*\d+\s*[x×]\s*\d/i.test(l); }); }) };
+    }
+    if(c.caso === 'selectores'){
+      var wb = d.getElementById('jpWkBtn'), db = d.getElementById('jpDayBtn'), wp = d.getElementById('jpWkPop'), dp = d.getElementById('jpDayPop');
+      if(!wb || !db || !wp || !dp) return { sinSelectores: true };
+      var on0 = wp.classList.contains('on'); wp.classList.add('on');
+      try{
+        var fila = wp.querySelector('button'), lb = fila.querySelector('b'), ds = fila.querySelector('small'), act = wp.querySelector('button.on') || fila;
+        return { botonesTactiles: parseFloat(cs(wb).minHeight) >= 48 && parseFloat(cs(db).minHeight) >= 48 && /Chakra Petch/.test(cs(db.querySelector('b')).fontFamily),
+          diaConPresencia: cs(db).flexGrow === '1' && parseFloat(cs(wb).minWidth) >= 120,
+          filasEnColumnas: cs(fila).display === 'grid' && parseFloat(cs(fila).columnGap) >= 12 && !!ds && cs(ds).gridColumnStart === '2' && parseFloat(cs(fila).minHeight) >= 48,
+          activoNaranja: /238, 90, 18/.test(cs(act).borderLeftColor), descripcionCian: !!ds && /143, 230, 250/.test(cs(ds).color),
+          vidrioConGrilla: cs(wp).backgroundImage.split('linear-gradient').length >= 4 && cs(dp).backgroundImage.split('linear-gradient').length >= 4 };
+      } finally { if(!on0) wp.classList.remove('on'); }
+    }
+    if(c.caso === 'selectorVersion'){
+      var PC = w.eval('PROGRAM_CONFIG'), st = w.eval('state'), pref0 = PC.selectorVersion, modo0 = st.mode, disc0 = w.COACH_DISCIPLINA;
+      var core = { id: 'c', title: 'Core – Crunch en polea alta', modalidad: 'core', category: 'accessory', optional: true };
+      var fuerza = { id: 'f', title: 'Fuerza principal – Hip thrust', modalidad: 'fuerza', category: 'strength' };
+      var cardio = { id: 'k', title: 'Cierre metabólico · Intervalos 40:20', modalidad: 'metcon', category: 'metcon', optional: true };
+      var calor = { id: 'w', title: 'Entrada en calor · Glúteo', modalidad: 'calentamiento', category: 'warmup' };
+      var sinCardio = { blocks: [calor, fuerza, core] }, conCardio = { blocks: [calor, fuerza, core, cardio] };
+      try{
+        w.COACH_DISCIPLINA = 'sports'; st.mode = 'quick';
+        PC.selectorVersion = 'auto';
+        var o = { detectaCardio: w.jpEsBloqueCardio(cardio) && !w.jpEsBloqueCardio(core) && !w.jpEsBloqueCardio(calor) && w.jpEsBloqueCardio({ title: 'Cardio · Rodaje en zona 2' }) && w.jpEsBloqueCardio({ title: 'Finisher EMOM', category: 'strength' }),
+          ocultoSinCardio: !w.jpSelectorVersionVisible(sinCardio), visibleConCardio: w.jpSelectorVersionVisible(conCardio) };
+        var ids = function(d){ return w.visibleBlocks(d).map(function(b){ return b.id; }).join(','); };
+        o.sinSelectorMuestraTodo = ids(sinCardio) === 'w,f,c';
+        o.conSelectorEstandarComoSiempre = ids(conCardio) === 'w,f';
+        PC.selectorVersion = 'ocultar'; o.manualOculta = !w.jpSelectorVersionVisible(conCardio) && ids(conCardio) === 'w,f,c,k';
+        PC.selectorVersion = 'mostrar'; o.manualMuestra = w.jpSelectorVersionVisible(sinCardio) && ids(sinCardio) === 'w,f';
+        w.COACH_DISCIPLINA = 'crossfit'; PC.selectorVersion = 'auto'; o.crossfitSinCambios = w.jpSelectorVersionVisible(sinCardio) === true;
+        o.preferenciaIntacta = st.mode === 'quick';
+        return o;
+      } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
+    }
+    if(c.caso === 'builderV48'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v48 || { error: BLD_RES.v48Error || 'sin medidas v48' };
+    }
+    if(c.caso === 'builderV47'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v47 || { error: BLD_RES.v47Error || 'sin medidas v47' };
+    }
+    if(c.caso === 'builderV46'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v46 || { error: BLD_RES.v46Error || 'sin medidas v46' };
+    }
+    if(c.caso === 'builderEjercicios'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v45 || { error: BLD_RES.v45Error || 'sin medidas v45' };
+    }
+    if(c.caso === 'ciSuite'){
+      /* la suite corre en GitHub antes de publicar: el job «suite» existe, ejecuta tools/test-runner.mjs y el build lo espera */
+      var leer = function(u){ var x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null); return x.status === 200 ? x.responseText : ''; };
+      var yml = leer('../../.github/workflows/pages.yml'), mjs = leer('../../tools/test-runner.mjs');
+      var tiene = function(txt, s){ return txt.indexOf(s) >= 0; };
+      return { jobSuite: /\r?\n  suite:\r?\n/.test(yml) && tiene(yml, 'node tools/test-runner.mjs') && tiene(yml, 'node tools/build.js --check'),
+        publicarEspera: tiene(yml, 'needs: [tests, suite]'), scriptFallaSiHayRojo: tiene(mjs, 'process.exit(codigo)') && tiene(mjs, 'runner.html') && tiene(mjs, 'width: 1440') };
+    }
+    if(c.caso === 'hojaV44'){
+      if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
+      return HOJA44;
+    }
+    if(c.caso === 'hojaV44pasada'){
+      /* hoja con referencias, «✓ y descansar» y pasar al siguiente. Lo registrado se deshace: loads / completed / session vuelven a como estaban. */
+      var y0 = w.scrollY, stH = w.eval('state'), salv = JSON.stringify({ l: stH.loads, c: stH.completed, s: stH.session, r: stH.rir }), U = w.CoachUnidad, u0 = U.actual();
+      var cajaV = poner('<div class="blocks-stack"></div>'), dib = function(id, items){ var b = d.createElement('div'); b.className = 'block'; b.innerHTML = '<div class="block-body"></div>'; cajaV.appendChild(b); w.jpPizarraSports(b, { id: id, title: 'Fuerza', category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1'); return b; };
+      var st4 = poner('<style>#restHud, #restHud *, #jpTbSheet, #jpTbSheet *{ transition:none !important; animation:none !important; }</style>', d.head);
+      try{
+        U.fijar('kg');
+        var b1 = dib('tv44a' + Date.now(), ['Press de banca plano con barra', '2x5 | RIR 2', 'Rest 90s']), b2 = dib('tv44b' + Date.now(), ['Curl de bíceps con mancuernas', '3x10 | RIR 2', 'Rest 60s']);
+        var T = w.jpTablero, c1 = b1.querySelector('.jp-qc'), o = {};
+        o.discosPuros = T.discos(100) === '2×20' && T.discos(62.5) === '20 + 1,25' && T.discos(20) === '';
+        o.aproximacionPura = T.aproximacion(100) === '50×8 · 70×5 · 85×2' && T.aproximacion(30) === '';
+        T.abrir([{ qk: c1.getAttribute('data-qk'), qi: parseInt(c1.getAttribute('data-qi'), 10), j: 1 }], 'Press', '01 · serie 1', 'serie 1');
+        T.fijar(0, 'kg', '100');
+        var sh = d.getElementById('jpTbSheet'), dz = sh.querySelector('.jp-tbs-ref.discos b'), ap = sh.querySelector('.jp-tbs-ref.aprox b'), okr = sh.querySelector('[data-tba="okrest"]');
+        o.referenciasEnLaHoja = !!dz && dz.textContent === '2×20' && !!ap && ap.textContent === '50×8 · 70×5 · 85×2';
+        o.botonDescansar = !!okr && /1:30/.test(okr.textContent);
+        okr.click();
+        return new Promise(function(res){ setTimeout(function(){
+          try{
+            var hud = d.getElementById('restHud');
+            o.registraYDescansa = hud.classList.contains('on') && d.getElementById('rhTime').textContent === '01:30' && /Press de banca/.test(d.getElementById('rhLb').textContent) && !!b1.querySelector('.jp-tb-t.on');
+            try{ d.getElementById('rhX').click(); }catch(eX){}
+            /* serie 2 con el registrar común: el ejercicio queda completo y la vista pasa al siguiente (el curl, que es otro ejercicio sin biset) */
+            T.abrir([{ qk: c1.getAttribute('data-qk'), qi: parseInt(c1.getAttribute('data-qi'), 10), j: 2 }], 'Press', '01 · serie 2', 'serie 2');
+            T.registrar();
+            setTimeout(function(){
+              try{
+                var pul = d.querySelector('.jp-sigue-pulso');
+                o.pasaAlSiguiente = !!pul && b2.contains(pul);
+                o.mancuernasSinDiscos = (function(){ var c2 = b2.querySelector('.jp-qc'); T.abrir([{ qk: c2.getAttribute('data-qk'), qi: parseInt(c2.getAttribute('data-qi'), 10), j: 1 }], 'Curl', '02 · serie 1', 'serie 1'); T.fijar(0, 'kg', '14'); var ok = !d.querySelector('#jpTbSheet .jp-tbs-ref.discos') && !d.querySelector('#jpTbSheet .jp-tbs-ref.aprox'); T.cerrar(); return ok; })();
+              }catch(e2){ o.error = String(e2 && e2.message || e2); }
+              finally{
+                var sv = JSON.parse(salv); stH.loads = sv.l; stH.completed = sv.c; stH.session = sv.s; stH.rir = sv.r;
+                try{ U.fijar(u0); }catch(eU){} cajaV.remove(); st4.remove(); try{ w.scrollTo(0, y0); }catch(eY){}
+              }
+              res(o);
+            }, 700);
+          }catch(e1){ var sv1 = JSON.parse(salv); stH.loads = sv1.l; stH.completed = sv1.c; stH.session = sv1.s; stH.rir = sv1.r; cajaV.remove(); st4.remove(); try{ w.scrollTo(0, y0); }catch(eY){} res({ error: String(e1 && e1.message || e1) }); }
+        }, 650); });
+      } catch(e0){ var sv0 = JSON.parse(salv); stH.loads = sv0.l; stH.completed = sv0.c; stH.session = sv0.s; stH.rir = sv0.r; try{ U.fijar(u0); }catch(eU0){} cajaV.remove(); st4.remove(); try{ w.scrollTo(0, y0); }catch(eY){} throw e0; }
+    }
+    if(c.caso === 'builderV43'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      if(BLD_RES.error) return { error: BLD_RES.error };
+      if(BLD_RES.v43Error) return { error: BLD_RES.v43Error };
+      return BLD_RES.v43 || { error: 'sin medidas v43' };
+    }
+    if(c.caso === 'cfHud'){
+      var cls0 = d.body.className; d.body.classList.add('cf-disc');
+      var cj = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-cfboard"><div class="jp-cf-tag">[ CROSSFIT · METCON ]</div><div class="jp-cf-rows"><div class="jp-cf-row"><span class="jp-cf-rn">01</span> 20 cal bike</div></div>' +
+        '<button type="button" class="jp-cf-wodtimer">INICIAR WOD</button><div class="wod-score"><input type="text" placeholder="RONDAS"></div><div class="jp-cf-acc"><div class="jp-cf-accrow jp-ux-acc"><span class="lb">\ud83d\udee0\ufe0f NOTA TÉCNICA</span><p>x</p></div></div>' +
+        '<details class="jp-warm-acc"><summary><span class="jp-warm-lb"><span class="jp-ic" data-i="flame"><svg viewBox="0 0 24 24"><path d="M8 2"/></svg></span> ACTIVACIÓN</span></summary></details></div>' +
+        '<div class="wod-board jp-sb-board"><div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">01</span><span class="jp-sb-plain-nombre">Sled push</span><span class="jp-sb-plain-pill">25 M</span></div></div></div></div>');
+      try{
+        w.jpIconosHud.aplicar(cj);
+        var bd = cj.querySelector('.jp-cfboard'), lbC = cj.querySelector('.jp-cf-accrow > .lb'), ic = cj.querySelector('.jp-warm-lb .jp-ic svg'), pill = cj.querySelector('.jp-sb-plain-pill'), est = cj.querySelector('.jp-sb-plain-est');
+        return { tableroConGrilla: cs(bd).backgroundImage.split('linear-gradient').length >= 4 && cs(cj.querySelector('.jp-sb-board')).backgroundImage.split('linear-gradient').length >= 4,
+          rotulosChakra: /Chakra Petch/.test(cs(cj.querySelector('.jp-cf-tag')).fontFamily) && /Chakra Petch/.test(cs(cj.querySelector('.jp-cf-rn')).fontFamily),
+          wodNaranja: naranja(cj.querySelector('.jp-cf-wodtimer')) && cs(cj.querySelector('.jp-cf-wodtimer')).color === 'rgb(255, 255, 255)',
+          scoreVidriado: /blur/.test(cs(cj.querySelector('.wod-score')).backdropFilter || cs(cj.querySelector('.wod-score')).webkitBackdropFilter || ''),
+          pautasSinEmojis: !!lbC.querySelector('svg') && sinEmoji(lbC.textContent), iconoConMedida: !!ic && parseFloat(cs(ic).width) <= 24,
+          estacionNaranjaYCian: /238, 90, 18/.test(cs(est).borderLeftColor) && cs(pill).color === 'rgb(143, 230, 250)' };
+      } finally { cj.remove(); d.body.className = cls0; }
+    }
+    if(c.caso === 'piramide'){
+      var cj = bloque(['Sentadilla en multipower', '4x12-10-8-8 | RIR 1-2', 'Rest 150s']), cj2 = bloque(['Press de banca', '1x6 (top set) + 3x8 (back-off) | RIR 1', 'Rest 180s']);
+      try{
+        var db = cj.querySelector('.jp-dose-bar'), vol = db && db.querySelector('.jp-db-vol');
+        var tiles = [].map.call(cj.querySelectorAll('.jp-tb-t'), function(t){ return (t.querySelector('.jp-tb-v') || t).textContent.replace(/\s+/g, ' ').trim(); });
+        return { bloqueCentrado: !!db && db.classList.contains('jp-db-pir') && !!vol && /4/.test((vol.querySelector('.jp-vn') || {}).textContent) && (vol.querySelector('.jp-vr') || {}).textContent === '12-10-8-8',
+          sinRenglonesApilados: !cj.querySelector('.jp-tr-chip') && !cj.querySelector('.jp-tr-total'), chakra: !!vol && /Chakra Petch/.test(cs(vol.querySelector('.jp-vr')).fontFamily),
+          fichasPorSerie: tiles.length === 4 && /12/.test(tiles[0]) && /10/.test(tiles[1]) && /8/.test(tiles[2]) && /8/.test(tiles[3]),
+          descansoIgual: !!cj.querySelector('.jp-db-pir .jp-rest-go[data-rest-go="150"]'),
+          topSetSigueConTramos: !!cj2.querySelector('.jp-tr-chip') && !cj2.querySelector('.jp-db-pir'), _tiles: tiles.join(' / ') };
+      } finally { cj.remove(); cj2.remove(); }
+    }
+    throw new Error('caso v42 desconocido: ' + c.caso);
+  }
+  /* pasada v40 en el Builder del sandbox (después de los presets): todo se deshace y el plan queda igual */
+  /* pasada v43 en el Builder del sandbox (almacenamiento en memoria): memoria local (análisis, liberar SOLO lo auxiliar, rotación de la copia de rescate),
+     la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
+  /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
+  /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v48: tablero de cumplimiento (cálculo puro + vista de solo lectura) y buscador con autocompletado del editor de bloques */
+  async function medirV48(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, C = w2.JPC, Q = w2.JPQ;
+    var P = function(){ return JSON.stringify(S2.plans, function(k, v){ return k === '_ts' ? undefined : v; }); };
+    var claves = function(){ try{ return Object.keys(w2.localStorage).sort().join(','); }catch(e){ return ''; } };
+    /* 1 · cálculo puro con datos sintéticos (miércoles 25/11/2026: la semana arranca el lunes 23) */
+    var DIA = 864e5, ahora = new Date(2026, 10, 25, 12).getTime();
+    var plan = { dias: [{ bloques: [1] }, { bloques: [1] }, { bloques: [1], optional: true }, { bloques: [] }], meso: [{ rpe: 'RPE 7-8' }, { rpe: 'RPE 8-9 (RIR 2-1)' }] };
+    var it = [
+      { tipo: 'sesion_completa', athId: 'x', diaId: 'd1', semana: 2, vol: 5000, series: 20, _ts: ahora - DIA },
+      { tipo: 'sesion_completa', athId: 'x', diaId: 'd1', semana: 2, vol: 5000, series: 20, _ts: ahora - DIA + 60000 },
+      { tipo: 'sesion_completa', athId: 'x', diaId: 'd2', semana: 2, vol: 3000, series: 15, _ts: ahora - 3600000 },
+      { tipo: 'sesion_completa', athId: 'x', diaId: 'd1', semana: 1, vol: 4000, series: 18, _ts: ahora - 8 * DIA },
+      { tipo: 'sesion_completa', athId: 'otro', diaId: 'd1', semana: 2, vol: 9999, series: 40, _ts: ahora - DIA },
+      { tipo: 'checkout_rpe', athId: 'x', diaId: 'd1', dia: 'DÍA 1', semana: 2, rpe: 9.5, _ts: ahora - DIA + 1000 },
+      { tipo: 'checkout_rpe', athId: 'x', diaId: 'd1', dia: 'DÍA 1', semana: 1, rpe: 7.5, _ts: ahora - 8 * DIA + 1000 },
+      { tipo: 'pr', athId: 'x', ex: 'Hip thrust', kg: 110, reps: 8, e1rm: 139, _ts: ahora - DIA },
+      { tipo: 'readiness_molestia', athId: 'x', zonas: ['rodilla'], _ts: ahora - 3 * DIA },
+      { tipo: 'readiness_molestia', athId: 'x', zonas: ['hombro'], _ts: ahora - 20 * DIA }
+    ];
+    var buzon = { prs: [{ athId: 'x', ex: 'hip thrust', kg: 110, reps: 8, ts: ahora - DIA }, { athId: 'x', ex: 'Peso muerto', kg: 140, reps: 3, ts: ahora - 2 * DIA }, { athId: 'otro', ex: 'Banca', kg: 80, reps: 5, ts: ahora } ] };
+    var R = C.resumen('x', { items: it, checkouts: { 'x|d2': { rpe: 8, ts: ahora - 3600000 + 5000 } }, buzon: buzon, plan: plan, ahora: ahora });
+    var s0 = R.semanas[0], s1 = R.semanas[1];
+    o.semanas = R.semanas.length === 4 && s0.completadas === 2 && s0.planificadas === 2 && s0.tonelaje === 8000 && s0.series === 35 && s1.completadas === 1 && s1.tonelaje === 4000 && R.cumplimientoSemana === 100;
+    var r2 = R.rpes.filter(function(x){ return x.semana === 2; })[0], r1 = R.rpes.filter(function(x){ return x.semana === 1; })[0];
+    o.rpeVsObjetivo = R.rpes.length === 3 && r2.objetivo === 8.5 && r2.desvio === 1 && r1.objetivo === 7.5 && r1.desvio === 0 && Math.abs(R.desvioPromedio - 0.5) < 1e-9 && Math.abs(R.rpePromedio - 25 / 3) < 1e-9;
+    o.prsSinRepetir = R.prs.length === 2 && R.prs[0].ex === 'Hip thrust' && R.prs[1].ex === 'Peso muerto';
+    o.alertas14Dias = R.alertas.length === 1 && /rodilla/.test(R.alertas[0].txt);
+    var est = function(items){ return C.resumen('x', { items: items, plan: plan, ahora: ahora }).estado; };
+    var sinAlerta = it.filter(function(x){ return x.tipo !== 'readiness_molestia'; });
+    o.estados = R.estado === 'alerta' && est(sinAlerta) === 'al-dia' && est([it[0]]) === 'en-curso' && est([it[3]]) === 'inactivo' && est([]) === 'sin-datos' && est([it[4]]) === 'sin-datos';
+    o.planificadasPorFrecuencia = C.resumen('x', { items: [], plan: { dias: [] }, ath: { freq: 5 }, ahora: ahora }).semanas[0].planificadas === 5;
+    /* 2 · la vista: menú «Plan», detalle, vista general, Ctrl+K; no escribe nada (plan y claves idénticos) */
+    w2.renderBuilder(); await espera(300);
+    var antes = P(), k0 = claves(), mesa = d2.getElementById('jpbMesa');
+    mesa.querySelector('[data-jpm="copiar"]').click(); await espera(100);
+    var item = mesa.querySelector('.jpm-pop [data-jpm="p-cump"]'); o.enMenuPlan = !!item;
+    item.click(); await espera(200);
+    var ov = d2.getElementById('jpCumpOv');
+    o.abreDetalle = !!ov && ov.querySelectorAll('.jpc-kpi').length === 4 && ov.querySelectorAll('.jpc-bar').length === 4 && /solo lectura/i.test(ov.textContent);
+    o.sinEmojis = !!ov && !/(?:\p{Extended_Pictographic}|️)/u.test(ov.textContent);
+    d2.body.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(80);      /* como una tecla real: el destino es un elemento */
+    o.cierraConEsc = !d2.getElementById('jpCumpOv');
+    C.abrir(); await espera(100);
+    var ov2 = d2.getElementById('jpCumpOv'), row = ov2 && ov2.querySelector('[data-jpcath="' + a.id + '"]');
+    o.vistaGeneral = !!row;
+    if(row){ row.click(); await espera(80); }
+    o.generalADetalle = !!(ov2 && ov2.querySelector('[data-jpc="volver"]') && ov2.querySelector('.jpc-kpis'));
+    C.cerrar();
+    o.enCtrlK = w2.JPP.comandos().some(function(x){ return /Cumplimiento del alumno activo/.test(x.t); }) && w2.JPP.comandos().some(function(x){ return /Cumplimiento de los alumnos/.test(x.t); });
+    o.soloLectura = P() === antes && claves() === k0;
+    /* 3 · buscador: orden, tildes, inglés; inserción antes del descanso con la letra que sigue */
+    var lista = [{ es: 'Remo con barra', en: 'Barbell Row' }, { es: 'Remo Pendlay', en: 'Pendlay Row', videoId: 'abc' }, { es: 'Press de banca', en: 'Bench Press', videoId: 'b' },
+      { es: 'Sentadilla búlgara', en: 'Bulgarian Split Squat' }, { es: 'Pájaro con mancuernas', en: 'Reverse Fly' }, { es: 'Jalón al pecho', en: 'Lat Pulldown' }];
+    var nm = function(x){ return x.map(function(e){ return e.es; }).join('|'); };
+    o.buscaOrden = nm(Q.buscar('remo', lista)) === 'Remo Pendlay|Remo con barra' && nm(Q.buscar('row', lista)) === 'Remo Pendlay|Remo con barra';
+    o.buscaTolerante = nm(Q.buscar('bulgara', lista)) === 'Sentadilla búlgara' && nm(Q.buscar('pendlay remo', lista)) === 'Remo Pendlay' && nm(Q.buscar('PULLDOWN', lista)) === 'Jalón al pecho' && Q.buscar('r', lista).length === 0 && Q.buscar('zzz', lista).length === 0;
+    var ta = d2.createElement('textarea'), ev = 0; ta.addEventListener('input', function(){ ev++; });
+    ta.value = 'A1. Hip thrust\n4x8 | RIR 2\nA2. Curl femoral\n3x12\nRest 90s'; Q.insertar(ta, lista[1]);
+    o.insertaEnBiset = ta.value === 'A1. Hip thrust\n4x8 | RIR 2\nA2. Curl femoral\n3x12\nA3. Remo Pendlay (Pendlay Row)\n3x10-12 | RIR 2\nRest 90s' && ev === 1;
+    ta.value = 'Sentadilla\n4x6\n'; Q.insertar(ta, { es: 'Plancha', en: 'plancha' });
+    o.insertaSimple = ta.value === 'Sentadilla\n4x6\nPlancha\n3x10-12 | RIR 2';
+    /* 4 · en el editor real: un campo por bloque; elegir con el teclado agrega el ejercicio y guarda por el camino de siempre */
+    Q.montar(); await espera(50);
+    var tas = [].slice.call(d2.querySelectorAll('#dayPanel .block-body > textarea[data-bf="items"]'));
+    o.campoEnCadaBloque = tas.length > 0 && tas.every(function(t){ return !!t.parentNode.querySelector(':scope > .jpq'); });
+    var t0 = tas[0], orig = t0 ? t0.value : '', antes2 = P();
+    if(t0){
+      var q = t0.parentNode.querySelector('.jpq-q'); q.focus(); q.value = 'sentadilla'; q.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(80);
+      var ops = t0.parentNode.querySelectorAll('.jpq-o'), elegido = ops[1] && ops[1].querySelector('b').textContent;
+      o.listaConVideo = ops.length > 1 && ops.length <= 8 && [].every.call(ops, function(x){ return /^(VIDEO|SIN VIDEO)$/.test(x.querySelector('em').textContent); });
+      q.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      q.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await espera(300);
+      o.agregaConTeclado = !!elegido && t0.value.indexOf(elegido) >= 0 && q.value === '' && t0.parentNode.querySelector('.jpq-l').hidden;
+      o.guardaPorElCaminoDeSiempre = P() !== antes2 && P().indexOf(elegido) >= 0;
+      t0.value = orig; t0.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(300);
+      o.vuelveAlOriginal = P() === antes2;
+    }
+    var css = (d2.getElementById('jpBuilderV48') || {}).textContent || '';
+    o.cssMovil = /@media\s*\(max-width:\s*640px\)/.test(css) && /\.jpm-fila/.test(css) && /\.jpq-l/.test(css);
+    r.v48 = o;
+  }
+  /* pasada v47: control manual del selector 60 / 90 min en el menú «Plan» (automático → siempre visible → oculto → automático) */
+  async function medirV47(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P(), pl = S2.plans[a.id];
+    w2.renderBuilder(); await espera(300);
+    var mesa = d2.getElementById('jpbMesa'), item = mesa && mesa.querySelector('.jpm-pop [data-jpm="p-selver"]');
+    o.enMenuPlan = !!item;
+    var cfg = function(){ var h = w2.compile(a); var m = /"selectorVersion":"(\w+)"/.exec(h); return m ? m[1] : ''; };
+    o.porDefectoAutomatico = !(pl.meta && pl.meta.selectorVersion) && cfg() === 'auto';
+    mesa.querySelector('[data-jpm="copiar"]').click(); await espera(100);
+    o.etiqueta = /automático/.test(item.textContent);
+    item.click(); await espera(250); var v1 = pl.meta.selectorVersion, c1 = cfg();
+    item = d2.querySelector('#jpbMesa .jpm-pop [data-jpm="p-selver"]'); item.click(); await espera(250); var v2 = pl.meta.selectorVersion, c2 = cfg();
+    item = d2.querySelector('#jpbMesa .jpm-pop [data-jpm="p-selver"]'); item.click(); await espera(250);
+    o.cicla = v1 === 'mostrar' && c1 === 'mostrar' && v2 === 'ocultar' && c2 === 'ocultar' && !('selectorVersion' in (pl.meta || {}));
+    o.planIntacto = P() === inicio;
+    r.v47 = o;
+  }
+  async function medirV46(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, LS = w2.localStorage;
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
+    var claves = function(){ var k = []; for(var i = 0; i < LS.length; i++) k.push(LS.key(i)); return k.sort().join('|'); }, k0 = claves();
+    w2.renderBuilder(); await espera(400);
+    var EP = /\p{Extended_Pictographic}/u;
+    o.desplegablesSinEmojis = [].filter.call(d2.querySelectorAll('#v-builder select option'), function(x){ return EP.test(x.textContent); }).length === 0 && d2.querySelectorAll('#v-builder select.blk-modalidad option').length > 0;
+    o.opcionDeModalidadLegible = [].some.call(d2.querySelectorAll('#v-builder select.blk-modalidad option'), function(x){ return x.textContent === 'Carga · Fuerza'; });
+    var J = w2.JPV; J.limpiar(); J.foto('Estado al abrir', a.id);
+    /* una edición real: una serie más en el primer bloque (chip de la mesa) */
+    var bl = d2.querySelector('#dayPanel .block'); if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(400); bl = d2.querySelector('#dayPanel .block'); }
+    bl.querySelector('.jpm-dosis [data-jpmd="s+"]').click(); await espera(1700);
+    var ls = J.lista(a.id);
+    o.fotoTrasGuardar = ls.length === 2 && /D1/.test(ls[0].etiqueta) && P() !== inicio;
+    /* menú «Plan» y Ctrl+K */
+    var mesa = d2.getElementById('jpbMesa');
+    o.enMenuPlan = !!(mesa && mesa.querySelector('.jpm-pop [data-jpm="p-vers"]'));
+    o.enCtrlK = w2.JPP.comandos().some(function(x){ return /^Versiones de esta sesión/.test(x.t); });
+    /* volver con dos toques desde el panel */
+    var ov = J.abrir(), b = ov.querySelector('[data-jpvv="1"]');
+    o.panel = !!ov && ov.querySelectorAll('.jpv-f').length === 2 && !!ov.querySelector('.jpv-tag') && !!b;
+    b.click(); var conf = ov.querySelector('[data-jpvv="1"].conf'); o.pideConfirmar = !!conf && P() !== inicio;
+    conf.click(); await espera(300);
+    o.vuelveIdentico = P() === inicio;
+    J.cerrar();
+    o.sinClavesNuevas = claves() === k0;
+    o.livianoEnMemoria = J._total() > 0 && J._total() < 8000000;
+    J.limpiar();
+    o.planIntacto = P() === inicio;
+    r.v46 = o;
+  }
+  async function medirV45(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
+    w2.renderBuilder(); await espera(300);
+    var bloques = [].slice.call(d2.querySelectorAll('#dayPanel .block'));
+    var abrir = async function(bl){ if(bl.classList.contains('jp-col')){ var cv = bl.querySelector('.jp-cv'); if(cv){ cv.click(); await espera(350); } } };
+    /* bloque 0 de la pasada: «Fuerza» con un solo ejercicio (press) — el título no lo nombra → etiqueta compacta; bloque 1: biset A1 / A2 */
+    var b0 = bloques[0], b1 = bloques[1]; await abrir(b0); b0 = d2.querySelectorAll('#dayPanel .block')[0]; await abrir(b1); b1 = d2.querySelectorAll('#dayPanel .block')[1];
+    var ej0 = b0.querySelector('.jpm-dosis .jpm-ej'), ej1 = [].slice.call(b1.querySelectorAll('.jpm-dosis .jpm-fila .jpm-ej')).filter(function(e){ return !/Descanso/.test(e.textContent); });
+    o.etiquetaCompacta = !!ej0 && !/\(/.test(ej0.textContent) && parseFloat(w2.getComputedStyle(ej0).fontSize) <= 13;
+    o.codigoEnPlaca = ej1.length === 2 && ej1.every(function(e){ var c = e.querySelector('.jpm-cod'); return !!c && /^A\d$/.test(c.textContent); });
+    /* un bloque de un solo ejercicio cuyo título ya lo nombra: «Dosis» */
+    var tIn = b0.querySelector('.block-h input.bt'), t0 = tIn.value;
+    tIn.value = 'Fuerza · Press de banca plano con barra'; tIn.dispatchEvent(new Event('input', { bubbles: true })); await espera(150);
+    w2.renderBuilder(); await espera(350); b0 = d2.querySelectorAll('#dayPanel .block')[0]; await abrir(b0); b0 = d2.querySelectorAll('#dayPanel .block')[0];
+    var ejD = b0.querySelector('.jpm-dosis .jpm-ej');
+    o.sinRepetirEncabezado = !!ejD && ejD.classList.contains('jpm-ej-dosis') && ejD.textContent === 'Dosis';
+    var tIn2 = b0.querySelector('.block-h input.bt'); tIn2.value = t0; tIn2.dispatchEvent(new Event('input', { bubbles: true })); await espera(150);
+    o.placeholderDeBloque = /^Título del bloque/.test(b0.querySelector('.block-h input.bt').getAttribute('placeholder') || '');
+    w2.renderBuilder(); await espera(250);
+    o.planIntacto = P() === inicio;
+    r.v45 = o;
+  }
+  async function medirV43(w2, S2, a, r){
+    var d2 = w2.document, LS = w2.localStorage, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
+    var CL = ['coachjp_rescate_v0', 'coachjp_rescate_v1', 'coachjp_audit_backup_v1', 'coachjp_audit_backup_v1_alumnos', 'coachjp_prueba-v43_progress_v1', 'coachjp_prueba-v43_progress_v1_unidad', 'coachjp_presets_v1'];
+    var guard = {}; CL.forEach(function(k){ guard[k] = LS.getItem(k); });
+    try{
+      /* ---- memoria: análisis y liberar ---- */
+      var lib0 = LS.getItem('coachjp_lib_v1'), pl0 = LS.getItem('coachjp_plans_sports_v1');
+      LS.setItem('coachjp_rescate_v0', JSON.stringify({ t: 1, n: 1, ath: [{ id: 'x' }], vid: { e1: ['', 'abc', ''] }, plans: { x: { dias: new Array(400).join('relleno ') } } }));
+      LS.setItem('coachjp_audit_backup_v1_alumnos', JSON.stringify({ ts: Date.now() - 10 * 86400000, planes: { x: new Array(300).join('copia ') } }));
+      LS.setItem('coachjp_prueba-v43_progress_v1', '{"loads":{}}'); LS.setItem('coachjp_prueba-v43_progress_v1_unidad', 'kg');
+      LS.setItem('coachjp_presets_v1', guard['coachjp_presets_v1'] != null ? guard['coachjp_presets_v1'] : '{"v":1,"presets":[]}');
+      var M = w2.JPMem, an = M.analizar(), cat = function(id){ return an.cats.filter(function(c){ return c.id === id; })[0]; };
+      o.memAnaliza = !!cat('datos') && cat('datos').prot && cat('resc0').b > 0 && !cat('resc0').prot && cat('reparacion').sel === true && cat('previas').b > 0 && cat('previas').sel === false && cat('otros').prot;
+      var res = M.liberar(['datos', 'otros', 'resc0', 'reparacion', 'previas']), r0 = JSON.parse(LS.getItem('coachjp_rescate_v0') || 'null');
+      o.memDatosIntactos = LS.getItem('coachjp_lib_v1') === lib0 && LS.getItem('coachjp_plans_sports_v1') === pl0 && LS.getItem('coachjp_presets_v1') != null;
+      o.memRescateConserva = !!r0 && r0.ath && r0.ath.length === 1 && !!r0.vid && !r0.plans;
+      o.memAuxiliaresFuera = LS.getItem('coachjp_audit_backup_v1_alumnos') == null && LS.getItem('coachjp_prueba-v43_progress_v1') == null && LS.getItem('coachjp_prueba-v43_progress_v1_unidad') == null && res.liberado > 0;
+      M.abrir(); var ov = d2.getElementById('jpMemOv');
+      o.memPanel = !!ov && ov.querySelectorAll('.jpmem-f.prot').length >= 1 && !ov.querySelector('.jpmem-f.prot input') && !!ov.querySelector('.jpmem-ok');
+      M.cerrar();
+      o.memEnCtrlK = w2.JPP.comandos().some(function(x){ return /^Memoria local/.test(x.t); });
+      /* ---- rotación: la copia ANTERIOR queda sin planes ---- */
+      LS.setItem('coachjp_rescate_v1', JSON.stringify({ t: Date.now(), n: 9, ath: [{ id: 'y' }], plans: { y: { dias: [] } } })); LS.removeItem('coachjp_rescate_v0');
+      w2.eval("_ultSnapSig = ''; _ultSnapT = 0; _ultSnapN = -1; jpSnapshotRescate();");
+      var rv0 = JSON.parse(LS.getItem('coachjp_rescate_v0') || 'null'), rv1 = JSON.parse(LS.getItem('coachjp_rescate_v1') || 'null');
+      o.rotacionSinPlanes = !!rv0 && rv0.n === 9 && !rv0.plans && !!rv1 && !!rv1.ath;
+      /* ---- la vista previa se descarta al cerrarla ---- */
+      w2.abrirPreviewModal('<p>vista</p>', 'Prueba');
+      var fr = d2.getElementById('prevFrame'), abierta = !!fr && fr.srcdoc.length > 0;
+      w2.closeModal('mPrev'); await espera(60);
+      o.previaSeLibera = abierta && fr.srcdoc === '' && w2.eval('prevCode') === '';
+      /* ---- Builder angosto (375 px) ---- */
+      var fe = w2.frameElement, ancho0 = fe.style.width;
+      fe.style.width = '375px'; w2.renderBuilder(); await espera(500);
+      try{
+        var mesa = d2.getElementById('jpbMesa'), cs = function(e){ return w2.getComputedStyle(e); };
+        o.mesaUnaFranja = !!mesa && mesa.getBoundingClientRect().height <= 80 && cs(mesa).flexWrap === 'nowrap' && /auto|scroll/.test(cs(mesa).overflowX) && d2.documentElement.scrollWidth <= 376;
+        var pb = mesa.querySelector('[data-jpm="copiar"]'); pb.click(); await espera(150);
+        var pop = mesa.querySelector('.jpm-pop'), pr = pop.getBoundingClientRect();
+        o.planHojaInferior = cs(pop).position === 'fixed' && pr.left >= 0 && pr.right <= 376 && pr.bottom <= w2.innerHeight && pr.height > 100;
+        pb.click(); await espera(100);
+        var bh = d2.querySelector('#dayPanel .block-h'), sp = bh && bh.querySelector(':scope > .spacer'), bt = bh && bh.querySelector(':scope > input.bt');
+        o.bloqueComodo = !!sp && cs(sp).flexBasis === '100%' && !!bt && bt.getBoundingClientRect().width >= 300 && [].every.call(bh.querySelectorAll('.icon-btn'), function(b){ return b.getBoundingClientRect().height >= 39; });
+        var inp = d2.querySelector('#dayPanel input, #dayPanel textarea'); o.camposSinZoom = !!inp && parseFloat(cs(inp).fontSize) >= 16;
+      } finally { fe.style.width = ancho0; w2.renderBuilder(); await espera(300); }
+      o.planIntacto = P() === inicio;
+    } finally { CL.forEach(function(k){ if(guard[k] == null) LS.removeItem(k); else LS.setItem(k, guard[k]); }); }
+    r.v43 = o;
+  }
+  async function medirV40(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+    var p = S2.plans[a.id], P = function(){ return JSON.stringify(p, function(k, v){ return k === '_ts' ? undefined : v; }); }, dia = p.dias[0], M = function(){ return d2.getElementById('jpbMesa'); };
+    w2.renderBuilder(); await espera(400);
+    var d1 = d2.querySelector('#jpbMesa [data-jpmdia="0"]'); if(d1) d1.click(); await espera(400);
+    var inicio = P(), b0 = dia.bloques[0], o = {};
+    var pop = [].map.call(M().querySelectorAll('.jpm-pop [data-jpm]'), function(x){ return x.getAttribute('data-jpm'); });
+    o.menuPlan = /^Plan$/.test(String(M().querySelector('[data-jpm="copiar"]').textContent).trim()) && ['c-dia', 'c-sem', 'c-plan', 'p-proy', 'p-sede', 'p-rev'].every(function(k){ return pop.indexOf(k) >= 0; }) && !!M().querySelector('.jpm-pop .jpm-pop-sep');
+    var cmds = w2.JPP.comandos().map(function(x){ return x.t; });
+    o.enCtrlK = cmds.some(function(t){ return /^Proyectar S1/.test(t); }) && cmds.some(function(t){ return /^Adaptar a la sede/.test(t); }) && cmds.some(function(t){ return /^Revisar todo el plan/.test(t); });
+    var blq = function(){ return d2.querySelector('#dayPanel .block-h [data-b="' + b0.id + '"]').closest('.block'); }, bl = blq();
+    if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(400); bl = blq(); }
+    /* orden del editor: texto, dosis, herramientas y al final Objetivo + Tips / Notas (el botón de IA debajo de los dos) */
+    var top = function(s){ var e = bl.querySelector(s); return e ? e.getBoundingClientRect().top : NaN; };
+    var acc = bl.querySelector('.block-body > details.cf-acc');
+    o.editorOrdenado = top('textarea[data-bf="items"]') < top('.jpm-dosis') && top('.jpm-dosis') < top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') && top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') < top('.block-body > details.cf-acc');
+    o.objetivoYTipsAbajo = !!acc && /Objetivo del bloque · Tips \/ Notas/.test(acc.querySelector('summary').textContent) && !!acc.lastElementChild.matches('button[data-btipssports]') && !!acc.querySelector('textarea[data-bf="objective"]') && !!acc.querySelector('textarea[data-bf="tips"]');
+    o.pastillasEnRpe = [].map.call(bl.querySelectorAll('.sb-pill-rir'), function(x){ return x.textContent; }).join('|') === 'RPE 7 · RIR 3|RPE 8 · RIR 2|RPE 9 · RIR 1|RPE 10 · RIR 0';
+    o.chipsEnRpe = !!bl.querySelector('.jpm-dosis [data-jpmd="p+"]') && /RPE\s*8-9/.test(bl.querySelector('.jpm-dosis').textContent);
+    /* versión del bloque: complementario (solo EXTENDIDA) y vuelta */
+    var vb = bl.querySelector('[data-jpmd="ver"]');
+    o.botonVersion = !!vb && /Estándar y extendida/.test(vb.textContent) && vb.getAttribute('aria-pressed') === 'false';
+    vb.click(); await espera(500); bl = blq();
+    var vb2 = bl.querySelector('[data-jpmd="ver"]'), res = bl.querySelector('.block-h > .jpb-bres');
+    o.marcaExtendida = b0.optional === true && !!vb2 && /Solo versión extendida/.test(vb2.textContent) && vb2.getAttribute('aria-pressed') === 'true' && !!res && /Solo extendida/.test(res.textContent);
+    vb2.click(); await espera(500);
+    o.idaYVueltaIntacta = b0.optional === false && P() === inicio;
+    o.planIntacto = P() === inicio;
+    r.v40 = o;
+  }
+  /* ---------- Fase 3 · presets del coach (clave aprobada coachjp_presets_v1), en el almacenamiento en memoria del sandbox ---------- */
+  async function medirPresets(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, LS = w2.localStorage, CL = 'coachjp_presets_v1';
+    var p = S2.plans[a.id], P = function(){ return JSON.stringify(p, function(k, v){ return k === '_ts' ? undefined : v; }); }, dia = p.dias[0];
+    w2.renderBuilder(); await espera(400);
+    var d1 = d2.querySelector('#jpbMesa [data-jpmdia="0"]'); if(d1) d1.click(); await espera(400);      /* la pasada anterior deja activo otro día */
+    var inicio = P(), biset = dia.bloques[1];
+    r.presets = { sandbox: !!w2.JP_SANDBOX_OK, sinClaveAntes: LS.getItem(CL) === null, otrasClavesIntactas: true };
+    /* 1 · guardar desde el botón del bloque */
+    var bl = d2.querySelector('#dayPanel .block-h [data-b="' + biset.id + '"]').closest('.block');
+    if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(400); bl = d2.querySelector('#dayPanel .block-h [data-b="' + biset.id + '"]').closest('.block'); }
+    /* foto de las demás claves justo antes de guardar (abrir el bloque ya cambió las de la interfaz): guardar un preset solo escribe la suya */
+    await espera(1500);
+    var otras = {}; for(var i = 0; i < LS.length; i++){ var k = LS.key(i); if(k !== CL) otras[k] = LS.getItem(k); }
+    var bg = bl.querySelector('[data-jps="guardar"]'); r.presets.botonEnElBloque = !!bg; bg.click(); await espera(150);
+    var dg = d2.getElementById('jpsGuardar'), nom = d2.getElementById('jpsNombre');
+    r.presets.dialogo = !!dg && !dg.hidden && nom.value === biset.titulo;
+    nom.value = 'Biset pecho superior'; dg.querySelector('[data-jps="g-ok"]').click(); await espera(200);
+    var o = JSON.parse(LS.getItem(CL) || 'null'), pr = o && o.presets && o.presets[0];
+    r.presets.estructura = !!o && o.v === 1 && typeof o.t === 'number' && Array.isArray(o.presets) && o.presets.length === 1 &&
+      JSON.stringify(Object.keys(pr)) === JSON.stringify(['id', 'nombre', 'tipo', 'disciplina', 'bloque', 'creado', 'usos', 'ultimoUso']) &&
+      pr.tipo === 'bloque' && pr.disciplina === 'sports' && pr.nombre === 'Biset pecho superior' && !('id' in pr.bloque) &&
+      JSON.stringify(Object.keys(pr.bloque)) === JSON.stringify(['tipo', 'sportsPizarra', 'titulo', 'category', 'modalidad', 'items', 'tips', 'objective']) &&
+      JSON.stringify(pr.bloque.items) === JSON.stringify(biset.items);
+    r.presets.planIntactoAlGuardar = P() === inicio;
+    var cambiadas = []; for(var j = 0; j < LS.length; j++){ var k2 = LS.key(j); if(k2 !== CL && otras[k2] !== LS.getItem(k2)) cambiadas.push(k2); }
+    Object.keys(otras).forEach(function(k3){ if(LS.getItem(k3) === null) cambiadas.push(k3 + ' (borrada)'); });
+    r.presets.otrasClavesIntactas = cambiadas.length === 0; r.presets._cambiadas = cambiadas.join(', ');
+    /* mismo nombre = se actualiza (no se duplica) */
+    w2.JPS.guardarPreset(biset.id, 'biset PECHO superior'); await espera(100);
+    r.presets.mismoNombreActualiza = w2.JPS.leer().presets.length === 1;
+    /* 2 · dónde aparece: «/», Ctrl + K y el panel */
+    var ac = w2.jpAutoComp, ent = ac && ac.plantillas.filter(function(x){ return x.jpPreset; })[0];
+    r.presets.enLaBarra = !!ent && ent.k === 'bisetpechosuperior' && ent.lb === 'Preset · Biset pecho superior' && ent.texto === biset.items.join('\n');
+    r.presets.enCtrlK = w2.JPP.comandos().some(function(c){ return c.g === 'Preset' && c.t === 'Biset pecho superior'; }) && w2.JPP.comandos().some(function(c){ return /Mis presets/.test(c.t); });
+    /* 3 · usar desde «Desde preset» */
+    var n0 = dia.bloques.length;
+    d2.querySelector('#dayPanel [data-jps="panel"]').click(); await espera(150);
+    var pn = d2.getElementById('jpsPanel');
+    r.presets.panel = !!pn && !pn.hidden && pn.querySelectorAll('.jps-i').length === 1 && /Biset · 3×8-10/.test(pn.textContent);
+    pn.querySelector('[data-jps="usar"]').click(); await espera(500);
+    var nb = dia.bloques[dia.bloques.length - 1];
+    r.presets.usar = dia.bloques.length === n0 + 1 && nb.id !== biset.id && JSON.stringify(nb.items) === JSON.stringify(biset.items) && nb.tips === (biset.tips || '') && pn.hidden;
+    r.presets.cuentaUsos = w2.JPS.leer().presets[0].usos === 1 && w2.JPS.leer().presets[0].ultimoUso > 0;
+    dia.bloques.pop(); w2.save(); w2.renderBuilder(); await espera(400);
+    /* 4 · borrar (pide confirmar con un segundo toque) */
+    d2.querySelector('#dayPanel [data-jps="panel"]').click(); await espera(150);
+    pn.querySelector('[data-jps="borrar"]').click(); await espera(80);
+    var pide = /¿Borrar\?/.test(pn.querySelector('[data-jps="borrar"]').textContent) && w2.JPS.leer().presets.length === 1;
+    pn.querySelector('[data-jps="borrar"]').click(); await espera(150);
+    r.presets.borrar = pide && w2.JPS.leer().presets.length === 0 && !w2.jpAutoComp.plantillas.some(function(x){ return x.jpPreset; });
+    pn.querySelector('[data-jps="p-x"]').click();
+    LS.removeItem(CL);
+    r.presets.planIntacto = P() === inicio;
+  }
+  function builderHud(c){
+    if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+    if(BLD_RES.error) return { error: BLD_RES.error };
+    var R = BLD_RES, BASE_Y = 2948, BASE_BT = 65;      /* línea de base: versión anterior a la Fase 1, mismo alumno de ejemplo y misma medición (1440 × 900) */
+    if(c.caso === 'carga') return { cargo: !!R.cargo, planIntacto: R.planIntacto, sinGuardar: R.sinGuardar };
+    if(c.caso === 'medidas') return { primerBloqueCerca: R.primerBloqueY > 0 && R.primerBloqueY <= BASE_Y * .65, menosBotones: R.botones > 0 && R.botones <= BASE_BT - 15, _medidas: 'primer bloque ' + R.primerBloqueY + ' px (antes ' + BASE_Y + ') · ' + R.botones + ' botones (antes ' + BASE_BT + ')' };
+    if(c.caso === 'emojis') return { sinEmojis: R.emojis.length === 0, _quedan: R.emojis.join(' | ') };
+    if(c.caso === 'naranja') return { soloAgregarBloque: R.naranjasPlegado.length === 1 && /AGREGAR BLOQUE/i.test(R.naranjasPlegado[0]), abiertoSoloPrincipales: R.naranjasAbierto.every(function(t){ return /AGREGAR BLOQUE|GENERAR PLAN COMPLETO/i.test(t); }), _llenos: R.naranjasAbierto.join(' | ') };
+    if(c.caso === 'bloque') return { recta: R.resumenes[0] === 'Serie recta \u00b7 4\u00d75-7 \u00b7 3 min \u00b7 RPE 8-9 (RIR 1-2)', biset: R.resumenes[1] === 'Biset \u00b7 3\u00d78-10 / 3\u00d712-20 \u00b7 90 s \u00b7 RPE 9 (RIR 1)', triset: R.resumenes[2] === 'Triset \u00b7 3\u00d712-15 / 3\u00d710-12 / 3\u00d712 \u00b7 75 s \u00b7 RPE 9-10 (RIR 0-1)', accionesAlPasar: R.accionesOcultas, _res: R.resumenes.join(' | ') };
+    if(c.caso === 'paneles') return { todosPlegados: R.todosPlegados, seAbren: R.seAbren, recuerdaAlRedibujar: R.recuerdaAlRedibujar, alumnoALaVista: R.alumnoALaVista, _paneles: R.paneles };
+    /* Fase 2 · mesa de trabajo */
+    if(R.mesaError) return { error: R.mesaError };
+    if(c.caso === 'mesa') return { existe: R.mesa.existe, fija: R.mesa.fija, alumnoEnLaBarra: R.mesa.alumno, cuatroSemanas: R.mesa.semanas === 4, cuatroDias: R.mesa.dias === 4, acciones: R.mesa.acciones, guardado: R.mesa.guardado, unaLinea: R.mesa.unaLinea,
+      sinScroll: R.mesa.primerBloqueY > 0 && R.mesa.primerBloqueY <= 900, _y: R.mesa.primerBloqueY + ' px' };
+    if(c.caso === 'unSoloControl') return { herramientasPlegadas: R.herr.ocultas, herramientasSeAbren: R.herr.seAbren && R.herr.seCierran, copiarSoloEnLaBarra: R.copiar.soloEnLaBarra, menuCopiar: R.copiar.menu, abreCopiaDia: R.copiar.abreCopiaDia,
+      semana: R.nav.semana, altSemana: R.nav.altSemana, dia: R.nav.dia };
+    if(c.caso === 'dosis') return R.dosis;
+    if(c.caso === 'tips') return R.tips;
+    if(c.caso === 'bisets') return R.bisets;
+    if(c.caso === 'presetsGuardar' || c.caso === 'presetsUsar'){
+      if(R.presetsError) return { error: R.presetsError };
+      var Q = R.presets || {};
+      if(c.caso === 'presetsGuardar') return { sandbox: Q.sandbox, sinClaveAntes: Q.sinClaveAntes, botonEnElBloque: Q.botonEnElBloque, dialogo: Q.dialogo, estructura: Q.estructura, planIntactoAlGuardar: Q.planIntactoAlGuardar, otrasClavesIntactas: Q.otrasClavesIntactas, mismoNombreActualiza: Q.mismoNombreActualiza, _cambiadas: Q._cambiadas || '' };
+      return { enLaBarra: Q.enLaBarra, enCtrlK: Q.enCtrlK, panel: Q.panel, usar: Q.usar, cuentaUsos: Q.cuentaUsos, borrar: Q.borrar, planIntacto: Q.planIntacto };
+    }
+    if(c.caso === 'indicadores' || c.caso === 'vistaFiel' || c.caso === 'variante' || c.caso === 'revision' || c.caso === 'paleta'){
+      if(R.proError) return { error: R.proError };
+      if(c.caso === 'indicadores') return R.ind;
+      if(c.caso === 'vistaFiel') return R.vistaFiel;
+      if(c.caso === 'variante') return R.variante;
+      if(c.caso === 'revision') return R.revision;
+      return Object.assign({}, R.paleta, { planIntacto: R.proPlanIntacto });
+    }
+    if(c.caso === 'atajos') return { hoja: R.atajos.hoja, cierra: R.atajos.cierra, baja: R.atajos.baja, conservaFoco: R.atajos.foco, sube: R.atajos.sube, vistaAbre: R.vista.abre, vistaCierra: R.vista.cierra, planIntacto: R.mesaPlanIntacto, _dif: R.mesaDif || '' };
+    throw new Error('caso desconocido: ' + c.caso);
+  }
   /* ---------- Body Maintenance, lectura del día (sugerencias de glúteo) y ficha rápida ---------- */
   /* biset / triset de la app del alumno en naranja de la marca (#EE5A12): recuadro, pastilla, línea guía, letras A1/A2, conector «sin pausa» y aviso de transición; nada en ámbar */
   function bisetNaranja(){
@@ -2748,15 +3999,15 @@
       var uni = q('.jp-db-uni .jp-sb-unilateral'), uniEnTecnica = !!caja.querySelector('.jp-db-r3 .jp-sb-unilateral');
       var NAR = 'rgb(238, 90, 18)', TXT = 'rgb(255, 138, 76)';
       var todos = [cs(bis).borderTopColor, cs(bis).backgroundImage, cs(pill).backgroundColor, cs(sub).color, cs(br).borderLeftColor, cs(le[0]).backgroundColor, tp ? cs(tp).color + ' ' + cs(tp).borderTopColor : ''].join(' ');
-      return { recuadro: /238, 90, 18/.test(cs(bis).borderTopColor) && /238, 90, 18/.test(cs(bis).backgroundImage), pastilla: cs(pill).backgroundColor === NAR && cs(pill).color === 'rgb(11, 19, 43)',
-        lineaGuia: cs(br).borderLeftColor === NAR, letras: le.length === 2 && [].every.call(le, function(x){ return cs(x).backgroundColor === NAR && cs(x).color === 'rgb(11, 19, 43)'; }),
-        textosLegibles: cs(sub).color === TXT,
+      return { recuadro: /238, 90, 18/.test(cs(bis).borderTopColor) && /238, 90, 18/.test(cs(bis).backgroundImage), pastilla: (cs(pill).backgroundColor === 'rgba(0, 0, 0, 0)' || cs(pill).backgroundColor === 'transparent') && cs(pill).color === TXT && /\[/.test(cs(pill, '::before').content) && /\]/.test(cs(pill, '::after').content) && /Chakra Petch/.test(cs(pill).fontFamily),
+        lineaGuia: cs(br).borderLeftColor === NAR, letras: le.length === 2 && [].every.call(le, function(x){ return cs(x).borderTopColor === NAR && cs(x).backgroundColor !== NAR && cs(x).color === TXT && parseFloat(cs(x).borderTopLeftRadius) <= 6; }),
+        textosLegibles: cs(sub).color === 'rgb(201, 214, 245)' && /\/\//.test(cs(sub, '::before').content),
         /* transición: un solo elemento entre A1 y A2, pastilla de borde sólido que nombra la estación siguiente, sin el recuadro punteado viejo */
         transicion: trans.length === 1 && !!tp && /SIN PAUSA · PASÁ AL A2/.test(tp.textContent) && cs(tp).color === TXT && cs(tp).borderTopStyle === 'solid' && /238, 90, 18/.test(cs(tp).borderTopColor) && (viejo.content === 'none' || viejo.display === 'none'),
         /* A1 sin tempo: no se inventa una celda «RITMO · CONTROL»; la técnica muestra solo el RIR pautado */
         sinRitmoInventado: !ritmo && !/RITMO/.test(caja.textContent) && !!r3a1 && r3a1.children.length === 1 && /RIR/.test(r3a1.textContent),
         /* unilateral: badge propio en su fila, con ⇄ y sin el ⚡ de «sin descanso» */
-        unilateral: !!uni && !uniEnTecnica && /⇄/.test(uni.textContent) && !/⚡/.test(uni.textContent) && /UNILATERAL · POR LADO/.test(uni.textContent) && parseFloat(cs(uni).borderTopLeftRadius) > 10 && !/238, 90, 18|255, 194, 75/.test(cs(uni).color),
+        unilateral: !!uni && !uniEnTecnica && /⇄/.test(uni.textContent) && !/⚡/.test(uni.textContent) && /UNILATERAL · POR LADO/.test(uni.textContent) && parseFloat(cs(uni).borderTopWidth) === 0 && !/238, 90, 18|255, 194, 75/.test(cs(uni).color),
         sinAmbar: !/255, 194, 75/.test(todos) };
     } finally { caja.remove(); }
   }
@@ -3093,7 +4344,7 @@
   function esperarBanco(n){
     var ok = false;
     try{ var b = getS().banco || []; ok = b.some(function(r){ return r && r.depDeporte === 'hyx' && (r.dias || []).length; }) && b.some(function(r){ return r && r.std && (r.dias || []).length; }); }catch(e){}
-    if(ok || n > 60) setTimeout(function(){ silenciarAudio(win); prepararAlumno(function(){ silenciarAudio(alumnoWin()); prepararIA(function(){ var r = correr(); limpiarAlumno(); pintar(r); }); }); }, 300); else setTimeout(function(){ esperarBanco(n + 1); }, 250);
+    if(ok || n > 60) setTimeout(function(){ silenciarAudio(win); prepararAlumno(function(){ silenciarAudio(alumnoWin()); prepararIA(function(){ prepararBuilder(function(){ prepararHoja44(function(){ var r = correr(); limpiarAlumno(); pintar(r); }); }); }); }); }, 300); else setTimeout(function(){ esperarBanco(n + 1); }, 250);
   }
   function listo(){
     try{ win = frame.contentWindow; return !!(win && win.jpAutoFormat && typeof win.jpDosisCanon === 'function' && typeof win.parsearImportacion === 'function' && typeof win.detectarFormatoCF === 'function' && typeof win.impCampoCoachDeTag === 'function'); }catch(e){ return false; }

@@ -2322,6 +2322,29 @@ function jpBloquesComplementarios(day){
   const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
   return all.filter(function(b){ return b && b.optional; });
 }
+/* v47 · EL SELECTOR 60 / 90 MIN SOLO DONDE HAY CARDIO: en Sports se muestra en los días que tienen bloques de cardio / finisher / cierre metabólico
+   (y reaparece apenas el día los tenga). En un día sin cardio queda oculto y el día muestra TODOS sus bloques (también los marcados como complementarios,
+   por ejemplo un core): nunca se pierde un bloque por un selector que no está a la vista. La preferencia guardada del alumno (state.mode) no se toca.
+   El coach puede forzarlo desde el Builder («Plan» → Selector 60 / 90 min: automático · siempre visible · oculto). */
+function jpEsBloqueCardio(b){
+  if(!b) return false;
+  var cat = String(b.category || ''), mod = String(b.modalidad || ''), t = String(b.title || b.label || '');
+  if(mod === 'calentamiento' || cat === 'warmup') return false;
+  return mod === 'metcon' || /^(?:cardio|metcon|endurance|hyrox)$/.test(cat) || /cardio|zona\s*2|\bz2\b|cinta|rodaje|intervalos?\b|finisher|cierre\s+metab|hiit|emom|amrap|for\s*time/i.test(t);
+}
+function jpDiaTieneCardio(day){
+  if(!day) return false;
+  if(day.finisher || day.hyrox) return true;
+  return (day.blocks || []).some(jpEsBloqueCardio);
+}
+function jpSelectorVersionVisible(day){
+  if(window.COACH_DISCIPLINA !== 'sports') return true;      /* CrossFit / Hyrox de box: sin cambios */
+  var pref = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.selectorVersion) || 'auto';
+  if(pref === 'ocultar') return false;
+  if(pref === 'mostrar') return true;
+  return jpDiaTieneCardio(day);
+}
+window.jpEsBloqueCardio = jpEsBloqueCardio; window.jpDiaTieneCardio = jpDiaTieneCardio; window.jpSelectorVersionVisible = jpSelectorVersionVisible;
 function jpNombreBloqueCorto(b){
   const t = String(b.title || b.label || '').replace(/^\s*(?:bloque\s*\d+\s*[|:–-]?\s*|block\s*[a-z0-9]+\s*[:–-]\s*)/i, '').replace(/\s*[·–—:|(-].*$/, '').trim();
   return t.length > 24 ? t.slice(0, 23).trim() + '…' : t;
@@ -2338,7 +2361,7 @@ function jpVersionHtml(day){
     btn('quick', jpT('app.ver.std'), jpT('app.ver.m60'), !ext) + btn('complete', jpT('app.ver.ext'), jpT('app.ver.m90'), ext) +
     '</div><p class="jp-ver-h">' + hint + '</p>' +
     /* las duraciones son una referencia: dependen del estado del alumno/a ese día (una línea discreta, debajo de la explicación de la versión) */
-    '<p class="jp-ver-est">⏱ ' + jpT('app.ver.est') + '</p></div>';
+    '<p class="jp-ver-est"><span class="jp-emo">⏱</span> ' + jpT('app.ver.est') + '</p></div>';      /* v39: el reloj lo pasa a ícono de línea 091-iconos-hud.js */
 }
 function jpSetVersion(modo){
   if((modo !== 'quick' && modo !== 'complete') || state.mode === modo) return;
@@ -2357,7 +2380,8 @@ document.addEventListener('click', function(ev){
 });
 function visibleBlocks(day){
   const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
-  return all.filter(function(b){ return state.mode === 'complete' || !b.optional; });
+  var conSelector = jpSelectorVersionVisible(day);      /* v47: sin selector a la vista, el día muestra todos sus bloques */
+  return all.filter(function(b){ return state.mode === 'complete' || !b.optional || !conSelector; });
 }
 /* algunos generadores de CrossFit marcan una semana de menor frecuencia dejando
    un bloque sin contenido real, con un texto centinela fijo en vez de la
@@ -2889,7 +2913,7 @@ function renderBlock(block, day, weekIdx, idx){
      específica, no de acá. */
   const catCls = block.category === 'strength' ? 'cat-strength' : (block.category === 'warmup' ? 'cat-warmup' : (block.category === 'metcon' ? 'cat-metcon' : ((block.category === 'cardio' || block.category === 'endurance') ? 'cat-cardio' : 'cat-accessory')));
   const done = isBlockDone(weekIdx, day.id, block.id);
-  const optionalCls = block.optional ? ' block-optional' : '';
+  const optionalCls = (block.optional && jpSelectorVersionVisible(day)) ? ' block-optional' : '';      /* v47: sin selector, el complementario no se esconde en ESTÁNDAR */
   const vacioSemana = esBloqueSinSemana(block, weekIdx);
   /* directiva ("Refactoring maestro UI/UX Sports: doble header
      desincronizado") -- para un bloque de Pizarra Sports, esta cabecera
@@ -3036,7 +3060,7 @@ function renderMain(){
      completo: el scroll baja directo del título de la sesión al primer
      bloque. Sólo sobrevive el Foco Técnico, como banner fijo siempre
      visible (ver renderFocoTecnico() más arriba). */
-  if(window.COACH_DISCIPLINA === 'sports') html += jpVersionHtml(day);
+  if(window.COACH_DISCIPLINA === 'sports' && jpSelectorVersionVisible(day)) html += jpVersionHtml(day);
   html += renderFocoTecnico(day);
   html += '<div class="blocks-stack">';
   blocks.forEach(function(b, idx){ html += renderBlock(b, day, weekIdx, idx); });
@@ -3114,7 +3138,7 @@ function renderMain(){
      ahora elige abrirCF()/datosStoryCF() o abrir()/datosSports() según
      window.COACH_DISCIPLINA, cero cambio para CrossFit. */
   const esSports = window.COACH_DISCIPLINA === 'sports';
-  html += '<button type="button" class="story-cta" id="storyCtaBtn">📸 GENERAR STORY CARD</button>';
+  html += '<button type="button" class="story-cta" id="storyCtaBtn">GENERAR STORY CARD</button>';
   /* directiva (reubicación de cierre): "Marcar Día Completo" era una
      acción de cierre viviendo arriba, apretando el inicio del
      entrenamiento -- baja al final absoluto de la rutina, debajo del
@@ -3126,7 +3150,7 @@ function renderMain(){
     '<span class="dcc-tx">' + (dayDone?'DÍA COMPLETO':'MARCAR DÍA COMPLETO') + '</span>' +
     '</button>';
   html += '<button type="button" class="jp-wa-report" id="jpWaReportBtn">&#128242; ENVIAR REPORTE AL COACH POR WHATSAPP</button>' +
-    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? '\u2714 D\u00cdA CONCLUIDO \u00b7 ENVIAR REPORTE' : '\ud83d\udcf2 FINALIZAR D\u00cdA Y ENVIAR REPORTE') + '</button>';
+    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? '\u2714 D\u00cdA CONCLUIDO \u00b7 ENVIAR REPORTE' : 'FINALIZAR D\u00cdA Y ENVIAR REPORTE') + '</button>';
   html += '</div>';
   mainEl.innerHTML = html;
   wireBlockInteractions(day, weekIdx, blocks);
@@ -3643,6 +3667,7 @@ function jpOracionConTitulo(o){
    Solo cambia lo que se ve; el texto y el data-gd de cada pestaña quedan igual. */
 (function guiaPestanasIconos(){
   const IC = {
+    app: '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M10.5 18h3"/>',      /* v40: pestaña «La app» (preguntas frecuentes) */
     tecnica: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.2"/><circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/>',
     glosario: '<path d="M5 4.5h11a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>',
     fc: '<path d="M3 12h4l2-5 4 10 2-5h6"/>'
@@ -3721,7 +3746,9 @@ function recalcOneRM(){
     return;
   }
   const oneRM = calcOneRM(w, r);
-  calc1rmEl.textContent = '1RM Estimado: ' + roundTo(oneRM, step) + ' kg';
+  /* v42 · el 1RM estimado se ve grande y en la unidad del alumno (kg / lbs, la misma de Ajustes) */
+  var uRM = (window.CoachUnidad && window.CoachUnidad.sufijo) ? window.CoachUnidad.sufijo() : 'kg';
+  calc1rmEl.innerHTML = '<small>1RM estimado</small><b>' + roundTo(oneRM, step) + '</b><i>' + uRM + '</i>';
   calcTableEl.innerHTML = PCT_TABLE.map(function(pct){
     const val = roundTo(oneRM * pct/100, step);
     return '<div class="calc-cell' + (pct===100?' is-target':'') + '"><div class="calc-pct">' + pct + '%</div><div class="calc-val">' + val + '</div></div>';

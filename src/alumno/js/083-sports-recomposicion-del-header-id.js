@@ -41,7 +41,7 @@
         if(p && !p.classList.contains('active')) p.click();
       });
     }
-    var etqSem = function(t){ var m = /(\d+)/.exec(t || ''); return m ? 'SEM ' + m[1] : String(t || '').trim(); };
+    var etqSem = function(t){ var m = /(\d+)/.exec(t || ''); return m ? 'SEMANA ' + m[1] : String(t || '').trim(); };      /* v38: SEMANA completo (antes SEM) */
     var lbl = etqSem((act.textContent || '').trim());
     var h = '<b>' + lbl + '</b><i>&#9662;</i>';
     if(btn.__h !== h){ btn.__h = h; btn.innerHTML = h; }
@@ -109,6 +109,77 @@
       try{ wrap.scrollLeft = Math.max(0, act.offsetLeft - (wrap.clientWidth - act.offsetWidth) / 2); }catch(e){}
     }
   }
+  /* v39 · RPE objetivo del día (función pura, para los tests): rirs = RIR que pautan los ejercicios del día (en la semana activa);
+     semana = índice de la semana; ondulado = el día trae texto propio para esa semana (block.weekItems); metas = WEEKS_META.
+     RPE = 10 − RIR. Sin ondular, se suma la diferencia de esfuerzo de la semana respecto de la S1 según el mesociclo (S2 +1, S3 +2, descarga −1...). */
+  function rpeMedioSemana(txt){
+    var s = String(txt || ''), m = /RPE\s*([\d.,]+)(?:\s*[-–]\s*([\d.,]+))?/i.exec(s);
+    if(m){ var a = parseFloat(m[1].replace(',', '.')), b = m[2] ? parseFloat(m[2].replace(',', '.')) : a; return (a + b) / 2; }
+    var r = /RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i.exec(s);
+    if(r){ var x = +r[1], y = r[2] != null ? +r[2] : x; return 10 - (x + y) / 2; }
+    return null;
+  }
+  function jpRpeObjetivo(rirs, semana, ondulado, metas){
+    rirs = (rirs || []).filter(function(n){ return typeof n === 'number' && !isNaN(n); });
+    if(!rirs.length) return '';
+    var lo = 10 - Math.max.apply(null, rirs), hi = 10 - Math.min.apply(null, rirs), d = 0;
+    if(semana > 0 && !ondulado && metas){
+      var m0 = rpeMedioSemana((metas[0] || {}).rpe), mw = rpeMedioSemana((metas[semana] || {}).rpe);
+      if(m0 != null && mw != null) d = Math.round(mw - m0);
+    }
+    lo = Math.max(1, Math.min(10, lo + d)); hi = Math.max(1, Math.min(10, hi + d));
+    return lo === hi ? String(lo) : lo + '-' + hi;
+  }
+  window.jpRpeObjetivo = jpRpeObjetivo;
+  /* v45 · RPE OBJETIVO POR SEMANA, gradual (hipertrofia y fuerza): la base es el esfuerzo TÍPICO del día en la S1 (la mediana de lo que pautan sus ejercicios,
+     no el rango mínimo-máximo, que mezclaba un core a RIR 2 con un básico a RIR 0 y daba «8-10» en S2 y S3 por igual); S2 suma medio punto, S3 un punto
+     (el pico) y la S4 de descarga toma su propia pauta (o la base menos dos). Función pura (para los tests): rirsPorSemana[w] = RIR del día en la semana w. */
+  function medianaRpe(rirs){
+    var v = (rirs || []).filter(function(n){ return typeof n === 'number' && !isNaN(n); }).map(function(n){ return 10 - n; }).sort(function(a, b){ return a - b; });
+    if(!v.length) return null;
+    var m = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+    return Math.round(m * 2) / 2;
+  }
+  function fmtRpe(x){ x = Math.max(1, Math.min(10, Math.round(x * 2) / 2)); return x % 1 ? Math.floor(x) + '-' + Math.ceil(x) : String(x); }
+  function esDescarga(meta){ meta = meta || {}; return !!meta.deload || /descarga|deload/i.test(String(meta.phase || '') + ' ' + String(meta.label || '')); }
+  function jpRpeObjetivoSemana(rirsPorSemana, semana, metas){
+    var base = medianaRpe((rirsPorSemana || [])[0]); if(base == null) return '';
+    var w = semana || 0, meta = metas && metas[w];
+    if(w > 0 && esDescarga(meta)){ var md = medianaRpe(rirsPorSemana[w]); return fmtRpe(md != null && md < base ? md : base - 2); }
+    var paso = w <= 0 ? 0 : (w === 1 ? 0.5 : 1);
+    return fmtRpe(Math.min(10, base + paso));
+  }
+  window.jpRpeObjetivoSemana = jpRpeObjetivoSemana;
+  /* RIR de cada línea de un bloque («4x5-7 | RIR 1-2» → 1, 2); el texto de la semana w si el bloque lo trae, si no el de la S1 */
+  function rirsDeLineas(lineas){
+    var out = [];
+    /* una línea = un valor: el punto medio de su rango («RIR 1-2» → 1,5), así un ejercicio no pesa doble */
+    (lineas || []).forEach(function(l){ var m = /\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i.exec(String(l || '')); if(m) out.push(m[2] != null ? (+m[1] + +m[2]) / 2 : +m[1]); });
+    return out;
+  }
+  function rpeObjetivoPorDatos(){
+    var dia = null; try{ dia = (DAYS || []).filter(function(d){ return d && d.id === state.currentDay; })[0] || null; }catch(e){}
+    if(!dia) return '';
+    var n = Math.max(4, (typeof WEEKS_META !== 'undefined' && WEEKS_META ? WEEKS_META.length : 4)), por = [];
+    for(var w = 0; w < n; w++){
+      var r = [];
+      (dia.blocks || []).forEach(function(b){ if(!b || b.modalidad === 'calentamiento' || b.category === 'warmup') return; var ls = (w > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length) ? b.weekItems[w] : b.items; r = r.concat(rirsDeLineas(ls)); });
+      por.push(r);
+    }
+    return jpRpeObjetivoSemana(por, state.currentWeek || 0, typeof WEEKS_META !== 'undefined' ? WEEKS_META : null);
+  }
+  function rpeObjetivoDelDia(){
+    try{ var porDatos = rpeObjetivoPorDatos(); if(porDatos) return porDatos; }catch(eP){}
+    var rirs = [];
+    [].forEach.call(document.querySelectorAll('.day-view .jp-db-rir b'), function(b){
+      var m = /^(\d+)\s*(?:[-–]\s*(\d+))?\s*\+?$/.exec(String(b.textContent || '').replace(/^\s*RIR\s*/i, '').trim()); if(!m) return;
+      rirs.push(+m[1]); if(m[2] != null) rirs.push(+m[2]);
+    });
+    var w = state.currentWeek || 0, dia = null;
+    try{ dia = (DAYS || []).filter(function(d){ return d && d.id === state.currentDay; })[0] || null; }catch(e){}
+    var ondulado = !!(w > 0 && dia && (dia.blocks || []).some(function(b){ return b && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length; }));
+    return jpRpeObjetivo(rirs, w, ondulado, typeof WEEKS_META !== 'undefined' ? WEEKS_META : null);
+  }
   function brief(){
     var dh = $('.day-view .day-header'); if(!dh) return;
     var nB = document.querySelectorAll('.day-view .blocks-stack > .block').length;
@@ -118,7 +189,17 @@
     try{ var m = /RIR\s*([0-9][0-9–-]*)/i.exec((WEEKS_META[state.currentWeek] || {}).rpe || ''); if(m) rir = 'RIR ' + m[1]; }catch(e){}
     /* las 3 métricas están siempre: grilla simétrica de 3 columnas (sin series registradas el tonelaje es 0, nunca un guion ni NaN) */
     var pildora = function(v, l, x){ return '<span><b>' + v + '</b><small>' + l + '</small>' + (x ? '<em class="jp-rir-hint">' + x + '</em>' : '') + '</span>'; };
-    var h = pildora(kg, 'KG TONELAJE') + pildora(nB, nB === 1 ? 'BLOQUE' : 'BLOQUES') + pildora(rir === 'RIR OBJ' ? '&mdash;' : rir.replace('RIR ', ''), 'RIR OBJETIVO', rir === 'RIR OBJ' ? '' : 'reps en recámara');
+    /* v36: el alumno ve RPE (esfuerzo del 1 al 10) en lugar de RIR; si la semana ya pauta RPE se muestra tal cual */
+    var rpe = '';
+    /* v39: el RPE OBJETIVO sale de lo que PAUTA EL DÍA en la semana activa (el RIR de sus ejercicios), no del texto general de la semana: las plantillas
+       avanzadas escriben «RPE 9-10» en S1, S2 y S3 por igual (la progresión va en los kilos) y la cabecera quedaba clavada en 9-10 desde la S1.
+       Si el plan no trae texto propio por semana (sin ondular), se suma la progresión del mesociclo respecto de la S1. Sin RIR en el día: el texto de la semana. */
+    try{ rpe = rpeObjetivoDelDia(); }catch(eD){ rpe = ''; }
+    try{
+      if(!rpe && rir !== 'RIR OBJ' && typeof window.jpRpeDeRir === 'function') rpe = window.jpRpeDeRir(rir.replace('RIR ', ''));
+      if(!rpe){ var mR = /RPE\s*([0-9][0-9.,–-]*)/i.exec((WEEKS_META[state.currentWeek] || {}).rpe || ''); if(mR) rpe = mR[1]; }
+    }catch(eR){}
+    var h = pildora(kg, 'KG TONELAJE') + pildora(nB, nB === 1 ? 'BLOQUE' : 'BLOQUES') + pildora(rpe ? escHtmlSafe(rpe) : '&mdash;', 'RPE OBJETIVO', rpe ? 'esfuerzo del 1 al 10' : '');
     var hud = $('.jp-brief-hud', dh);
     if(!hud){ hud = document.createElement('div'); hud.className = 'jp-brief-hud'; dh.appendChild(hud); }
     if(hud.__h !== h){ hud.__h = h; hud.innerHTML = h; }

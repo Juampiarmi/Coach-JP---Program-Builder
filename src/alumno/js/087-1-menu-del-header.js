@@ -23,9 +23,11 @@
     var bg = D.createElement('div'); bg.id = 'jpUxMenuBg'; bg.className = 'jp-ux-menu-bg';
     var m = D.createElement('div'); m.id = 'jpUxMenu'; m.className = 'jp-ux-menu'; m.setAttribute('role', 'menu');
     var h = '';
-    if(hist) h += '<button type="button" role="menuitem" data-uxm="hist"><span class="jp-ux-mi">&#128200;</span><span>' + (esCf() ? 'PRs y 1RM' : 'Historial y marcas') + '</span></button>';
+    /* v42 · íconos de línea (no emojis) y «Cargas de RM y %» (la calculadora de 1RM, que antes solo se abría desde el encabezado viejo oculto) */
+    if(hist) h += '<button type="button" role="menuitem" data-uxm="hist"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>' + (esCf() ? 'PRs y 1RM' : 'Historial y marcas') + '</span></button>';
+    if(window.jpRM) h += '<button type="button" role="menuitem" data-uxm="rm"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg></span><span>Cargas de RM y %</span></button>';
     if(fz) h += '<button type="button" role="menuitem" data-uxm="fz"><span class="jp-ux-mi">Aa</span><span>Tama&ntilde;o de letra</span><span class="jp-ux-mv">' + (NIVEL_FZ[fz.getAttribute('data-fz-lvl')] || 'Normal').toUpperCase() + '</span></button>';
-    if(info) h += '<button type="button" role="menuitem" data-uxm="info"><span class="jp-ux-mi">&#128450;&#65039;</span><span>Perfil, credencial y archivos</span></button>';
+    if(info) h += '<button type="button" role="menuitem" data-uxm="info"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span>Perfil, credencial y archivos</span></button>';
     m.innerHTML = h;
     D.body.appendChild(bg); D.body.appendChild(m);
     var b = $('#jpUxMenuBtn'); if(b) b.setAttribute('aria-expanded', 'true');
@@ -117,10 +119,18 @@
 
   /* ---------- 3 · videos en línea junto a cada ejercicio ---------- */
   var STOP = { de:1, con:1, en:1, la:1, el:1, los:1, las:1, a:1, y:1, al:1, del:1, the:1, with:1, on:1, and:1, of:1, un:1, una:1, por:1 };
+  /* v45 · equivalencias español ↔ inglés de las estaciones de cardio y los básicos: «Remo ergómetro» ↔ «Rowing Erg», «Cinta» ↔ «Treadmill», «Trineo» ↔ «Sled»...
+     Así el video de una estación sin nombre en inglés también se pega junto a su ejercicio (antes, sin palabras en común, caía abajo en el cajón). */
+  var SINON = { remo:'row', rowing:'row', rower:'row', ergometro:'erg', ergometer:'erg', ergo:'erg', erg:'erg', cinta:'treadmill', trotadora:'treadmill', caminadora:'treadmill',
+    bici:'bike', bicicleta:'bike', bike:'bike', cycle:'bike', airbike:'bike', esqui:'ski', skierg:'ski', ski:'ski', trineo:'sled', sled:'sled', soga:'rope', cuerda:'rope', rope:'rope',
+    salto:'jump', saltos:'jump', jump:'jump', comba:'jumprope', sentadilla:'squat', squat:'squat', zancada:'lunge', zancadas:'lunge', lunge:'lunge', estocada:'lunge',
+    dominada:'pullup', dominadas:'pullup', pullup:'pullup', flexion:'pushup', flexiones:'pushup', pushup:'pushup', burpee:'burpee', burpees:'burpee', carrera:'run', correr:'run', run:'run', running:'run',
+    trote:'run', banco:'bench', banca:'bench', bench:'bench', muerto:'deadlift', deadlift:'deadlift', plancha:'plank', plank:'plank', empuje:'push', push:'push', arrastre:'pull', pull:'pull' };
   function toks(s){
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)
-      .filter(function(w){ return w && !STOP[w]; }).map(function(w){ if(w.length > 3) return w.replace(/(?:es|s)$/, ''); return (w.length === 3 && /[^s]s$/.test(w)) ? w.slice(0, 2) : w; });
+      .filter(function(w){ return w && !STOP[w]; }).map(function(w){ if(SINON[w]) return SINON[w]; if(w.length > 3) w = w.replace(/(?:es|s)$/, ''); else if(w.length === 3 && /[^s]s$/.test(w)) w = w.slice(0, 2); return SINON[w] || w; });
   }
+  window.jpVidTokens = toks;
   function cobertura(a, b){
     if(!a.length) return 0; var set = {}; b.forEach(function(w){ set[w] = 1; });
     var n = 0; a.forEach(function(w){ if(set[w]) n++; }); return n / a.length;
@@ -955,7 +965,7 @@
     try{ if(esSb()){ clasificarFilas(raiz); sugerirFilas(raiz); actualizarContador(); } montarHistorial(); briefingJerarquia(raiz); }catch(e4){ console.warn('ux registro', e4); }
   }
   function programar(){ if(tm) return; tm = setTimeout(pasada, 90); }
-  window.__jpUxPasada = pasada; window.__jpUxVideos = sinVideosRepetidos;    /* tests */
+  window.__jpUxPasada = pasada; window.__jpUxVideos = sinVideosRepetidos; window.__jpUxVideosEnLinea = videosEnLinea;    /* tests */
   /* cabecera: el alto publicado en --hdc-h sigue al alto REAL (nombre en 2 lineas, fuente que carga tarde, escala de texto), nunca queda viejo */
   function medirHdr(){
     var hd = D.getElementById('hdCompact'); if(!hd) return;

@@ -1,0 +1,168 @@
+/* v41 · RELOJ CON GRILLA Y VIDRIO, TIPS SIN CORTES, AIRE ENTRE BLOQUES Y PERFIL MÁS DIRECTO (app del alumno). Va al final de la cascada (después de 107).
+     1 · HUD TIMER (pantalla chica): vidrio oscuro con grilla técnica sutil, reloj de arena de línea en PREPARACIÓN, minimizar / cerrar como pareja,
+         CONTINUAR y SALTAR FASE en el naranja de la app (sin el dorado suelto) y aire parejo hasta «Cambiar modalidad»
+     2 · pantalla grande: escudo encuadrado con su contenido (.cf-core), fase separada del borde, vidrio con grilla recortado con la forma del escudo y rayo bien sutil
+     3 · tips plegados: el rótulo en su renglón (nunca letra por letra) y la pista debajo, cortada entre palabras
+     4 · más aire entre bloques · RONDAS NORMALES centradas y separadas del DROP-SET · EMOM con las placas M1 / M2 / M3 del mismo ancho
+     5 · Perfil & Ajustes: sin el bloque largo de la voz ni el tamaño de texto (los dos siguen a mano: chip VOZ del timer y «Tamaño de letra» del menú);
+         la Guía sube debajo del programa activo, como tarjeta destacada
+   Solo presentación: ningún dato, clave ni plan cambia. */
+
+/* ---------- 1 · HUD TIMER (pantalla chica) ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt{
+  background:linear-gradient(180deg, rgba(28,43,86,.80), rgba(14,23,52,.88)) !important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.2); backdrop-filter:blur(18px) saturate(1.2);
+  border-color:rgba(150,178,240,.36) !important;
+  box-shadow:0 26px 60px -20px rgba(0,0,0,.85), inset 0 1px 0 rgba(255,255,255,.07) !important;
+  padding-bottom:14px !important;
+}
+/* display del reloj: vidrio oscuro + grilla técnica que se desvanece hacia el centro (los dígitos quedan sobre fondo limpio) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-screen{
+  position:relative !important; overflow:hidden !important; isolation:isolate;
+  background:linear-gradient(180deg, rgba(255,255,255,.065), rgba(255,255,255,.012) 58%), rgba(8,14,36,.62) !important;
+  -webkit-backdrop-filter:blur(10px) saturate(1.15); backdrop-filter:blur(10px) saturate(1.15);
+  border:1px solid rgba(150,178,240,.30) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), inset 0 -18px 30px -24px rgba(0,0,0,.6) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-screen::before{
+  content:'' !important; display:block !important; position:absolute !important; inset:0 !important; z-index:-1; pointer-events:none;
+  background-image:linear-gradient(rgba(150,178,240,.07) 1px, transparent 1px), linear-gradient(90deg, rgba(150,178,240,.07) 1px, transparent 1px) !important;
+  background-size:16px 16px !important; background-position:center center !important;
+  -webkit-mask-image:radial-gradient(ellipse 70% 62% at 50% 50%, transparent 0%, rgba(0,0,0,.35) 45%, #000 100%);
+  mask-image:radial-gradient(ellipse 70% 62% at 50% 50%, transparent 0%, rgba(0,0,0,.35) 45%, #000 100%);
+  opacity:1 !important; animation:none !important; border:0 !important; box-shadow:none !important;
+}
+/* reloj de arena de línea delante de PREPARACIÓN (en lugar del emoji ⏳) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-phase .cwt-ph-ic{ width:1.05em; height:1.05em; margin-right:.45em; vertical-align:-.18em; color:#F5C518; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-phase .cwt-ph-ic svg{ stroke-width:2.2; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-phase:has(.cwt-ph-ic)::before{ display:none !important; }      /* el ícono ya marca la fase: sin el punto */
+/* minimizar y cerrar: la misma pieza (cuadrado redondeado, ícono de línea), a la altura del chip VOZ */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions{ gap:8px !important; align-items:center !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-min,
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-close{
+  width:34px !important; height:34px !important; min-width:34px !important; min-height:34px !important; padding:0 !important; flex:0 0 34px !important;
+  display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:10px !important; border:1px solid rgba(150,178,240,.34) !important; background:rgba(150,178,240,.08) !important; box-shadow:none !important;
+  color:#C9D6F5 !important; font-size:0 !important; line-height:0 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-min:hover,
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-close:hover{ color:#FFFFFF !important; border-color:rgba(150,178,240,.6) !important; background:rgba(150,178,240,.14) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-min::before, html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-min::after,
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-close::before, html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .hud-actions .cwt-hud-close::after{ content:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-hud-ic{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+/* CONTINUAR / EMPEZAR / PAUSAR: el naranja de la app; SALTAR FASE, contorno naranja (nada de dorado suelto) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap #cwtGo{
+  background:linear-gradient(180deg,#FF7A3A,#EE5A12) !important; border:0 !important; color:#FFFFFF !important;
+  box-shadow:0 10px 24px -12px rgba(238,90,18,.7), inset 0 1px 0 rgba(255,255,255,.22) !important; text-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap #cwtSkip{
+  background:rgba(238,90,18,.10) !important; border:1px solid rgba(238,90,18,.5) !important; color:#FF8A4C !important; box-shadow:none !important;
+}
+/* aire parejo: botones de abajo → «Cambiar modalidad» (sin el hueco de la lista de vueltas vacía) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-laps:empty{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtWrap .cwt-back{ margin:18px auto 0 !important; }
+
+/* ---------- 2 · pantalla grande ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull{ --cfw:min(80vw, 360px, 44vh); gap:0 !important; justify-content:center !important; }
+/* grilla técnica muy tenue en todo el fondo, que se apaga hacia los bordes */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull::before{
+  content:'' !important; display:block !important; position:absolute !important; inset:0 !important; z-index:0 !important; pointer-events:none; opacity:1 !important;
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) center / 22px 22px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) center / 22px 22px !important;
+  -webkit-mask-image:radial-gradient(ellipse 75% 60% at 50% 46%, #000 30%, transparent 80%); mask-image:radial-gradient(ellipse 75% 60% at 50% 46%, #000 30%, transparent 80%);
+  animation:none !important;
+}
+/* PREPARACIÓN · EN PAUSA arriba del escudo, con aire propio (antes quedaba montada sobre la punta) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-phase{ position:relative !important; z-index:2 !important; margin:0 0 20px !important; }
+/* el núcleo: escudo + reloj + ronda + barra, encuadrados juntos */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core{
+  position:relative; z-index:1; flex:0 0 auto; box-sizing:border-box;
+  width:var(--cfw); height:calc(var(--cfw) * 1.15625);
+  display:flex; flex-direction:column; align-items:center; justify-content:flex-start; padding-top:calc(var(--cfw) * .25);
+}
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core::before{
+  content:''; position:absolute; inset:0; z-index:0; pointer-events:none;
+  clip-path:polygon(50% 2.7%, 93.75% 16.2%, 93.75% 48.6%, 90.2% 65.4%, 80.6% 79.1%, 66.7% 89.7%, 50% 97.3%, 33.3% 89.7%, 19.4% 79.1%, 9.8% 65.4%, 6.25% 48.6%, 6.25% 16.2%);
+  background:
+    linear-gradient(rgba(150,178,240,.07) 1px, transparent 1px) center / 14px 14px,
+    linear-gradient(90deg, rgba(150,178,240,.07) 1px, transparent 1px) center / 14px 14px,
+    linear-gradient(165deg, rgba(255,255,255,.075), rgba(255,255,255,.018) 46%, rgba(8,14,36,.35));
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-shield{
+  position:absolute !important; left:0 !important; top:0 !important; right:auto !important; bottom:auto !important;
+  width:100% !important; height:100% !important; max-width:none !important; max-height:none !important; margin:0 !important;
+  transform:none !important; z-index:0 !important; opacity:1 !important;
+}
+/* el rayo interior, apenas insinuado detrás del reloj y de la ronda */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-shield path:nth-of-type(2){ stroke-opacity:.12 !important; stroke-width:1px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-time,
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-round,
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-bar{ position:relative !important; z-index:1 !important; }
+/* el reloj entra holgado en el ancho del escudo (antes los dígitos tocaban los bordes) */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-time{ font-size:calc(var(--cfw) * .27) !important; line-height:1.05 !important; margin:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-round{ font-size:calc(var(--cfw) * .062) !important; line-height:1.2 !important; margin:calc(var(--cfw) * .035) 0 0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-core > .cf-bar{ width:calc(var(--cfw) * .6) !important; margin:calc(var(--cfw) * .075) auto 0 !important; }
+/* botones debajo de la punta, con aire */
+html body:not(#_):not(#__):not(#___):not(#____) #cwtFull .cf-acts{ margin-top:26px !important; gap:12px !important; }
+
+/* ---------- 3 · tips plegados: rótulo entero y pista debajo ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det > summary.jp-tip-sum{
+  display:grid !important; grid-template-columns:minmax(0, 1fr) auto auto !important; align-items:center !important; column-gap:8px !important; row-gap:4px !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det > summary.jp-tip-sum > b,
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det > summary.jp-tip-sum > .jp-tip-k{
+  grid-column:1; grid-row:1; min-width:0 !important; white-space:normal !important; overflow-wrap:normal !important; word-break:normal !important; hyphens:manual !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det > summary.jp-tip-sum > .jp-tip-n{ grid-column:2; grid-row:1; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det > summary.jp-tip-sum::after{ grid-column:3; grid-row:1; margin-left:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det > summary.jp-tip-sum > .jp-tip-prev{
+  grid-column:1 / -1; grid-row:2; min-width:0; white-space:normal !important; overflow-wrap:normal !important; word-break:normal !important; text-overflow:clip !important;
+  display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tip-det[open] > summary.jp-tip-sum > .jp-tip-prev{ display:none !important; }
+
+/* ---------- 4 · aire entre bloques, RONDAS NORMALES y EMOM ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .blocks-stack > .block{ margin-bottom:24px !important; }
+@media (max-width:600px){
+  html body:not(#_):not(#__):not(#___):not(#____) .blocks-stack > .block{ margin-bottom:28px !important; }
+}
+/* RONDAS NORMALES · 1 · 2: rótulo y números sobre la misma línea media, con aire antes del DROP-SET */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tec-strip.jp-tec-norm{ display:flex !important; align-items:center !important; gap:8px !important; margin-bottom:14px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tec-strip.jp-tec-norm > .jp-tec-lb{ display:inline-flex !important; align-items:center !important; height:28px; line-height:1 !important; padding-top:1px; margin-right:2px; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tec-strip.jp-tec-norm > .jp-tec-p{
+  display:inline-flex !important; align-items:center !important; justify-content:center !important; box-sizing:border-box;
+  min-width:28px !important; height:28px !important; padding:1px 8px 0 !important; line-height:1 !important; font-variant-numeric:tabular-nums;
+}
+/* EMOM / AMRAP / For Time: placas M1 / M2 / M3 (o 01 / 02) del mismo ancho, alineadas al primer renglón del nombre, con o sin miniatura de video */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est{ grid-template-columns:38px minmax(0, 1fr) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est > .jp-sb-ex-id{
+  grid-column:1 !important; grid-row:1 / span 2 !important; align-self:start !important; justify-self:stretch !important;
+  width:38px !important; min-width:38px !important; box-sizing:border-box !important; justify-content:center !important; text-align:center !important; margin:-3px 0 0 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est > .jp-sb-plain-nombre{ grid-column:2 !important; }
+
+/* ---------- 5 · Perfil & Ajustes ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpVozGrupo,
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpFzSlot{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot.hdp-guia-top{
+  display:block !important; margin:0 0 14px !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important; min-height:0 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot #guideBtn.gd-card-btn{
+  display:flex !important; align-items:center !important; gap:14px !important; width:100% !important; min-height:72px !important; padding:14px 16px !important; box-sizing:border-box;
+  border-radius:16px !important; border:1px solid rgba(238,90,18,.42) !important; border-left:3px solid #EE5A12 !important;
+  background:linear-gradient(135deg, rgba(238,90,18,.16), rgba(26,40,80,.92) 58%) !important; box-shadow:0 12px 28px -18px rgba(238,90,18,.6) !important; text-align:left !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot #guideBtn .gcb-ic{
+  flex:0 0 40px !important; width:40px !important; height:40px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important;
+  border-radius:12px !important; background:rgba(238,90,18,.16) !important; color:#FF8A4C !important; font-size:1.25rem !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot #guideBtn .gcb-tx{ display:flex !important; flex-direction:column !important; gap:4px !important; flex:1 1 auto !important; min-width:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot #guideBtn .gcb-tx b{
+  color:#FFFFFF !important; font:700 .9rem/1.25 'Chakra Petch',sans-serif !important; letter-spacing:.06em !important; white-space:normal !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot #guideBtn .gcb-tx small{
+  color:#B9C6E4 !important; font:500 .74rem/1.35 Inter,system-ui,sans-serif !important; letter-spacing:.01em !important; text-transform:none !important; opacity:1 !important; white-space:normal !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel #hdpGuideSlot #guideBtn .gcb-chev{ color:#FF8A4C !important; font-size:1.4rem !important; flex:0 0 auto; }
+/* casilleros de Ajustes sin contenido (instalar / nota cuando no corresponden): sin la rayita suelta que dejaban */
+html body:not(#_):not(#__):not(#___):not(#____) #hdpPanel .hdp-row-slot:empty{ display:none !important; }

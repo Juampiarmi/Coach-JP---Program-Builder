@@ -91,7 +91,8 @@
     if(guideBtn && !guideBtn.dataset.cardOk){
       guideBtn.dataset.cardOk = '1';
       guideBtn.classList.add('gd-card-btn');
-      guideBtn.innerHTML = '<span class="gcb-ic">📖</span><span class="gcb-tx"><b>MANUAL &amp; GUÍA DE ENTRENAMIENTO</b><small>(RPE/RIR, Zonas FC y Glosario)</small></span><span class="gcb-chev">›</span>';
+      /* v41 · subtítulo al día con las pestañas de la Guía (La app · Técnica · RPE/RIR · Zonas FC y Glosario) */
+      guideBtn.innerHTML = '<span class="gcb-ic">📖</span><span class="gcb-tx"><b>MANUAL &amp; GUÍA DE ENTRENAMIENTO</b><small>La app · Técnica · RPE/RIR · Zonas FC y Glosario</small></span><span class="gcb-chev">›</span>';
     }
 
     var notaSlot = q('hdpNotaSlot');
