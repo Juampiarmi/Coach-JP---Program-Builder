@@ -7,7 +7,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
 
   { id: 'v40.rpe.01', area: 'Banco · RPE de la semana 1', fn: 'v40', input: { caso: 'proyeccionS1' },
     expect: { eliteS1MasMargen: true, eliteAislamientoS1: true, facePullNoAlFallo: true, intermedioS1: true, s2ConservaLoEscrito: true, nombresIntactos: true, proyectarS1: true, mesoEscalonado: true }, modo: 'subset',
-    nota: 'Al asignar una plantilla, la semana 1 ya no queda clavada en RPE 9-10: en élite sube un escalón de margen sin pasar de RIR 1-2 (RIR 0-1 → 1-2, RIR 0 → 1); en intermedio +1 RIR; face pull, rotadores y core quedan en RIR 1-2 / 2 (nunca al fallo). S2 conserva lo escrito y S3 es el pico; el mesociclo élite queda 8-9 / 9-10 / 9-10 con fallo solo en S3 y S4 de descarga. Solo se aplica al asignar: ningún plan guardado se toca' },
+    nota: 'Al asignar una plantilla, la semana 1 ya no queda clavada en RPE 9-10: en élite sube un escalón de margen sin pasar de RIR 1-2 (RIR 0-1 → 1-2, RIR 0 → 1); en intermedio +1 RIR; face pull, rotadores y core quedan en RIR 1-2 / 2 (nunca al fallo). S2 queda un escalón antes del pico (desde v45: sin fallo, RIR 0-1 → 1) y S3 es el pico; el mesociclo élite queda 8-9 / 9 / 9-10 (desde v45) con fallo solo en S3 y S4 de descarga. Solo se aplica al asignar: ningún plan guardado se toca' },
   { id: 'v40.ia.01', area: 'IA · RPE de la semana 1', fn: 'v40', input: { caso: 'prompts' },
     expect: { s1SinFallo: true, volumenS1: true, accesoriosNoRpe10: true, posturalesRir2: true }, modo: 'subset',
     nota: 'Los prompts de élite piden la semana 1 a RIR 1-2 (el fallo queda para el pico), aislamientos a RIR 1, posturales y core a RIR 2 y aclaran que un face pull o un cierre metabólico no van a RPE 10' },

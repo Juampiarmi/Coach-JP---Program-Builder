@@ -34,6 +34,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v42.js` | Sesión ágil: hoja de registro con KG / LBS, −5 / +5 y «% RM» que devuelve la carga sin registrar nada; Cargas de RM y %; descanso con −/+ tiempo, Pausa / Seguir, Saltar y «Sigue»; piel HUD común en todo lo que se abre; pirámides `4x12-10-8-8` con el bloque centrado (adaptador `v42`). |
 | `cases-v43.js` | Piel HUD en CrossFit & Hyrox (tableros con grilla, Chakra Petch, INICIAR WOD naranja, SCORE vidriado, pautas sin emojis, ícono de ACTIVACIÓN con medida, estaciones naranja / cian); memoria local del Builder (panel, liberar SOLO copias auxiliares, rotación de rescate sin planes, vista previa que se descarta) y Builder a 375 px (pasada `medirV43`). |
 | `cases-v44.js` | La suite corre en GitHub antes de publicar (`tools/test-runner.mjs`, job `suite`); hoja de registro con discos por lado y aproximación con barra, «✓ y descansar» y paso al ejercicio siguiente (pasada asíncrona `prepararHoja44`, deshace lo registrado). Local: `node tools/test-runner.mjs`. |
+| `cases-v45.js` | Rótulos de tips tolerantes (Builder y app), ejercicios sin título propio en el Builder (pasada `medirV45`), video al lado del ejercicio, selectores de Semana / Día, RPE objetivo por semana, proyección S1-S4 con cargas computadas y las 6 sesiones base de Running del Banco. |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 

@@ -7728,7 +7728,16 @@ function aplicarRirSports(texto, rirLabel){
   const limpio = String(texto || '').replace(/\s*\|?\s*\brir\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
   return limpio.replace(/\s+$/, '') + ' | ' + rirLabel;
 }
-function ondularLineaSports(linea, wk){
+/* v45 · al proyectar S1 → S2–S4, una carga computada al final de la línea («… | 80 kg») acompaña a la semana: S2 +2,5 %, S3 +5 %, S4 −15 % (descarga),
+   redondeada a 1,25 kg. Solo actúa cuando el coach proyecta (crea el texto de cada semana); lo que el alumno registra no pasa por acá. */
+const JP_FACTOR_CARGA_SEM = [1, 1.025, 1.05, 0.85];
+function jpEscalarCargaSemana(linea, wk){
+  const f = JP_FACTOR_CARGA_SEM[wk]; if(!f || f === 1) return linea;
+  return String(linea || '').replace(/(\|\s*)(\d+(?:[.,]\d+)?)(\s*kg)(?=\s*(?:\||$))/i, function(m, pre, n, u){ const v = Math.max(1.25, Math.round(parseFloat(n.replace(',', '.')) * f / 1.25) * 1.25); return pre + String(Math.round(v * 100) / 100).replace(/\.0+$/, '') + u; });
+}
+window.jpEscalarCargaSemana = jpEscalarCargaSemana;
+function ondularLineaSports(linea, wk){ return jpEscalarCargaSemana(ondularLineaSportsBase(linea, wk), wk); }
+function ondularLineaSportsBase(linea, wk){
   const t = String(linea || '');
   /* directiva crítica ("Motor de Ondulación Recursiva S1-S4") -- valores
      EXACTOS pedidos por semana destino, alineados 1:1 con el RIR entre
@@ -8734,7 +8743,7 @@ function renderDay(){
       '<div class="block-h">' +
         '<span class="pill ' + (b.tipo==='finisher'?'red':(b.tipo==='hyrox'?'teal':(b.tipo==='superset'?'gold':''))) + '">' + T.ic + ' ' + pillLb + '</span>' +
         (esBloqueSportsPizarra ? '<span class="pill blk-nl" title="Ejercicios del bloque">' + contarEjerciciosSB(b.items) + (contarEjerciciosSB(b.items) === 1 ? ' ejercicio' : ' ejercicios') + '</span>' : '') +
-        '<input class="bt" data-bf="titulo" data-b="' + b.id + '" value="' + esc(b.titulo||'') + '" placeholder="' + (esBloqueCF ? 'Título del bloque (ej. El Cierre, Barbell Cycling)' : (esBloqueSportsPizarra ? 'Nombre del ejercicio (ej. Press banca)' : 'Título del bloque')) + '">' +
+        '<input class="bt" data-bf="titulo" data-b="' + b.id + '" value="' + esc(b.titulo||'') + '" placeholder="' + (esBloqueCF ? 'Título del bloque (ej. El Cierre, Barbell Cycling)' : (esBloqueSportsPizarra ? 'Título del bloque (ej. Fuerza principal, Biset de pecho)' : 'Título del bloque')) + '">' +
         '<button class="icon-btn ai" data-bai="' + b.id + '" title="Nombrar con IA">🪄</button>' +
         '<div class="spacer"></div>' +
         '<button class="icon-btn" data-bmove="up" data-b="' + b.id + '" title="Subir">▲</button>' +
@@ -18607,7 +18616,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
   }
   /* COACHING TIPS del ejercicio (Set-up · Ejecución · Cuidado): salen de las pautas del bloque; en un biset / triset, solo las líneas de ESTE ejercicio (A1 · ..., A2 · ...) */
   function qrTipsHtml(c, e, i){
-    var lineas = String(c.tp || '').split(/\\n+|<br\\s*\\/?>/i).map(qrPlano).filter(Boolean);
+    /* v45 · las líneas pasan por el rotulador tolerante («- SET-UP:», «**EJECUCIÓN:**», «Control / cuidado:»...) antes de clasificarse */
+    var lineas = String(c.tp || '').split(/\\n+|<br\\s*\\/?>/i).map(qrPlano).filter(Boolean).map(function(l){ return typeof window.jpRotularTip === 'function' ? window.jpRotularTip(l) : l; });
     var L = regLetra(c, i), multi = c.ex && c.ex.length > 1;
     var G = { su: '', ej: '', cu: '' };
     lineas.forEach(function(l){
@@ -18616,8 +18626,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       var et = m[2].toUpperCase();
       var sum = function(k){ G[k] = G[k] ? G[k] + ' ' + m[3] : m[3]; };      /* v37: se suman todas las líneas del rótulo, completas */
       if(/^SET-?UP/.test(et)) sum('su');
+      else if(/CUIDADO|^(ERROR|PRECAUCI)/.test(et)) sum('cu');      /* v45 · «CONTROL / CUIDADO» es una advertencia: va en Cuidado (antes caía en Ejecución) */
       else if(/^(CUE|CLAVE|EJECUCI|CONTROL|RITMO)/.test(et)) sum('ej');
-      else if(/^(CUIDADO|ERROR|PRECAUCI)/.test(et)) sum('cu');
     });
     if(!G.su && !G.ej && !G.cu) return '';
     var fila = function(cls, lb, txt){ return txt ? '<div class="jp-ex-tip ' + cls + '"><b>' + lb + '</b><span>' + escSB(qrPlano(txt)) + '</span></div>' : ''; };
@@ -21108,16 +21118,39 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     }
     return entry.subs[entry.subs.length - 1];
   }
+  /* v45 · RÓTULOS DE TIPS TOLERANTES: «- SET-UP:», «**EJECUCIÓN:**», «Set-up —», «[CUIDADO] …», «Control / cuidado:», «1) PROGRESIÓN:» o con un emoji adelante
+     se leen como su rótulo (antes caían como «sin rótulo» / «Nota»). Solo cambia CÓMO SE LEE la línea: el texto guardado no se toca. */
+  var ROT_CONOCIDOS = [
+    [/^set\\s*-?\\s*up(?:\\s*(?:y|&)\\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\\s*(?:\\/|y|&)\\s*cuidado$/i, 'CONTROL / CUIDADO'],
+    [/^cuidado(?:\\s*\\/\\s*error(?:\\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
+    [/^nota\\s+del\\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\\s*(?:y|&)\\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\\s+de\\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
+    [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
+  ];
+  function jpRotularTip(linea){
+    var l = String(linea == null ? '' : linea).trim(); if(!l) return l;
+    var limpio = l.replace(/^(?:[\\s\\-\\u2013\\u2014\\u2022*\\u00b7>\\u25aa\\u25b8\\u25ba#]+|\\d{1,2}[.)]\\s+|(?:\\p{Extended_Pictographic}|\\uFE0F|\\u200D)+\\s*)+/u, '').replace(/^\\s+/, '');
+    limpio = limpio.replace(/^(\\*\\*|__)([^*_]{2,60}?)\\1/, '$2').replace(/^\\[([^\\]]{2,60})\\]\\s*/, '$1: ');
+    var m = /^(?:([A-Fa-f]\\d{1,2})\\s*[·.-]\\s*)?([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ0-9 &\\/\\-]{1,40}?)\\s*(?::|\\s[\\u2014\\u2013]\\s|\\s-\\s)\\s*(?:\\*\\*|__)?\\s*(.*)$/.exec(limpio);
+    if(!m) return limpio !== l && /^[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\\/\\-–·().,]{1,70}?:/.test(limpio) ? limpio : l;
+    var et = m[2].replace(/\\s+/g, ' ').trim(), can = null;
+    for(var i = 0; i < ROT_CONOCIDOS.length; i++){ if(ROT_CONOCIDOS[i][0].test(et)){ can = ROT_CONOCIDOS[i][1]; break; } }
+    if(!can){ return /^[A-ZÁÉÍÓÚÑ0-9 &\\/\\-]+$/.test(et) ? (m[1] ? m[1].toUpperCase() + ' · ' : '') + et + ': ' + m[3] : l; }
+    return (m[1] ? m[1].toUpperCase() + ' · ' : '') + can + ': ' + m[3].replace(/\\s*(?:\\*\\*|__)\\s*$/, '');
+  }
+  window.jpRotularTip = jpRotularTip;
   /* "ESTRATEGIA BIOMECÁNICA & TIPS": una fase pedagógica por renglón, etiqueta en negrita dorada */
   function formatTipsSB(texto, nombres){
     var t = String(texto || '').trim();
     if(!t) return '';
+    t = t.split(/\\n/).map(jpRotularTip).join('\\n');
     t = t.replace(/\\b((?:ESTRATEGIA|REGLA|PAUTA|PLAN)\\s+DE)\\s*\\n+\\s*(?=TRANSICI)/gi, '$1 ');
     t = t.replace(/(TRANSICI[OÓ]N R[AÁ]PIDA)\\s*,?\\s*\\n?\\s*SET-?UP(?: Y ANCLAJE)?\\s*:/gi, '$1 & SET-UP:');
     t = t.replace(/^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ &\\/-]{3,60}),\\s*\\n+(?=[A-ZÁÉÍÓÚÑ][^:\\n]{2,70}:)/gm, '$1 & ');
     t = t.replace(/\\s+(?=[A-F]\\d\\s*\\u00b7\\s*[A-Z])/g, '\\n');      /* "A1 · ... A1 · ..." en un solo renglon: una etiqueta por linea */
     t = t.replace(/(\\S)\\s*(?=(?:SET-?UP|CLAVE|CUIDADO|CONTROL DE LA FASE|INTENCI[OÓ]N NEUROMUSCULAR|ERROR COM[UÚ]N|CUE MOTOR)[^:\\n]{0,70}:)/g, function(m, c, off, whole){
-      return /\\b[A-F]\\d\\s*\\u00b7\\s*$/.test(whole.slice(0, off + m.length)) ? m : c + '\\n';
+      /* v45 \\u00b7 \\u00abCONTROL / CUIDADO:\\u00bb es UN r\\u00f3tulo: no se corta en la barra (antes quedaba \\u00abCONTROL /\\u00bb suelto y \\u00abCUIDADO:\\u00bb aparte) */
+      return (/\\b[A-F]\\d\\s*\\u00b7\\s*$/.test(whole.slice(0, off + m.length)) || c === '/') ? m : c + '\\n';
     });
     t = t.replace(/ &\\n/g, ' & ');
     var items = t.split(/\\n+/).map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){
@@ -45340,7 +45373,45 @@ body.jp-mission .hdc-chip-row .jp-status-pill{ padding:1px 6px !important; }
     return lo === hi ? String(lo) : lo + '-' + hi;
   }
   window.jpRpeObjetivo = jpRpeObjetivo;
+  /* v45 · RPE OBJETIVO POR SEMANA, gradual (hipertrofia y fuerza): la base es el esfuerzo TÍPICO del día en la S1 (la mediana de lo que pautan sus ejercicios,
+     no el rango mínimo-máximo, que mezclaba un core a RIR 2 con un básico a RIR 0 y daba «8-10» en S2 y S3 por igual); S2 suma medio punto, S3 un punto
+     (el pico) y la S4 de descarga toma su propia pauta (o la base menos dos). Función pura (para los tests): rirsPorSemana[w] = RIR del día en la semana w. */
+  function medianaRpe(rirs){
+    var v = (rirs || []).filter(function(n){ return typeof n === 'number' && !isNaN(n); }).map(function(n){ return 10 - n; }).sort(function(a, b){ return a - b; });
+    if(!v.length) return null;
+    var m = v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2;
+    return Math.round(m * 2) / 2;
+  }
+  function fmtRpe(x){ x = Math.max(1, Math.min(10, Math.round(x * 2) / 2)); return x % 1 ? Math.floor(x) + '-' + Math.ceil(x) : String(x); }
+  function esDescarga(meta){ meta = meta || {}; return !!meta.deload || /descarga|deload/i.test(String(meta.phase || '') + ' ' + String(meta.label || '')); }
+  function jpRpeObjetivoSemana(rirsPorSemana, semana, metas){
+    var base = medianaRpe((rirsPorSemana || [])[0]); if(base == null) return '';
+    var w = semana || 0, meta = metas && metas[w];
+    if(w > 0 && esDescarga(meta)){ var md = medianaRpe(rirsPorSemana[w]); return fmtRpe(md != null && md < base ? md : base - 2); }
+    var paso = w <= 0 ? 0 : (w === 1 ? 0.5 : 1);
+    return fmtRpe(Math.min(10, base + paso));
+  }
+  window.jpRpeObjetivoSemana = jpRpeObjetivoSemana;
+  /* RIR de cada línea de un bloque («4x5-7 | RIR 1-2» → 1, 2); el texto de la semana w si el bloque lo trae, si no el de la S1 */
+  function rirsDeLineas(lineas){
+    var out = [];
+    /* una línea = un valor: el punto medio de su rango («RIR 1-2» → 1,5), así un ejercicio no pesa doble */
+    (lineas || []).forEach(function(l){ var m = /\\bRIR\\s*(\\d+)(?:\\s*[-–]\\s*(\\d+))?/i.exec(String(l || '')); if(m) out.push(m[2] != null ? (+m[1] + +m[2]) / 2 : +m[1]); });
+    return out;
+  }
+  function rpeObjetivoPorDatos(){
+    var dia = null; try{ dia = (DAYS || []).filter(function(d){ return d && d.id === state.currentDay; })[0] || null; }catch(e){}
+    if(!dia) return '';
+    var n = Math.max(4, (typeof WEEKS_META !== 'undefined' && WEEKS_META ? WEEKS_META.length : 4)), por = [];
+    for(var w = 0; w < n; w++){
+      var r = [];
+      (dia.blocks || []).forEach(function(b){ if(!b || b.modalidad === 'calentamiento' || b.category === 'warmup') return; var ls = (w > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length) ? b.weekItems[w] : b.items; r = r.concat(rirsDeLineas(ls)); });
+      por.push(r);
+    }
+    return jpRpeObjetivoSemana(por, state.currentWeek || 0, typeof WEEKS_META !== 'undefined' ? WEEKS_META : null);
+  }
   function rpeObjetivoDelDia(){
+    try{ var porDatos = rpeObjetivoPorDatos(); if(porDatos) return porDatos; }catch(eP){}
     var rirs = [];
     [].forEach.call(document.querySelectorAll('.day-view .jp-db-rir b'), function(b){
       var m = /^(\\d+)\\s*(?:[-–]\\s*(\\d+))?\\s*\\+?$/.exec(String(b.textContent || '').replace(/^\\s*RIR\\s*/i, '').trim()); if(!m) return;
@@ -48296,10 +48367,18 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
 
   /* ---------- 3 · videos en línea junto a cada ejercicio ---------- */
   var STOP = { de:1, con:1, en:1, la:1, el:1, los:1, las:1, a:1, y:1, al:1, del:1, the:1, with:1, on:1, and:1, of:1, un:1, una:1, por:1 };
+  /* v45 · equivalencias español ↔ inglés de las estaciones de cardio y los básicos: «Remo ergómetro» ↔ «Rowing Erg», «Cinta» ↔ «Treadmill», «Trineo» ↔ «Sled»...
+     Así el video de una estación sin nombre en inglés también se pega junto a su ejercicio (antes, sin palabras en común, caía abajo en el cajón). */
+  var SINON = { remo:'row', rowing:'row', rower:'row', ergometro:'erg', ergometer:'erg', ergo:'erg', erg:'erg', cinta:'treadmill', trotadora:'treadmill', caminadora:'treadmill',
+    bici:'bike', bicicleta:'bike', bike:'bike', cycle:'bike', airbike:'bike', esqui:'ski', skierg:'ski', ski:'ski', trineo:'sled', sled:'sled', soga:'rope', cuerda:'rope', rope:'rope',
+    salto:'jump', saltos:'jump', jump:'jump', comba:'jumprope', sentadilla:'squat', squat:'squat', zancada:'lunge', zancadas:'lunge', lunge:'lunge', estocada:'lunge',
+    dominada:'pullup', dominadas:'pullup', pullup:'pullup', flexion:'pushup', flexiones:'pushup', pushup:'pushup', burpee:'burpee', burpees:'burpee', carrera:'run', correr:'run', run:'run', running:'run',
+    trote:'run', banco:'bench', banca:'bench', bench:'bench', muerto:'deadlift', deadlift:'deadlift', plancha:'plank', plank:'plank', empuje:'push', push:'push', arrastre:'pull', pull:'pull' };
   function toks(s){
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(/\\s+/)
-      .filter(function(w){ return w && !STOP[w]; }).map(function(w){ if(w.length > 3) return w.replace(/(?:es|s)$/, ''); return (w.length === 3 && /[^s]s$/.test(w)) ? w.slice(0, 2) : w; });
+      .filter(function(w){ return w && !STOP[w]; }).map(function(w){ if(SINON[w]) return SINON[w]; if(w.length > 3) w = w.replace(/(?:es|s)$/, ''); else if(w.length === 3 && /[^s]s$/.test(w)) w = w.slice(0, 2); return SINON[w] || w; });
   }
+  window.jpVidTokens = toks;
   function cobertura(a, b){
     if(!a.length) return 0; var set = {}; b.forEach(function(w){ set[w] = 1; });
     var n = 0; a.forEach(function(w){ if(set[w]) n++; }); return n / a.length;
@@ -49134,7 +49213,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     try{ if(esSb()){ clasificarFilas(raiz); sugerirFilas(raiz); actualizarContador(); } montarHistorial(); briefingJerarquia(raiz); }catch(e4){ console.warn('ux registro', e4); }
   }
   function programar(){ if(tm) return; tm = setTimeout(pasada, 90); }
-  window.__jpUxPasada = pasada; window.__jpUxVideos = sinVideosRepetidos;    /* tests */
+  window.__jpUxPasada = pasada; window.__jpUxVideos = sinVideosRepetidos; window.__jpUxVideosEnLinea = videosEnLinea;    /* tests */
   /* cabecera: el alto publicado en --hdc-h sigue al alto REAL (nombre en 2 lineas, fuente que carga tarde, escala de texto), nunca queda viejo */
   function medirHdr(){
     var hd = D.getElementById('hdCompact'); if(!hd) return;
@@ -49252,6 +49331,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       if(el.classList.contains('jp-emo')){
         if(el.querySelector('.jp-svgi')) return;      /* ya tiene su ícono */
         var k = MAPA[base(String(el.textContent || '').trim())];
+        /* v45 · al cambiar de semana la ACTIVACIÓN se redibuja con su .jp-emo vacío (el emoji ya se había cambiado por el ícono): su ícono es siempre la llama */
+        if(!k && !String(el.textContent || '').trim() && el.closest && el.closest('.jp-warm-lb')) k = 'flame';
         if(el.getAttribute('data-svgi') === (k || '-')) return;
         el.setAttribute('data-svgi', k || '-');
         el.innerHTML = k ? svg(k) : '';
@@ -51814,6 +51895,81 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-okr:active{ t
 @keyframes jpSiguePulso{ 0%{ box-shadow:0 0 0 0 rgba(92,225,255,.0); } 30%{ box-shadow:0 0 0 3px rgba(92,225,255,.55); } 100%{ box-shadow:0 0 0 0 rgba(92,225,255,0); } }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sigue-pulso{ animation:jpSiguePulso 1.2s ease-out 1; border-radius:14px; }
 @media (prefers-reduced-motion: reduce){ html body:not(#_):not(#__):not(#___):not(#____) .jp-sigue-pulso{ animation:none; } }
+/* v45 · SELECTORES DE SEMANA Y DÍA (app del alumno). Va al final de la cascada (después de 111). Solo presentación.
+     1 · botones: misma altura táctil (48 px), Chakra Petch y proporción pareja: SEMANA ocupa lo justo y DÍA el resto (antes el día se veía chico y apretado)
+     2 · menús desplegables con la piel HUD: vidrio oscuro con grilla sutil, el activo en naranja, la descripción en cian / tenue
+     3 · cada fila en columnas: rótulo (SEMANA 4 / DÍA 1) y su descripción separados, con aire (antes «SEMANA 4Bloque D…» quedaba pegado) */
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row{ gap:8px !important; align-items:stretch !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpWkBtn.jp-wk-btn,
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpDayBtn.jp-day-btn{
+  min-height:48px !important; height:auto !important; padding:0 14px !important; border-radius:14px !important; box-sizing:border-box !important;
+  display:inline-flex !important; align-items:center !important; justify-content:space-between !important; gap:10px !important;
+  background:linear-gradient(180deg, rgba(28,43,86,.86), rgba(14,23,52,.92)) !important; border:1px solid rgba(150,178,240,.32) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07) !important; color:#EEF3FF !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpWkBtn.jp-wk-btn{ flex:0 0 auto !important; min-width:128px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpDayBtn.jp-day-btn{ flex:1 1 0 !important; min-width:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpWkBtn.jp-wk-btn > b,
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpDayBtn.jp-day-btn > b{
+  min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font:700 .95rem/1.1 'Chakra Petch','Barlow Condensed',sans-serif !important; letter-spacing:.06em !important; text-transform:uppercase !important; color:#FFFFFF !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpWkBtn.jp-wk-btn > i,
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpDayBtn.jp-day-btn > i{ flex:0 0 auto; font-style:normal; color:#FF8A4C !important; font-size:.8rem !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpDayBtn.jp-day-btn[aria-expanded="true"],
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpWkBtn.jp-wk-btn:focus-visible{ border-color:rgba(238,90,18,.6) !important; }
+
+/* ---------- menús desplegables ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop{
+  padding:6px !important; border-radius:16px !important; border:1px solid rgba(150,178,240,.3) !important;
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(180deg, rgba(28,43,86,.96), rgba(12,20,46,.98)) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.2); backdrop-filter:blur(16px) saturate(1.2);
+  box-shadow:0 22px 50px -20px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07) !important;
+}
+/* cada fila: rótulo | descripción | estado, con aire entre columnas y entre filas */
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button{
+  display:grid !important; grid-template-columns:auto minmax(0, 1fr) auto !important; align-items:center !important; column-gap:14px !important; row-gap:2px !important;
+  width:100% !important; min-height:52px !important; padding:10px 14px !important; margin:0 0 4px !important; box-sizing:border-box !important; text-align:left !important;
+  border:1px solid transparent !important; border-left:3px solid transparent !important; border-radius:12px !important; background:transparent !important; box-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button:last-child,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button:last-child{ margin-bottom:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button > b,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button > b{
+  grid-column:1; white-space:nowrap !important; min-width:5.4em;
+  font:700 .9rem/1.2 'Chakra Petch','Barlow Condensed',sans-serif !important; letter-spacing:.06em !important; text-transform:uppercase !important; color:#C9D6F5 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button > small{
+  grid-column:2; min-width:0; white-space:normal !important; overflow-wrap:normal !important; word-break:normal !important;
+  font:500 .8rem/1.35 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; color:#8FE6FA !important; opacity:.9;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button > .jp-dp-t{
+  grid-column:2; min-width:0; white-space:normal !important; overflow-wrap:normal !important;
+  font:700 .86rem/1.3 'Chakra Petch',sans-serif !important; letter-spacing:.04em !important; color:#EEF3FF !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button > small{
+  grid-column:3; white-space:nowrap; font:700 .62rem/1.2 'Chakra Petch',sans-serif !important; letter-spacing:.12em !important; color:#5CE1FF !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button > small:empty{ display:none !important; }
+/* activo: naranja (lo elegido), sin el dorado de antes */
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button.on,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button.on{
+  background:rgba(238,90,18,.12) !important; border-color:rgba(238,90,18,.4) !important; border-left-color:#EE5A12 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button.on > b,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button.on > b{ color:#FF8A4C !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpWkPop.jp-wk-pop > button:not(.on):hover,
+html body:not(#_):not(#__):not(#___):not(#____) #jpDayPop.jp-wk-pop > button:not(.on):hover{ background:rgba(150,178,240,.07) !important; }
+/* tamaños de letra que ya garantizaban las rondas anteriores (SEMANA ≥ 15,5 px, DÍA ≥ 14 px, peso 800) y el botón «…» del encabezado con el MISMO contorno (48 px, radio 14, borde) */
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpWkBtn.jp-wk-btn > b{ font-size:1rem !important; font-weight:800 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .hdc-days-row #jpDayBtn.jp-day-btn > b{ font-size:.95rem !important; font-weight:800 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #hdCompact .jp-ux-menu-btn{
+  width:48px !important; height:48px !important; min-height:48px !important; border-radius:14px !important; box-sizing:border-box !important;
+  border:1px solid rgba(150,178,240,.32) !important; background:linear-gradient(180deg, rgba(28,43,86,.86), rgba(14,23,52,.92)) !important;
+}
 </style>
 
 </body>
@@ -87631,6 +87787,131 @@ JP_I18N.add('en', {
 </script>
 <script>
 /* =========================================================
+   PLANTILLAS BASE COACH JP · Running: 6 sesiones base
+     1 Rodaje Base Z2 · 2 Intervalos VO2 Máx · 3 Tempo / Umbral · 4 Fartlek · 5 Cuestas + Técnica · 6 Sesión Corta / Post-Fuerza
+   Cada sesión: entrada en calor y técnica de carrera, parte principal (series / intervalos / tiempos / pausas) y vuelta a la calma, con su
+   [OBJETIVO FISIOLÓGICO] y [COACHING TIPS & ESTRATEGIA] en los rótulos que lee el Builder (SET-UP, EJECUCIÓN, CUIDADO, PROGRESIÓN, NOTA DEL DÍA).
+   El esfuerzo va en RPE (1 a 10) y en zonas. Las líneas de carrera NO llevan «NxM» ni «N series» (el importador las leería como dosis de fuerza):
+   se escriben con palabras, igual que la carrera de Hyrox. Sin emojis. La consume el módulo de deportes del Banco (catálogo «run»).
+   ========================================================= */
+(function(){
+  'use strict';
+  var PB = window.__jpPB; if(!PB) return;
+  var EVID = 'Base: distribución polarizada del entrenamiento de resistencia (Seiler 2010; Stöggl y Sperlich 2014): la mayor parte del volumen en zona 2 y una dosis chica y precisa de alta intensidad.';
+
+  function bloque(n, tag, titulo, min, lineas, objetivo, tips){
+    return ['[BLOQUE ' + n + '] [' + tag + '] ' + titulo + ' (' + min + ' MIN)'].concat(lineas, ['[OBJETIVO FISIOLÓGICO]', objetivo, '[COACHING TIPS & ESTRATEGIA]'], tips).join('\n');
+  }
+  /* entrada en calor y técnica de carrera (común a todas, con el foco de cada día en la última línea) */
+  function calor(n, extra, min){
+    return bloque(n, 'WARM-UP', 'Entrada en calor y técnica de carrera', min || 12, [
+      '- Trote muy suave x 6 min',
+      '- Skipping bajo x 20 m',
+      '- Talones a la cola x 20 m',
+      '- Zancada saltada suave x 20 m',
+      '- Progresivos x 3 pasadas de 60 m'
+    ].concat(extra ? [extra] : []),
+      'Subir la temperatura y la frecuencia cardíaca de a poco, preparar tobillo, rodilla y cadera para el impacto y ordenar la técnica (cadencia, apoyo debajo de la cadera) antes del trabajo principal.',
+      ['SET-UP: zapatillas atadas firmes, reloj o app con el pulso a la vista y una vuelta de reconocimiento al circuito.',
+       'EJECUCIÓN: el trote arranca en esfuerzo 2 a 3 sobre 10; los ejercicios técnicos son cortos y rápidos de pie, no de fuerza.',
+       'CUIDADO: si algo molesta en el trote suave (tendón de Aquiles, tibia, rodilla), no lo fuerces: caminá dos minutos y volvé a probar.',
+       'NOTA DEL DÍA: los progresivos van de suave a rápido en cada pasada, sin llegar al sprint.']);
+  }
+  function calma(n, min){
+    return bloque(n, 'CARDIO', 'Vuelta a la calma · Cardio regenerativo y soltura', min || 8, [
+      'Trote muy suave o caminata rápida de cinco minutos',
+      'Movilidad de tobillo y cadera de tres minutos: gemelo en pared, flexor de cadera en zancada y glúteo en cuatro'
+    ],
+      'Bajar el pulso de forma gradual y devolver rango de movimiento a tobillo y cadera después del impacto repetido.',
+      ['EJECUCIÓN: el pulso tiene que bajar por debajo de zona 2 antes de terminar.',
+       'CUIDADO: nada de estiramientos forzados en frío; la movilidad es suave y sin rebote.',
+       'NOTA DEL DÍA: anotá cómo te sentiste (esfuerzo del 1 al 10) para que tu coach ajuste la semana.']);
+  }
+  function dia(n, def){ return ['=== DÍA ' + n + ': ' + def.titulo + ' ===', '[NOMBRE DEL DÍA] ' + def.nombre, '[FOCO DEL COACH] ' + def.foco].concat(def.bloques(n)).join('\n'); }
+
+  var RUN = {
+    z2: { titulo: 'Rodaje base en zona 2', nombre: 'Rodaje Base Z2',
+      foco: 'Volumen aeróbico de calidad: rodaje continuo a ritmo de conversación. Es la base de todo lo demás: mejora la capacidad aeróbica y la economía de carrera con poco costo de recuperación. ' + EVID,
+      bloques: function(){ return [calor(1, null, 10), bloque(2, 'CARDIO', 'Parte principal · Rodaje continuo en zona 2', 40, [
+          'Rodaje continuo de treinta a cincuenta minutos en zona 2 (esfuerzo 3 a 4 sobre 10)',
+          'Ritmo de conversación: podés hablar en frases completas sin cortar la respiración',
+          'Si el pulso sube de zona en una subida, bajá el ritmo o caminá unos segundos'],
+          'Desarrollar la base aeróbica: más mitocondrias y capilares en las piernas y un corazón que bombea más por latido. El ritmo bajo permite sumar volumen con poca fatiga.',
+          ['SET-UP: pulso o sensación a mano; elegí un circuito llano o con pendientes suaves.',
+           'EJECUCIÓN: cadencia ágil (pasos cortos), apoyo debajo de la cadera y brazos relajados.',
+           'CUIDADO: el error típico es correrlo demasiado rápido. Si no podés hablar, estás fuera de zona 2.',
+           'PROGRESIÓN: sumá cinco minutos por semana en S1 a S3 y bajá a la duración de S1 en la S4 (descarga).',
+           'NOTA DEL DÍA: tiene que terminar con la sensación de que podrías seguir un rato más.']), calma(3, 8)]; } },
+    vo2: { titulo: 'Intervalos de VO2 máximo', nombre: 'Intervalos VO2 Máx',
+      foco: 'Calidad de alta intensidad: intervalos de tres minutos cerca del consumo máximo de oxígeno con recuperación activa. Mejora el techo aeróbico y la velocidad que podés sostener. ' + EVID,
+      bloques: function(){ return [calor(1, '- Aceleraciones x 3 pasadas de 80 m a ritmo de intervalo', 15), bloque(2, 'CARDIO', 'Parte principal · Intervalos de VO2 máximo', 30, [
+          'Cinco a seis intervalos de tres minutos a ritmo de 3 a 5 km (esfuerzo 8 a 9 sobre 10)',
+          'Trote suave de dos minutos entre cada intervalo (recuperación activa, esfuerzo 3 sobre 10)',
+          'Todos los intervalos al mismo ritmo: el último tiene que parecerse al primero'],
+          'Trabajar al consumo máximo de oxígeno (VO2 máx): el corazón llega a su volumen de bombeo máximo durante varios minutos acumulados, el estímulo más directo para subir el techo aeróbico.',
+          ['SET-UP: un tramo llano y medido (pista o calle tranquila) y el reloj en modo intervalos.',
+           'EJECUCIÓN: arrancá cada intervalo controlado y llegá al minuto dos ya en ritmo; respiración fuerte pero rítmica.',
+           'CUIDADO: si el ritmo cae más de diez segundos por kilómetro, cortá la sesión: la calidad manda sobre la cantidad.',
+           'PROGRESIÓN: S1 cinco intervalos, S2 seis, S3 seis con la recuperación de un minuto y medio, S4 cuatro intervalos más suaves.',
+           'NOTA DEL DÍA: es la sesión más exigente de la semana; dormí bien la noche anterior y no la hagas el día después de piernas pesadas.']), calma(3, 10)]; } },
+    tempo: { titulo: 'Tempo al ritmo de umbral', nombre: 'Tempo / Umbral',
+      foco: 'Ritmo de umbral: bloques largos a un esfuerzo cómodamente duro. Sube la velocidad que podés sostener sin acumular fatiga, la más útil para 10 km, media maratón y Hyrox. ' + EVID,
+      bloques: function(){ return [calor(1, null, 12), bloque(2, 'CARDIO', 'Parte principal · Bloques al ritmo de umbral', 32, [
+          'Dos bloques de doce minutos al ritmo de umbral (esfuerzo 7 sobre 10)',
+          'Trote suave de tres minutos entre bloques',
+          'Ritmo de umbral: podés decir frases cortas, no conversar'],
+          'Elevar el umbral de lactato: el ritmo al que el cuerpo todavía recicla lo que produce. Correr justo ahí entrena esa capacidad sin el costo de los intervalos máximos.',
+          ['SET-UP: un circuito sin semáforos ni subidas fuertes, para sostener el ritmo sin cortes.',
+           'EJECUCIÓN: ritmo parejo de principio a fin; mirá el reloj cada cinco minutos, no a cada rato.',
+           'CUIDADO: si a mitad del bloque sentís que no llegás, bajá cinco segundos por kilómetro: es tempo, no carrera.',
+           'PROGRESIÓN: S1 dos de doce minutos, S2 dos de quince, S3 un bloque continuo de veinticinco, S4 dos de ocho.',
+           'NOTA DEL DÍA: tiene que sentirse exigente pero controlado: terminás cansado, no destruido.']), calma(3, 8)]; } },
+    fartlek: { titulo: 'Fartlek de cambios de ritmo', nombre: 'Fartlek',
+      foco: 'Juego de ritmos: tramos rápidos y suaves alternados sin parar. Mezcla estímulo aeróbico y de velocidad de una forma más libre y entretenida. ' + EVID,
+      bloques: function(){ return [calor(1, null, 10), bloque(2, 'CARDIO', 'Parte principal · Fartlek de un minuto rápido y uno suave', 30, [
+          'Treinta minutos continuos alternando un minuto rápido (esfuerzo 7 a 8 sobre 10) y un minuto suave (esfuerzo 4 sobre 10)',
+          'Sin pausas: lo suave también es trote',
+          'Los tramos rápidos son fluidos y largos de zancada, no sprints'],
+          'Entrenar el cambio de ritmo y la recuperación en movimiento: el cuerpo aprende a limpiar el lactato mientras sigue corriendo, como en una carrera real.',
+          ['SET-UP: circuito libre (parque, rambla); el reloj avisa los cambios cada minuto.',
+           'EJECUCIÓN: en el tramo rápido subí la cadencia y empujá con la cadera; en el suave soltá los hombros y respirá.',
+           'CUIDADO: si el tramo suave se vuelve caminata, los rápidos están muy fuertes: bajalos un punto de esfuerzo.',
+           'PROGRESIÓN: S1 ocho cambios, S2 diez, S3 doce (o un minuto y medio rápido), S4 seis cambios más suaves.',
+           'NOTA DEL DÍA: es una sesión para disfrutar el ritmo; si un día cuesta, recortá cambios y no ritmo.']), calma(3, 8)]; } },
+    cuestas: { titulo: 'Cuestas y técnica de carrera', nombre: 'Cuestas + Técnica',
+      foco: 'Fuerza específica de carrera: subidas cortas y potentes con técnica cuidada y bajada caminando. Mejora la potencia de zancada y la economía con menos impacto que la velocidad en llano. ' + EVID,
+      bloques: function(){ return [calor(1, '- Skipping alto en subida x 3 pasadas de 20 m', 14), bloque(2, 'CARDIO', 'Parte principal · Cuestas cortas', 25, [
+          'Ocho a diez cuestas de treinta segundos en una pendiente moderada (esfuerzo 8 sobre 10)',
+          'Bajada caminando o trote muy suave como recuperación completa',
+          'Rodillas arriba, brazos activos y el cuerpo apenas inclinado desde los tobillos'],
+          'Fuerza y potencia específica de carrera: la subida obliga a empujar con glúteo y gemelo con un impacto menor que el del llano rápido, y la técnica se ordena sola.',
+          ['SET-UP: una cuesta de 6 a 8 % de pendiente y unos ochenta a cien metros de largo.',
+           'EJECUCIÓN: pasos cortos y rápidos, empujá el suelo hacia atrás y mirá la cima, no los pies.',
+           'CUIDADO: la bajada es recuperación, no se corre; si el tendón de Aquiles se queja, cortá la sesión.',
+           'PROGRESIÓN: S1 ocho cuestas, S2 nueve, S3 diez o de cuarenta segundos, S4 seis.',
+           'NOTA DEL DÍA: cada cuesta tiene que verse igual de prolija que la primera: la técnica manda.']), calma(3, 8)]; } },
+    corta: { titulo: 'Sesión corta post-fuerza', nombre: 'Sesión Corta / Post-Fuerza',
+      foco: 'Rodaje corto y suave después del gimnasio (o en un día cargado): suma volumen aeróbico sin interferir con la recuperación de la fuerza. Cierra con unas aceleraciones para mantener la técnica. ' + EVID,
+      bloques: function(){ return [calor(1, null, 6), bloque(2, 'CARDIO', 'Parte principal · Rodaje corto y aceleraciones', 25, [
+          'Rodaje de veinte a veinticinco minutos en zona 2 (esfuerzo 3 a 4 sobre 10)',
+          'Al final, seis aceleraciones de veinte segundos a ritmo fluido con un minuto de caminata entre cada una',
+          'Si viene después de un día de piernas pesadas, hacé el rodaje en bici o elíptico'],
+          'Volumen aeróbico de bajo costo: suma minutos en zona 2 sin la fatiga que interfiere con la adaptación de la fuerza; las aceleraciones mantienen la mecánica de carrera.',
+          ['SET-UP: puede ir inmediatamente después de la sesión de fuerza o en un turno aparte.',
+           'EJECUCIÓN: piernas sueltas, cadencia alta y respiración nasal o de conversación.',
+           'CUIDADO: si las piernas llegan muy cargadas, cambiá a bici: el objetivo es aeróbico, no de impacto.',
+           'PROGRESIÓN: S1 veinte minutos, S2 y S3 veinticinco, S4 quince.',
+           'NOTA DEL DÍA: es la sesión que sostiene el volumen de la semana: corta, suave y sin apuro.']), calma(3, 6)]; } }
+  };
+  PB.runningSesion = function(clave){
+    var def = RUN[clave];
+    return { titulo: def.titulo, nombre: def.nombre, foco: def.foco, texto: function(n){ return dia(n, def); }, def: def };
+  };
+  PB.runningClaves = ['z2', 'vo2', 'tempo', 'fartlek', 'cuestas', 'corta'];
+})();
+</script>
+<script>
+/* =========================================================
    PLANTILLAS BASE COACH JP · matriz, armado y asignación
    Las sesiones viven en 12-dias-masculino.js y 13-dias-femenino.js (PB.D) y la matriz género x frecuencia en PB.ESTR.
    Acá se cruzan con los niveles, se escribe cada sesión como texto de "Redacción libre" y se pasa por el importador.
@@ -88666,6 +88947,7 @@ JP_I18N.add('en', {
           if(post){ lo = Math.max(lo, av ? 1 : 2); hi = Math.max(hi, 2); }
         }
         else if(post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo + (lo < 2 ? 1 : 0)); }
+        if(wk === 1 && !post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo); }      /* v45 · S2: un escalón antes del pico, sin fallo (RIR 0-1 → 1, RIR 0 → 1) */
         return [lo, hi];
       });
     });
@@ -88679,7 +88961,8 @@ JP_I18N.add('en', {
       b.items = semanaPJ(base, 0, av); n++;
     }); });
     if(Array.isArray(p.meso)){
-      var S = av ? ['RPE 8-9 (RIR 2-1)', 'RPE 9-10 (RIR 1-0)', 'RPE 9-10 (RIR 1-0)'] : ['RPE 7-8 (RIR 3-2)', 'RPE 8-9 (RIR 2-1)', 'RPE 8-9 (RIR 2-1)'];
+      /* v45 · progresión gradual del RPE objetivo (hipertrofia y fuerza): S1 base, S2 un escalón, S3 pico y S4 descarga (antes S2 y S3 quedaban iguales) */
+      var S = av ? ['RPE 8-9 (RIR 2-1)', 'RPE 9 (RIR 1)', 'RPE 9-10 (RIR 1-0)'] : ['RPE 7-8 (RIR 3-2)', 'RPE 8 (RIR 2)', 'RPE 8-9 (RIR 2-1)'];
       [{ phase: av ? 'Adaptación de élite' : 'Base de carga', rpe: S[0], fail: false, deload: false }, { phase: av ? 'Acumulación de élite' : 'Sobrecarga de carga', rpe: S[1], fail: false, deload: false },
        { phase: av ? 'Pico de intensidad' : 'Sobrecarga máxima', rpe: S[2], fail: av, deload: false }, { phase: 'Descarga activa (Deload)', rpe: 'RPE 6-7 (RIR 3-4)', fail: false, deload: true }].forEach(function(m, i){
         var w = p.meso[i]; if(!w) return; w.phase = m.phase; w.rpe = m.rpe; w.fail = m.fail; w.deload = m.deload;
@@ -92854,7 +93137,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
    ========================================================= */
 (function(){
   'use strict';
-  var VER = 8;      /* 8: recomposición femenina con activación y cierres que rotan (un solo día de alta intensidad), Lower A más liviano y la búlgara fuera del core; 7: un solo básico recto por sesión y el resto en bisets; 6: regla anti-colisión (Hyrox: core sin dos poleas); 5: la descripción de las versiones mujer explica qué cambia; 4: mujeres con más glúteo y gemelo (Recomposición, MTB y Hyrox); 3: sin battle ropes y recomposición femenina con cardio pre-entreno + cierre en máquina; 2: Hyrox rehecho (14-dias-hyrox.js); la ficha de las plantillas ya guardadas se refresca en sembrar() */
+  var VER = 9;      /* 9: Running · 6 sesiones base (Rodaje Z2, VO2 máx, Tempo, Fartlek, Cuestas, Post-fuerza), sembrada como plantilla nueva; 8: recomposición femenina con activación y cierres que rotan (un solo día de alta intensidad), Lower A más liviano y la búlgara fuera del core; 7: un solo básico recto por sesión y el resto en bisets; 6: regla anti-colisión (Hyrox: core sin dos poleas); 5: la descripción de las versiones mujer explica qué cambia; 4: mujeres con más glúteo y gemelo (Recomposición, MTB y Hyrox); 3: sin battle ropes y recomposición femenina con cardio pre-entreno + cierre en máquina; 2: Hyrox rehecho (14-dias-hyrox.js); la ficha de las plantillas ya guardadas se refresca en sembrar() */
 
   /* ---------- 0 · helpers de redacción ---------- */
   var LET = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -93514,6 +93797,9 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
      carrera y estaciones) y devuelven el texto ya armado: s.texto(n). */
   function nHx(k){ return function(c){ return window.__jpPB.hyroxSesion(k, c); }; }
   var hxA = nHx('A'), hxB = nHx('B'), hxC = nHx('C'), hxD = nHx('D'), hxE = nHx('E');
+  /* v45 · Running: las 6 sesiones base viven en src/coach/banco/16-running.js */
+  function nRun(k){ return function(){ return window.__jpPB.runningSesion(k); }; }
+  var RUN6 = ['z2', 'vo2', 'tempo', 'fartlek', 'cuestas', 'corta'].map(nRun);
 
   /* ---------- 7 · catálogo ---------- */
   var DEPORTES = {
@@ -93529,6 +93815,9 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     golf: { lb: 'Golf', ic: '⛳', disc: 'deport', tab: 'atl', corto: 'Golf · Rotación y Transferencia',
             obj: 'Movilidad torácica, disociación de caderas y hombros, potencia de rotación secuencial y estabilidad escapulohumeral',
             nota: 'Tres días: movilidad y disociación, potencia rotacional del suelo al palo y fuerza unilateral con estabilidad escapular. ' },
+    run:  { lb: 'Running', ic: '', disc: 'deport', tab: 'atl', corto: 'Running · Sesiones base', sinEmojis: true,
+            obj: 'Base aeróbica en zona 2, umbral de lactato, VO2 máximo, cambios de ritmo y fuerza específica de carrera, con la mayor parte del volumen en intensidad baja',
+            nota: 'Seis sesiones base para combinar en la semana: Rodaje Base Z2, Intervalos VO2 Máx, Tempo / Umbral, Fartlek, Cuestas + Técnica y Sesión Corta / Post-Fuerza. Cada una trae entrada en calor y técnica, parte principal con su guía de esfuerzo (RPE) y vuelta a la calma. ' },
     hyx:  { lb: 'Hyrox', ic: '🏃', disc: 'deport', tab: 'atl', corto: 'Hyrox · Umbral y Estaciones',
             obj: 'Fuerza de base, acondicionamiento cardiovascular de alta intensidad, fuerza-resistencia bajo fatiga acumulada, umbral de lactato y eficiencia en las transiciones',
             nota: 'Cada sesión combina entrada en calor específica, fuerza principal, volumen de hipertrofia, biset de cierre, core y trabajo de carrera: intervalos de umbral, estaciones de trineo, ski erg, remo, zancadas con bolsa y wall balls bajo fatiga, simulación de carrera y base aeróbica. ' }
@@ -93544,21 +93833,23 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
            4: [conMarco(recUA, 'recUA'), conMarco(recLA, 'recLA'), conMarco(recUB, 'recUB'), conMarco(recLB, 'recLB')],
            5: [conMarco(recLA, 'recLA'), conMarco(recUA, 'recUA'), conMarco(recLB, 'recLB'), conMarco(recUB, 'recUB'), conMarco(recDens, 'recDens')] },
     golf: { 3: [golf1, golf2, golf3] },
-    hyx: { 3: [hxA, hxB, hxC], 4: [hxA, hxB, hxD, hxC], 5: [hxA, hxB, hxD, hxE, hxC] }
+    hyx: { 3: [hxA, hxB, hxC], 4: [hxA, hxB, hxD, hxC], 5: [hxA, hxB, hxD, hxE, hxC] },
+    run: { 6: RUN6 }
   };
   var CATALOGO = [];
-  function alta(dep, lv, f, dias, lbNivel){
+  function alta(dep, lv, f, dias, lbNivel, desde){
     var D = DEPORTES[dep], sex = (f === null) ? '' : (f ? 'f' : 'm');
     var partes = [D.corto, lbNivel || NIVEL_LB[lv]];
     if(sex) partes.push(f ? 'Mujer' : 'Hombre');
     partes.push(dias + ' días');
-    CATALOGO.push({ id: 'bkdep_' + dep + '_' + lv + '_' + (sex || 'u') + '_' + dias, dep: dep, lv: lv, f: !!f, sex: sex, dias: dias, nivId: NIVEL_ID[lv], nombre: partes.join(' · '), sesiones: SESIONES[dep][dias] });
+    CATALOGO.push({ id: 'bkdep_' + dep + '_' + lv + '_' + (sex || 'u') + '_' + dias, dep: dep, lv: lv, f: !!f, sex: sex, dias: dias, nivId: NIVEL_ID[lv], nombre: partes.join(' · '), sesiones: SESIONES[dep][dias], desde: desde || 0 });
   }
   [1, 2].forEach(function(lv){ [false, true].forEach(function(f){ alta('mtb', lv, f, 3); }); });
   [3, 4].forEach(function(d){ [0, 2].forEach(function(lv){ alta('rug', lv, false, d, lv === 2 ? 'Avanzado-Élite' : 'Desarrollo'); }); });
   [3, 4, 5].forEach(function(d){ [0, 1].forEach(function(lv){ [false, true].forEach(function(f){ alta('rec', lv, f, d); }); }); });
   [0, 1].forEach(function(lv){ alta('golf', lv, null, 3); });
   [3, 4, 5].forEach(function(d){ [0, 1, 2].forEach(function(lv){ [false, true].forEach(function(f){ alta('hyx', lv, f, d, lv === 2 ? 'Pro' : null); }); }); });
+  alta('run', 0, null, 6, 'Todos los niveles', 9);
 
   function porId(id){ return CATALOGO.filter(function(x){ return x.id === id; })[0]; }
   function armarDias(E){
@@ -93570,7 +93861,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
       var d = newDay(i), s = ses[i] || {};
       d.id = 'dia' + (i + 1); d.short = 'DÍA ' + (i + 1); d.label = s.nombre || ('Sesión ' + (i + 1)); d.title = dia.titulo || s.titulo || ('Día ' + (i + 1));
       d.focusText = dia.foco || '';
-      d.metaChips = [D.ic + ' ' + D.lb, '🎚️ ' + (E.sex === 'f' ? 'Mujer · ' : (E.sex === 'm' ? 'Hombre · ' : '')) + E.nombre.split(' · ')[2], '🧬 ' + (s.nombre || '')];
+      d.metaChips = D.sinEmojis ? [D.lb, E.nombre.split(' · ')[2], s.nombre || ''] : [D.ic + ' ' + D.lb, '🎚️ ' + (E.sex === 'f' ? 'Mujer · ' : (E.sex === 'm' ? 'Hombre · ' : '')) + E.nombre.split(' · ')[2], '🧬 ' + (s.nombre || '')];
       d.summary = dia.bloques.length + ' bloques';
       d.bloques = dia.bloques.map(function(b){ return crearBloqueImportado(b, false); });
       /* Hyrox: la carrera, los intervalos y las estaciones SON el trabajo principal (van en la versión estándar); solo el core y el finisher / cierre metabólico quedan para la extendida */
@@ -93621,7 +93912,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
         if(!ya.editada && (ya.sbSysVer || 0) < VER){ var u = ficha(E, armarDias(E)); u.usos = ya.usos || 0; Object.assign(ya, u); n++; }
         return;
       }
-      if(!primera && !forzar) return;      /* si el coach la borró a propósito no vuelve sola (salvo "Restaurar") */
+      if(!primera && !forzar && !(E.desde && (S.ui.depSeed || 0) < E.desde)) return;      /* si el coach la borró a propósito no vuelve sola (salvo "Restaurar"); una plantilla nueva del catálogo (desde > última siembra) se agrega una vez */
       S.banco.push(ficha(E, armarDias(E))); n++;
     });
     S.ui.depSeed = VER;
@@ -94448,7 +94739,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     { id: 'recomp',   ic: '🔥', lb: 'Recomposición & Pérdida de grasa' },
     { id: 'crossfit', ic: '🏋️', lb: 'CrossFit' },
     { id: 'hyrox',    ic: '🏁', lb: 'Hyrox' },
-    { id: 'deporte',  ic: '🏃', lb: 'Deportes · MTB, Rugby, Golf' },
+    { id: 'deporte',  ic: '🏃', lb: 'Deportes · Running, MTB, Rugby, Golf' },
     { id: 'readapt',  ic: '🛡️', lb: 'Readaptación & Columna' },
     { id: 'dias',     ic: '📄', lb: 'Días sueltos' },
     { id: 'otras',    ic: '🗂️', lb: 'Otras plantillas' }
@@ -94460,7 +94751,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     if(r.elbSys || r.disc === 'readapt' || /espalda baja|lumbar|columna|readapta/i.test(n)) return 'readapt';
     if(r.depDeporte === 'hyx' || /hyrox/i.test(n)) return 'hyrox';
     if(r.depDeporte === 'rec' || /recomposici/i.test(n)) return 'recomp';
-    if(r.depDeporte === 'mtb' || r.depDeporte === 'rug' || r.depDeporte === 'golf') return 'deporte';
+    if(r.depDeporte === 'mtb' || r.depDeporte === 'rug' || r.depDeporte === 'golf' || r.depDeporte === 'run' || /running/i.test(n)) return 'deporte';
     if(esCF(r) || /crossfit/i.test(n)) return 'crossfit';
     if(r.disc === 'wl' || r.disc === 'fuerza' || /weightlifting|halterofilia/i.test(n)) return 'fuerza';
     if(r.disc === 'dia' || ((r.dias || []).length === 1 && !r.freq)) return 'dias';
@@ -98063,6 +98354,13 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body:has(> text
 /* ---------- v40 · menú «Plan» con separador + botón de versión (estándar / extendida) ---------- */
 html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-pop .jpm-pop-sep{ height:1px; margin:4px 6px; background:rgba(148,163,184,.18); }
 html body:not(#_):not(#__):not(#___):not(#____) .jpm-b.jpm-ver.on{ border-color:rgba(92,225,255,.55); color:#8FE6FA; background:rgba(92,225,255,.08); }
+
+/* v45 · los ejercicios del bloque NO son títulos: la fila de dosis lleva una etiqueta compacta (código A1 en su placa + nombre corto, tenue) y, en un bloque de un
+   solo ejercicio que ya lo nombra en el título, «Dosis». En el celular la etiqueta va en su renglón, chica, sin estirar la tarjeta. */
+html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej{ display:inline-flex; align-items:center; gap:6px; font:600 .74rem/1.25 var(--jpb-f) !important; color:#B9C6E4 !important; letter-spacing:.01em; }
+html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej .jpm-cod{ flex:0 0 auto; font-style:normal; padding:1px 6px; border-radius:6px; border:1px solid rgba(238,90,18,.45); background:rgba(238,90,18,.12); color:#FF8A4C; font:700 .68rem/1.3 "Chakra Petch",sans-serif; letter-spacing:.06em; }
+html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE6FA !important; font:700 .66rem/1.25 "Chakra Petch",sans-serif !important; letter-spacing:.14em !important; text-transform:uppercase; flex:0 0 auto !important; min-width:0 !important; }
+@media (max-width:640px){ html body:not(#_):not(#__):not(#___):not(#____) .jpm-fila > .jpm-ej{ flex:1 1 100% !important; max-width:100%; } }
 </style>
 <script>
 /* ============================================================
@@ -98224,11 +98522,21 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-b.jpm-ver.on{ border-color:
   }
   function escribir(ta, lineas){ ta.value = lineas.join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
   function nombreCorto(n){ var t = plano(n), m = /^([A-F]?\d+)[.)]\s+(.*)$/i.exec(t); return m ? m[1].toUpperCase() + ' · ' + m[2] : t; }
+  /* v45 · los ejercicios del bloque NO son títulos: cada fila de dosis lleva una etiqueta compacta (A1 + nombre corto, sin el nombre en inglés) y, en un bloque de
+     un solo ejercicio cuyo título ya lo nombra, solo «Dosis» (sin repetir el encabezado). El texto del bloque no cambia. */
+  function partesEj(n){ var t = plano(n).replace(/\s*\([^)]*\)\s*$/, '').trim(), m = /^([A-F]?\d+)[.)]\s+(.*)$/i.exec(t); return m ? { cod: m[1].toUpperCase(), nm: m[2] } : { cod: '', nm: t }; }
+  function normT(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function etiquetaEj(f, uno, titulo){
+    var p = partesEj(f.nombre);
+    if(uno && p.nm && normT(titulo).indexOf(normT(p.nm)) >= 0) return '<span class="jpm-ej jpm-ej-dosis" title="' + esc(f.nombre) + '">Dosis</span>';
+    return '<span class="jpm-ej" title="' + esc(f.nombre) + '">' + (p.cod ? '<em class="jpm-cod">' + esc(p.cod) + '</em>' : '') + esc(p.nm || 'Ejercicio') + '</span>';
+  }
   function chipsHtml(ta){
     var ls = String(ta.value).split('\n'), an = analizar(ls), h = '';
+    var blq = ta.closest && ta.closest('.block'), tit = blq && blq.querySelector('.block-h input.bt') ? blq.querySelector('.block-h input.bt').value : '', uno = an.filas.length === 1;
     an.filas.forEach(function(f){
       var rp = rpeDeRir(f.rir);
-      h += '<div class="jpm-fila" data-l="' + f.i + '"><span class="jpm-ej" title="' + esc(f.nombre) + '">' + esc(nombreCorto(f.nombre) || 'Ejercicio') + '</span>' +
+      h += '<div class="jpm-fila" data-l="' + f.i + '">' + etiquetaEj(f, uno, tit) +
         (f.setsOk ? '<span class="jpm-ch"><button type="button" data-jpmd="s-" aria-label="Una serie menos">−</button><b>' + esc(f.sets) + '</b><small>series</small><button type="button" data-jpmd="s+" aria-label="Una serie más">+</button></span>'
                   : '<span class="jpm-ch jpm-ro"><b>' + esc(f.sets) + '</b><small>series</small></span>') +
         '<span class="jpm-x">× ' + esc(f.reps) + '</span>' +
@@ -98320,10 +98628,31 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-b.jpm-ver.on{ border-color:
   }
 
   /* ---------- 5 · tips: paleta de rótulos y vista del alumno ---------- */
-  var ROTULOS = ['NOTA DEL DÍA', 'SERIES DE APROXIMACIÓN', 'POR QUÉ ESTA CANTIDAD DE SERIES', 'SET-UP', 'CLAVE', 'CUIDADO', 'TRANSICIÓN'];
+  /* v45 · RÓTULOS DE TIPS TOLERANTES: «- SET-UP:», «**EJECUCIÓN:**», «Set-up —», «[CUIDADO] …», «Control / cuidado:», «1) PROGRESIÓN:» o con un emoji adelante
+     se leen como su rótulo (antes caían como «sin rótulo» / «Nota»). Solo cambia CÓMO SE LEE la línea: el texto guardado no se toca. */
+  var ROT_CONOCIDOS = [
+    [/^set\s*-?\s*up(?:\s*(?:y|&)\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\s*(?:\/|y|&)\s*cuidado$/i, 'CONTROL / CUIDADO'],
+    [/^cuidado(?:\s*\/\s*error(?:\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
+    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\s+de\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
+    [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
+  ];
+  function jpRotularTip(linea){
+    var l = String(linea == null ? '' : linea).trim(); if(!l) return l;
+    var limpio = l.replace(/^(?:[\s\-\u2013\u2014\u2022*\u00b7>\u25aa\u25b8\u25ba#]+|\d{1,2}[.)]\s+|(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+\s*)+/u, '').replace(/^\s+/, '');
+    limpio = limpio.replace(/^(\*\*|__)([^*_]{2,60}?)\1/, '$2').replace(/^\[([^\]]{2,60})\]\s*/, '$1: ');
+    var m = /^(?:([A-Fa-f]\d{1,2})\s*[·.-]\s*)?([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ0-9 &\/\-]{1,40}?)\s*(?::|\s[\u2014\u2013]\s|\s-\s)\s*(?:\*\*|__)?\s*(.*)$/.exec(limpio);
+    if(!m) return limpio !== l && /^[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\/\-–·().,]{1,70}?:/.test(limpio) ? limpio : l;
+    var et = m[2].replace(/\s+/g, ' ').trim(), can = null;
+    for(var i = 0; i < ROT_CONOCIDOS.length; i++){ if(ROT_CONOCIDOS[i][0].test(et)){ can = ROT_CONOCIDOS[i][1]; break; } }
+    if(!can){ return /^[A-ZÁÉÍÓÚÑ0-9 &\/\-]+$/.test(et) ? (m[1] ? m[1].toUpperCase() + ' · ' : '') + et + ': ' + m[3] : l; }
+    return (m[1] ? m[1].toUpperCase() + ' · ' : '') + can + ': ' + m[3].replace(/\s*(?:\*\*|__)\s*$/, '');
+  }
+  window.jpRotularTip = jpRotularTip;
+  var ROTULOS = ['NOTA DEL DÍA', 'SET-UP', 'EJECUCIÓN', 'CUIDADO', 'CONTROL / CUIDADO', 'PROGRESIÓN', 'SERIES DE APROXIMACIÓN', 'POR QUÉ ESTA CANTIDAD DE SERIES', 'CLAVE', 'TRANSICIÓN'];
   var RX_ROT = /^([A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\/\-–·().,]{1,70}?):\s*(.*)$/;
   function tipsPrevHtml(v){
-    var ls = String(v || '').split('\n').map(plano).filter(Boolean); if(!ls.length) return '';
+    var ls = String(v || '').split('\n').map(plano).filter(Boolean).map(jpRotularTip); if(!ls.length) return '';
     var sinR = 0;
     var h = ls.map(function(l){
       var m = RX_ROT.exec(l), lb = m ? m[1] : 'Nota', tx = m ? m[2] : l; if(!m) sinR++;
@@ -98608,7 +98937,8 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpp-ind .jpp-dot{ disp
     } else if(Array.isArray(b.ejercicios) || Array.isArray(b.ex)){
       if((b.tipo === 'block' || b.tipo === 'superset') && !(+b.restSeconds > 0)) add('aviso', 'descanso', 'Sin descanso indicado');
     }
-    var tips = String(b.tips || '').split('\n').map(plano).filter(Boolean), sinRot = tips.filter(function(l){ return !RX_ROT.test(l); }).length;
+    var rot = typeof window.jpRotularTip === 'function' ? window.jpRotularTip : function(x){ return x; };
+    var tips = String(b.tips || '').split('\n').map(plano).filter(Boolean).map(rot), sinRot = tips.filter(function(l){ return !RX_ROT.test(l); }).length;
     if(sinRot) add('aviso', 'tips', sinRot === 1 ? '1 tip sin rótulo (el alumno lo ve como «Nota»)' : sinRot + ' tips sin rótulo (el alumno los ve como «Nota»)');
   }
   function revisarDia(d, i){

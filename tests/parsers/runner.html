@@ -75,6 +75,7 @@
 <script src="cases-v42.js"></script>
 <script src="cases-v43.js"></script>
 <script src="cases-v44.js"></script>
+<script src="cases-v45.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -743,7 +744,7 @@
             sinSolaparse: rc9(wk9).right <= rc9(dy9).left && rc9(dy9).right <= rc9(fila9).right + 1,
             contenidoCentrado: centro(wk9) && centro(dy9),
             barraCentrada: cs(fila9).justifyContent === 'center' && (!sh9 || Math.abs(rc9(wk9).left - rc9(sh9).left) <= 1),
-            mismoAlto: Math.abs(rc9(wk9).height - 40) <= 1 && Math.abs(rc9(dy9).height - 40) <= 1 };
+            mismoAlto: Math.abs(rc9(wk9).height - 48) <= 1 && Math.abs(rc9(dy9).height - 48) <= 1 };      /* v45: 48 px táctiles (antes 40) */
         } finally { creados9.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
       }
       if(c.caso === 'escudoStory'){
@@ -794,7 +795,7 @@
           var wk8 = doc.getElementById('jpWkBtn'), dy8 = doc.getElementById('jpDayBtn'), sh8 = doc.querySelector('.hdc-shield'), mn8 = doc.querySelector('.jp-ux-menu-btn');
           var fz = function(e){ return parseFloat(cs(e).fontSize); }, bw = wk8.querySelector('b'), bd = dy8.querySelector('b');
           var r8 = { semMasGrande: fz(bw) >= 15.5 && parseInt(cs(bw).fontWeight, 10) >= 800, diaMasGrande: fz(bd) >= 14 && parseInt(cs(bd).fontWeight, 10) >= 800 && cs(bd).textOverflow === 'ellipsis',
-            mismaLinea: Math.abs(wk8.getBoundingClientRect().top - dy8.getBoundingClientRect().top) <= 1 && Math.abs(wk8.getBoundingClientRect().height - 40) <= 1 && Math.abs(dy8.getBoundingClientRect().height - 40) <= 1 && (!sh8 || Math.abs(wk8.getBoundingClientRect().left - sh8.getBoundingClientRect().left) <= 1),
+            mismaLinea: Math.abs(wk8.getBoundingClientRect().top - dy8.getBoundingClientRect().top) <= 1 && Math.abs(wk8.getBoundingClientRect().height - 48) <= 1 && Math.abs(dy8.getBoundingClientRect().height - 48) <= 1 && (!sh8 || Math.abs(wk8.getBoundingClientRect().left - sh8.getBoundingClientRect().left) <= 1),
             mismoContorno: !mn8 || cs(mn8).borderTopColor === cs(wk8).borderTopColor };
         } finally { creados8.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
         var centrado = function(){ var vs = [].slice.call(caja.querySelectorAll('.jp-db-r1 > .jp-db-vol')); return vs.length > 0 && vs.every(function(v){ var a = v.getBoundingClientRect(), p = v.parentNode.getBoundingClientRect(); return p.width > a.width + 20 && Math.abs((a.left + a.width / 2) - (p.left + p.width / 2)) <= 2; }); };
@@ -2403,7 +2404,7 @@
           activoSobrio: !!pill && cs(pill).borderTopWidth === '0px' && cs(pill).backgroundImage === 'none' && (cs(pill).backgroundColor === 'rgba(0, 0, 0, 0)' || cs(pill).backgroundColor === 'transparent') && fs(pill) <= 9.5,
           nombreDeFicha: parseInt(cs(nmH).fontWeight, 10) >= 800 && cs(nmH).textTransform === 'uppercase' && fs(nmH) >= 18 && fs(nmH) > fs(mk) * 1.4,
           contextoSutil: !!ctx && /^(Bodybuilding|CrossFit|Hyrox|[A-Za-zÁÉÍÓÚáéíóú ]+)( · [A-Za-zÁÉÍÓÚáéíóú ]+)?$/.test(ctx.textContent) && fs(ctx) < fs(nmH) / 1.8 && cs(ctx).fontVariantNumeric.indexOf('tabular') >= 0,
-          controlesMismoContorno: [menu, wk, dy].every(function(b){ return cs(b).borderTopLeftRadius === '10px' && parseFloat(cs(b).borderTopWidth) > 0.5 && Math.abs(rc(b).height - 40) <= 1; }) && cs(menu).borderTopColor === cs(wk).borderTopColor && cs(wk).borderTopColor === cs(dy).borderTopColor,
+          controlesMismoContorno: [menu, wk, dy].every(function(b){ return cs(b).borderTopLeftRadius === cs(wk).borderTopLeftRadius && parseFloat(cs(b).borderTopWidth) > 0.5 && Math.abs(rc(b).height - 48) <= 1; }) && cs(menu).borderTopColor === cs(wk).borderTopColor && cs(wk).borderTopColor === cs(dy).borderTopColor,
           margenesParejos: Math.abs(rc(wk).left - rc(sh).left) <= 1 && Math.abs((rc(top1).right - rc(menu).right) - parseFloat(cs(fila).paddingRight)) <= 1,
           _pill: [cs(pill).borderTopWidth, cs(pill).backgroundImage, cs(pill).backgroundColor, cs(pill).fontSize, pill.className, pill.textContent].join(' | '), _mg: [rc(wk).left, rc(sh).left, rc(top1).right - rc(menu).right, cs(fila).paddingRight].join(' | '),
           numerosTabulares: cs(wk).fontVariantNumeric.indexOf('tabular') >= 0 };
@@ -3039,6 +3040,7 @@
             .then(function(){ return medirPresets(w2, S2, a, r).catch(function(e){ r.presetsError = String(e && e.message || e); }); })
             .then(function(){ return medirV40(w2, S2, a, r).catch(function(e){ r.v40Error = String(e && e.message || e); }); })
             .then(function(){ return medirV43(w2, S2, a, r).catch(function(e){ r.v43Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV45(w2, S2, a, r).catch(function(e){ r.v45Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3218,10 +3220,11 @@
       var pj = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] }, bj = pj.dias[0].bloques[0];
       CB.proyectar(pj, 'avanzado');
       return { eliteS1MasMargen: s1E[1] === '4x5-7 | RIR 1-2', eliteAislamientoS1: s1E[6] === '3x12-15 | RIR 1', facePullNoAlFallo: s1E[4] === '3x15-20 | RIR 1-2',
-        intermedioS1: s1I[1] === '4x6-8 | RIR 2-3' && s1I[3] === '3x15 | RIR 2', s2ConservaLoEscrito: s2E[1] === '4x5-7 | RIR 0-1' && s2E[4] === '3x15-20 | RIR 1-2',
+        intermedioS1: s1I[1] === '4x6-8 | RIR 2-3' && s1I[3] === '3x15 | RIR 2', /* v45: S2 queda un escalón antes del pico (sin fallo: RIR 0-1 → 1); la S3 conserva lo escrito y es el pico */
+        s2ConservaLoEscrito: s2E[1] === '4x5-7 | RIR 1' && s2E[4] === '3x15-20 | RIR 1-2',
         nombresIntactos: s1E[0] === el[0] && s1E[2] === 'Rest 180s' && s1E[3] === el[3],
-        proyectarS1: bj.items[1] === '4x5-7 | RIR 1-2' && bj.weekItems[1][1] === '4x5-7 | RIR 0-1' && Array.isArray(bj.weekItems[3]),
-        mesoEscalonado: pj.meso[0].rpe === 'RPE 8-9 (RIR 2-1)' && pj.meso[1].rpe === 'RPE 9-10 (RIR 1-0)' && pj.meso[2].fail === true && pj.meso[3].deload === true, _s1: s1E.join(' / ') };
+        proyectarS1: bj.items[1] === '4x5-7 | RIR 1-2' && bj.weekItems[1][1] === '4x5-7 | RIR 1' && bj.weekItems[2][1] === '4x5-7 | RIR 0-1' && Array.isArray(bj.weekItems[3]),
+        mesoEscalonado: pj.meso[0].rpe === 'RPE 8-9 (RIR 2-1)' && pj.meso[1].rpe === 'RPE 9 (RIR 1)' && pj.meso[2].rpe === 'RPE 9-10 (RIR 1-0)' && pj.meso[2].fail === true && pj.meso[3].deload === true, _s1: s1E.join(' / ') };
     }
     if(c.caso === 'prompts'){
       var src = [].map.call(win.document.scripts, function(s){ return s.textContent || ''; }).join('\n');
@@ -3422,6 +3425,93 @@
       else { o3.menuConRm = true; o3.menuSinEmojis = true; }
       return o3;
     }
+    /* ---- v45 ---- */
+    if(c.caso === 'tipsTolerantes'){
+      var CASOS45 = [['- SET-UP: pies firmes', 'SET-UP: pies firmes'], ['**EJECUCIÓN:** bajá en 3 s', 'EJECUCIÓN: bajá en 3 s'], ['Set-up — escápulas atrás', 'SET-UP: escápulas atrás'],
+        ['[CUIDADO] no rebotes', 'CUIDADO: no rebotes'], ['Control / cuidado: frená arriba', 'CONTROL / CUIDADO: frená arriba'], ['1) PROGRESIÓN: +2,5 kg', 'PROGRESIÓN: +2,5 kg'],
+        ['\ud83c\udfaf SET-UP: banco a 30°', 'SET-UP: banco a 30°'], ['a2 - ejecución: lento', 'A2 · EJECUCIÓN: lento'], ['NOTA DEL DÍA: técnica', 'NOTA DEL DÍA: técnica'],
+        ['texto suelto sin rótulo', 'texto suelto sin rótulo'], ['Bajá controlado: siempre', 'Bajá controlado: siempre']];
+      var fallaA = CASOS45.filter(function(x){ return w.jpRotularTip(x[0]) !== x[1]; }).map(function(x){ return x[0] + ' → ' + w.jpRotularTip(x[0]); });
+      var fallaB = CASOS45.filter(function(x){ return !win.jpRotularTip || win.jpRotularTip(x[0]) !== x[1]; }).map(function(x){ return x[0]; });
+      /* render real del alumno: un bloque con tips «sucios» muestra cada rótulo (ninguno cae como Nota) */
+      var cjT = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>');
+      try{
+        w.jpPizarraSports(cjT.querySelector('.block'), { id: 'tv45t', title: 'Fuerza', category: 'strength', items: ['Press de banca plano con barra', '3x8 | RIR 2', 'Rest 120s'], objective: '',
+          tips: '- SET-UP: pies firmes y escápulas atrás.\n**EJECUCIÓN:** bajá en tres segundos.\nControl / cuidado: no rebotes la barra.\nProgresión — sumá 2,5 kg cuando llegues a 8.' }, 0, 'dia1');
+        var lbs = [].map.call(cjT.querySelectorAll('.jp-tip-lb, .jp-tip-fase b, .jp-ex-tip b'), function(b){ return String(b.textContent || '').toUpperCase(); }).join('|');
+        /* el renglón «Control / cuidado» queda bajo CUIDADO (en un ejercicio suelto los tips van a COACHING TIPS: Set-up · Ejecución · Cuidado) */
+        var filaCu = [].filter.call(cjT.querySelectorAll('.jp-ex-tip, .jp-tip-fase'), function(r){ return /no rebotes la barra/.test(r.textContent); })[0];
+        return { alumnoRotula: !fallaA.length, builderRotula: !fallaB.length, sinRotuloSigueSiendoNota: w.jpRotularTip('texto suelto') === 'texto suelto',
+          renderConRotulos: ['SET-UP', 'EJECUCI', 'CUIDADO', 'PROGRESI'].every(function(k){ return lbs.indexOf(k) >= 0; }) && !!filaCu && /CUIDADO/i.test((filaCu.querySelector('b') || {}).textContent || ''), _fallas: fallaA.concat(fallaB).join(' ; '), _lbs: lbs };
+      } finally { cjT.remove(); }
+    }
+    if(c.caso === 'videoAlLado'){
+      var tk = w.jpVidTokens, comun = function(a, b){ var B = tk(b); return tk(a).filter(function(x){ return B.indexOf(x) >= 0; }); };
+      var cjV = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board">' +
+        '<div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">M1</span><span class="jp-sb-plain-nombre">Remo ergómetro</span><span class="jp-sb-plain-pill">300 M</span></div>' +
+        '<div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">M2</span><span class="jp-sb-plain-nombre">Assault bike</span></div>' +
+        '<div class="jp-sb-vid-title">Videos técnicos del bloque</div><div class="jp-sb-vid-cards"><div class="jp-sb-vid-card" data-yt="abc123xyz00"><span class="jp-sb-vid-nombre">Rowing Erg</span></div></div></div></div></div>');
+      try{
+        w.__jpUxVideosEnLinea(cjV);
+        var fila = cjV.querySelectorAll('.jp-sb-plain-est')[0], btn = fila.querySelector(':scope > .jp-ux-vid[data-yt="abc123xyz00"]');
+        return { equivalencias: comun('Remo ergómetro', 'Rowing Erg').length >= 2 && comun('Cinta de correr', 'Treadmill run').length >= 1 && comun('Arrastre de trineo', 'Sled pull').length >= 2,
+          videoAlLadoDelEjercicio: !!btn && !cjV.querySelectorAll('.jp-sb-plain-est')[1].querySelector('.jp-ux-vid'),
+          cajonVacio: !!cjV.querySelector('.jp-sb-vid-card.jp-ux-gone') && !!cjV.querySelector('.jp-sb-vid-cards.jp-ux-gone') };
+      } finally { cjV.remove(); }
+    }
+    if(c.caso === 'rpeSemanal'){
+      var RS = w.jpRpeObjetivoSemana, META = [{ rpe: 'RPE 8-9' }, { rpe: 'RPE 9' }, { rpe: 'RPE 9-10' }, { rpe: 'RPE 6-7', deload: true }];
+      var elite = [[1.5, 1.5, 1.5, 1, 1, 1.5], [1, 1, 1, 1, 0.5, 1], [0.5, 0.5, 1, 0, 0, 1], [3.5, 3.5, 3.5]], inter = [[2.5, 2.5, 2, 2.5], [2, 2, 2], [1.5, 1.5, 2], [3.5, 3.5]];
+      var e = [0, 1, 2, 3].map(function(k){ return RS(elite, k, META); }), i = [0, 1, 2, 3].map(function(k){ return RS(inter, k, META); });
+      var num = function(t){ var p = String(t).split('-').map(Number); return (p[0] + (p[1] || p[0])) / 2; };
+      return { eliteGradual: e.join(' / ') === '8-9 / 9 / 9-10 / 6-7', intermedioGradual: i.join(' / ') === '7-8 / 8 / 8-9 / 6-7',
+        s3MayorQueS2: num(e[2]) > num(e[1]) && num(i[2]) > num(i[1]), descargaMenor: num(e[3]) < num(e[0]), sinDatos: RS([[]], 0, META) === '',
+        descargaSinPauta: RS([[2, 2], [], [], []], 3, [{}, {}, {}, { deload: true }]) === '6', _e: e.join(' / '), _i: i.join(' / ') };
+    }
+    if(c.caso === 'proyeccionV45'){
+      var CB = win.CoachBaseJP, PJ = CB.semanaProyeccion, esc45 = win.jpEscalarCargaSemana;
+      var el = ['Press de banca plano con barra', '4x5-7 | RIR 0-1', 'Elevaciones laterales con mancuernas', '3x12-15 | RIR 0'];
+      var pj = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] };
+      CB.proyectar(pj, 'avanzado'); var pi = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, items: el.slice() }] }], meso: [{}, {}, {}, {}] }; CB.proyectar(pi, 'intermedio');
+      return { s2SinFallo: PJ(el, 1, true)[1] === '4x5-7 | RIR 1' && PJ(el, 1, true)[3] === '3x12-15 | RIR 1', s3EsElPico: PJ(el, 2, true)[1] === '4x5-7 | RIR 0-1',
+        rpeMesoElite: pj.meso.map(function(m){ return m.rpe; }).join(' / ') === 'RPE 8-9 (RIR 2-1) / RPE 9 (RIR 1) / RPE 9-10 (RIR 1-0) / RPE 6-7 (RIR 3-4)',
+        rpeMesoIntermedio: pi.meso.map(function(m){ return m.rpe; }).join(' / ') === 'RPE 7-8 (RIR 3-2) / RPE 8 (RIR 2) / RPE 8-9 (RIR 2-1) / RPE 6-7 (RIR 3-4)',
+        cargaComputadaPorSemana: esc45('4x6 | RIR 2 | 100 kg', 1) === '4x6 | RIR 2 | 102.5 kg' && esc45('4x6 | RIR 2 | 100 kg', 2) === '4x6 | RIR 2 | 105 kg' && esc45('4x6 | RIR 2 | 100 kg', 3) === '4x6 | RIR 2 | 85 kg' && esc45('4x6 | RIR 2 | 100 kg', 0) === '4x6 | RIR 2 | 100 kg',
+        sinCargaNoCambia: esc45('4x6 | RIR 2', 2) === '4x6 | RIR 2' && esc45('Sentadilla 80 kg de base', 2) === 'Sentadilla 80 kg de base',
+        ondularAcompana: /\| 105 kg\b/.test(win.ondularLineaSports('4x6 | RIR 2 | 100 kg', 2)) && /\| 85 kg\b/.test(win.ondularLineaSports('4x6 | RIR 2 | 100 kg', 3)) };
+    }
+    if(c.caso === 'running'){
+      var S45 = getS(), r = (S45.banco || []).filter(function(x){ return x && x.id === 'bkdep_run_0_u_6'; })[0];
+      if(!r) return { sinPlantilla: true };
+      var dias = r.dias || [], nombres = dias.map(function(d){ return d.label; });
+      var EP = /\p{Extended_Pictographic}/u, RXL = /^(?:SET-UP|EJECUCIÓN|CUIDADO|PROGRESIÓN|NOTA DEL DÍA|CONTROL \/ CUIDADO):/;
+      var todos = [].concat.apply([], dias.map(function(d){ return d.bloques || []; }));
+      var principales = todos.filter(function(b){ return b.modalidad === 'metcon' && /Parte principal/.test(b.titulo || ''); });
+      return { seisSesiones: nombres.join(' | ') === 'Rodaje Base Z2 | Intervalos VO2 Máx | Tempo / Umbral | Fartlek | Cuestas + Técnica | Sesión Corta / Post-Fuerza',
+        tresBloques: dias.every(function(d){ var b = d.bloques || []; return b.length === 3 && b[0].modalidad === 'calentamiento' && /Parte principal/.test(b[1].titulo) && /Vuelta a la calma/.test(b[2].titulo) && b[2].modalidad !== 'calentamiento'; }),
+        objetivoYTips: todos.every(function(b){ return String(b.objective || '').length > 40 && String(b.tips || '').split('\n').filter(Boolean).length >= 3; }),
+        tipsConRotulo: todos.every(function(b){ return String(b.tips || '').split('\n').filter(Boolean).every(function(l){ return RXL.test(l); }); }),
+        guiaDeEsfuerzo: principales.length === 6 && principales.every(function(b){ return /esfuerzo \d/.test((b.items || []).join(' ')); }) && principales.every(function(b){ return /PROGRESIÓN:/.test(b.tips || ''); }),
+        sinEmojis: !EP.test(JSON.stringify(dias, function(k, v){ return k === 'icon' ? undefined : v; })) && !EP.test(r.nombre),      /* icon: campo interno de todos los bloques (el Builder lo dibuja como ícono de línea) */ seccionDeportes: /Running/.test(r.nombre) && r.depDeporte === 'run',
+        sinDosisDeFuerza: principales.every(function(b){ return !(b.items || []).some(function(l){ return /^\s*\d+\s*[x×]\s*\d/i.test(l); }); }) };
+    }
+    if(c.caso === 'selectores'){
+      var wb = d.getElementById('jpWkBtn'), db = d.getElementById('jpDayBtn'), wp = d.getElementById('jpWkPop'), dp = d.getElementById('jpDayPop');
+      if(!wb || !db || !wp || !dp) return { sinSelectores: true };
+      var on0 = wp.classList.contains('on'); wp.classList.add('on');
+      try{
+        var fila = wp.querySelector('button'), lb = fila.querySelector('b'), ds = fila.querySelector('small'), act = wp.querySelector('button.on') || fila;
+        return { botonesTactiles: parseFloat(cs(wb).minHeight) >= 48 && parseFloat(cs(db).minHeight) >= 48 && /Chakra Petch/.test(cs(db.querySelector('b')).fontFamily),
+          diaConPresencia: cs(db).flexGrow === '1' && parseFloat(cs(wb).minWidth) >= 120,
+          filasEnColumnas: cs(fila).display === 'grid' && parseFloat(cs(fila).columnGap) >= 12 && !!ds && cs(ds).gridColumnStart === '2' && parseFloat(cs(fila).minHeight) >= 48,
+          activoNaranja: /238, 90, 18/.test(cs(act).borderLeftColor), descripcionCian: !!ds && /143, 230, 250/.test(cs(ds).color),
+          vidrioConGrilla: cs(wp).backgroundImage.split('linear-gradient').length >= 4 && cs(dp).backgroundImage.split('linear-gradient').length >= 4 };
+      } finally { if(!on0) wp.classList.remove('on'); }
+    }
+    if(c.caso === 'builderEjercicios'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v45 || { error: BLD_RES.v45Error || 'sin medidas v45' };
+    }
     if(c.caso === 'ciSuite'){
       /* la suite corre en GitHub antes de publicar: el job «suite» existe, ejecuta tools/test-runner.mjs y el build lo espera */
       var leer = function(u){ var x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null); return x.status === 200 ? x.responseText : ''; };
@@ -3515,6 +3605,30 @@
   /* pasada v40 en el Builder del sandbox (después de los presets): todo se deshace y el plan queda igual */
   /* pasada v43 en el Builder del sandbox (almacenamiento en memoria): memoria local (análisis, liberar SOLO lo auxiliar, rotación de la copia de rescate),
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
+  /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
+  async function medirV45(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
+    w2.renderBuilder(); await espera(300);
+    var bloques = [].slice.call(d2.querySelectorAll('#dayPanel .block'));
+    var abrir = async function(bl){ if(bl.classList.contains('jp-col')){ var cv = bl.querySelector('.jp-cv'); if(cv){ cv.click(); await espera(350); } } };
+    /* bloque 0 de la pasada: «Fuerza» con un solo ejercicio (press) — el título no lo nombra → etiqueta compacta; bloque 1: biset A1 / A2 */
+    var b0 = bloques[0], b1 = bloques[1]; await abrir(b0); b0 = d2.querySelectorAll('#dayPanel .block')[0]; await abrir(b1); b1 = d2.querySelectorAll('#dayPanel .block')[1];
+    var ej0 = b0.querySelector('.jpm-dosis .jpm-ej'), ej1 = [].slice.call(b1.querySelectorAll('.jpm-dosis .jpm-fila .jpm-ej')).filter(function(e){ return !/Descanso/.test(e.textContent); });
+    o.etiquetaCompacta = !!ej0 && !/\(/.test(ej0.textContent) && parseFloat(w2.getComputedStyle(ej0).fontSize) <= 13;
+    o.codigoEnPlaca = ej1.length === 2 && ej1.every(function(e){ var c = e.querySelector('.jpm-cod'); return !!c && /^A\d$/.test(c.textContent); });
+    /* un bloque de un solo ejercicio cuyo título ya lo nombra: «Dosis» */
+    var tIn = b0.querySelector('.block-h input.bt'), t0 = tIn.value;
+    tIn.value = 'Fuerza · Press de banca plano con barra'; tIn.dispatchEvent(new Event('input', { bubbles: true })); await espera(150);
+    w2.renderBuilder(); await espera(350); b0 = d2.querySelectorAll('#dayPanel .block')[0]; await abrir(b0); b0 = d2.querySelectorAll('#dayPanel .block')[0];
+    var ejD = b0.querySelector('.jpm-dosis .jpm-ej');
+    o.sinRepetirEncabezado = !!ejD && ejD.classList.contains('jpm-ej-dosis') && ejD.textContent === 'Dosis';
+    var tIn2 = b0.querySelector('.block-h input.bt'); tIn2.value = t0; tIn2.dispatchEvent(new Event('input', { bubbles: true })); await espera(150);
+    o.placeholderDeBloque = /^Título del bloque/.test(b0.querySelector('.block-h input.bt').getAttribute('placeholder') || '');
+    w2.renderBuilder(); await espera(250);
+    o.planIntacto = P() === inicio;
+    r.v45 = o;
+  }
   async function medirV43(w2, S2, a, r){
     var d2 = w2.document, LS = w2.localStorage, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
     var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();

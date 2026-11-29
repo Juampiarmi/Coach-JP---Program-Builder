@@ -67,6 +67,8 @@
       if(el.classList.contains('jp-emo')){
         if(el.querySelector('.jp-svgi')) return;      /* ya tiene su ícono */
         var k = MAPA[base(String(el.textContent || '').trim())];
+        /* v45 · al cambiar de semana la ACTIVACIÓN se redibuja con su .jp-emo vacío (el emoji ya se había cambiado por el ícono): su ícono es siempre la llama */
+        if(!k && !String(el.textContent || '').trim() && el.closest && el.closest('.jp-warm-lb')) k = 'flame';
         if(el.getAttribute('data-svgi') === (k || '-')) return;
         el.setAttribute('data-svgi', k || '-');
         el.innerHTML = k ? svg(k) : '';

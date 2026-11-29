@@ -7728,7 +7728,16 @@ function aplicarRirSports(texto, rirLabel){
   const limpio = String(texto || '').replace(/\s*\|?\s*\brir\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
   return limpio.replace(/\s+$/, '') + ' | ' + rirLabel;
 }
-function ondularLineaSports(linea, wk){
+/* v45 · al proyectar S1 → S2–S4, una carga computada al final de la línea («… | 80 kg») acompaña a la semana: S2 +2,5 %, S3 +5 %, S4 −15 % (descarga),
+   redondeada a 1,25 kg. Solo actúa cuando el coach proyecta (crea el texto de cada semana); lo que el alumno registra no pasa por acá. */
+const JP_FACTOR_CARGA_SEM = [1, 1.025, 1.05, 0.85];
+function jpEscalarCargaSemana(linea, wk){
+  const f = JP_FACTOR_CARGA_SEM[wk]; if(!f || f === 1) return linea;
+  return String(linea || '').replace(/(\|\s*)(\d+(?:[.,]\d+)?)(\s*kg)(?=\s*(?:\||$))/i, function(m, pre, n, u){ const v = Math.max(1.25, Math.round(parseFloat(n.replace(',', '.')) * f / 1.25) * 1.25); return pre + String(Math.round(v * 100) / 100).replace(/\.0+$/, '') + u; });
+}
+window.jpEscalarCargaSemana = jpEscalarCargaSemana;
+function ondularLineaSports(linea, wk){ return jpEscalarCargaSemana(ondularLineaSportsBase(linea, wk), wk); }
+function ondularLineaSportsBase(linea, wk){
   const t = String(linea || '');
   /* directiva crítica ("Motor de Ondulación Recursiva S1-S4") -- valores
      EXACTOS pedidos por semana destino, alineados 1:1 con el RIR entre
@@ -8734,7 +8743,7 @@ function renderDay(){
       '<div class="block-h">' +
         '<span class="pill ' + (b.tipo==='finisher'?'red':(b.tipo==='hyrox'?'teal':(b.tipo==='superset'?'gold':''))) + '">' + T.ic + ' ' + pillLb + '</span>' +
         (esBloqueSportsPizarra ? '<span class="pill blk-nl" title="Ejercicios del bloque">' + contarEjerciciosSB(b.items) + (contarEjerciciosSB(b.items) === 1 ? ' ejercicio' : ' ejercicios') + '</span>' : '') +
-        '<input class="bt" data-bf="titulo" data-b="' + b.id + '" value="' + esc(b.titulo||'') + '" placeholder="' + (esBloqueCF ? 'Título del bloque (ej. El Cierre, Barbell Cycling)' : (esBloqueSportsPizarra ? 'Nombre del ejercicio (ej. Press banca)' : 'Título del bloque')) + '">' +
+        '<input class="bt" data-bf="titulo" data-b="' + b.id + '" value="' + esc(b.titulo||'') + '" placeholder="' + (esBloqueCF ? 'Título del bloque (ej. El Cierre, Barbell Cycling)' : (esBloqueSportsPizarra ? 'Título del bloque (ej. Fuerza principal, Biset de pecho)' : 'Título del bloque')) + '">' +
         '<button class="icon-btn ai" data-bai="' + b.id + '" title="Nombrar con IA">🪄</button>' +
         '<div class="spacer"></div>' +
         '<button class="icon-btn" data-bmove="up" data-b="' + b.id + '" title="Subir">▲</button>' +
@@ -44911,6 +44920,9 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
 @@include coach/banco/15-elite.js@@
 </script>
 <script>
+@@include coach/banco/16-running.js@@
+</script>
+<script>
 @@include coach/banco/20-armado.js@@
 </script>
 <script>
@@ -45143,6 +45155,7 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
           if(post){ lo = Math.max(lo, av ? 1 : 2); hi = Math.max(hi, 2); }
         }
         else if(post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo + (lo < 2 ? 1 : 0)); }
+        if(wk === 1 && !post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo); }      /* v45 · S2: un escalón antes del pico, sin fallo (RIR 0-1 → 1, RIR 0 → 1) */
         return [lo, hi];
       });
     });
@@ -45156,7 +45169,8 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
       b.items = semanaPJ(base, 0, av); n++;
     }); });
     if(Array.isArray(p.meso)){
-      var S = av ? ['RPE 8-9 (RIR 2-1)', 'RPE 9-10 (RIR 1-0)', 'RPE 9-10 (RIR 1-0)'] : ['RPE 7-8 (RIR 3-2)', 'RPE 8-9 (RIR 2-1)', 'RPE 8-9 (RIR 2-1)'];
+      /* v45 · progresión gradual del RPE objetivo (hipertrofia y fuerza): S1 base, S2 un escalón, S3 pico y S4 descarga (antes S2 y S3 quedaban iguales) */
+      var S = av ? ['RPE 8-9 (RIR 2-1)', 'RPE 9 (RIR 1)', 'RPE 9-10 (RIR 1-0)'] : ['RPE 7-8 (RIR 3-2)', 'RPE 8 (RIR 2)', 'RPE 8-9 (RIR 2-1)'];
       [{ phase: av ? 'Adaptación de élite' : 'Base de carga', rpe: S[0], fail: false, deload: false }, { phase: av ? 'Acumulación de élite' : 'Sobrecarga de carga', rpe: S[1], fail: false, deload: false },
        { phase: av ? 'Pico de intensidad' : 'Sobrecarga máxima', rpe: S[2], fail: av, deload: false }, { phase: 'Descarga activa (Deload)', rpe: 'RPE 6-7 (RIR 3-4)', fail: false, deload: true }].forEach(function(m, i){
         var w = p.meso[i]; if(!w) return; w.phase = m.phase; w.rpe = m.rpe; w.fail = m.fail; w.deload = m.deload;
@@ -49331,7 +49345,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
    ========================================================= */
 (function(){
   'use strict';
-  var VER = 8;      /* 8: recomposición femenina con activación y cierres que rotan (un solo día de alta intensidad), Lower A más liviano y la búlgara fuera del core; 7: un solo básico recto por sesión y el resto en bisets; 6: regla anti-colisión (Hyrox: core sin dos poleas); 5: la descripción de las versiones mujer explica qué cambia; 4: mujeres con más glúteo y gemelo (Recomposición, MTB y Hyrox); 3: sin battle ropes y recomposición femenina con cardio pre-entreno + cierre en máquina; 2: Hyrox rehecho (14-dias-hyrox.js); la ficha de las plantillas ya guardadas se refresca en sembrar() */
+  var VER = 9;      /* 9: Running · 6 sesiones base (Rodaje Z2, VO2 máx, Tempo, Fartlek, Cuestas, Post-fuerza), sembrada como plantilla nueva; 8: recomposición femenina con activación y cierres que rotan (un solo día de alta intensidad), Lower A más liviano y la búlgara fuera del core; 7: un solo básico recto por sesión y el resto en bisets; 6: regla anti-colisión (Hyrox: core sin dos poleas); 5: la descripción de las versiones mujer explica qué cambia; 4: mujeres con más glúteo y gemelo (Recomposición, MTB y Hyrox); 3: sin battle ropes y recomposición femenina con cardio pre-entreno + cierre en máquina; 2: Hyrox rehecho (14-dias-hyrox.js); la ficha de las plantillas ya guardadas se refresca en sembrar() */
 
   /* ---------- 0 · helpers de redacción ---------- */
   var LET = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -49991,6 +50005,9 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
      carrera y estaciones) y devuelven el texto ya armado: s.texto(n). */
   function nHx(k){ return function(c){ return window.__jpPB.hyroxSesion(k, c); }; }
   var hxA = nHx('A'), hxB = nHx('B'), hxC = nHx('C'), hxD = nHx('D'), hxE = nHx('E');
+  /* v45 · Running: las 6 sesiones base viven en src/coach/banco/16-running.js */
+  function nRun(k){ return function(){ return window.__jpPB.runningSesion(k); }; }
+  var RUN6 = ['z2', 'vo2', 'tempo', 'fartlek', 'cuestas', 'corta'].map(nRun);
 
   /* ---------- 7 · catálogo ---------- */
   var DEPORTES = {
@@ -50006,6 +50023,9 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     golf: { lb: 'Golf', ic: '⛳', disc: 'deport', tab: 'atl', corto: 'Golf · Rotación y Transferencia',
             obj: 'Movilidad torácica, disociación de caderas y hombros, potencia de rotación secuencial y estabilidad escapulohumeral',
             nota: 'Tres días: movilidad y disociación, potencia rotacional del suelo al palo y fuerza unilateral con estabilidad escapular. ' },
+    run:  { lb: 'Running', ic: '', disc: 'deport', tab: 'atl', corto: 'Running · Sesiones base', sinEmojis: true,
+            obj: 'Base aeróbica en zona 2, umbral de lactato, VO2 máximo, cambios de ritmo y fuerza específica de carrera, con la mayor parte del volumen en intensidad baja',
+            nota: 'Seis sesiones base para combinar en la semana: Rodaje Base Z2, Intervalos VO2 Máx, Tempo / Umbral, Fartlek, Cuestas + Técnica y Sesión Corta / Post-Fuerza. Cada una trae entrada en calor y técnica, parte principal con su guía de esfuerzo (RPE) y vuelta a la calma. ' },
     hyx:  { lb: 'Hyrox', ic: '🏃', disc: 'deport', tab: 'atl', corto: 'Hyrox · Umbral y Estaciones',
             obj: 'Fuerza de base, acondicionamiento cardiovascular de alta intensidad, fuerza-resistencia bajo fatiga acumulada, umbral de lactato y eficiencia en las transiciones',
             nota: 'Cada sesión combina entrada en calor específica, fuerza principal, volumen de hipertrofia, biset de cierre, core y trabajo de carrera: intervalos de umbral, estaciones de trineo, ski erg, remo, zancadas con bolsa y wall balls bajo fatiga, simulación de carrera y base aeróbica. ' }
@@ -50021,21 +50041,23 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
            4: [conMarco(recUA, 'recUA'), conMarco(recLA, 'recLA'), conMarco(recUB, 'recUB'), conMarco(recLB, 'recLB')],
            5: [conMarco(recLA, 'recLA'), conMarco(recUA, 'recUA'), conMarco(recLB, 'recLB'), conMarco(recUB, 'recUB'), conMarco(recDens, 'recDens')] },
     golf: { 3: [golf1, golf2, golf3] },
-    hyx: { 3: [hxA, hxB, hxC], 4: [hxA, hxB, hxD, hxC], 5: [hxA, hxB, hxD, hxE, hxC] }
+    hyx: { 3: [hxA, hxB, hxC], 4: [hxA, hxB, hxD, hxC], 5: [hxA, hxB, hxD, hxE, hxC] },
+    run: { 6: RUN6 }
   };
   var CATALOGO = [];
-  function alta(dep, lv, f, dias, lbNivel){
+  function alta(dep, lv, f, dias, lbNivel, desde){
     var D = DEPORTES[dep], sex = (f === null) ? '' : (f ? 'f' : 'm');
     var partes = [D.corto, lbNivel || NIVEL_LB[lv]];
     if(sex) partes.push(f ? 'Mujer' : 'Hombre');
     partes.push(dias + ' días');
-    CATALOGO.push({ id: 'bkdep_' + dep + '_' + lv + '_' + (sex || 'u') + '_' + dias, dep: dep, lv: lv, f: !!f, sex: sex, dias: dias, nivId: NIVEL_ID[lv], nombre: partes.join(' · '), sesiones: SESIONES[dep][dias] });
+    CATALOGO.push({ id: 'bkdep_' + dep + '_' + lv + '_' + (sex || 'u') + '_' + dias, dep: dep, lv: lv, f: !!f, sex: sex, dias: dias, nivId: NIVEL_ID[lv], nombre: partes.join(' · '), sesiones: SESIONES[dep][dias], desde: desde || 0 });
   }
   [1, 2].forEach(function(lv){ [false, true].forEach(function(f){ alta('mtb', lv, f, 3); }); });
   [3, 4].forEach(function(d){ [0, 2].forEach(function(lv){ alta('rug', lv, false, d, lv === 2 ? 'Avanzado-Élite' : 'Desarrollo'); }); });
   [3, 4, 5].forEach(function(d){ [0, 1].forEach(function(lv){ [false, true].forEach(function(f){ alta('rec', lv, f, d); }); }); });
   [0, 1].forEach(function(lv){ alta('golf', lv, null, 3); });
   [3, 4, 5].forEach(function(d){ [0, 1, 2].forEach(function(lv){ [false, true].forEach(function(f){ alta('hyx', lv, f, d, lv === 2 ? 'Pro' : null); }); }); });
+  alta('run', 0, null, 6, 'Todos los niveles', 9);
 
   function porId(id){ return CATALOGO.filter(function(x){ return x.id === id; })[0]; }
   function armarDias(E){
@@ -50047,7 +50069,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
       var d = newDay(i), s = ses[i] || {};
       d.id = 'dia' + (i + 1); d.short = 'DÍA ' + (i + 1); d.label = s.nombre || ('Sesión ' + (i + 1)); d.title = dia.titulo || s.titulo || ('Día ' + (i + 1));
       d.focusText = dia.foco || '';
-      d.metaChips = [D.ic + ' ' + D.lb, '🎚️ ' + (E.sex === 'f' ? 'Mujer · ' : (E.sex === 'm' ? 'Hombre · ' : '')) + E.nombre.split(' · ')[2], '🧬 ' + (s.nombre || '')];
+      d.metaChips = D.sinEmojis ? [D.lb, E.nombre.split(' · ')[2], s.nombre || ''] : [D.ic + ' ' + D.lb, '🎚️ ' + (E.sex === 'f' ? 'Mujer · ' : (E.sex === 'm' ? 'Hombre · ' : '')) + E.nombre.split(' · ')[2], '🧬 ' + (s.nombre || '')];
       d.summary = dia.bloques.length + ' bloques';
       d.bloques = dia.bloques.map(function(b){ return crearBloqueImportado(b, false); });
       /* Hyrox: la carrera, los intervalos y las estaciones SON el trabajo principal (van en la versión estándar); solo el core y el finisher / cierre metabólico quedan para la extendida */
@@ -50098,7 +50120,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
         if(!ya.editada && (ya.sbSysVer || 0) < VER){ var u = ficha(E, armarDias(E)); u.usos = ya.usos || 0; Object.assign(ya, u); n++; }
         return;
       }
-      if(!primera && !forzar) return;      /* si el coach la borró a propósito no vuelve sola (salvo "Restaurar") */
+      if(!primera && !forzar && !(E.desde && (S.ui.depSeed || 0) < E.desde)) return;      /* si el coach la borró a propósito no vuelve sola (salvo "Restaurar"); una plantilla nueva del catálogo (desde > última siembra) se agrega una vez */
       S.banco.push(ficha(E, armarDias(E))); n++;
     });
     S.ui.depSeed = VER;
@@ -50925,7 +50947,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     { id: 'recomp',   ic: '🔥', lb: 'Recomposición & Pérdida de grasa' },
     { id: 'crossfit', ic: '🏋️', lb: 'CrossFit' },
     { id: 'hyrox',    ic: '🏁', lb: 'Hyrox' },
-    { id: 'deporte',  ic: '🏃', lb: 'Deportes · MTB, Rugby, Golf' },
+    { id: 'deporte',  ic: '🏃', lb: 'Deportes · Running, MTB, Rugby, Golf' },
     { id: 'readapt',  ic: '🛡️', lb: 'Readaptación & Columna' },
     { id: 'dias',     ic: '📄', lb: 'Días sueltos' },
     { id: 'otras',    ic: '🗂️', lb: 'Otras plantillas' }
@@ -50937,7 +50959,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     if(r.elbSys || r.disc === 'readapt' || /espalda baja|lumbar|columna|readapta/i.test(n)) return 'readapt';
     if(r.depDeporte === 'hyx' || /hyrox/i.test(n)) return 'hyrox';
     if(r.depDeporte === 'rec' || /recomposici/i.test(n)) return 'recomp';
-    if(r.depDeporte === 'mtb' || r.depDeporte === 'rug' || r.depDeporte === 'golf') return 'deporte';
+    if(r.depDeporte === 'mtb' || r.depDeporte === 'rug' || r.depDeporte === 'golf' || r.depDeporte === 'run' || /running/i.test(n)) return 'deporte';
     if(esCF(r) || /crossfit/i.test(n)) return 'crossfit';
     if(r.disc === 'wl' || r.disc === 'fuerza' || /weightlifting|halterofilia/i.test(n)) return 'fuerza';
     if(r.disc === 'dia' || ((r.dias || []).length === 1 && !r.freq)) return 'dias';

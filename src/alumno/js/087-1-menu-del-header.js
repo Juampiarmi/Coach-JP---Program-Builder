@@ -119,10 +119,18 @@
 
   /* ---------- 3 · videos en línea junto a cada ejercicio ---------- */
   var STOP = { de:1, con:1, en:1, la:1, el:1, los:1, las:1, a:1, y:1, al:1, del:1, the:1, with:1, on:1, and:1, of:1, un:1, una:1, por:1 };
+  /* v45 · equivalencias español ↔ inglés de las estaciones de cardio y los básicos: «Remo ergómetro» ↔ «Rowing Erg», «Cinta» ↔ «Treadmill», «Trineo» ↔ «Sled»...
+     Así el video de una estación sin nombre en inglés también se pega junto a su ejercicio (antes, sin palabras en común, caía abajo en el cajón). */
+  var SINON = { remo:'row', rowing:'row', rower:'row', ergometro:'erg', ergometer:'erg', ergo:'erg', erg:'erg', cinta:'treadmill', trotadora:'treadmill', caminadora:'treadmill',
+    bici:'bike', bicicleta:'bike', bike:'bike', cycle:'bike', airbike:'bike', esqui:'ski', skierg:'ski', ski:'ski', trineo:'sled', sled:'sled', soga:'rope', cuerda:'rope', rope:'rope',
+    salto:'jump', saltos:'jump', jump:'jump', comba:'jumprope', sentadilla:'squat', squat:'squat', zancada:'lunge', zancadas:'lunge', lunge:'lunge', estocada:'lunge',
+    dominada:'pullup', dominadas:'pullup', pullup:'pullup', flexion:'pushup', flexiones:'pushup', pushup:'pushup', burpee:'burpee', burpees:'burpee', carrera:'run', correr:'run', run:'run', running:'run',
+    trote:'run', banco:'bench', banca:'bench', bench:'bench', muerto:'deadlift', deadlift:'deadlift', plancha:'plank', plank:'plank', empuje:'push', push:'push', arrastre:'pull', pull:'pull' };
   function toks(s){
     return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/)
-      .filter(function(w){ return w && !STOP[w]; }).map(function(w){ if(w.length > 3) return w.replace(/(?:es|s)$/, ''); return (w.length === 3 && /[^s]s$/.test(w)) ? w.slice(0, 2) : w; });
+      .filter(function(w){ return w && !STOP[w]; }).map(function(w){ if(SINON[w]) return SINON[w]; if(w.length > 3) w = w.replace(/(?:es|s)$/, ''); else if(w.length === 3 && /[^s]s$/.test(w)) w = w.slice(0, 2); return SINON[w] || w; });
   }
+  window.jpVidTokens = toks;
   function cobertura(a, b){
     if(!a.length) return 0; var set = {}; b.forEach(function(w){ set[w] = 1; });
     var n = 0; a.forEach(function(w){ if(set[w]) n++; }); return n / a.length;
@@ -957,7 +965,7 @@
     try{ if(esSb()){ clasificarFilas(raiz); sugerirFilas(raiz); actualizarContador(); } montarHistorial(); briefingJerarquia(raiz); }catch(e4){ console.warn('ux registro', e4); }
   }
   function programar(){ if(tm) return; tm = setTimeout(pasada, 90); }
-  window.__jpUxPasada = pasada; window.__jpUxVideos = sinVideosRepetidos;    /* tests */
+  window.__jpUxPasada = pasada; window.__jpUxVideos = sinVideosRepetidos; window.__jpUxVideosEnLinea = videosEnLinea;    /* tests */
   /* cabecera: el alto publicado en --hdc-h sigue al alto REAL (nombre en 2 lineas, fuente que carga tarde, escala de texto), nunca queda viejo */
   function medirHdr(){
     var hd = D.getElementById('hdCompact'); if(!hd) return;

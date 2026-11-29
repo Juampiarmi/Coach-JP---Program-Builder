@@ -935,7 +935,8 @@
   }
   /* COACHING TIPS del ejercicio (Set-up · Ejecución · Cuidado): salen de las pautas del bloque; en un biset / triset, solo las líneas de ESTE ejercicio (A1 · ..., A2 · ...) */
   function qrTipsHtml(c, e, i){
-    var lineas = String(c.tp || '').split(/\n+|<br\s*\/?>/i).map(qrPlano).filter(Boolean);
+    /* v45 · las líneas pasan por el rotulador tolerante («- SET-UP:», «**EJECUCIÓN:**», «Control / cuidado:»...) antes de clasificarse */
+    var lineas = String(c.tp || '').split(/\n+|<br\s*\/?>/i).map(qrPlano).filter(Boolean).map(function(l){ return typeof window.jpRotularTip === 'function' ? window.jpRotularTip(l) : l; });
     var L = regLetra(c, i), multi = c.ex && c.ex.length > 1;
     var G = { su: '', ej: '', cu: '' };
     lineas.forEach(function(l){
@@ -944,8 +945,8 @@
       var et = m[2].toUpperCase();
       var sum = function(k){ G[k] = G[k] ? G[k] + ' ' + m[3] : m[3]; };      /* v37: se suman todas las líneas del rótulo, completas */
       if(/^SET-?UP/.test(et)) sum('su');
+      else if(/CUIDADO|^(ERROR|PRECAUCI)/.test(et)) sum('cu');      /* v45 · «CONTROL / CUIDADO» es una advertencia: va en Cuidado (antes caía en Ejecución) */
       else if(/^(CUE|CLAVE|EJECUCI|CONTROL|RITMO)/.test(et)) sum('ej');
-      else if(/^(CUIDADO|ERROR|PRECAUCI)/.test(et)) sum('cu');
     });
     if(!G.su && !G.ej && !G.cu) return '';
     var fila = function(cls, lb, txt){ return txt ? '<div class="jp-ex-tip ' + cls + '"><b>' + lb + '</b><span>' + escSB(qrPlano(txt)) + '</span></div>' : ''; };
@@ -3436,16 +3437,39 @@
     }
     return entry.subs[entry.subs.length - 1];
   }
+  /* v45 · RÓTULOS DE TIPS TOLERANTES: «- SET-UP:», «**EJECUCIÓN:**», «Set-up —», «[CUIDADO] …», «Control / cuidado:», «1) PROGRESIÓN:» o con un emoji adelante
+     se leen como su rótulo (antes caían como «sin rótulo» / «Nota»). Solo cambia CÓMO SE LEE la línea: el texto guardado no se toca. */
+  var ROT_CONOCIDOS = [
+    [/^set\s*-?\s*up(?:\s*(?:y|&)\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\s*(?:\/|y|&)\s*cuidado$/i, 'CONTROL / CUIDADO'],
+    [/^cuidado(?:\s*\/\s*error(?:\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
+    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\s+de\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
+    [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
+  ];
+  function jpRotularTip(linea){
+    var l = String(linea == null ? '' : linea).trim(); if(!l) return l;
+    var limpio = l.replace(/^(?:[\s\-\u2013\u2014\u2022*\u00b7>\u25aa\u25b8\u25ba#]+|\d{1,2}[.)]\s+|(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+\s*)+/u, '').replace(/^\s+/, '');
+    limpio = limpio.replace(/^(\*\*|__)([^*_]{2,60}?)\1/, '$2').replace(/^\[([^\]]{2,60})\]\s*/, '$1: ');
+    var m = /^(?:([A-Fa-f]\d{1,2})\s*[·.-]\s*)?([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ0-9 &\/\-]{1,40}?)\s*(?::|\s[\u2014\u2013]\s|\s-\s)\s*(?:\*\*|__)?\s*(.*)$/.exec(limpio);
+    if(!m) return limpio !== l && /^[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\/\-–·().,]{1,70}?:/.test(limpio) ? limpio : l;
+    var et = m[2].replace(/\s+/g, ' ').trim(), can = null;
+    for(var i = 0; i < ROT_CONOCIDOS.length; i++){ if(ROT_CONOCIDOS[i][0].test(et)){ can = ROT_CONOCIDOS[i][1]; break; } }
+    if(!can){ return /^[A-ZÁÉÍÓÚÑ0-9 &\/\-]+$/.test(et) ? (m[1] ? m[1].toUpperCase() + ' · ' : '') + et + ': ' + m[3] : l; }
+    return (m[1] ? m[1].toUpperCase() + ' · ' : '') + can + ': ' + m[3].replace(/\s*(?:\*\*|__)\s*$/, '');
+  }
+  window.jpRotularTip = jpRotularTip;
   /* "ESTRATEGIA BIOMECÁNICA & TIPS": una fase pedagógica por renglón, etiqueta en negrita dorada */
   function formatTipsSB(texto, nombres){
     var t = String(texto || '').trim();
     if(!t) return '';
+    t = t.split(/\n/).map(jpRotularTip).join('\n');
     t = t.replace(/\b((?:ESTRATEGIA|REGLA|PAUTA|PLAN)\s+DE)\s*\n+\s*(?=TRANSICI)/gi, '$1 ');
     t = t.replace(/(TRANSICI[OÓ]N R[AÁ]PIDA)\s*,?\s*\n?\s*SET-?UP(?: Y ANCLAJE)?\s*:/gi, '$1 & SET-UP:');
     t = t.replace(/^([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ &\/-]{3,60}),\s*\n+(?=[A-ZÁÉÍÓÚÑ][^:\n]{2,70}:)/gm, '$1 & ');
     t = t.replace(/\s+(?=[A-F]\d\s*\u00b7\s*[A-Z])/g, '\n');      /* "A1 · ... A1 · ..." en un solo renglon: una etiqueta por linea */
     t = t.replace(/(\S)\s*(?=(?:SET-?UP|CLAVE|CUIDADO|CONTROL DE LA FASE|INTENCI[OÓ]N NEUROMUSCULAR|ERROR COM[UÚ]N|CUE MOTOR)[^:\n]{0,70}:)/g, function(m, c, off, whole){
-      return /\b[A-F]\d\s*\u00b7\s*$/.test(whole.slice(0, off + m.length)) ? m : c + '\n';
+      /* v45 \u00b7 \u00abCONTROL / CUIDADO:\u00bb es UN r\u00f3tulo: no se corta en la barra (antes quedaba \u00abCONTROL /\u00bb suelto y \u00abCUIDADO:\u00bb aparte) */
+      return (/\b[A-F]\d\s*\u00b7\s*$/.test(whole.slice(0, off + m.length)) || c === '/') ? m : c + '\n';
     });
     t = t.replace(/ &\n/g, ' & ');
     var items = t.split(/\n+/).map(function(l){ return l.trim(); }).filter(Boolean).map(function(l){

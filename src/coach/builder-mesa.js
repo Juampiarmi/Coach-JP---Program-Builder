@@ -157,11 +157,21 @@
   }
   function escribir(ta, lineas){ ta.value = lineas.join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); }
   function nombreCorto(n){ var t = plano(n), m = /^([A-F]?\d+)[.)]\s+(.*)$/i.exec(t); return m ? m[1].toUpperCase() + ' · ' + m[2] : t; }
+  /* v45 · los ejercicios del bloque NO son títulos: cada fila de dosis lleva una etiqueta compacta (A1 + nombre corto, sin el nombre en inglés) y, en un bloque de
+     un solo ejercicio cuyo título ya lo nombra, solo «Dosis» (sin repetir el encabezado). El texto del bloque no cambia. */
+  function partesEj(n){ var t = plano(n).replace(/\s*\([^)]*\)\s*$/, '').trim(), m = /^([A-F]?\d+)[.)]\s+(.*)$/i.exec(t); return m ? { cod: m[1].toUpperCase(), nm: m[2] } : { cod: '', nm: t }; }
+  function normT(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function etiquetaEj(f, uno, titulo){
+    var p = partesEj(f.nombre);
+    if(uno && p.nm && normT(titulo).indexOf(normT(p.nm)) >= 0) return '<span class="jpm-ej jpm-ej-dosis" title="' + esc(f.nombre) + '">Dosis</span>';
+    return '<span class="jpm-ej" title="' + esc(f.nombre) + '">' + (p.cod ? '<em class="jpm-cod">' + esc(p.cod) + '</em>' : '') + esc(p.nm || 'Ejercicio') + '</span>';
+  }
   function chipsHtml(ta){
     var ls = String(ta.value).split('\n'), an = analizar(ls), h = '';
+    var blq = ta.closest && ta.closest('.block'), tit = blq && blq.querySelector('.block-h input.bt') ? blq.querySelector('.block-h input.bt').value : '', uno = an.filas.length === 1;
     an.filas.forEach(function(f){
       var rp = rpeDeRir(f.rir);
-      h += '<div class="jpm-fila" data-l="' + f.i + '"><span class="jpm-ej" title="' + esc(f.nombre) + '">' + esc(nombreCorto(f.nombre) || 'Ejercicio') + '</span>' +
+      h += '<div class="jpm-fila" data-l="' + f.i + '">' + etiquetaEj(f, uno, tit) +
         (f.setsOk ? '<span class="jpm-ch"><button type="button" data-jpmd="s-" aria-label="Una serie menos">−</button><b>' + esc(f.sets) + '</b><small>series</small><button type="button" data-jpmd="s+" aria-label="Una serie más">+</button></span>'
                   : '<span class="jpm-ch jpm-ro"><b>' + esc(f.sets) + '</b><small>series</small></span>') +
         '<span class="jpm-x">× ' + esc(f.reps) + '</span>' +
@@ -253,10 +263,31 @@
   }
 
   /* ---------- 5 · tips: paleta de rótulos y vista del alumno ---------- */
-  var ROTULOS = ['NOTA DEL DÍA', 'SERIES DE APROXIMACIÓN', 'POR QUÉ ESTA CANTIDAD DE SERIES', 'SET-UP', 'CLAVE', 'CUIDADO', 'TRANSICIÓN'];
+  /* v45 · RÓTULOS DE TIPS TOLERANTES: «- SET-UP:», «**EJECUCIÓN:**», «Set-up —», «[CUIDADO] …», «Control / cuidado:», «1) PROGRESIÓN:» o con un emoji adelante
+     se leen como su rótulo (antes caían como «sin rótulo» / «Nota»). Solo cambia CÓMO SE LEE la línea: el texto guardado no se toca. */
+  var ROT_CONOCIDOS = [
+    [/^set\s*-?\s*up(?:\s*(?:y|&)\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\s*(?:\/|y|&)\s*cuidado$/i, 'CONTROL / CUIDADO'],
+    [/^cuidado(?:\s*\/\s*error(?:\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
+    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\s+de\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
+    [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
+  ];
+  function jpRotularTip(linea){
+    var l = String(linea == null ? '' : linea).trim(); if(!l) return l;
+    var limpio = l.replace(/^(?:[\s\-\u2013\u2014\u2022*\u00b7>\u25aa\u25b8\u25ba#]+|\d{1,2}[.)]\s+|(?:\p{Extended_Pictographic}|\uFE0F|\u200D)+\s*)+/u, '').replace(/^\s+/, '');
+    limpio = limpio.replace(/^(\*\*|__)([^*_]{2,60}?)\1/, '$2').replace(/^\[([^\]]{2,60})\]\s*/, '$1: ');
+    var m = /^(?:([A-Fa-f]\d{1,2})\s*[·.-]\s*)?([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ0-9 &\/\-]{1,40}?)\s*(?::|\s[\u2014\u2013]\s|\s-\s)\s*(?:\*\*|__)?\s*(.*)$/.exec(limpio);
+    if(!m) return limpio !== l && /^[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\/\-–·().,]{1,70}?:/.test(limpio) ? limpio : l;
+    var et = m[2].replace(/\s+/g, ' ').trim(), can = null;
+    for(var i = 0; i < ROT_CONOCIDOS.length; i++){ if(ROT_CONOCIDOS[i][0].test(et)){ can = ROT_CONOCIDOS[i][1]; break; } }
+    if(!can){ return /^[A-ZÁÉÍÓÚÑ0-9 &\/\-]+$/.test(et) ? (m[1] ? m[1].toUpperCase() + ' · ' : '') + et + ': ' + m[3] : l; }
+    return (m[1] ? m[1].toUpperCase() + ' · ' : '') + can + ': ' + m[3].replace(/\s*(?:\*\*|__)\s*$/, '');
+  }
+  window.jpRotularTip = jpRotularTip;
+  var ROTULOS = ['NOTA DEL DÍA', 'SET-UP', 'EJECUCIÓN', 'CUIDADO', 'CONTROL / CUIDADO', 'PROGRESIÓN', 'SERIES DE APROXIMACIÓN', 'POR QUÉ ESTA CANTIDAD DE SERIES', 'CLAVE', 'TRANSICIÓN'];
   var RX_ROT = /^([A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\/\-–·().,]{1,70}?):\s*(.*)$/;
   function tipsPrevHtml(v){
-    var ls = String(v || '').split('\n').map(plano).filter(Boolean); if(!ls.length) return '';
+    var ls = String(v || '').split('\n').map(plano).filter(Boolean).map(jpRotularTip); if(!ls.length) return '';
     var sinR = 0;
     var h = ls.map(function(l){
       var m = RX_ROT.exec(l), lb = m ? m[1] : 'Nota', tx = m ? m[2] : l; if(!m) sinR++;

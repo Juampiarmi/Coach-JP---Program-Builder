@@ -60,7 +60,8 @@
     } else if(Array.isArray(b.ejercicios) || Array.isArray(b.ex)){
       if((b.tipo === 'block' || b.tipo === 'superset') && !(+b.restSeconds > 0)) add('aviso', 'descanso', 'Sin descanso indicado');
     }
-    var tips = String(b.tips || '').split('\n').map(plano).filter(Boolean), sinRot = tips.filter(function(l){ return !RX_ROT.test(l); }).length;
+    var rot = typeof window.jpRotularTip === 'function' ? window.jpRotularTip : function(x){ return x; };
+    var tips = String(b.tips || '').split('\n').map(plano).filter(Boolean).map(rot), sinRot = tips.filter(function(l){ return !RX_ROT.test(l); }).length;
     if(sinRot) add('aviso', 'tips', sinRot === 1 ? '1 tip sin rótulo (el alumno lo ve como «Nota»)' : sinRot + ' tips sin rótulo (el alumno los ve como «Nota»)');
   }
   function revisarDia(d, i){
