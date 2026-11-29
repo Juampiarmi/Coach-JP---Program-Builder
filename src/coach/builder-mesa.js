@@ -94,7 +94,7 @@
     if(!bar){
       bar = document.createElement('div'); bar.id = 'jpbMesa'; bar.className = 'jpb-mesa'; bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', 'Mesa de trabajo');
       bar.innerHTML = '<div class="jpm-alumno"></div><div class="jpm-sem" role="group" aria-label="Semana"></div><div class="jpm-dia" role="group" aria-label="Día"></div>' +
-        '<span class="jpm-sp"></span><span class="jpm-dur" hidden></span><span class="jpm-guard" aria-live="polite">Guardado</span>' +
+        '<span class="jpm-sp"></span><span class="jpm-dur" hidden></span><button type="button" class="jpm-vol" data-jpm="vol" hidden title="Series por semana de cada grupo muscular frente al rango recomendado"></button><span class="jpm-guard" aria-live="polite">Guardado</span>' +
         '<button type="button" class="jpm-b" data-jpm="vista" title="Vista dividida con la app del alumno en vivo (o vista rápida en pantallas chicas)">Vista alumno</button>' +
         /* v40: el menú «Plan» junta copiar con las acciones de semana / sede / revisión (los botones de siempre siguen haciendo el trabajo) */
         '<div class="jpm-menu"><button type="button" class="jpm-b" data-jpm="copiar" aria-haspopup="menu" aria-expanded="false" title="Copiar, proyectar semanas, adaptar a la sede y revisar el plan">Plan</button>' +
@@ -103,6 +103,7 @@
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-vol" title="Series semanales por grupo muscular de la semana que estás editando, frente al rango recomendado según género y nivel">Volumen semanal por músculo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-cump" title="Sesiones hechas vs planificadas, RPE reportado vs objetivo, cargas y PRs (solo lectura)">Cumplimiento del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
           '<span class="jpm-pop-sep" aria-hidden="true"></span>' +
@@ -115,6 +116,7 @@
     var pick = document.getElementById('bPick'), slot = bar.querySelector('.jpm-alumno');
     if(pick && pick.parentNode !== slot){ var f = pick.closest('#stepBar > *'); slot.appendChild(pick); if(f) f.classList.add('jpb-vacio'); }
     pintarSemanas(bar); pintarDias(bar); pintarDuracion(bar); pintarGuardado();
+    try{ if(window.JPVol) window.JPVol.pintarChip(bar); }catch(eV){}      /* v50: volumen semanal por músculo (builder-volumen.js) */
     v.classList.toggle('jpm-herr-off', !UI.herr);
     var bh = bar.querySelector('[data-jpm="herr"]'); if(bh.getAttribute('aria-expanded') !== String(UI.herr)) bh.setAttribute('aria-expanded', String(UI.herr));
     var cs = document.getElementById('btnCopiarSemana'), it = bar.querySelector('[data-jpm="c-sem"]');
@@ -425,6 +427,7 @@
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
       else if(k === 'p-selver'){ selectorVersion(); }
+      else if(k === 'vol' || k === 'p-vol'){ menuCopiar(false); if(window.JPVol) window.JPVol.abrir(); }
       else if(k === 'p-cump'){ menuCopiar(false); var pa = planActivo(), Sx = null; try{ Sx = window.eval('S'); }catch(eS){} if(window.JPC) window.JPC.abrir(Sx && Sx.activeId); }
       else if(k === 'vista') vistaAlumno();
       else if(k === 'ayuda') ayuda();
