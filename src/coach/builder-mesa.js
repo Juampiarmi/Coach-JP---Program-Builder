@@ -103,6 +103,7 @@
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-vrd" title="Cómo se ve el día que estás editando en la app del alumno, sin exportar (BLOQUE / DÍA)">Ver el día en la app del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vol" title="Series semanales por grupo muscular de la semana que estás editando, frente al rango recomendado según género y nivel">Volumen semanal por músculo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-cump" title="Sesiones hechas vs planificadas, RPE reportado vs objetivo, cargas y PRs (solo lectura)">Cumplimiento del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
@@ -427,6 +428,7 @@
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
       else if(k === 'p-selver'){ selectorVersion(); }
+      else if(k === 'p-vrd'){ menuCopiar(false); if(window.JPVR) window.JPVR.abrir(); }
       else if(k === 'vol' || k === 'p-vol'){ menuCopiar(false); if(window.JPVol) window.JPVol.abrir(); }
       else if(k === 'p-cump'){ menuCopiar(false); var pa = planActivo(), Sx = null; try{ Sx = window.eval('S'); }catch(eS){} if(window.JPC) window.JPC.abrir(Sx && Sx.activeId); }
       else if(k === 'vista') vistaAlumno();

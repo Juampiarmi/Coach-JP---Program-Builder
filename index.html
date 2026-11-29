@@ -22356,6 +22356,16 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     var t = (sub.reps ? sub.reps + ' ' + (sub.unidad || 'reps') : '') + (sub.rir ? (sub.reps ? ' @ ' : '') + 'RIR ' + sub.rir : '');
     return '<span class="jp-ronda-tg">Target: ' + escSB(t) + '</span>';
   }
+  /* v53 · TIRA DE ESCALERA centrada: encabezado simétrico (línea · ESCALERA · N SERIES · línea), un escalón por serie con sus reps y una barra proporcional
+     (se ve la escalera) y la unidad centrada abajo. La usan la escalera (1×12, 1×10, 1×8) y la pirámide (4x12-10-8-8). Solo presentación. */
+  function jpEscaleraSB(ns, un, extra){
+    var max = Math.max.apply(null, ns.concat([1])), muchos = ns.length > 6;
+    return '<div class="jp-esc' + (muchos ? ' muchos' : (ns.length > 4 ? ' medio' : '')) + '" role="group" aria-label="Escalera de ' + ns.length + ' series: ' + escSB(ns.join(', ')) + ' ' + escSB(String(un).toLowerCase()) + '">' +
+      '<div class="jp-esc-h"><i aria-hidden="true"></i><span>Escalera</span><b>' + ns.length + ' series</b><i aria-hidden="true"></i></div>' +
+      '<div class="jp-esc-t">' + ns.map(function(n, i){ return '<span class="jp-esc-s"><b>' + n + '</b><i aria-hidden="true" style="height:' + Math.max(22, Math.round(n / max * 100)) + '%"></i><small>S' + (i + 1) + '</small></span>'; }).join('') + '</div>' +
+      '<div class="jp-esc-u">' + escSB(un) + ' por serie' + (extra ? ' · ' + escSB(extra) : '') + '</div></div>';
+  }
+  window.jpEscalera = jpEscaleraSB;
   /* ejercicio con tramos de carga (aclimatación / top set / back-off): total de sets, un chip por tramo y la fila de pausa y cadencia */
   function tramosHtmlSB(en){
     var lad = en.tramos.length >= 3 && en.tramos.every(function(t){ return t.sets == 1 && /^\\d+$/.test(String(t.reps)) && !t.etq; });
@@ -22365,10 +22375,10 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     }
     if(lad){
       var un = String(en.tramos[0].unidad || 'reps').toUpperCase(), rirs = en.tramos.map(function(t){ return t.rir || ''; });
-      var rirC = rirs.every(function(x){ return x === rirs[0]; }) ? rirs[0] : '';
+      var rirC = rirs.every(function(x){ return x === rirs[0]; }) ? rirs[0] : ''; var rirNo = rirs.filter(Boolean); if(!rirC) rirC = (rirNo.length && rirNo.every(function(x){ return x === rirNo[0]; })) ? rirNo[0] : (en.rir || '');      /* v53: «3x15-12-10 | RIR 1» trae el RIR solo en el último escalón */
       var nums = ns.length > 8 ? '<b>' + ns[0] + '</b><i>\\u2192</i><b>' + ns[ns.length - 1] + '</b>' : ns.map(function(n){ return '<b>' + n + '</b>'; }).join('<i>\\u2013</i>');
       var rb0 = restBadgeSB(en.restSeconds, en.restLabel);
-      return '<div class="jp-dose-bar jp-ladder-bar"><div class="jp-ux-ladder"><span class="k">ESCALERA</span><span class="n">' + nums + '</span><span class="u">' + escSB(un) + (rirC ? ' \\u00b7 RIR ' + escSB(rirC) : '') + '</span></div>' +
+      return '<div class="jp-dose-bar jp-ladder-bar">' + jpEscaleraSB(ns, un, rirC ? 'RIR ' + rirC : '') +
         (rb0 ? '<div class="jp-db-row jp-db-r2">' + rb0 + '</div>' : '') + filaUnilateralSB(en.unilateral) + '</div>';
     }
     /* v42 · ESQUEMA VARIABLE / PIRÁMIDE («4x12-10-8-8» → 1×12, 1×10, 2×8): si los tramos son solo reps (sin etiqueta de top set / back-off, misma unidad y mismo
@@ -22385,6 +22395,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     }
     if(pirOk){
       var pirHtml = dosisCompletaSB(pirNs.length, pirNs.join('-'), pirU, '', pirR || en.rir || '', en.restSeconds, '', en.unilateral, false, en.restLabel, false);
+      /* v53: la fila «4 SERIES × 12-10-8-8 REPS» pasa a la tira de escalera centrada (descanso y RIR siguen en sus filas de siempre) */
+      pirHtml = pirHtml.replace(/<div class="jp-db-row jp-db-r1">[\\s\\S]*?<\\/span><\\/div>/, jpEscaleraSB(pirNs.map(function(n){ return parseInt(n, 10); }), pirU === 'reps' ? 'REPS' : String(pirU).toUpperCase(), ''));
       return pirHtml.replace('<div class="jp-dose-bar">', '<div class="jp-dose-bar jp-db-pir" data-pir="' + escSB(pirNs.join('-')) + '">');
     }
     var t0 = en.tramos[0].tempo, tempoComun = en.tempo || ((t0 && en.tramos.every(function(t){ return t.tempo === t0; })) ? t0 : '');
@@ -22581,19 +22593,30 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
      se dibuja igual como biset: recuadro naranja, pastilla, transición y registro al final. Solo si TODOS los ejercicios del bloque tienen dosis (2 a 4)
      y ninguno es de intervalo o técnica especial. El arreglo conserva su largo (las entradas absorbidas quedan como «agrupada») para que cada estación
      mantenga su clave de registro de siempre (e<idx>): las cargas que el alumno ya anotó siguen apareciendo. El plan guardado no se toca. */
-  function jpAgruparBisetPorTituloSB(entries, titulo){
-    if(!Array.isArray(entries) || !/\\b(?:bi-?sets?|tri-?sets?|super-?series?|super-?sets?)\\b/i.test(String(titulo || ''))) return entries;
+  /* v53 · también se enlazan: título «biserie / triserie», letras con guion («C1 - Press», «C2 - Aperturas») y una pausa explícita en 0 entre ejercicios
+     («3x10 | Rest 0s»: el par va sin pausa). Sin nada de eso, dos ejercicios con un solo descanso al final siguen siendo series rectas. */
+  var RX_LETRA_GUION_SB = /^([A-F])(\\d{1,2})\\s*[-–:]\\s+/i;
+  function jpLineasEnlazadasSB(lineas){
+    var ls = (lineas || []).map(function(l){ return String(l || '').trim(); }).filter(Boolean);
+    return ls.slice(0, -1).some(function(l){ return /(?:^|\\|)\\s*(?:rest|descanso|pausa)\\s*:?\\s*0\\s*(?:s|seg\\w*)?\\s*(?:\\||$)/i.test(l); });
+  }
+  function jpAgruparBisetPorTituloSB(entries, titulo, enlazado){
+    if(!Array.isArray(entries)) return entries;
+    var sim0 = entries.filter(function(e){ return e && e.tipo === 'simple'; });
+    var letras = sim0.map(function(e){ var m = RX_LETRA_GUION_SB.exec(String(e.titulo || '')); return m ? m[1].toUpperCase() : ''; });
+    var porLetra = sim0.length >= 2 && letras.every(function(x){ return x && x === letras[0]; });
+    if(!porLetra && !enlazado && !/\\b(?:bi-?sets?|tri-?sets?|bi-?series?|tri-?series?|super-?series?|super-?sets?)\\b/i.test(String(titulo || ''))) return entries;
     if(entries.some(function(e){ return e && e.tipo === 'biserie'; })) return entries;
     var simples = entries.filter(function(e){ return e && e.tipo === 'simple'; });
     if(simples.length < 2 || simples.length > 4) return entries;
     if(!simples.every(function(e){ return e.dosisAsignada && (e.reps || e.sets) && !e.int && !e.tecnica; })) return entries;
     var subs = simples.map(function(e){
-      return { nombre: e.titulo, reps: e.reps || '', tempo: e.tempo || '', tecnica: '', nota: (e.notas || []).join(' · '), unilateral: e.unilateral || '', unidad: e.unidad || 'reps',
+      return { nombre: porLetra ? String(e.titulo).replace(RX_LETRA_GUION_SB, '') : e.titulo, reps: e.reps || '', tempo: e.tempo || '', tecnica: '', nota: (e.notas || []).join(' · '), unilateral: e.unilateral || '', unidad: e.unidad || 'reps',
                rir: e.rir || '', restSeconds: 0, sets: e.sets, carga: e.carga || '', idxOrig: entries.indexOf(e) };
     });
     var rest = +simples[simples.length - 1].restSeconds || Math.max.apply(null, simples.map(function(e){ return +e.restSeconds || 0; })) || 0;
     subs[subs.length - 1].restSeconds = rest;
-    var bis = { tipo: 'biserie', titulo: 'Biset / Triset', subs: subs, rondas: simples[0].sets || 3, restSeconds: rest, letra: 'A', rondasAuto: simples[0].sets || 3, porTitulo: true };
+    var bis = { tipo: 'biserie', titulo: 'Biset / Triset', subs: subs, rondas: simples[0].sets || 3, restSeconds: rest, letra: porLetra ? letras[0] : 'A', rondasAuto: simples[0].sets || 3, porTitulo: true };
     var puesto = false;
     return entries.map(function(e){
       if(simples.indexOf(e) < 0) return e;
@@ -22715,7 +22738,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     let entries = parsearPizarraSB(lineas, { titulo: block.title });
     if(!entries.length) return;
     const esCalentamiento = esBloqueCalentamientoSB(block);
-    if(!esCalentamiento) entries = jpAgruparBisetPorTituloSB(entries, block.title);      /* «Biset · Espalda» sin A1/A2 también se dibuja como biset */
+    if(!esCalentamiento) entries = jpAgruparBisetPorTituloSB(entries, block.title, jpLineasEnlazadasSB(lineas));      /* «Biset · Espalda» sin A1/A2 también se dibuja como biset */
     if(!esCalentamiento) jpAplicarCambiosSB(entries, weekIdx, dayId, block.id);      /* v51: «máquina ocupada» de esta sesión */
     const contS = esCalentamiento ? null : jpContinuoInfo(block, lineas, true);
     /* directiva ("Jerarquía Cromática Coach JP"): el PRIMER ejercicio con
@@ -52254,6 +52277,31 @@ html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-pr b{ flex:0 0 auto; colo
 html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-n{ margin-top:12px; padding:10px 12px; border-radius:12px; border:1px solid rgba(92,225,255,.3); background:rgba(92,225,255,.06); }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-n small{ display:block; color:#5CE1FF; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-n p{ margin:4px 0 0; color:#DCE6FA; font:400 .82rem/1.45 Inter,system-ui,sans-serif; }
+/* v53 · TIRA DE ESCALERA centrada (app del alumno). Va al final de la cascada (después de 115). Solo presentación.
+   Encabezado simétrico (línea · ESCALERA · N SERIES · línea), un escalón por serie (reps + barra proporcional + S1…) y la unidad centrada abajo. */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc{ display:flex; flex-direction:column; align-items:center; gap:8px; width:100%; margin:4px auto 10px; text-align:center; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h{ display:flex; align-items:center; justify-content:center; gap:10px; width:100%; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h i{ flex:1 1 0; min-width:12px; height:1px; background:linear-gradient(90deg, transparent, rgba(238,90,18,.55)); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h i:last-child{ background:linear-gradient(90deg, rgba(238,90,18,.55), transparent); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h span, html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h b{ font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:.2em; text-transform:uppercase; white-space:nowrap; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h span{ color:#9FB0D8; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-h b{ color:#FF8A4C; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-t{ display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-end; gap:8px; width:100%; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-s{
+  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:3px; width:54px; height:78px; padding:0 0 6px; box-sizing:border-box;
+  border-radius:10px; border:1px solid rgba(150,178,240,.22); background:rgba(150,178,240,.05); overflow:hidden;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-s > i{ position:absolute; left:0; right:0; bottom:0; background:linear-gradient(180deg, rgba(255,122,58,.32), rgba(238,90,18,.06)); border-top:1px solid rgba(255,138,76,.55); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-s b{ position:relative; color:#FFB347; font:800 1.45rem/1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-s small{ position:relative; color:#C9D6F5; font:700 .58rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc.medio .jp-esc-s{ width:46px; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc.muchos .jp-esc-s{ width:36px; height:66px; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc.muchos .jp-esc-s b{ font-size:1.1rem; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-esc-u{ color:#9FB0D8; font:700 .6rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.18em; text-transform:uppercase; }
+/* la fila de escalera ya no necesita el renglón viejo de la pirámide */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar.jp-db-pir > .jp-esc + .jp-db-row{ margin-top:2px; }
+/* biset enlazado: el nombre de cada estación (columna angosta junto a la letra, «Cambiar» y el video) corta con guion y no a mitad de palabra */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-biset .jp-sb-subex-tit{ word-break:normal !important; overflow-wrap:break-word !important; -webkit-hyphens:auto; hyphens:auto; }
 </style>
 
 </body>
@@ -98785,6 +98833,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-vrd" title="Cómo se ve el día que estás editando en la app del alumno, sin exportar (BLOQUE / DÍA)">Ver el día en la app del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vol" title="Series semanales por grupo muscular de la semana que estás editando, frente al rango recomendado según género y nivel">Volumen semanal por músculo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-cump" title="Sesiones hechas vs planificadas, RPE reportado vs objetivo, cargas y PRs (solo lectura)">Cumplimiento del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
@@ -99109,6 +99158,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
       else if(k === 'p-selver'){ selectorVersion(); }
+      else if(k === 'p-vrd'){ menuCopiar(false); if(window.JPVR) window.JPVR.abrir(); }
       else if(k === 'vol' || k === 'p-vol'){ menuCopiar(false); if(window.JPVol) window.JPVol.abrir(); }
       else if(k === 'p-cump'){ menuCopiar(false); var pa = planActivo(), Sx = null; try{ Sx = window.eval('S'); }catch(eS){} if(window.JPC) window.JPC.abrir(Sx && Sx.activeId); }
       else if(k === 'vista') vistaAlumno();
@@ -101025,5 +101075,160 @@ html body:not(#_):not(#__):not(#___):not(#____) #volCard .vol-det:hover{ border-
   }
   window.JPVol = { calcular: calcular, perfilTxt: perfilTxt, porDia: porDia, ejerciciosDeBloque: ejerciciosDeBloque, esTrabajo: esTrabajo, abrir: abrir, cerrar: cerrar, pintarChip: pintarChip };
   try{ pintarChip(); }catch(e){}
+})();
+</script>
+<!-- Builder · v53: vista rápida del bloque o del día en la app del alumno (sin exportar) -->
+<style id="jpBuilderV53">
+/* v53 · vista rápida del bloque o del día (builder-vista-rapida.js). Piel HUD: vidrio oscuro + grilla, Chakra Petch, cian para información y naranja para la elección.
+   Escritorio: panel lateral a la derecha (ancho de teléfono); celular: pantalla completa. */
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ color:#8FE6FA; }
+.jpvr{ position:fixed; inset:0; z-index:10070; }
+.jpvr-bg{ position:absolute; inset:0; background:rgba(4,8,20,.62); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); opacity:0; transition:opacity .2s ease; }
+.jpvr.on .jpvr-bg{ opacity:1; }
+.jpvr-p{
+  position:absolute; top:0; right:0; bottom:0; width:min(440px, 100%); display:flex; flex-direction:column; box-sizing:border-box; color:#EEF3FF; font-family:Inter,system-ui,sans-serif;
+  border-left:1px solid rgba(150,178,240,.3); box-shadow:-24px 0 60px -24px rgba(0,0,0,.9);
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(28,43,86,.97), rgba(12,20,46,.99));
+  transform:translateX(100%); transition:transform .22s ease;
+}
+.jpvr.on .jpvr-p{ transform:none; }
+.jpvr-h{ flex:0 0 auto; display:flex; align-items:center; gap:10px; padding:12px 12px 10px 14px; border-bottom:1px solid rgba(150,178,240,.18); }
+.jpvr-tt{ flex:1 1 auto; min-width:0; }
+.jpvr-tt small{ display:block; color:#5CE1FF; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpvr-tt b{ display:block; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#FFFFFF; font:700 .98rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.03em; }
+.jpvr-seg{ flex:0 0 auto; display:inline-flex; padding:3px; gap:3px; border-radius:10px; border:1px solid rgba(150,178,240,.28); background:rgba(8,14,36,.6); }
+.jpvr-seg button{ min-width:58px; min-height:32px; padding:0 10px; border:0; border-radius:8px; background:transparent; color:#9FB0D8; cursor:pointer; font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+.jpvr-seg button.on{ background:linear-gradient(180deg,#FF7A3A,#EE5A12); color:#FFFFFF; }
+.jpvr-seg button:disabled{ opacity:.4; cursor:default; }
+.jpvr-x{ flex:0 0 36px; width:36px; height:36px; border-radius:10px; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.2rem; line-height:1; cursor:pointer; }
+.jpvr-f{ position:relative; flex:1 1 auto; min-height:0; }
+.jpvr-f iframe{ display:block; width:100%; height:100%; border:0; background:#0A0F1E; opacity:0; transition:opacity .2s ease; }
+.jpvr.listo .jpvr-f iframe{ opacity:1; }
+.jpvr-load{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center; color:#8FE6FA; font:700 .66rem/1.4 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpvr.listo .jpvr-load{ display:none; }
+@media (max-width:640px){
+  .jpvr-p{ width:100%; border-left:0; }
+  .jpvr-h{ flex-wrap:wrap; padding:10px 10px 8px 12px; }
+  .jpvr-tt{ flex:1 1 calc(100% - 50px); }
+  .jpvr-seg{ order:3; flex:1 1 100%; }
+  .jpvr-seg button{ flex:1 1 0; min-height:36px; }
+}
+@media (prefers-reduced-motion: reduce){ .jpvr-p, .jpvr-bg, .jpvr-f iframe{ transition:none; } }
+</style>
+<script>
+/* =========================================================
+   v53 · VISTA RÁPIDA DEL BLOQUE O DEL DÍA (Builder)
+   Un toque para ver cómo queda en la app del alumno lo que se está editando, sin exportar ni abrir la previsualización completa:
+     · botón «Ver en la app» en la cabecera de cada bloque (abre ese bloque) y «Plan» → «Ver el día en la app» / Ctrl+K (abre el día)
+     · arma la app del alumno activo con el mismo compile() de siempre y la abre en la semana y el día que se están editando
+     · BLOQUE / DÍA: solo ese bloque o el día completo; panel lateral en escritorio y pantalla completa en el celular
+   Solo lectura: dentro de la vista la app no guarda progreso (saveProgress queda anulado en ese marco) y el plan no se toca.
+   API: window.JPVR = { abrir(bloqueId?), cerrar, modo('bloque' | 'dia') }.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPVR) return;
+  var D = document;
+  function S_(){ try{ return window.eval('S'); }catch(e){ return null; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function aviso(t, k){ try{ if(typeof window.toast === 'function') window.toast(t, k); }catch(e){} }
+  /* semana que se está editando: la marcada en la mesa; si no, la del estado de la vista */
+  function semana(){
+    var on = D.querySelector('#jpbMesa .jpm-s.on'); if(on) return parseInt(on.getAttribute('data-jpmwk'), 10) || 0;
+    var S = S_(); return (S && S.ui && (typeof S.ui.week === 'number' ? S.ui.week : S.ui.cfWeek)) || 0;
+  }
+  function contexto(){
+    var S = S_(), a = null, p = null;
+    try{ a = S && S.activeId ? (S.athletes || []).filter(function(x){ return x.id === S.activeId; })[0] || null : null; p = a && typeof window.plan === 'function' ? window.plan(a.id) : null; }catch(e){}
+    if(!a || !p || !p.dias) return null;
+    var i = (S && S.ui && S.ui.day) || 0, d = p.dias[i]; if(!d) return null;
+    return { ath: a, plan: p, idx: i, dia: d, w: semana() };
+  }
+  var EST = { bloque: '', modo: 'dia', ctx: null };
+  var SVG_OJO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function tituloBloque(id){ var b = null; try{ b = window.findBlock(id); }catch(e){} return (b && (b.titulo || b.title)) || 'Bloque'; }
+  function cabecera(){
+    var c = EST.ctx, dia = c.dia, nd = dia.short || ('Día ' + (c.idx + 1));
+    var t = EST.modo === 'bloque' && EST.bloque ? tituloBloque(EST.bloque) : (dia.label || dia.title || 'Día completo');
+    return '<div class="jpvr-h"><div class="jpvr-tt"><small>Vista del alumno · S' + (c.w + 1) + ' · ' + esc(nd) + '</small><b>' + esc(t) + '</b></div>' +
+      '<div class="jpvr-seg" role="group" aria-label="Qué mostrar"><button type="button" data-jpvr="bloque"' + (EST.bloque ? '' : ' disabled') + ' aria-pressed="' + (EST.modo === 'bloque') + '"' + (EST.modo === 'bloque' ? ' class="on"' : '') + '>Bloque</button>' +
+      '<button type="button" data-jpvr="dia" aria-pressed="' + (EST.modo === 'dia') + '"' + (EST.modo === 'dia' ? ' class="on"' : '') + '>Día</button></div>' +
+      '<button type="button" class="jpvr-x" data-jpvr="cerrar" aria-label="Cerrar la vista">&times;</button></div>';
+  }
+  /* aplica BLOQUE / DÍA dentro de la app: oculta los otros bloques del día y lleva la vista al bloque (o arriba del día) */
+  function aplicarModo(){
+    var ov = D.getElementById('jpVR'), fr = ov && ov.querySelector('iframe'), fd = null;
+    try{ fd = fr && fr.contentDocument; }catch(e){}
+    if(!fd || !ov.__listo) return false;
+    var st = fd.getElementById('jpvrModo');
+    if(!st){ st = fd.createElement('style'); st.id = 'jpvrModo'; fd.head.appendChild(st); }
+    var id = EST.bloque && EST.bloque.replace(/"/g, '');
+    st.textContent = EST.modo === 'bloque' && id ? '.day-view .block:not([data-block-id="' + id + '"]){ display:none !important; }' : '';
+    try{
+      var el = EST.modo === 'bloque' && id ? fd.querySelector('.day-view .block[data-block-id="' + id + '"]') : fd.querySelector('.day-view');
+      if(el) el.scrollIntoView({ block: 'start' }); else fr.contentWindow.scrollTo(0, 0);
+    }catch(e){}
+    var h = ov.querySelector('.jpvr-h'); if(h) h.outerHTML = cabecera();
+    return true;
+  }
+  /* la app del alumno ya cargó: sin guardar progreso, en la semana y el día del Builder */
+  function preparar(ov, fr, t0){
+    var fw = null; try{ fw = fr.contentWindow; }catch(e){}
+    var listo = false; try{ listo = !!(fw && typeof fw.renderMain === 'function' && fw.eval('typeof state') === 'object'); }catch(e){}
+    if(!listo){ if(Date.now() - t0 > 12000){ var ld = ov.querySelector('.jpvr-load'); if(ld) ld.textContent = 'La vista tardó demasiado: probá otra vez'; return; } return setTimeout(function(){ preparar(ov, fr, t0); }, 120); }
+    try{ fw.saveProgress = function(){}; }catch(e){}
+    try{
+      var st = fw.eval('state'), dias = fw.eval('typeof DAYS !== "undefined" ? DAYS : []'), wks = fw.eval('typeof WEEKS_META !== "undefined" ? WEEKS_META : []');
+      if(wks[EST.ctx.w]) st.currentWeek = EST.ctx.w;
+      if(dias.some(function(x){ return x && x.id === EST.ctx.dia.id; })) st.currentDay = EST.ctx.dia.id;
+      fw.renderMain();
+    }catch(e){ console.warn('vista rápida', e); }
+    ov.__listo = true; ov.classList.add('listo');
+    setTimeout(aplicarModo, 60);
+  }
+  function abrir(bloqueId){
+    var c = contexto();
+    if(!c){ aviso('Elegí un alumno con un plan para ver la vista rápida', 'warn'); return null; }
+    var code = ''; try{ code = window.compile(c.ath); }catch(e){ aviso('No se pudo armar la vista del alumno', 'err'); return null; }
+    cerrar();
+    EST.ctx = c; EST.bloque = bloqueId || ''; EST.modo = bloqueId ? 'bloque' : 'dia';
+    var ov = D.createElement('div'); ov.id = 'jpVR'; ov.className = 'jpvr';
+    ov.innerHTML = '<div class="jpvr-bg" data-jpvr="cerrar"></div><div class="jpvr-p" role="dialog" aria-modal="true" aria-label="Vista rápida en la app del alumno">' + cabecera() +
+      '<div class="jpvr-f"><div class="jpvr-load">Armando la vista del alumno…</div><iframe title="Vista rápida de la app del alumno"></iframe></div></div>';
+    D.body.appendChild(ov);
+    var fr = ov.querySelector('iframe');
+    fr.addEventListener('load', function(){ preparar(ov, fr, Date.now()); });
+    fr.srcdoc = code;
+    setTimeout(function(){ ov.classList.add('on'); }, 10);
+    return ov;
+  }
+  function cerrar(){ var ov = D.getElementById('jpVR'); if(!ov) return; var fr = ov.querySelector('iframe'); try{ if(fr) fr.srcdoc = ''; }catch(e){} ov.remove(); }
+  function modo(m){ if(m === 'bloque' && !EST.bloque) return false; EST.modo = m === 'bloque' ? 'bloque' : 'dia'; return aplicarModo(); }
+  D.addEventListener('click', function(e){
+    var t = e.target; if(!t || !t.closest) return;
+    var b = t.closest('[data-jpvr-b]'); if(b){ e.preventDefault(); abrir(b.getAttribute('data-jpvr-b')); return; }
+    var a = t.closest('#jpVR [data-jpvr]'); if(!a) return;
+    var k = a.getAttribute('data-jpvr'); e.preventDefault();
+    if(k === 'cerrar') cerrar(); else modo(k);
+  });
+  D.addEventListener('keydown', function(e){ if(e.key === 'Escape' && D.getElementById('jpVR')) cerrar(); });
+  /* botón en la cabecera de cada bloque (antes del grupo de íconos de la derecha) */
+  function montar(){
+    Array.prototype.forEach.call(D.querySelectorAll('#dayPanel .block .block-h'), function(h){
+      if(h.querySelector(':scope > .jpvr-btn')) return;
+      var inp = h.querySelector('input.bt[data-b]'); if(!inp) return;
+      var btn = D.createElement('button'); btn.type = 'button'; btn.className = 'icon-btn jpvr-btn'; btn.setAttribute('data-jpvr-b', inp.getAttribute('data-b'));
+      btn.title = 'Ver este bloque en la app del alumno'; btn.setAttribute('aria-label', 'Ver este bloque en la app del alumno'); btn.innerHTML = SVG_OJO;
+      var sp = h.querySelector(':scope > .spacer'); h.insertBefore(btn, sp ? sp.nextSibling : null);
+    });
+  }
+  var pend = 0;
+  try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
+  montar();
+  if(window.JPP && typeof window.JPP.sumarComandos === 'function'){
+    window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Vista rápida del día en la app del alumno', run: function(){ abrir(); } }]; });
+  }
+  window.JPVR = { abrir: abrir, cerrar: cerrar, modo: modo, montar: montar };
 })();
 </script>

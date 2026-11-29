@@ -19,5 +19,5 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'Calculadora, Guía, Historial / PRs y descanso comparten la misma piel (vidrio oscuro + grilla técnica), títulos en Chakra Petch y el mismo botón de cerrar; el Historial sin emojis y con lo activo en naranja (D1 ya no es dorado); el menú del encabezado con íconos de línea y «Cargas de RM y %»' },
   { id: 'v42.pir.01', area: 'Tarjeta · pirámide de repeticiones', fn: 'v42', input: { caso: 'piramide' },
     expect: { bloqueCentrado: true, sinRenglonesApilados: true, chakra: true, fichasPorSerie: true, descansoIgual: true, topSetSigueConTramos: true }, modo: 'subset',
-    nota: '«4x12-10-8-8» se muestra con el bloque centrado de series × reps de cualquier ejercicio («4 SERIES × 12-10-8-8 REPS», Chakra Petch) en vez de un renglón por tramo apilado a la izquierda; las fichas siguen una por serie (12 · 10 · 8 · 8) y el descanso no cambia. Un top set + back-off sigue con sus tramos' }
+    nota: '«4x12-10-8-8» se muestra centrado (desde v53, con la tira de escalera: «ESCALERA · 4 SERIES» y un escalón por serie, Chakra Petch) en vez de un renglón por tramo apilado a la izquierda; las fichas siguen una por serie (12 · 10 · 8 · 8) y el descanso no cambia. Un top set + back-off sigue con sus tramos' }
 ]);
