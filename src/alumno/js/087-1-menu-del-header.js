@@ -23,9 +23,11 @@
     var bg = D.createElement('div'); bg.id = 'jpUxMenuBg'; bg.className = 'jp-ux-menu-bg';
     var m = D.createElement('div'); m.id = 'jpUxMenu'; m.className = 'jp-ux-menu'; m.setAttribute('role', 'menu');
     var h = '';
-    if(hist) h += '<button type="button" role="menuitem" data-uxm="hist"><span class="jp-ux-mi">&#128200;</span><span>' + (esCf() ? 'PRs y 1RM' : 'Historial y marcas') + '</span></button>';
+    /* v42 · íconos de línea (no emojis) y «Cargas de RM y %» (la calculadora de 1RM, que antes solo se abría desde el encabezado viejo oculto) */
+    if(hist) h += '<button type="button" role="menuitem" data-uxm="hist"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>' + (esCf() ? 'PRs y 1RM' : 'Historial y marcas') + '</span></button>';
+    if(window.jpRM) h += '<button type="button" role="menuitem" data-uxm="rm"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg></span><span>Cargas de RM y %</span></button>';
     if(fz) h += '<button type="button" role="menuitem" data-uxm="fz"><span class="jp-ux-mi">Aa</span><span>Tama&ntilde;o de letra</span><span class="jp-ux-mv">' + (NIVEL_FZ[fz.getAttribute('data-fz-lvl')] || 'Normal').toUpperCase() + '</span></button>';
-    if(info) h += '<button type="button" role="menuitem" data-uxm="info"><span class="jp-ux-mi">&#128450;&#65039;</span><span>Perfil, credencial y archivos</span></button>';
+    if(info) h += '<button type="button" role="menuitem" data-uxm="info"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span>Perfil, credencial y archivos</span></button>';
     m.innerHTML = h;
     D.body.appendChild(bg); D.body.appendChild(m);
     var b = $('#jpUxMenuBtn'); if(b) b.setAttribute('aria-expanded', 'true');

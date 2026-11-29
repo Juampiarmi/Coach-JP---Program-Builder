@@ -43,7 +43,7 @@
   };
   /* emojis y símbolos de media (sin la flecha ▶︎ de las miniaturas de video, que no entra en la lista de controles) */
   var RX = /(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]|[☀-➿⌀-⏿⭐▶])(?:️|︎)?(?:‍[♀♂]️?)?/g;
-  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb';
+  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb, .ph-head h3, .ph-tab, .modal-head h2, .nm-modal-overlay h3, .jp-pct-pop-lb, .prhub .ph-sub, .gd-card-btn .gcb-ic, .hdp-acc-summary .ic, .hdp-row-lb, .nm-h';
   function base(ch){ return String(ch).replace(/[️︎]|‍[♀♂]️?/g, ''); }
   function svg(n){ return '<span class="jp-svgi" data-i="' + n + '" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' + P[n] + '</svg></span>'; }
   function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }

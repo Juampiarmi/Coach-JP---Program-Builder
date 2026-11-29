@@ -116,7 +116,10 @@
     hudTime.textContent = mmss(restLeft);
     hud.style.setProperty('--p', restTotal > 0 ? Math.max(0, Math.min(1, restLeft / restTotal)) : 0);
     hud.classList.toggle('warn', restLeft <= 10 && restLeft > 0);
-    document.getElementById('rhToggle').innerHTML = restRun ? JP_IC_PAUSA : JP_IC_PLAY;
+    /* v42 · pausa / seguir dicen lo que hacen (no solo el ícono) */
+    var tgR = document.getElementById('rhToggle'), tgH = (restRun ? JP_IC_PAUSA : JP_IC_PLAY) + '<span class="rh-tg-tx">' + (restRun ? 'Pausa' : 'Seguir') + '</span>';
+    if(tgR.innerHTML !== tgH){ tgR.innerHTML = tgH; tgR.setAttribute('aria-label', restRun ? 'Pausar el descanso' : 'Seguir con el descanso'); }
+    tgR.classList.toggle('pausado', !restRun && restActive && !restJustFinished);
     hud.querySelectorAll('[data-rest]').forEach(b =>
       b.classList.toggle('on', parseInt(b.dataset.rest,10) === state.restSec));
     if(onRestTick) try{ onRestTick(estadoRest()); }catch(e){}
@@ -204,6 +207,7 @@
     try{ window.jpWake.on('descanso'); }catch(eW){}
     pintarRest();
     mostrarAjusteKgRest();
+    try{ if(window.jpRestSigue) window.jpRestSigue(); }catch(eSig){}      /* v42 · «Sigue: …» (lo que viene después del descanso) */
     guardarRestTimer();
     /* timestampFin absoluto: aviso en segundo plano aunque se bloquee la pantalla */
     _restAv = -1;
@@ -262,6 +266,12 @@
     try{ if(restRun) jpBgTimer.programar(restTargetEnd); }catch(e){}
   }
   document.getElementById('rhPlus').addEventListener('click', function(){ sumarRest(window.COACH_DISCIPLINA === 'sports' ? 10 : 15); });
+  /* v42 · restar tiempo con un toque (mismo paso que el +), sin bajar de 0 */
+  var rhMinusBtn = document.getElementById('rhMinus');
+  if(rhMinusBtn){
+    rhMinusBtn.textContent = '−' + (window.COACH_DISCIPLINA === 'sports' ? 10 : 15) + 's';
+    rhMinusBtn.addEventListener('click', function(){ sumarRest(-(window.COACH_DISCIPLINA === 'sports' ? 10 : 15)); });
+  }
   document.getElementById('rhToggle').addEventListener('click', toggleRest);
   /* directiva maestra ("Botonera rápida de ajuste en descanso") -- ajusta
      directo el input de kg de la PRÓXIMA serie (window.__jpRestKgInput,
@@ -1735,20 +1745,47 @@
       '<input type="text" inputmode="decimal" autocomplete="off" data-n="' + n + '" data-f="' + f + '" value="' + escSB(v) + '" placeholder="' + escSB(s !== '' && s != null ? s : '—') + '" aria-label="' + escSB(lb) + '">' +
       '<button type="button" data-tba="inc" data-n="' + n + '" data-f="' + f + '" data-d="' + d + '" aria-label="Sumar ' + String(d).replace('.', ',') + '">+</button></div></div>';
   }
+  /* v42 · REGISTRO MÁS ÁGIL: atajos por ejercicio debajo de los botones ± («Repetir 80×7» de la serie anterior ya hecha hoy, −5 / +5 de un toque y «% RM» que abre
+     la calculadora con este peso y estas reps; al tocar un porcentaje, esa carga vuelve a la hoja) y KG / LBS en la cabecera (la misma preferencia de Ajustes).
+     Solo cambia lo que se propone en la hoja: se registra con el mismo «✓ Registrar» de siempre (mismas filas, mismas claves). */
+  function tbUni(){ try{ return window.CoachUnidad && window.CoachUnidad.actual() === 'lb' ? 'lb' : 'kg'; }catch(e){ return 'kg'; } }
+  function tbPrevia(x){
+    if(x.fin || x.ix <= 0) return null;
+    for(var q = x.ix - 1; q >= 0; q--){ var p = x.m.filas[q]; if(p && p.done && (p.kg !== '' || p.rp !== '')) return { kg: x.m.sinKg ? '' : String(p.kg || ''), rp: String(p.rp || '') }; }
+    return null;
+  }
+  function tbAtajosHtml(x, n){
+    var h = '', pv = tbPrevia(x), lb = tbUni() === 'lb', paso = lb ? 10 : 5;
+    if(pv && (pv.kg !== '' || pv.rp !== '')) h += '<button type="button" class="jp-tbs-chip rep" data-tba="rep" data-n="' + n + '">↺ Repetir ' + escSB(qrTbTxt(pv.kg, pv.rp, x.m, x.un)) + '</button>';
+    if(!x.m.sinKg){
+      h += '<button type="button" class="jp-tbs-chip" data-tba="inc" data-n="' + n + '" data-f="kg" data-d="-' + paso + '">−' + paso + '</button>' +
+           '<button type="button" class="jp-tbs-chip" data-tba="inc" data-n="' + n + '" data-f="kg" data-d="' + paso + '">+' + paso + '</button>' +
+           '<button type="button" class="jp-tbs-chip rm" data-tba="rm" data-n="' + n + '">% RM</button>';
+    }
+    return h ? '<div class="jp-tbs-chips">' + h + '</div>' : '';
+  }
+  function tbFijar(n, f, v){
+    if(!TB.vals || !TB.vals[n] || (f !== 'kg' && f !== 'rp')) return false;
+    TB.vals[n][f] = String(v == null ? '' : v).replace(',', '.'); tbPintar(); return true;
+  }
   function tbPintar(){
     var el = tbEl(), xs = (TB.items || []).map(tbItem);
     if(!xs.length || xs.some(function(x){ return !x; })){ tbCerrar(); return; }
     var multi = xs.length > 1, todos = xs.every(function(x){ return x.f.done; });
     var h = '<div class="jp-tbs-bg" data-tba="cerrar"></div><div class="jp-tbs-p" role="dialog" aria-modal="true" aria-label="' + escSB(TB.titulo) + '"><i class="jp-tbs-grab" aria-hidden="true"></i>' +
-      '<div class="jp-tbs-h"><div><small>' + escSB(TB.sub) + '</small><b>' + escSB(TB.titulo) + '</b></div><button type="button" class="jp-tbs-x" data-tba="cerrar" aria-label="Cerrar">&times;</button></div>' +
+      '<div class="jp-tbs-h"><div><small>' + escSB(TB.sub) + '</small><b>' + escSB(TB.titulo) + '</b></div>' +
+      (xs.some(function(x){ return !x.m.sinKg; }) ? '<div class="jp-tbs-uni" role="group" aria-label="Unidad de carga"><button type="button" data-tba="uni" data-u="kg"' + (tbUni() === 'kg' ? ' class="on"' : '') + '>KG</button><button type="button" data-tba="uni" data-u="lb"' + (tbUni() === 'lb' ? ' class="on"' : '') + '>LBS</button></div>' : '') +
+      '<button type="button" class="jp-tbs-x" data-tba="cerrar" aria-label="Cerrar">&times;</button></div>' +
       '<div class="jp-tbs-ley"><span class="jp-tb-sg">80</span> sugerido · <b>82,5</b> ajustado por vos</div><div class="jp-tbs-body">';
     xs.forEach(function(x, n){
       /* v32: solo el contexto de la sesión actual (sin la referencia de otra semana; el RIR vive en las pautas del bloque) */
       var s = tbSugIt(x), v = TB.vals[n], e = x.k.e;
-      var ref = e.reps ? 'objetivo ' + e.reps + ' ' + x.un : '';
+      /* v42 · en una pirámide (12-10-8-8) el objetivo es el de ESTA serie, no el último tramo */
+      var repsObj = (!x.fin && x.ix >= 0 && e.rp && e.rp.length > x.ix && e.rp[x.ix]) ? e.rp[x.ix] : e.reps;
+      var ref = repsObj ? 'objetivo ' + repsObj + ' ' + x.un : '';
       h += '<div class="jp-tbs-e" data-n="' + n + '">' + (multi ? '<div class="jp-tbs-n"><span class="jp-tbs-l">' + escSB(x.id) + '</span>' + escSB(regNombreCorto(e.nombre)) + '</div>' : '') +
-        '<div class="jp-tbs-r' + (x.m.sinKg ? ' uno' : '') + '">' + (x.m.sinKg ? '' : tbStp(n, 'kg', v.kg, s.kg, 2.5, 'KG')) + tbStp(n, 'rp', v.rp, s.rp, 1, x.un.toUpperCase()) + '</div>' +
-        (ref ? '<div class="jp-tbs-a">' + escSB(ref) + '</div>' : '') + '</div>';
+        '<div class="jp-tbs-r' + (x.m.sinKg ? ' uno' : '') + '">' + (x.m.sinKg ? '' : tbStp(n, 'kg', v.kg, s.kg, tbUni() === 'lb' ? 5 : 2.5, tbUni() === 'lb' ? 'LBS' : 'KG')) + tbStp(n, 'rp', v.rp, s.rp, 1, x.un.toUpperCase()) + '</div>' +
+        tbAtajosHtml(x, n) + (ref ? '<div class="jp-tbs-a">' + escSB(ref) + '</div>' : '') + '</div>';
     });
     h += '</div><div class="jp-tbs-dock"><button type="button" class="jp-tbs-ok' + (todos ? ' on' : '') + '" data-tba="ok">' + (todos ? '✓ Registrada · tocá para desmarcar' : '✓ Registrar ' + escSB(TB.que)) + '</button></div></div>';
     el.innerHTML = h;
@@ -1801,7 +1838,7 @@
       setTimeout(function(){ jpTbRefrescarRondas(); }, 300);
     }
   }
-  window.jpTablero = { abrir: tbAbrir, cerrar: tbCerrar, registrar: tbRegistrar, estado: function(){ return TB; } };
+  window.jpTablero = { abrir: tbAbrir, cerrar: tbCerrar, registrar: tbRegistrar, estado: function(){ return TB; }, fijar: tbFijar };
   document.addEventListener('click', function(ev){
     var t = ev.target; if(!t || !t.closest) return;
     var abT = t.closest('.jp-tb-abrir');
@@ -1843,6 +1880,14 @@
     var act = a.getAttribute('data-tba');
     if(act === 'cerrar'){ tbCerrar(); return; }
     if(act === 'ok'){ tbRegistrar(); return; }
+    if(act === 'uni'){ try{ window.CoachUnidad.fijar(a.getAttribute('data-u')); }catch(eU){} tbPintar(); try{ if(navigator.vibrate) navigator.vibrate(12); }catch(eV){} return; }
+    if((act === 'rep' || act === 'rm') && TB.items){
+      var nR = parseInt(a.getAttribute('data-n'), 10), xR = tbItem(TB.items[nR]); if(!xR) return;
+      if(act === 'rep'){ var pv = tbPrevia(xR); if(pv){ TB.vals[nR] = { kg: pv.kg, rp: pv.rp }; tbPintar(); } return; }
+      var sR = tbSugIt(xR), vR = TB.vals[nR];
+      if(window.jpRM) window.jpRM.abrir({ kg: vR.kg !== '' ? vR.kg : sR.kg, reps: vR.rp !== '' ? vR.rp : sR.rp, nombre: regNombreCorto(xR.k.e.nombre), destino: nR });
+      return;
+    }
     if(act === 'inc' && TB.items){
       var n = parseInt(a.getAttribute('data-n'), 10), f = a.getAttribute('data-f'), d = parseFloat(a.getAttribute('data-d')), x = tbItem(TB.items[n]); if(!x) return;
       var s = tbSugIt(x), v = TB.vals[n][f], base = qrNum(v !== '' ? v : (f === 'kg' ? s.kg : s.rp));
@@ -4478,6 +4523,22 @@
       var rb0 = restBadgeSB(en.restSeconds, en.restLabel);
       return '<div class="jp-dose-bar jp-ladder-bar"><div class="jp-ux-ladder"><span class="k">ESCALERA</span><span class="n">' + nums + '</span><span class="u">' + escSB(un) + (rirC ? ' \u00b7 RIR ' + escSB(rirC) : '') + '</span></div>' +
         (rb0 ? '<div class="jp-db-row jp-db-r2">' + rb0 + '</div>' : '') + filaUnilateralSB(en.unilateral) + '</div>';
+    }
+    /* v42 · ESQUEMA VARIABLE / PIRÁMIDE («4x12-10-8-8» → 1×12, 1×10, 2×8): si los tramos son solo reps (sin etiqueta de top set / back-off, misma unidad y mismo
+       RIR), se muestra con el MISMO bloque centrado de series × reps que cualquier ejercicio («4 SERIES × 12-10-8-8 REPS», Chakra Petch) en vez de un renglón
+       por tramo apilado a la izquierda. Solo presentación: el registro sigue usando los tramos (una ficha por serie, con sus reps). */
+    var pirU = String(en.tramos[0].unidad || 'reps'), pirR = en.tramos[0].rir || '', pirNs = [];
+    var pirOk = en.tramos.length >= 2 && en.tramos.every(function(t){
+      var s = parseInt(t.sets, 10);
+      return !t.etq && /^\d+$/.test(String(t.reps)) && s >= 1 && s <= 6 && String(t.unidad || 'reps') === pirU && (t.rir || '') === pirR;
+    });
+    if(pirOk){
+      en.tramos.forEach(function(t){ for(var q = 0; q < parseInt(t.sets, 10); q++) pirNs.push(String(t.reps)); });
+      pirOk = pirNs.length >= 2 && pirNs.length <= 10;
+    }
+    if(pirOk){
+      var pirHtml = dosisCompletaSB(pirNs.length, pirNs.join('-'), pirU, '', pirR || en.rir || '', en.restSeconds, '', en.unilateral, false, en.restLabel, false);
+      return pirHtml.replace('<div class="jp-dose-bar">', '<div class="jp-dose-bar jp-db-pir" data-pir="' + escSB(pirNs.join('-')) + '">');
     }
     var t0 = en.tramos[0].tempo, tempoComun = en.tempo || ((t0 && en.tramos.every(function(t){ return t.tempo === t0; })) ? t0 : '');
     var chips = en.tramos.map(function(t){

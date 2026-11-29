@@ -30,6 +30,8 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v38.js` | SEMANA / DÍA centrados con «SEMANA» completo; escudo amarillo en la Story Card |
 | `cases-v39.js` | RPE objetivo del día, íconos HUD, pautas del bloque una vez, timer grande y textos de duración |
 | `cases-v40.js` | RPE coherente en la semana 1 (Banco y prompts de IA), tips agrupados por tema, aire en los encabezados, Guía «La app» y Builder (menú Plan, versión del bloque, editor con lo operativo primero) |
+| `cases-v41.js` | Reloj con grilla y vidrio (HUD TIMER y pantalla grande con el escudo encuadrado), rótulos de tips enteros y pista cortada entre palabras, aire entre bloques, RONDAS NORMALES centradas, EMOM con mayúscula y M1-M3 parejas, Perfil sin voz ni tamaño de texto y Guía arriba (adaptador `v42`). |
+| `cases-v42.js` | Sesión ágil: hoja de registro con KG / LBS, −5 / +5 y «% RM» que devuelve la carga sin registrar nada; Cargas de RM y %; descanso con −/+ tiempo, Pausa / Seguir, Saltar y «Sigue»; piel HUD común en todo lo que se abre; pirámides `4x12-10-8-8` con el bloque centrado (adaptador `v42`). |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 

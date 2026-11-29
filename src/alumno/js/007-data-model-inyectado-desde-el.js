@@ -3722,7 +3722,9 @@ function recalcOneRM(){
     return;
   }
   const oneRM = calcOneRM(w, r);
-  calc1rmEl.textContent = '1RM Estimado: ' + roundTo(oneRM, step) + ' kg';
+  /* v42 · el 1RM estimado se ve grande y en la unidad del alumno (kg / lbs, la misma de Ajustes) */
+  var uRM = (window.CoachUnidad && window.CoachUnidad.sufijo) ? window.CoachUnidad.sufijo() : 'kg';
+  calc1rmEl.innerHTML = '<small>1RM estimado</small><b>' + roundTo(oneRM, step) + '</b><i>' + uRM + '</i>';
   calcTableEl.innerHTML = PCT_TABLE.map(function(pct){
     const val = roundTo(oneRM * pct/100, step);
     return '<div class="calc-cell' + (pct===100?' is-target':'') + '"><div class="calc-pct">' + pct + '%</div><div class="calc-val">' + val + '</div></div>';
