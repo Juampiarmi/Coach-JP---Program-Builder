@@ -2229,6 +2229,7 @@ function load(){
       S.ui       = pl.ui       || {day:0, view:'alumnos'};
       if(Array.isArray(pl.banco)) S.banco = pl.banco;
       if(Array.isArray(pl.sedes)) S.sedes = pl.sedes;
+      if(pl.altAjustes && typeof pl.altAjustes === 'object') S.altAjustes = pl.altAjustes;      /* v57 · ajustes del coach a los reemplazos (CAMBIAR): campo aprobado, solo existe si se ajustó algo */
       if(pl.exportLog && typeof pl.exportLog === 'object') S.exportLog = pl.exportLog;
       if(pl.planesBorrados && typeof pl.planesBorrados === 'object') S.planesBorrados = pl.planesBorrados;
     }
@@ -2480,6 +2481,7 @@ function jpPersistirEstado(){
   if(S.planesBorrados && Object.keys(S.planesBorrados).length) plObj.planesBorrados = S.planesBorrados;
   if(Array.isArray(S.banco)) plObj.banco = S.banco.map(r => (r && (r.std || r.cfMesSys || r.sbSys) && !r.editada) ? Object.assign({}, r, { dias: [] }) : r);      /* plantillas del sistema (std): sus dias se regeneran desde el codigo, no se guardan (cada una pesa ~35 KB) */
   if(Array.isArray(S.sedes)) plObj.sedes = S.sedes;
+  if(S.altAjustes && typeof S.altAjustes === 'object') plObj.altAjustes = S.altAjustes;      /* v57 */
   if(S.exportLog && typeof S.exportLog === 'object') plObj.exportLog = S.exportLog;
   const plStr = JSON.stringify(plObj);
   if(libCore === _ultLib && plStr === _ultPlans) return { ok: true, omitido: true };

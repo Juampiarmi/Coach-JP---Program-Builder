@@ -85,6 +85,7 @@
 <script src="cases-v52.js"></script>
 <script src="cases-v53.js"></script>
 <script src="cases-v54.js"></script>
+<script src="cases-v57.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3065,6 +3066,7 @@
             .then(function(){ return medirV50(w2, S2, a, r).catch(function(e){ r.v50Error = String(e && e.message || e); }); })
             .then(function(){ return medirV51(w2, S2, a, r).catch(function(e){ r.v51Error = String(e && e.message || e); }); })
             .then(function(){ return medirV53(w2, S2, a, r).catch(function(e){ r.v53Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV57(w2, S2, a, r).catch(function(e){ r.v57Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3554,6 +3556,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV57'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v57 || { error: BLD_RES.v57Error || 'sin medidas v57' };
+    }
     if(c.caso === 'builderV53'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v53 || { error: BLD_RES.v53Error || 'sin medidas v53' };
@@ -3831,6 +3837,60 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v57: alternativas de CAMBIAR sin repetidos, ordenadas por equivalencia y con los ajustes del coach (S.altAjustes) */
+  async function medirV57(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, Q = w2.JPQ, L = S2.exercises;
+    var nm = function(x){ return x.map(function(e){ return e.es; }); };
+    var sinRep = function(arr){ var ks = arr.map(Q.claveContenido); return ks.every(function(k, i){ return ks.indexOf(k) === i; }) && !arr.some(function(x, i){ return arr.some(function(y, j){ return j > i && Q.casiIgual(x, y); }); }); };
+    var aj0 = S2.altAjustes; delete S2.altAjustes;
+    try{
+      var remo = nm(Q.alternativas('Remo con barra', L, 'M')), banca = nm(Q.alternativas('Press de banca plano con barra', L, 'M')), cerr = nm(Q.alternativas('Press banca con agarre cerrado', L, 'M'));
+      o.sinRepetidos = remo.length >= 4 && sinRep(remo) && sinRep(banca) && sinRep(cerr) && cerr.indexOf('Press de banca agarre cerrado') < 0 &&
+        !(banca.indexOf('Press banca con agarre cerrado') >= 0 && banca.indexOf('Press de banca agarre cerrado') >= 0);
+      o.casiIgualConCriterio = [Q.casiIgual('Remo apoyado en banco inclinado', 'Remo Pecho Apoyado en banco inclinado'), Q.casiIgual('Press banca con pausa', 'Press banca con pausa en el pecho'),
+        !Q.casiIgual('Press militar con barra', 'Press militar sentado con barra'), !Q.casiIgual('Press banca con agarre cerrado', 'Press banca con agarre cerrado en multipower'),
+        !Q.casiIgual('Remo con barra', 'Remo con barra agarre ancho'), !Q.casiIgual('Curl femoral acostado', 'Curl femoral a una pierna acostado')].every(Boolean);
+      var pmr = nm(Q.alternativas('Peso muerto rumano', L, 'M'));
+      o.primeroLoEquivalente = pmr.slice(0, 3).every(function(n){ return /^Peso muerto rumano/.test(n); }) && (pmr.indexOf('Curl nórdico') < 0 || pmr.indexOf('Curl nórdico') > 2);
+      /* ajustes: fijar y ocultar; estructura aprobada; también llegan a la app del alumno */
+      var X = remo[0], Y = remo[3];
+      Q.ajustar('Remo con barra', function(aj){ aj.ocultar.push(X); aj.agregar.push(Y); });
+      var A = S2.altAjustes, k = A && Object.keys(A.porEjercicio || {})[0], e = k && A.porEjercicio[k];
+      o.claveAprobada = !!A && A.v === 1 && Object.keys(A).sort().join(',') === 'nunca,porEjercicio,v' && !!e && Object.keys(e).sort().join(',') === 'agregar,ocultar,ts' && e.ocultar[0] === X && e.agregar[0] === Y;
+      var remo2 = nm(Q.alternativas('Remo con barra', L, 'M'));
+      o.fijadoArribaYOcultoFuera = remo2[0] === Y && remo2.indexOf(X) < 0;
+      var planR = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, titulo: 'Espalda', category: 'strength', items: ['Remo con barra', '4x8-10'] }] }] };
+      o.llegaALaAppDelAlumno = (Q.alternativasPlan(planR, { genero: 'M', sede: '' })['Remo con barra'] || [])[0].es === Y;
+      /* desde CAMBIAR en el editor: Ocultar y Restablecer */
+      var dia = w2.curDay(), b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = 'Hipertrofia – Espalda'; b.category = 'strength'; b.items = ['Remo con barra (Barbell Row)', '4x8-10 | RIR 2', 'Rest 120s']; dia.bloques = [b];
+      w2.renderBuilder(); await espera(400);
+      d2.querySelector('#dayPanel .jpm-swap').click(); await espera(200);
+      var caja = d2.querySelector('#dayPanel .jpq.jpq-cambiando'), filas = caja ? caja.querySelectorAll('.jpq-orow') : [];
+      o.accionesEnCadaAlternativa = filas.length > 0 && [].every.call(filas, function(f){ return f.querySelectorAll('.jpq-aj').length === 2; }) && !!caja.querySelector('[data-jpq="restablecer"]') && !!caja.querySelector('.jpq-aj.on');
+      var z = caja.querySelector('.jpq-orow:nth-child(3) .jpq-o b'), zn = z && z.textContent;
+      caja.querySelector('.jpq-orow:nth-child(3) [data-jpqaj="ocultar"]').click(); await espera(120);
+      var vis = [].map.call(caja.querySelectorAll('.jpq-o b'), function(x){ return x.textContent; });
+      var hecho = !!zn && vis.indexOf(zn) < 0 && S2.altAjustes.porEjercicio[k].ocultar.indexOf(zn) >= 0;
+      caja.querySelector('[data-jpq="restablecer"]').click(); await espera(120);
+      o.ocultarYRestablecerDesdeCambiar = hecho && !S2.altAjustes;
+      d2.body.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
+      /* panel: lo fijado / oculto con ×, «en todos» pasa a «nunca» y no se sugiere para otros ejercicios */
+      Q.ajustar('Remo con barra', function(aj){ aj.ocultar.push(X); aj.agregar.push(Y); });
+      var mesa = d2.getElementById('jpbMesa'); mesa.querySelector('[data-jpm="copiar"]').click(); await espera(80);
+      var it = mesa.querySelector('.jpm-pop [data-jpm="p-alt"]'); it.click(); await espera(120);
+      var ov = d2.getElementById('jpAltOv');
+      var enPanel = !!ov && /Fijados arriba/.test(ov.textContent) && /Ocultos/.test(ov.textContent) && ov.textContent.indexOf(Y) >= 0 && ov.textContent.indexOf(X) >= 0;
+      ov.querySelector('[data-jpaq="nunca"]').click(); await espera(80);
+      var nunca = (S2.altAjustes.nunca || []).indexOf(X) >= 0 && S2.altAjustes.porEjercicio[k].ocultar.length === 0;
+      o.panelConNunca = enPanel && nunca && /No sugerir nunca/.test(d2.getElementById('jpAltOv').textContent) && w2.JPP.comandos().some(function(x){ return /Reemplazos personalizados/.test(x.t); }) && !/\p{Extended_Pictographic}/u.test(d2.getElementById('jpAltOv').textContent);
+      for(var q57 = 0; q57 < 10; q57++){ var bq = d2.querySelector('#jpAltOv [data-jpaq="quitar"]'); if(!bq) break; bq.click(); await espera(40); }      /* cada × redibuja el panel */
+      await espera(80);
+      o.quitarTodoBorraLaClave = !S2.altAjustes;
+      d2.body.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
+      o.cierraConEsc = !d2.getElementById('jpAltOv');
+    } finally { if(aj0) S2.altAjustes = aj0; else delete S2.altAjustes; }
+    r.v57 = o;
+  }
   /* pasada v53: vista rápida del bloque o del día en la app del alumno (sin exportar, solo lectura) */
   async function medirV53(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, V = w2.JPVR;

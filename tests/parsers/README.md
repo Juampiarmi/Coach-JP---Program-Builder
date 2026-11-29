@@ -44,6 +44,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v52.js` | Cierre del mesociclo en la tarjeta de fin de sesión: sesiones, tonelaje total y por semana, un PR por ejercicio, tendencia y lectura para el próximo bloque; solo al completar la última semana y sin emojis. |
 | `cases-v53.js` | Tira de escalera centrada (pirámide y escalera), bisets enlazados (biserie, letras con guion, pausa 0) y vista rápida del bloque o del día en el Builder sin exportar (pasada `medirV53`). |
 | `cases-v54.js` | Escalera en un solo renglón centrado (desde v55: «20 - 18 - 16 - 14 - 12 REPS», sin casillas ni cuadro), el número que sigue marcado y la pareja con la misma escalera como biset enlazado con las reps de cada ronda en el registro. |
+| `cases-v57.js` | Alternativas de Cambiar sin repetidos (nombre, palabras de contenido, casi iguales) y por equivalencia; ajustes del coach `S.altAjustes` (Fijar / Ocultar / Restablecer, panel «Reemplazos personalizados», «no sugerir nunca») también en lo compilado para el alumno (pasada `medirV57`). |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 
