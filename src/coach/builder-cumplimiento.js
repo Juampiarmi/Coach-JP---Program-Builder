@@ -74,7 +74,20 @@
     var sem = semanas[0], pct = sem.planificadas ? Math.round(sem.completadas / sem.planificadas * 100) : null;
     var dias = ultima ? Math.floor((ahora - ultima) / DIA) : null;
     var estado = !ultima ? 'sin-datos' : (dias >= 7 ? 'inactivo' : (alertas.length ? 'alerta' : (pct != null && pct >= 100 ? 'al-dia' : 'en-curso')));
-    return { semanas: semanas, rpes: rpes, rpePromedio: rpeProm, desvioPromedio: desvProm, prs: prs, alertas: alertas, ultima: ultima, diasSinSenal: dias, cumplimientoSemana: pct, estado: estado };
+    /* v51 · «máquina ocupada»: cambios de ejercicio de una sesión (últimas 4 semanas). Se recorren en orden: volver al original (a = el ejercicio de antes)
+       anula el cambio, y un segundo cambio de la misma sesión actualiza el reemplazo. Si el mismo ejercicio se cambia 2 veces o más, se sugiere revisarlo en el plan. */
+    var abiertos = {}, cambios = [];
+    items.filter(function(it){ return it.tipo === 'cambio_ejercicio' && it.de && it.a && ahora - ts(it) < 28 * DIA; }).sort(function(a, b){ return ts(a) - ts(b); }).forEach(function(it){
+      var ses = (it.diaId || it.dia || '') + '|' + (it.semana || ''), lista = abiertos[ses] = abiertos[ses] || [];
+      var prev = lista.filter(function(c){ return !c.anulado && c.a.toLowerCase() === String(it.de).toLowerCase(); })[0];
+      if(prev && prev.de.toLowerCase() === String(it.a).toLowerCase()){ prev.anulado = true; return; }
+      if(prev){ prev.a = it.a; prev.ts = ts(it); return; }
+      var c = { de: it.de, a: it.a, dia: it.dia || it.diaId || '', semana: parseInt(it.semana, 10) || 0, ts: ts(it) }; lista.push(c); cambios.push(c);
+    });
+    cambios = cambios.filter(function(c){ return !c.anulado; }).sort(function(a, b){ return b.ts - a.ts; });
+    var veces = {}; cambios.forEach(function(c){ var k = c.de.toLowerCase(); veces[k] = veces[k] || { de: c.de, n: 0 }; veces[k].n++; });
+    var repetidos = Object.keys(veces).map(function(k){ return veces[k]; }).filter(function(v){ return v.n >= 2; }).sort(function(a, b){ return b.n - a.n; });
+    return { semanas: semanas, rpes: rpes, rpePromedio: rpeProm, desvioPromedio: desvProm, prs: prs, alertas: alertas, ultima: ultima, diasSinSenal: dias, cumplimientoSemana: pct, estado: estado, cambios: cambios, repetidos: repetidos };
   }
 
   /* ---------- datos reales ---------- */
@@ -128,7 +141,7 @@
       '<div class="jpc-kpi"><small>Sesiones esta semana</small><b>' + s0.completadas + '<i>/' + s0.planificadas + '</i></b><em>' + (r.cumplimientoSemana != null ? r.cumplimientoSemana + ' % de lo planificado' : 'sin días planificados') + '</em></div>' +
       '<div class="jpc-kpi"><small>RPE reportado</small><b>' + (r.rpePromedio != null ? fmt1(r.rpePromedio) : '—') + '</b>' + desvioTxt(r.desvioPromedio) + '</div>' +
       '<div class="jpc-kpi"><small>Tonelaje esta semana</small><b>' + (s0.tonelaje ? s0.tonelaje.toLocaleString('es-AR') : '0') + '<i> kg</i></b><em>' + s0.series + ' series registradas</em></div>' +
-      '<div class="jpc-kpi"><small>Estado</small><b class="jpc-st ' + e[1] + '">' + e[0] + '</b><em>' + r.prs.length + ' PRs · ' + r.alertas.length + ' alertas</em></div></div>';
+      '<div class="jpc-kpi"><small>Estado</small><b class="jpc-st ' + e[1] + '">' + e[0] + '</b><em>' + r.prs.length + ' PRs · ' + r.alertas.length + ' alertas' + (r.cambios.length ? ' · ' + r.cambios.length + (r.cambios.length === 1 ? ' cambio' : ' cambios') : '') + '</em></div></div>';
     h += '<div class="jpc-sec"><h4>Sesiones por semana</h4>' + barras(r.semanas) + '</div>';
     h += '<div class="jpc-sec"><h4>RPE por sesión vs objetivo</h4>' + (r.rpes.length ? '<div class="jpc-tab">' + r.rpes.slice(0, 8).map(function(x){
       return '<div class="jpc-tr"><span>' + esc(new Date(x.ts).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })) + ' · ' + esc(x.dia || '—') + (x.semana ? ' · S' + x.semana : '') + '</span><b>RPE ' + fmt1(x.rpe) + '</b><small>' + (x.objetivo != null ? 'obj ' + fmt1(x.objetivo) : '') + '</small>' + desvioTxt(x.desvio) + '</div>';
@@ -136,6 +149,9 @@
     h += '<div class="jpc-sec"><h4>Marcas y PRs</h4>' + (r.prs.length ? '<div class="jpc-tab">' + r.prs.slice(0, 6).map(function(p){
       return '<div class="jpc-tr"><span>' + esc(p.ex) + '</span><b>' + esc(p.kg != null ? p.kg + ' kg' : '') + (p.reps ? ' × ' + esc(p.reps) : '') + '</b><small>' + (p.e1rm ? 'e1RM ' + Math.round(p.e1rm) : '') + '</small><em class="mu">' + esc(hace(p.ts)) + '</em></div>';
     }).join('') + '</div>' : '<p class="jpc-vacio">Sin marcas nuevas registradas.</p>') + '</div>';
+    if(r.cambios.length) h += '<div class="jpc-sec"><h4>Cambios en la sesión · máquina ocupada (4 semanas)</h4><div class="jpc-tab">' + r.cambios.slice(0, 8).map(function(c){
+        return '<div class="jpc-tr cb"><span>' + esc(c.de) + ' → ' + esc(c.a) + '</span><small>' + esc([c.dia, c.semana ? 'S' + c.semana : ''].filter(Boolean).join(' · ')) + '</small><em class="mu">' + esc(hace(c.ts)) + '</em></div>';
+      }).join('') + '</div>' + (r.repetidos.length ? '<p class="jpc-aviso jpc-rep">' + r.repetidos.map(function(v){ return '<b>' + esc(v.de) + '</b> se cambió ' + v.n + ' veces'; }).join(' · ') + ': si en su sede suele estar ocupado, conviene cambiarlo en el plan.</p>' : '') + '</div>';
     if(r.alertas.length) h += '<div class="jpc-sec"><h4>Alertas (14 días)</h4><div class="jpc-tab">' + r.alertas.slice(0, 5).map(function(x){ return '<div class="jpc-tr al"><span>' + esc(x.txt) + '</span><em class="or">' + esc(hace(x.ts)) + '</em></div>'; }).join('') + '</div></div>';
     ov.innerHTML = '<div class="jpc" role="dialog" aria-modal="true" aria-label="Cumplimiento del alumno">' + h + '</div>';
   }

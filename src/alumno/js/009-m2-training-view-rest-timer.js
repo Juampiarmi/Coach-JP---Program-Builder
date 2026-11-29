@@ -790,6 +790,7 @@
     if(c.w > 0) orden.push(0);
     for(pw = c.w - 1; pw >= 1; pw--) orden.push(pw);
     for(var q = 0; q < orden.length; q++){
+      if(!jpCambioMismaPos(c, e, orden[q])) continue;      /* v51: otra semana con otro ejercicio en esta posición (máquina ocupada): se busca por nombre */
       var lq = getLoad(getLoadKey(orden[q], c.d, c.b, e.idx, keyIdx));
       if(lq && lq.done !== false && ((lq.kg != null && lq.kg !== '') || (lq.reps != null && lq.reps !== ''))) return { w: orden[q], kg: lq.kg, reps: lq.reps };
     }
@@ -4906,6 +4907,89 @@
       return prevEntry.rir || '';
     }catch(e){ return ''; }
   }
+  /* v51 · MÁQUINA OCUPADA: el alumno cambia un ejercicio por una alternativa de su misma familia SOLO en esta sesión (esa semana y ese día).
+     state.cambiosEj['semana|día|bloque|ejercicio'] = { de, a, en, v, ts } (campo aprobado por el coach). Se aplica al armar el bloque: el nombre nuevo manda
+     en la tarjeta, el video (videoLib por nombre) y el registro (las series van a las mismas claves con ex = el nombre nuevo). La «Última vez» y la carga
+     sugerida no mezclan las dos posiciones (jpCambioMismaPos). Las alternativas llegan compiladas desde el Builder (PROGRAM_CONFIG.alternativas: familias
+     del Banco, filtradas por género). El coach lo ve en su tablero por el mismo canal que «sesión completa» (CoachOutbox, tipo cambio_ejercicio). */
+  function jpCambioClave(w, d, b, ej){ return w + '|' + d + '|' + b + '|' + ej; }
+  function jpCambioDe(w, d, b, ej){ try{ var m = state.cambiosEj; return (m && m[jpCambioClave(w, d, b, ej)]) || null; }catch(e){ return null; } }
+  function jpNrmCambio(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\([^)]*\)/g, ' ').replace(/^[a-f]\d{1,2}[.):\-]\s*/, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  function jpAlternativasDe(nombre){
+    var A = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.alternativas) || null; if(!A || !nombre) return [];
+    var k = jpNrmCambio(nombre), out = [];
+    Object.keys(A).some(function(n){ if(jpNrmCambio(n) === k){ out = A[n]; return true; } return false; });
+    return Array.isArray(out) ? out.filter(function(x){ return x && x.es && jpNrmCambio(x.es) !== k; }).slice(0, 5) : [];
+  }
+  function jpNombreCambio(cb){ return cb.a + (cb.en && jpNrmCambio(cb.en) !== jpNrmCambio(cb.a) ? ' (' + cb.en + ')' : ''); }
+  /* la misma posición (semana pw y la de la tarjeta) es «el mismo ejercicio» solo si en las dos está el original o el mismo reemplazo */
+  function jpCambioMismaPos(c, e, pw){
+    if(!c || !e) return true;
+    var id = function(w){ var cb = jpCambioDe(w, c.d, c.b, e.idx); return cb ? jpNrmCambio(cb.a) : ''; };
+    return id(pw) === id(c.w);
+  }
+  window.jpCambioMismaPos = jpCambioMismaPos;
+  /* aplica los cambios guardados a las entradas del bloque (mismas claves que el registro: 'e' + posición, o 'e' + índice original en un biset) */
+  function jpAplicarCambiosSB(entries, w, d, b){
+    entries.forEach(function(en, ix){
+      if(!en) return;
+      if(en.tipo === 'simple'){ var cb = jpCambioDe(w, d, b, 'e' + ix); if(cb){ en.cambio = { de: cb.de, a: cb.a }; en.titulo = jpNombreCambio(cb); } }
+      else if(en.tipo === 'biserie') (en.subs || []).forEach(function(sb, si){
+        var k = sb.idxOrig != null ? 'e' + sb.idxOrig : 'b' + ix + 's' + si, cb2 = jpCambioDe(w, d, b, k);
+        if(cb2){ sb.cambio = { de: cb2.de, a: cb2.a }; sb.nombre = jpNombreCambio(cb2); }
+      });
+    });
+  }
+  var SVG_CAMBIO_SB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
+  function jpBotonCambioSB(w, d, b, ej, nombre, cambio){
+    var at = ' data-jpcw="' + w + '" data-jpcd="' + escSB(d) + '" data-jpcb="' + escSB(b) + '" data-jpce="' + escSB(ej) + '"';
+    if(cambio) return '<span class="jp-cambio-on"><span>Hoy en lugar de <b>' + escSB(regNombreCorto(cambio.de)) + '</b></span><button type="button" class="jp-cambio-volver"' + at + ' data-jpcambio="volver">Volver al original</button></span>';
+    if(!jpAlternativasDe(nombre).length) return '';
+    var nm = regNombreCorto(nombre);
+    return '<button type="button" class="jp-cambio-btn"' + at + ' data-jpcn="' + escSB(nm) + '" data-jpcambio="abrir" title="¿Máquina ocupada? Cambialo solo por hoy" aria-label="Cambiar ' + escSB(nm) + ' solo por hoy">' + SVG_CAMBIO_SB + '<span>Cambiar</span></button>';
+  }
+  function jpCambioAbrir(btn){
+    var ctx = { w: parseInt(btn.getAttribute('data-jpcw'), 10) || 0, d: btn.getAttribute('data-jpcd'), b: btn.getAttribute('data-jpcb'), ej: btn.getAttribute('data-jpce'), de: btn.getAttribute('data-jpcn') };
+    var alts = jpAlternativasDe(ctx.de); if(!alts.length) return null;
+    jpCambioCerrar(); ctx.alts = alts;
+    var ov = document.createElement('div'); ov.id = 'jpCambioSheet'; ov.className = 'jp-cambio-sh';
+    ov.innerHTML = '<div class="jp-cambio-bg" data-jpcambio="cerrar"></div><div class="jp-cambio-p" role="dialog" aria-modal="true" aria-label="Cambiar ' + escSB(ctx.de) + ' solo por hoy"><i class="jp-cambio-grab" aria-hidden="true"></i>' +
+      '<div class="jp-cambio-h"><div><small>Máquina ocupada · solo por hoy</small><b>' + escSB(ctx.de) + '</b></div><button type="button" class="jp-cambio-x" data-jpcambio="cerrar" aria-label="Cerrar">&times;</button></div>' +
+      '<p class="jp-cambio-ley">Elegí una alternativa: mantenés las series, las reps y el descanso. La semana que viene vuelve ' + escSB(ctx.de) + '.</p>' +
+      '<div class="jp-cambio-l">' + alts.map(function(x, i){
+        return '<button type="button" class="jp-cambio-o" data-jpcambio="elegir" data-i="' + i + '"><span><b>' + escSB(x.es) + '</b>' + (x.en && jpNrmCambio(x.en) !== jpNrmCambio(x.es) ? '<small>' + escSB(x.en) + '</small>' : '') + '</span>' +
+          '<em class="' + (x.v ? 'v' : 'nv') + '">' + (x.v ? 'VIDEO' : 'SIN VIDEO') + '</em></button>';
+      }).join('') + '</div></div>';
+    ov.__ctx = ctx; document.body.appendChild(ov);
+    setTimeout(function(){ ov.classList.add('on'); }, 10);
+    return ov;
+  }
+  function jpCambioCerrar(){ var ov = document.getElementById('jpCambioSheet'); if(ov) ov.remove(); }
+  /* guarda (alt) o deshace (null) el cambio de esa sesión, avisa al coach y redibuja */
+  function jpCambioGuardar(ctx, alt){
+    state.cambiosEj = state.cambiosEj || {};
+    var k = jpCambioClave(ctx.w, ctx.d, ctx.b, ctx.ej), previo = state.cambiosEj[k] || null;
+    if(alt) state.cambiosEj[k] = { de: ctx.de, a: alt.es, en: alt.en || '', v: alt.v || '', ts: Date.now() };
+    else { if(!previo) return null; delete state.cambiosEj[k]; }
+    saveProgress();
+    try{
+      var dd = (DAYS || []).filter(function(x){ return x && x.id === ctx.d; })[0];
+      if(window.CoachOutbox && typeof window.CoachOutbox.encolar === 'function')
+        window.CoachOutbox.encolar({ tipo: 'cambio_ejercicio', dia: (dd && dd.short) || ctx.d, diaId: ctx.d, semana: ctx.w + 1, de: alt ? ctx.de : previo.a, a: alt ? alt.es : previo.de });
+    }catch(eO){}
+    try{ if(typeof renderMain === 'function') renderMain(); }catch(eR){}
+    return alt ? state.cambiosEj[k] : null;
+  }
+  document.addEventListener('click', function(ev){
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-jpcambio]'); if(!t) return;
+    var acc = t.getAttribute('data-jpcambio'); ev.preventDefault();
+    if(acc === 'abrir') jpCambioAbrir(t);
+    else if(acc === 'cerrar') jpCambioCerrar();
+    else if(acc === 'elegir'){ var ov = document.getElementById('jpCambioSheet'), ctx = ov && ov.__ctx, alt = ctx && ctx.alts[parseInt(t.getAttribute('data-i'), 10)]; if(alt){ jpCambioCerrar(); jpCambioGuardar(ctx, alt); } }
+    else if(acc === 'volver'){ var w = parseInt(t.getAttribute('data-jpcw'), 10) || 0, cb = jpCambioDe(w, t.getAttribute('data-jpcd'), t.getAttribute('data-jpcb'), t.getAttribute('data-jpce')); if(cb) jpCambioGuardar({ w: w, d: t.getAttribute('data-jpcd'), b: t.getAttribute('data-jpcb'), ej: t.getAttribute('data-jpce'), de: cb.de }, null); }
+  });
+  document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && document.getElementById('jpCambioSheet')) jpCambioCerrar(); });
+  window.jpCambioEj = { alternativas: jpAlternativasDe, abrir: jpCambioAbrir, cerrar: jpCambioCerrar, guardar: jpCambioGuardar, clave: jpCambioClave, mismaPos: jpCambioMismaPos };
   function pizarraSports(blockEl, block, weekIdx, dayId){
     if(esBloqueVacioCF(block)) return;
     const body = blockEl.querySelector('.block-body');
@@ -4925,6 +5009,7 @@
     if(!entries.length) return;
     const esCalentamiento = esBloqueCalentamientoSB(block);
     if(!esCalentamiento) entries = jpAgruparBisetPorTituloSB(entries, block.title);      /* «Biset · Espalda» sin A1/A2 también se dibuja como biset */
+    if(!esCalentamiento) jpAplicarCambiosSB(entries, weekIdx, dayId, block.id);      /* v51: «máquina ocupada» de esta sesión */
     const contS = esCalentamiento ? null : jpContinuoInfo(block, lineas, true);
     /* directiva ("Jerarquía Cromática Coach JP"): el PRIMER ejercicio con
        dosis real de cada bloque es el "ancla" (el movimiento pesado
@@ -4986,7 +5071,7 @@
           const trans = o.si > 0 ? '<div class="jp-sb-trans" role="note"><span class="jp-sb-trans-pill"><i aria-hidden="true">\u2193</i> SIN PAUSA \u00b7 PAS\u00c1 AL ' + (entry.letra || 'A') + (o.si + 1) + '</span></div>' : '';
           return trans + '<div class="jp-sb-subex-resumen">' +
               '<div class="jp-sb-subex-head"><span class="jp-sb-letra">' + (entry.letra || 'A') + (o.si + 1) + '</span>' +
-                '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + '</div>' + subEsSB(o.sub.nombre, block) +
+                '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + jpBotonCambioSB(weekIdx, dayId, block.id, (o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si), o.sub.nombre, o.sub.cambio) + '</div>' + subEsSB(o.sub.nombre, block) +
               dosisCompletaSB(entry.rondas, o.sub.reps, o.sub.unidad, o.sub.tempo, o.sub.rir, o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0), o.sub.carga ? '@ ' + o.sub.carga : '', o.sub.unilateral, o.si < subsInfo.length - 1, undefined, true) +
               (o.sub.tecnica && o.sub.tecnica !== 'fallo' ? estructuraTecnicaSB({ tecnica: o.sub.tecnica, sets: rondasN, ronda: true, pct: o.sub.tecnicaPct, microReps: o.sub.myoInfo && o.sub.myoInfo.microReps }) : '') +
               (o.sub.nota && !o.sub.tecnica ? '<div class="jp-sb-nota">' + escSB(o.sub.nota) + '</div>' : '') +
@@ -5042,7 +5127,7 @@
         const esAnclaTec = !anclaUsada; anclaUsada = true;
         if((parseInt(entry.sets, 10) || 0) > 1) regCfg.push({ idx: exIdx, nombre: entry.titulo, sets: parseInt(entry.sets, 10) || 1, reps: entry.reps || '', carga: entry.carga || '', u: entry.unidad && entry.unidad !== 'reps' ? entry.unidad : '', rir: String(entry.rir || ''), r: restAttrSB(entry) === '0' ? -1 : (parseInt(restAttrSB(entry), 10) || 0), tec: entry.tecnica, ko: 1, uni: entry.unilateral || '' });
         filas += '<div class="jp-sb-ex' + (esAnclaTec ? ' jp-sb-ex-ancla' : '') + '" data-rest-sec="' + restAttrSB(entry) + '">' +
-            '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + '</div>' + subEsSB(entry.titulo, block) +
+            '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + jpBotonCambioSB(weekIdx, dayId, block.id, exIdx, entry.titulo, entry.cambio) + '</div>' + subEsSB(entry.titulo, block) +
             dosisCompletaSB(entry.sets, entry.reps, entry.unidad, entry.tempo, entry.rir, entry.restSeconds, entry.carga ? '@ ' + entry.carga : '', entry.unilateral, !!entry.restCero) +
             estructuraTecnicaSB({ tecnica: entry.tecnica, sets: entry.sets, pct: entry.tecnicaPct, microReps: entry.myoInfo && entry.myoInfo.microReps }) +
             renderRegistroTecnicaUnicaSB(weekIdx, dayId, block.id, exIdx, entry.tecnica, entry.unidad, true, { n: parseInt(entry.sets, 10) || 1, tot: parseInt(entry.sets, 10) || 1, pct: entry.tecnicaPct, nombre: entry.titulo }) +
@@ -5123,7 +5208,7 @@
       /* directiva técnica ("Auditoría integral del reloj emergente") --
          mismo data-rest-sec que .jp-sb-subex, ver comentario ahí arriba. */
       filas += '<div class="jp-sb-ex' + (esAncla ? ' jp-sb-ex-ancla' : '') + '" data-rest-sec="' + restAttrSB(entry) + '">' +
-          '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + '</div>' + subEsSB(entry.titulo, block) +
+          '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + jpBotonCambioSB(weekIdx, dayId, block.id, exIdx, entry.titulo, entry.cambio) + '</div>' + subEsSB(entry.titulo, block) +
           (entry.tramos ? tramosHtmlSB(entry) : dosisCompletaSB(entry.setsDef ? 0 : entry.sets, entry.reps, entry.unidad, entry.tempo, entry.rir, entry.restSeconds, entry.carga ? '@ ' + entry.carga : '', entry.unilateral, !!entry.restCero)) +
           (entry.tecnica === 'restpause' && !entry.tramos ? estructuraTecnicaSB({ tecnica: 'restpause', sets: entry.sets || 1 }) : '') +
           (entry.notas.length ? '<div class="jp-sb-nota">' + escSB(entry.notas.join(' · ')) + '</div>' : '') +

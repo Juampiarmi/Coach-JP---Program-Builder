@@ -656,7 +656,9 @@
   /* registro de UNA semana: por posición exacta y, si no hay, por nombre del ejercicio */
   function registroSemana(c, e, setN, pw){
     var sets = [], s;
-    for(s = 1; s <= 12; s++){
+    /* v51 · si en la semana pw esa posición tuvo otro ejercicio (máquina ocupada) —o la tarjeta de hoy es el reemplazo—, las series de esa posición no son de este ejercicio: se busca por nombre */
+    var porPos = typeof window.jpCambioMismaPos !== "function" || window.jpCambioMismaPos(c, e, pw);
+    for(s = 1; porPos && s <= 12; s++){
       var v = serieValida(carga(pw, c.d, c.b, e.idx, s));
       if(v) sets.push({ s: s, kg: v.kg, reps: v.reps });
     }

@@ -13692,7 +13692,7 @@ try{ window.jpEstiloTarjeta(PROGRAM_CONFIG.estiloTarjeta); }catch(eEst){ documen
    el "@ 76%" de una fila) -- gana siempre sobre la marca del coach que
    compile() ya haya resuelto en el texto, para recalcular todo el
    bloque al instante con el 1RM real del día. Clave nueva, aditiva. */
-const state = { mode:'complete', currentWeek:0, currentDay:(DAYS[0]||{}).id, completed:{}, fatigue:{}, loads:{}, notes:{}, scores:{}, session:{}, checkout:{}, restSec:90, sleep:{}, readinessPain:{}, videoLinks:{}, sesionNotificada:{}, historialCargas:{}, oneRM:{}, customBenchmarks:[], rirEx:{}, rir:{}, dolor:{} };
+const state = { mode:'complete', currentWeek:0, currentDay:(DAYS[0]||{}).id, completed:{}, fatigue:{}, loads:{}, notes:{}, scores:{}, session:{}, checkout:{}, restSec:90, sleep:{}, readinessPain:{}, videoLinks:{}, sesionNotificada:{}, historialCargas:{}, oneRM:{}, customBenchmarks:[], rirEx:{}, rir:{}, dolor:{}, cambiosEj:{} };
 let timerCounter = 0;
 const liveTimers = {};
 let activeTimerId = null;
@@ -13746,6 +13746,8 @@ function loadProgress(){
         state.customBenchmarks = Array.isArray(parsed.customBenchmarks) ? parsed.customBenchmarks : [];
         /* RIR que el alumno marca por ejercicio (alimenta la doble progresión de la semana siguiente) y RIR / dolor por bloque: antes no se guardaban y se perdían al recargar */
         state.rirEx = _objOk(parsed.rirEx); state.rir = _objOk(parsed.rir); state.dolor = _objOk(parsed.dolor);
+        /* v51 · «máquina ocupada»: cambio de ejercicio SOLO de una sesión (semana|día|bloque|ejercicio → { de, a, en, v, ts }); campo nuevo aprobado por el coach, no reinterpreta ninguno de arriba */
+        state.cambiosEj = _objOk(parsed.cambiosEj);
         if(parsed.mode === 'complete' || parsed.mode === 'quick') state.mode = parsed.mode;
         if(typeof parsed.currentWeek === 'number' && WEEKS_META[parsed.currentWeek]) state.currentWeek = parsed.currentWeek;
       }
@@ -13753,7 +13755,7 @@ function loadProgress(){
   }catch(e){
     /* JSON dañado: se conserva una copia intacta (clave ":corrupto") antes de que el próximo guardado la pise, y se arranca limpio */
     try{ if(raw) localStorage.setItem(STORAGE_KEY + ':corrupto', raw); }catch(e2){}
-    state.completed = {}; state.fatigue = {}; state.loads = {}; state.notes = {}; state.checkout = {}; state.sleep = {}; state.readinessPain = {}; state.videoLinks = {}; state.sesionNotificada = {}; state.historialCargas = {}; state.oneRM = {}; state.customBenchmarks = []; state.rirEx = {}; state.rir = {}; state.dolor = {};
+    state.completed = {}; state.fatigue = {}; state.loads = {}; state.notes = {}; state.checkout = {}; state.sleep = {}; state.readinessPain = {}; state.videoLinks = {}; state.sesionNotificada = {}; state.historialCargas = {}; state.oneRM = {}; state.customBenchmarks = []; state.rirEx = {}; state.rir = {}; state.dolor = {}; state.cambiosEj = {};
   }
 }
 let _spT = null, _spDirty = false, _spFallos = 0, _spAvisado = false;
@@ -13767,7 +13769,7 @@ function _spReintentar(){
   _spT = setTimeout(function(){ try{ _spFlush(); }catch(e){} }, Math.min(15000, 2000 * _spFallos));
 }
 function _spSerialize(){
-  return JSON.stringify({ completed: state.completed, fatigue: state.fatigue, loads: state.loads, notes: state.notes, checkout: state.checkout, sleep: state.sleep, readinessPain: state.readinessPain, videoLinks: state.videoLinks, mode: state.mode, currentWeek: state.currentWeek, sesionNotificada: state.sesionNotificada, historialCargas: state.historialCargas, oneRM: state.oneRM, customBenchmarks: state.customBenchmarks, rirEx: state.rirEx, rir: state.rir, dolor: state.dolor });
+  return JSON.stringify({ completed: state.completed, fatigue: state.fatigue, loads: state.loads, notes: state.notes, checkout: state.checkout, sleep: state.sleep, readinessPain: state.readinessPain, videoLinks: state.videoLinks, mode: state.mode, currentWeek: state.currentWeek, sesionNotificada: state.sesionNotificada, historialCargas: state.historialCargas, oneRM: state.oneRM, customBenchmarks: state.customBenchmarks, rirEx: state.rirEx, rir: state.rir, dolor: state.dolor, cambiosEj: state.cambiosEj });
 }
 function _spFlush(){
   if(!_spDirty) return;
@@ -18495,6 +18497,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     if(c.w > 0) orden.push(0);
     for(pw = c.w - 1; pw >= 1; pw--) orden.push(pw);
     for(var q = 0; q < orden.length; q++){
+      if(!jpCambioMismaPos(c, e, orden[q])) continue;      /* v51: otra semana con otro ejercicio en esta posición (máquina ocupada): se busca por nombre */
       var lq = getLoad(getLoadKey(orden[q], c.d, c.b, e.idx, keyIdx));
       if(lq && lq.done !== false && ((lq.kg != null && lq.kg !== '') || (lq.reps != null && lq.reps !== ''))) return { w: orden[q], kg: lq.kg, reps: lq.reps };
     }
@@ -22611,6 +22614,89 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       return prevEntry.rir || '';
     }catch(e){ return ''; }
   }
+  /* v51 · MÁQUINA OCUPADA: el alumno cambia un ejercicio por una alternativa de su misma familia SOLO en esta sesión (esa semana y ese día).
+     state.cambiosEj['semana|día|bloque|ejercicio'] = { de, a, en, v, ts } (campo aprobado por el coach). Se aplica al armar el bloque: el nombre nuevo manda
+     en la tarjeta, el video (videoLib por nombre) y el registro (las series van a las mismas claves con ex = el nombre nuevo). La «Última vez» y la carga
+     sugerida no mezclan las dos posiciones (jpCambioMismaPos). Las alternativas llegan compiladas desde el Builder (PROGRAM_CONFIG.alternativas: familias
+     del Banco, filtradas por género). El coach lo ve en su tablero por el mismo canal que «sesión completa» (CoachOutbox, tipo cambio_ejercicio). */
+  function jpCambioClave(w, d, b, ej){ return w + '|' + d + '|' + b + '|' + ej; }
+  function jpCambioDe(w, d, b, ej){ try{ var m = state.cambiosEj; return (m && m[jpCambioClave(w, d, b, ej)]) || null; }catch(e){ return null; } }
+  function jpNrmCambio(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\\([^)]*\\)/g, ' ').replace(/^[a-f]\\d{1,2}[.):\\-]\\s*/, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\\s+/g, ' ').trim(); }
+  function jpAlternativasDe(nombre){
+    var A = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.alternativas) || null; if(!A || !nombre) return [];
+    var k = jpNrmCambio(nombre), out = [];
+    Object.keys(A).some(function(n){ if(jpNrmCambio(n) === k){ out = A[n]; return true; } return false; });
+    return Array.isArray(out) ? out.filter(function(x){ return x && x.es && jpNrmCambio(x.es) !== k; }).slice(0, 5) : [];
+  }
+  function jpNombreCambio(cb){ return cb.a + (cb.en && jpNrmCambio(cb.en) !== jpNrmCambio(cb.a) ? ' (' + cb.en + ')' : ''); }
+  /* la misma posición (semana pw y la de la tarjeta) es «el mismo ejercicio» solo si en las dos está el original o el mismo reemplazo */
+  function jpCambioMismaPos(c, e, pw){
+    if(!c || !e) return true;
+    var id = function(w){ var cb = jpCambioDe(w, c.d, c.b, e.idx); return cb ? jpNrmCambio(cb.a) : ''; };
+    return id(pw) === id(c.w);
+  }
+  window.jpCambioMismaPos = jpCambioMismaPos;
+  /* aplica los cambios guardados a las entradas del bloque (mismas claves que el registro: 'e' + posición, o 'e' + índice original en un biset) */
+  function jpAplicarCambiosSB(entries, w, d, b){
+    entries.forEach(function(en, ix){
+      if(!en) return;
+      if(en.tipo === 'simple'){ var cb = jpCambioDe(w, d, b, 'e' + ix); if(cb){ en.cambio = { de: cb.de, a: cb.a }; en.titulo = jpNombreCambio(cb); } }
+      else if(en.tipo === 'biserie') (en.subs || []).forEach(function(sb, si){
+        var k = sb.idxOrig != null ? 'e' + sb.idxOrig : 'b' + ix + 's' + si, cb2 = jpCambioDe(w, d, b, k);
+        if(cb2){ sb.cambio = { de: cb2.de, a: cb2.a }; sb.nombre = jpNombreCambio(cb2); }
+      });
+    });
+  }
+  var SVG_CAMBIO_SB = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/></svg>';
+  function jpBotonCambioSB(w, d, b, ej, nombre, cambio){
+    var at = ' data-jpcw="' + w + '" data-jpcd="' + escSB(d) + '" data-jpcb="' + escSB(b) + '" data-jpce="' + escSB(ej) + '"';
+    if(cambio) return '<span class="jp-cambio-on"><span>Hoy en lugar de <b>' + escSB(regNombreCorto(cambio.de)) + '</b></span><button type="button" class="jp-cambio-volver"' + at + ' data-jpcambio="volver">Volver al original</button></span>';
+    if(!jpAlternativasDe(nombre).length) return '';
+    var nm = regNombreCorto(nombre);
+    return '<button type="button" class="jp-cambio-btn"' + at + ' data-jpcn="' + escSB(nm) + '" data-jpcambio="abrir" title="¿Máquina ocupada? Cambialo solo por hoy" aria-label="Cambiar ' + escSB(nm) + ' solo por hoy">' + SVG_CAMBIO_SB + '<span>Cambiar</span></button>';
+  }
+  function jpCambioAbrir(btn){
+    var ctx = { w: parseInt(btn.getAttribute('data-jpcw'), 10) || 0, d: btn.getAttribute('data-jpcd'), b: btn.getAttribute('data-jpcb'), ej: btn.getAttribute('data-jpce'), de: btn.getAttribute('data-jpcn') };
+    var alts = jpAlternativasDe(ctx.de); if(!alts.length) return null;
+    jpCambioCerrar(); ctx.alts = alts;
+    var ov = document.createElement('div'); ov.id = 'jpCambioSheet'; ov.className = 'jp-cambio-sh';
+    ov.innerHTML = '<div class="jp-cambio-bg" data-jpcambio="cerrar"></div><div class="jp-cambio-p" role="dialog" aria-modal="true" aria-label="Cambiar ' + escSB(ctx.de) + ' solo por hoy"><i class="jp-cambio-grab" aria-hidden="true"></i>' +
+      '<div class="jp-cambio-h"><div><small>Máquina ocupada · solo por hoy</small><b>' + escSB(ctx.de) + '</b></div><button type="button" class="jp-cambio-x" data-jpcambio="cerrar" aria-label="Cerrar">&times;</button></div>' +
+      '<p class="jp-cambio-ley">Elegí una alternativa: mantenés las series, las reps y el descanso. La semana que viene vuelve ' + escSB(ctx.de) + '.</p>' +
+      '<div class="jp-cambio-l">' + alts.map(function(x, i){
+        return '<button type="button" class="jp-cambio-o" data-jpcambio="elegir" data-i="' + i + '"><span><b>' + escSB(x.es) + '</b>' + (x.en && jpNrmCambio(x.en) !== jpNrmCambio(x.es) ? '<small>' + escSB(x.en) + '</small>' : '') + '</span>' +
+          '<em class="' + (x.v ? 'v' : 'nv') + '">' + (x.v ? 'VIDEO' : 'SIN VIDEO') + '</em></button>';
+      }).join('') + '</div></div>';
+    ov.__ctx = ctx; document.body.appendChild(ov);
+    setTimeout(function(){ ov.classList.add('on'); }, 10);
+    return ov;
+  }
+  function jpCambioCerrar(){ var ov = document.getElementById('jpCambioSheet'); if(ov) ov.remove(); }
+  /* guarda (alt) o deshace (null) el cambio de esa sesión, avisa al coach y redibuja */
+  function jpCambioGuardar(ctx, alt){
+    state.cambiosEj = state.cambiosEj || {};
+    var k = jpCambioClave(ctx.w, ctx.d, ctx.b, ctx.ej), previo = state.cambiosEj[k] || null;
+    if(alt) state.cambiosEj[k] = { de: ctx.de, a: alt.es, en: alt.en || '', v: alt.v || '', ts: Date.now() };
+    else { if(!previo) return null; delete state.cambiosEj[k]; }
+    saveProgress();
+    try{
+      var dd = (DAYS || []).filter(function(x){ return x && x.id === ctx.d; })[0];
+      if(window.CoachOutbox && typeof window.CoachOutbox.encolar === 'function')
+        window.CoachOutbox.encolar({ tipo: 'cambio_ejercicio', dia: (dd && dd.short) || ctx.d, diaId: ctx.d, semana: ctx.w + 1, de: alt ? ctx.de : previo.a, a: alt ? alt.es : previo.de });
+    }catch(eO){}
+    try{ if(typeof renderMain === 'function') renderMain(); }catch(eR){}
+    return alt ? state.cambiosEj[k] : null;
+  }
+  document.addEventListener('click', function(ev){
+    var t = ev.target && ev.target.closest && ev.target.closest('[data-jpcambio]'); if(!t) return;
+    var acc = t.getAttribute('data-jpcambio'); ev.preventDefault();
+    if(acc === 'abrir') jpCambioAbrir(t);
+    else if(acc === 'cerrar') jpCambioCerrar();
+    else if(acc === 'elegir'){ var ov = document.getElementById('jpCambioSheet'), ctx = ov && ov.__ctx, alt = ctx && ctx.alts[parseInt(t.getAttribute('data-i'), 10)]; if(alt){ jpCambioCerrar(); jpCambioGuardar(ctx, alt); } }
+    else if(acc === 'volver'){ var w = parseInt(t.getAttribute('data-jpcw'), 10) || 0, cb = jpCambioDe(w, t.getAttribute('data-jpcd'), t.getAttribute('data-jpcb'), t.getAttribute('data-jpce')); if(cb) jpCambioGuardar({ w: w, d: t.getAttribute('data-jpcd'), b: t.getAttribute('data-jpcb'), ej: t.getAttribute('data-jpce'), de: cb.de }, null); }
+  });
+  document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && document.getElementById('jpCambioSheet')) jpCambioCerrar(); });
+  window.jpCambioEj = { alternativas: jpAlternativasDe, abrir: jpCambioAbrir, cerrar: jpCambioCerrar, guardar: jpCambioGuardar, clave: jpCambioClave, mismaPos: jpCambioMismaPos };
   function pizarraSports(blockEl, block, weekIdx, dayId){
     if(esBloqueVacioCF(block)) return;
     const body = blockEl.querySelector('.block-body');
@@ -22630,6 +22716,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     if(!entries.length) return;
     const esCalentamiento = esBloqueCalentamientoSB(block);
     if(!esCalentamiento) entries = jpAgruparBisetPorTituloSB(entries, block.title);      /* «Biset · Espalda» sin A1/A2 también se dibuja como biset */
+    if(!esCalentamiento) jpAplicarCambiosSB(entries, weekIdx, dayId, block.id);      /* v51: «máquina ocupada» de esta sesión */
     const contS = esCalentamiento ? null : jpContinuoInfo(block, lineas, true);
     /* directiva ("Jerarquía Cromática Coach JP"): el PRIMER ejercicio con
        dosis real de cada bloque es el "ancla" (el movimiento pesado
@@ -22691,7 +22778,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
           const trans = o.si > 0 ? '<div class="jp-sb-trans" role="note"><span class="jp-sb-trans-pill"><i aria-hidden="true">\\u2193</i> SIN PAUSA \\u00b7 PAS\\u00c1 AL ' + (entry.letra || 'A') + (o.si + 1) + '</span></div>' : '';
           return trans + '<div class="jp-sb-subex-resumen">' +
               '<div class="jp-sb-subex-head"><span class="jp-sb-letra">' + (entry.letra || 'A') + (o.si + 1) + '</span>' +
-                '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + '</div>' + subEsSB(o.sub.nombre, block) +
+                '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + jpBotonCambioSB(weekIdx, dayId, block.id, (o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si), o.sub.nombre, o.sub.cambio) + '</div>' + subEsSB(o.sub.nombre, block) +
               dosisCompletaSB(entry.rondas, o.sub.reps, o.sub.unidad, o.sub.tempo, o.sub.rir, o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0), o.sub.carga ? '@ ' + o.sub.carga : '', o.sub.unilateral, o.si < subsInfo.length - 1, undefined, true) +
               (o.sub.tecnica && o.sub.tecnica !== 'fallo' ? estructuraTecnicaSB({ tecnica: o.sub.tecnica, sets: rondasN, ronda: true, pct: o.sub.tecnicaPct, microReps: o.sub.myoInfo && o.sub.myoInfo.microReps }) : '') +
               (o.sub.nota && !o.sub.tecnica ? '<div class="jp-sb-nota">' + escSB(o.sub.nota) + '</div>' : '') +
@@ -22747,7 +22834,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
         const esAnclaTec = !anclaUsada; anclaUsada = true;
         if((parseInt(entry.sets, 10) || 0) > 1) regCfg.push({ idx: exIdx, nombre: entry.titulo, sets: parseInt(entry.sets, 10) || 1, reps: entry.reps || '', carga: entry.carga || '', u: entry.unidad && entry.unidad !== 'reps' ? entry.unidad : '', rir: String(entry.rir || ''), r: restAttrSB(entry) === '0' ? -1 : (parseInt(restAttrSB(entry), 10) || 0), tec: entry.tecnica, ko: 1, uni: entry.unilateral || '' });
         filas += '<div class="jp-sb-ex' + (esAnclaTec ? ' jp-sb-ex-ancla' : '') + '" data-rest-sec="' + restAttrSB(entry) + '">' +
-            '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + '</div>' + subEsSB(entry.titulo, block) +
+            '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + jpBotonCambioSB(weekIdx, dayId, block.id, exIdx, entry.titulo, entry.cambio) + '</div>' + subEsSB(entry.titulo, block) +
             dosisCompletaSB(entry.sets, entry.reps, entry.unidad, entry.tempo, entry.rir, entry.restSeconds, entry.carga ? '@ ' + entry.carga : '', entry.unilateral, !!entry.restCero) +
             estructuraTecnicaSB({ tecnica: entry.tecnica, sets: entry.sets, pct: entry.tecnicaPct, microReps: entry.myoInfo && entry.myoInfo.microReps }) +
             renderRegistroTecnicaUnicaSB(weekIdx, dayId, block.id, exIdx, entry.tecnica, entry.unidad, true, { n: parseInt(entry.sets, 10) || 1, tot: parseInt(entry.sets, 10) || 1, pct: entry.tecnicaPct, nombre: entry.titulo }) +
@@ -22828,7 +22915,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       /* directiva técnica ("Auditoría integral del reloj emergente") --
          mismo data-rest-sec que .jp-sb-subex, ver comentario ahí arriba. */
       filas += '<div class="jp-sb-ex' + (esAncla ? ' jp-sb-ex-ancla' : '') + '" data-rest-sec="' + restAttrSB(entry) + '">' +
-          '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + '</div>' + subEsSB(entry.titulo, block) +
+          '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(++nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span>' + verTecnicaSB(entry.titulo, block) + jpBotonCambioSB(weekIdx, dayId, block.id, exIdx, entry.titulo, entry.cambio) + '</div>' + subEsSB(entry.titulo, block) +
           (entry.tramos ? tramosHtmlSB(entry) : dosisCompletaSB(entry.setsDef ? 0 : entry.sets, entry.reps, entry.unidad, entry.tempo, entry.rir, entry.restSeconds, entry.carga ? '@ ' + entry.carga : '', entry.unilateral, !!entry.restCero)) +
           (entry.tecnica === 'restpause' && !entry.tramos ? estructuraTecnicaSB({ tecnica: 'restpause', sets: entry.sets || 1 }) : '') +
           (entry.notas.length ? '<div class="jp-sb-nota">' + escSB(entry.notas.join(' · ')) + '</div>' : '') +
@@ -48960,7 +49047,9 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   /* registro de UNA semana: por posición exacta y, si no hay, por nombre del ejercicio */
   function registroSemana(c, e, setN, pw){
     var sets = [], s;
-    for(s = 1; s <= 12; s++){
+    /* v51 · si en la semana pw esa posición tuvo otro ejercicio (máquina ocupada) —o la tarjeta de hoy es el reemplazo—, las series de esa posición no son de este ejercicio: se busca por nombre */
+    var porPos = typeof window.jpCambioMismaPos !== "function" || window.jpCambioMismaPos(c, e, pw);
+    for(s = 1; porPos && s <= 12; s++){
       var v = serieValida(carga(pw, c.d, c.b, e.idx, s));
       if(v) sets.push({ s: s, kg: v.kg, reps: v.reps });
     }
@@ -52032,6 +52121,66 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref.sug{ bord
 html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref.sug small{ color:#FF8A4C; }
 html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref.sug b{ color:#FFFFFF; }
 html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref.sug em{ color:#C9D4EC; font-style:normal; }
+/* v51 · «MÁQUINA OCUPADA» (app del alumno). Va al final de la cascada (después de 113). Solo presentación.
+   1 · botón «Cambiar» en la cabecera de cada ejercicio (y de cada estación del biset), al lado del video
+   2 · aviso «Hoy en lugar de …» con «Volver al original» cuando el ejercicio está cambiado (naranja: es lo distinto de hoy)
+   3 · hoja de abajo con las alternativas de la familia (piel HUD, como la hoja de registro) */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-ex-head:has(.jp-cambio-btn, .jp-cambio-on),
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head:has(.jp-cambio-btn, .jp-cambio-on){ display:flex !important; flex-wrap:wrap !important; align-items:center; row-gap:6px; }      /* la cabecera traía nowrap: el aviso «Hoy en lugar de…» baja a su propio renglón */
+/* el nombre comparte renglón con el número (y con «Cambiar»): base 0 para que no salte solo a otra línea; el aviso sí ocupa su propio renglón */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-ex-head:has(.jp-cambio-btn, .jp-cambio-on) > .jp-sb-ex-nombre,
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head:has(.jp-cambio-btn, .jp-cambio-on) > .jp-sb-subex-tit{ flex:1 1 0 !important; min-width:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cambio-btn{
+  display:inline-flex; align-items:center; gap:5px; min-height:32px; margin-left:auto; padding:0 10px; border-radius:9px; cursor:pointer;
+  border:1px solid rgba(150,178,240,.32); background:rgba(150,178,240,.06); color:#C9D6F5; box-shadow:none;
+  font:700 .6rem/1 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; white-space:nowrap;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cambio-btn svg{ width:14px; height:14px; flex:0 0 14px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cambio-btn:active{ border-color:#EE5A12; color:#FFFFFF; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cambio-on{
+  flex:1 1 100%; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px 10px; padding:6px 6px 6px 10px; border-radius:10px;
+  border:1px solid rgba(238,90,18,.42); background:rgba(238,90,18,.08); color:#FFB088; font:500 .74rem/1.35 Inter,system-ui,sans-serif; letter-spacing:0; text-transform:none;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cambio-on b{ color:#FFFFFF; font-weight:600; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cambio-volver{
+  min-height:32px; padding:0 10px; border-radius:8px; cursor:pointer; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#DCE6FA; box-shadow:none;
+  font:700 .6rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap;
+}
+/* hoja */
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet{ position:fixed; inset:0; z-index:10060; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-bg{ position:absolute; inset:0; background:rgba(4,8,20,.72); -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); opacity:0; transition:opacity .2s ease; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-p{
+  position:absolute; left:0; right:0; bottom:0; max-width:560px; margin:0 auto; max-height:82vh; overflow:auto; box-sizing:border-box;
+  padding:10px 16px calc(18px + env(safe-area-inset-bottom, 0px)); border-radius:20px 20px 0 0; border:1px solid rgba(150,178,240,.3); border-bottom:0; color:#EEF3FF;
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(28,43,86,.97), rgba(12,20,46,.99));
+  box-shadow:0 -18px 40px -18px rgba(0,0,0,.9); transform:translateY(100%); transition:transform .22s ease;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet.on .jp-cambio-p{ transform:none; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet.on .jp-cambio-bg{ opacity:1; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-grab{ display:block; width:44px; height:4px; margin:2px auto 10px; border-radius:2px; background:rgba(150,178,240,.4); }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-h{ display:flex; align-items:flex-start; gap:10px; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-h > div{ flex:1 1 auto; min-width:0; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-h small{ display:block; color:#FF8A4C; font:700 .62rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-h b{ display:block; margin-top:3px; color:#FFFFFF; font:700 1.1rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.03em; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-x{ flex:0 0 36px; width:36px; height:36px; border-radius:10px; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.2rem; line-height:1; cursor:pointer; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-ley{ margin:8px 0 12px; color:#9FB0D8; font:400 .8rem/1.45 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-l{ display:flex; flex-direction:column; gap:6px; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o{
+  display:flex; align-items:center; gap:10px; width:100%; min-height:54px; padding:8px 12px; border-radius:12px; cursor:pointer; text-align:left; box-shadow:none;
+  border:1px solid rgba(150,178,240,.24); background:rgba(150,178,240,.05); color:inherit;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o:active{ border-color:#EE5A12; background:rgba(238,90,18,.12); }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o > span{ flex:1 1 auto; min-width:0; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o b{ display:block; color:#FFFFFF; font:600 .92rem/1.25 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o small{ display:block; color:#9FB0D8; font:400 .74rem/1.3 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o em{ flex:0 0 auto; padding:3px 6px; border-radius:6px; font:700 .58rem/1 'Chakra Petch',sans-serif; font-style:normal; letter-spacing:.12em; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o em.v{ color:#5CE1FF; border:1px solid rgba(92,225,255,.45); }
+html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o em.nv{ color:#9FB0D8; border:1px solid rgba(150,178,240,.25); }
+@media (prefers-reduced-motion: reduce){ html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-p, html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-bg{ transition:none; } }
+/* en las estaciones del biset / triset (letra + nombre + video en un renglón angosto) el botón va solo con el ícono: el nombre no se aprieta */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head .jp-cambio-btn{ width:34px; min-width:34px; padding:0; justify-content:center; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head .jp-cambio-btn > span{ display:none; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head .jp-cambio-btn svg{ width:16px; height:16px; flex-basis:16px; }
 </style>
 
 </body>
@@ -52703,7 +52852,9 @@ function buildProgramConfig(ath){
       foco: ath.foco || '', compat: ath.compat || '',
       tags: (ath.tags||[]).slice(), preferidos: (ath.preferidos||[]).slice()
     },
-    weeks: weeks, videoMap: videoMap, videoLib: bibliotecaVideos(withVideos), days: days
+    weeks: weeks, videoMap: videoMap, videoLib: bibliotecaVideos(withVideos), days: days,
+    /* v51 · «máquina ocupada»: alternativas de la familia de cada ejercicio (género y sede del alumno); solo viaja compilado, no se guarda en el plan */
+    alternativas: (function(){ try{ return (window.JPQ && typeof window.JPQ.alternativasPlan === "function") ? window.JPQ.alternativasPlan(p, ath) : {}; }catch(eA){ return {}; } })()
   };
 }
 
@@ -100210,7 +100361,20 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
     var sem = semanas[0], pct = sem.planificadas ? Math.round(sem.completadas / sem.planificadas * 100) : null;
     var dias = ultima ? Math.floor((ahora - ultima) / DIA) : null;
     var estado = !ultima ? 'sin-datos' : (dias >= 7 ? 'inactivo' : (alertas.length ? 'alerta' : (pct != null && pct >= 100 ? 'al-dia' : 'en-curso')));
-    return { semanas: semanas, rpes: rpes, rpePromedio: rpeProm, desvioPromedio: desvProm, prs: prs, alertas: alertas, ultima: ultima, diasSinSenal: dias, cumplimientoSemana: pct, estado: estado };
+    /* v51 · «máquina ocupada»: cambios de ejercicio de una sesión (últimas 4 semanas). Se recorren en orden: volver al original (a = el ejercicio de antes)
+       anula el cambio, y un segundo cambio de la misma sesión actualiza el reemplazo. Si el mismo ejercicio se cambia 2 veces o más, se sugiere revisarlo en el plan. */
+    var abiertos = {}, cambios = [];
+    items.filter(function(it){ return it.tipo === 'cambio_ejercicio' && it.de && it.a && ahora - ts(it) < 28 * DIA; }).sort(function(a, b){ return ts(a) - ts(b); }).forEach(function(it){
+      var ses = (it.diaId || it.dia || '') + '|' + (it.semana || ''), lista = abiertos[ses] = abiertos[ses] || [];
+      var prev = lista.filter(function(c){ return !c.anulado && c.a.toLowerCase() === String(it.de).toLowerCase(); })[0];
+      if(prev && prev.de.toLowerCase() === String(it.a).toLowerCase()){ prev.anulado = true; return; }
+      if(prev){ prev.a = it.a; prev.ts = ts(it); return; }
+      var c = { de: it.de, a: it.a, dia: it.dia || it.diaId || '', semana: parseInt(it.semana, 10) || 0, ts: ts(it) }; lista.push(c); cambios.push(c);
+    });
+    cambios = cambios.filter(function(c){ return !c.anulado; }).sort(function(a, b){ return b.ts - a.ts; });
+    var veces = {}; cambios.forEach(function(c){ var k = c.de.toLowerCase(); veces[k] = veces[k] || { de: c.de, n: 0 }; veces[k].n++; });
+    var repetidos = Object.keys(veces).map(function(k){ return veces[k]; }).filter(function(v){ return v.n >= 2; }).sort(function(a, b){ return b.n - a.n; });
+    return { semanas: semanas, rpes: rpes, rpePromedio: rpeProm, desvioPromedio: desvProm, prs: prs, alertas: alertas, ultima: ultima, diasSinSenal: dias, cumplimientoSemana: pct, estado: estado, cambios: cambios, repetidos: repetidos };
   }
 
   /* ---------- datos reales ---------- */
@@ -100264,7 +100428,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
       '<div class="jpc-kpi"><small>Sesiones esta semana</small><b>' + s0.completadas + '<i>/' + s0.planificadas + '</i></b><em>' + (r.cumplimientoSemana != null ? r.cumplimientoSemana + ' % de lo planificado' : 'sin días planificados') + '</em></div>' +
       '<div class="jpc-kpi"><small>RPE reportado</small><b>' + (r.rpePromedio != null ? fmt1(r.rpePromedio) : '—') + '</b>' + desvioTxt(r.desvioPromedio) + '</div>' +
       '<div class="jpc-kpi"><small>Tonelaje esta semana</small><b>' + (s0.tonelaje ? s0.tonelaje.toLocaleString('es-AR') : '0') + '<i> kg</i></b><em>' + s0.series + ' series registradas</em></div>' +
-      '<div class="jpc-kpi"><small>Estado</small><b class="jpc-st ' + e[1] + '">' + e[0] + '</b><em>' + r.prs.length + ' PRs · ' + r.alertas.length + ' alertas</em></div></div>';
+      '<div class="jpc-kpi"><small>Estado</small><b class="jpc-st ' + e[1] + '">' + e[0] + '</b><em>' + r.prs.length + ' PRs · ' + r.alertas.length + ' alertas' + (r.cambios.length ? ' · ' + r.cambios.length + (r.cambios.length === 1 ? ' cambio' : ' cambios') : '') + '</em></div></div>';
     h += '<div class="jpc-sec"><h4>Sesiones por semana</h4>' + barras(r.semanas) + '</div>';
     h += '<div class="jpc-sec"><h4>RPE por sesión vs objetivo</h4>' + (r.rpes.length ? '<div class="jpc-tab">' + r.rpes.slice(0, 8).map(function(x){
       return '<div class="jpc-tr"><span>' + esc(new Date(x.ts).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })) + ' · ' + esc(x.dia || '—') + (x.semana ? ' · S' + x.semana : '') + '</span><b>RPE ' + fmt1(x.rpe) + '</b><small>' + (x.objetivo != null ? 'obj ' + fmt1(x.objetivo) : '') + '</small>' + desvioTxt(x.desvio) + '</div>';
@@ -100272,6 +100436,9 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
     h += '<div class="jpc-sec"><h4>Marcas y PRs</h4>' + (r.prs.length ? '<div class="jpc-tab">' + r.prs.slice(0, 6).map(function(p){
       return '<div class="jpc-tr"><span>' + esc(p.ex) + '</span><b>' + esc(p.kg != null ? p.kg + ' kg' : '') + (p.reps ? ' × ' + esc(p.reps) : '') + '</b><small>' + (p.e1rm ? 'e1RM ' + Math.round(p.e1rm) : '') + '</small><em class="mu">' + esc(hace(p.ts)) + '</em></div>';
     }).join('') + '</div>' : '<p class="jpc-vacio">Sin marcas nuevas registradas.</p>') + '</div>';
+    if(r.cambios.length) h += '<div class="jpc-sec"><h4>Cambios en la sesión · máquina ocupada (4 semanas)</h4><div class="jpc-tab">' + r.cambios.slice(0, 8).map(function(c){
+        return '<div class="jpc-tr cb"><span>' + esc(c.de) + ' → ' + esc(c.a) + '</span><small>' + esc([c.dia, c.semana ? 'S' + c.semana : ''].filter(Boolean).join(' · ')) + '</small><em class="mu">' + esc(hace(c.ts)) + '</em></div>';
+      }).join('') + '</div>' + (r.repetidos.length ? '<p class="jpc-aviso jpc-rep">' + r.repetidos.map(function(v){ return '<b>' + esc(v.de) + '</b> se cambió ' + v.n + ' veces'; }).join(' · ') + ': si en su sede suele estar ocupado, conviene cambiarlo en el plan.</p>' : '') + '</div>';
     if(r.alertas.length) h += '<div class="jpc-sec"><h4>Alertas (14 días)</h4><div class="jpc-tab">' + r.alertas.slice(0, 5).map(function(x){ return '<div class="jpc-tr al"><span>' + esc(x.txt) + '</span><em class="or">' + esc(hace(x.ts)) + '</em></div>'; }).join('') + '</div></div>';
     ov.innerHTML = '<div class="jpc" role="dialog" aria-modal="true" aria-label="Cumplimiento del alumno">' + h + '</div>';
   }
@@ -100414,6 +100581,29 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
     return out.slice(0, 8);
   }
 
+  /* v51 · «máquina ocupada» en la app del alumno: para cada ejercicio de los bloques de trabajo del plan (todas las semanas), hasta 4 alternativas de su
+     familia, filtradas por género y por lo que tiene la sede del alumno (CoachGestion.sedeOk). Viaja compilado en PROGRAM_CONFIG.alternativas; no se guarda en el plan. */
+  function alternativasPlan(plan, ath){
+    var lista = lista_(), V = window.JPVol, out = {}, n = 0, gen = (ath && ath.genero) || '';
+    if(!V || !lista.length || !plan) return out;
+    var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(ath, x); }catch(e){ return true; } };
+    var bloques = [];
+    (plan.dias || []).forEach(function(d){
+      if(!d) return;
+      (d.bloques || []).forEach(function(b){ bloques.push(b); });
+      (Array.isArray(d.bloquesPorSemana) ? d.bloquesPorSemana : []).forEach(function(arr){ (arr || []).forEach(function(b){ bloques.push(b); }); });
+    });
+    bloques.forEach(function(b){
+      if(!V.esTrabajo(b)) return;
+      V.ejerciciosDeBloque(b).forEach(function(e){
+        var k = e.nombre; if(!k || out[k] || n >= 80) return;
+        var alts = alternativas(k, lista, gen).filter(enSede).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
+        if(alts.length){ out[k] = alts; n++; }
+      });
+    });
+    return out;
+  }
+
   /* ---------- UI ---------- */
   var PH = 'Agregar ejercicio… (nombre en español o inglés)', PH_CAMBIO = 'Buscá el reemplazo o elegí una alternativa';
   function cajaHtml(){
@@ -100542,7 +100732,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();
 </script>
 <!-- Builder · v50: volumen semanal por grupo muscular (solo lectura) -->
@@ -100595,6 +100785,11 @@ html body:not(#_):not(#__):not(#___):not(#____) #volCard .vol-det{
   border:1px solid rgba(92,225,255,.4); background:rgba(92,225,255,.08); color:#8FE6FA; font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase;
 }
 html body:not(#_):not(#__):not(#___):not(#____) #volCard .vol-det:hover{ border-color:#5CE1FF; color:#FFFFFF; }
+
+/* v51 · tablero de cumplimiento: cambios de ejercicio en la sesión («máquina ocupada») */
+.jpc-tr.cb{ border-color:rgba(238,90,18,.3); }
+.jpc-rep{ margin:8px 0 0 !important; }
+.jpc-rep b{ color:#FFB088; }
 </style>
 <script>
 /* =========================================================

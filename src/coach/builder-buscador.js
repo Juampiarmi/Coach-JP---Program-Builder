@@ -114,6 +114,29 @@
     return out.slice(0, 8);
   }
 
+  /* v51 · «máquina ocupada» en la app del alumno: para cada ejercicio de los bloques de trabajo del plan (todas las semanas), hasta 4 alternativas de su
+     familia, filtradas por género y por lo que tiene la sede del alumno (CoachGestion.sedeOk). Viaja compilado en PROGRAM_CONFIG.alternativas; no se guarda en el plan. */
+  function alternativasPlan(plan, ath){
+    var lista = lista_(), V = window.JPVol, out = {}, n = 0, gen = (ath && ath.genero) || '';
+    if(!V || !lista.length || !plan) return out;
+    var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(ath, x); }catch(e){ return true; } };
+    var bloques = [];
+    (plan.dias || []).forEach(function(d){
+      if(!d) return;
+      (d.bloques || []).forEach(function(b){ bloques.push(b); });
+      (Array.isArray(d.bloquesPorSemana) ? d.bloquesPorSemana : []).forEach(function(arr){ (arr || []).forEach(function(b){ bloques.push(b); }); });
+    });
+    bloques.forEach(function(b){
+      if(!V.esTrabajo(b)) return;
+      V.ejerciciosDeBloque(b).forEach(function(e){
+        var k = e.nombre; if(!k || out[k] || n >= 80) return;
+        var alts = alternativas(k, lista, gen).filter(enSede).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
+        if(alts.length){ out[k] = alts; n++; }
+      });
+    });
+    return out;
+  }
+
   /* ---------- UI ---------- */
   var PH = 'Agregar ejercicio… (nombre en español o inglés)', PH_CAMBIO = 'Buscá el reemplazo o elegí una alternativa';
   function cajaHtml(){
@@ -242,5 +265,5 @@
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();
