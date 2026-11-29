@@ -100,6 +100,8 @@ function dish(d0: Omit<CatalogDish, 'stacc'> & { stacc?: CatRecipe | true }): Ca
 
 /** Platos cuyo rendimiento no se deduce del nombre. */
 const YIELD_OVERRIDE: Record<string, YieldInfo> = {
+  'mer-arroz-con-leche-fit': { yieldType: 'individual', servings: 1, unit: '1 compotera (≈ 35-40 g de arroz en crudo + 200-250 ml de leche proteica)', storage: 'Se conserva 2 días en heladera en recipiente tapado; se come frío o tibio.' },
+  'des-arroz-con-leche-miel': { yieldType: 'individual', servings: 1, unit: '1 compotera (≈ 35-40 g de arroz en crudo + 200-250 ml de leche proteica)', storage: 'Se conserva 2 días en heladera en recipiente tapado; se come frío o tibio.' },
   // Wraps: porción individual (las rapiditas que indique la receta), armados en el momento.
   'pp-wrap-pollo': { yieldType: 'individual', servings: 1, unit: '1 porción = los wraps de la receta (1 rapidita ≈ 40 g)', storage: 'Armalo en el momento; el pollo grillado se conserva 3 días en heladera.' },
   'pp-wrap-carne': { yieldType: 'individual', servings: 1, unit: '1 porción = los wraps de la receta (1 rapidita ≈ 40 g)', storage: 'Armalo en el momento; el salteado se conserva 3 días en heladera.' },
@@ -112,6 +114,25 @@ const YIELD_OVERRIDE: Record<string, YieldInfo> = {
 // 1 · DESAYUNOS
 // =====================================================================================================
 const DESAYUNOS: CatalogDish[] = [
+  dish({
+    id: 'des-arroz-con-leche-miel',
+    title: 'Arroz con leche proteico fit con miel (versión energética)',
+    category: 'desayuno',
+    complexity: 'elaborada',
+    variants: ALL,
+    base: ['arroz blanco o yamaní', 'leche proteica descremada', 'miel', 'canela en rama', 'ralladura de limón'],
+    prep: 'Igual que el arroz con leche proteico fit, endulzado con 10 g de miel (1 cdita colmada) en lugar de edulcorante: para días de entreno o cuando los carbohidratos del alumno lo permiten. Sin lactosa: con leche descremada deslactosada.',
+    adjust: 'Escalá el arroz para carbohidratos y la leche proteica para proteína; la miel queda fija en 10 g.',
+    std: {
+      title: 'Arroz con leche proteico fit con miel (versión energética)',
+      parts: [P('leche-proteica', { min: 200, max: 250 }), C('arroz', { min: 95, max: 115 }), X('miel', 10)],
+      steps: [
+        'Poné en una olla {leche-proteica} de leche proteica descremada con 1 rama de canela y la cáscara de ½ limón.',
+        'Cuando rompa el hervor sumá el arroz blanco o yamaní (35-40 g en crudo, rinde {arroz} cocido) y cociná a fuego bajo 25-30 min, revolviendo seguido, hasta que espese.',
+        'Retirá la canela y la cáscara y endulzá con {miel} de miel (1 cdita colmada). Espolvoreá canela.',
+      ],
+    },
+  }),
   dish({
     id: 'des-revuelto-claras-ricota',
     title: 'Revuelto de claras y ricota magra con tostadas integrales o sin TACC',
@@ -903,6 +924,25 @@ const PRINCIPALES: CatalogDish[] = [
 // 3 · MERIENDAS
 // =====================================================================================================
 const MERIENDAS: CatalogDish[] = [
+  dish({
+    id: 'mer-arroz-con-leche-fit',
+    title: 'Arroz con leche proteico fit con canela y limón',
+    category: 'merienda',
+    complexity: 'elaborada',
+    variants: ALL,
+    base: ['arroz blanco o yamaní', 'leche proteica descremada', 'canela en rama', 'ralladura de limón', 'edulcorante (stevia / sucralosa)'],
+    prep: 'Cociná el arroz (35-40 g en crudo) a fuego bajo en 200-250 ml de leche proteica descremada con canela en rama y cáscara de limón, revolviendo seguido 25-30 min hasta que espese. Fuera del fuego endulzá con stevia o sucralosa. Sin lactosa: con leche descremada deslactosada.',
+    adjust: 'Escalá el arroz para carbohidratos y la leche proteica para proteína; versión energética con 10 g de miel si los carbos del alumno lo permiten.',
+    std: {
+      title: 'Arroz con leche proteico fit con canela y limón',
+      parts: [P('leche-proteica', { min: 200, max: 250 }), C('arroz', { min: 95, max: 115 })],
+      steps: [
+        'Poné en una olla {leche-proteica} de leche proteica descremada con 1 rama de canela y la cáscara de ½ limón (sin la parte blanca).',
+        'Cuando rompa el hervor sumá el arroz blanco o yamaní (35-40 g en crudo, rinde {arroz} cocido) y cociná a fuego bajo 25-30 min, revolviendo seguido para que no se pegue, hasta que espese.',
+        'Retirá la canela y la cáscara, endulzá con stevia o sucralosa a gusto y espolvoreá canela en polvo. Se come tibio o frío.',
+      ],
+    },
+  }),
   dish({
     id: 'mer-claras-ricota-canela',
     title: 'Panqueque dulce de claras y ricota magra con avena, canela y frutillas',

@@ -128,6 +128,9 @@ const SAFE_RE: Record<string, RegExp> = {
   dairy: /vegetal|de soja|de almendras?|de arroz|de coco|de avena|arveja/i,
   gluten: /sin tacc|sin gluten|libre de gluten/i,
   veg: /de soja|vegetal|de lentejas|de garbanzos|de porotos|de quinoa|de calabaza|de espinaca|veggie|vegana?/i,
+  // «Maní tostado» no es pan tostado; la barrita Quelopaleo (14 g netos) es apta Low Carb moderado.
+  keto: /man[ií] tostado/i,
+  lowcarb: /quelopaleo/i,
 };
 
 export function allergenHits(foodName: string, allergies: string[]) {

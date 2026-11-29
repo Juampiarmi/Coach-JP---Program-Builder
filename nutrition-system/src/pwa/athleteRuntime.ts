@@ -287,8 +287,16 @@ const runtime = String.raw`
     { cat: 'Parrilla', id: 'vacio', al: ['veg'], label: 'Vacío', unit: '200 g cocido', p: 50, c: 0, f: 34 },
     { cat: 'Parrilla', id: 'chorizo', al: ['veg'], label: 'Chorizo', unit: '1 u (100 g)', p: 14, c: 2, f: 27 },
     { cat: 'Parrilla', id: 'provoleta', al: ['lactose', 'dairy'], label: 'Provoleta', unit: '1 porción (100 g)', p: 25, c: 2, f: 27 },
-    { cat: 'Sánguches', id: 'milanga', al: ['gluten', 'veg', 'egg', 'lactose', 'dairy'], label: 'Sánguche de milanesa completo', unit: '1 u', p: 45, c: 85, f: 48 },
-    { cat: 'Sánguches', id: 'lomito', al: ['gluten', 'veg', 'egg', 'lactose', 'dairy'], label: 'Lomito completo', unit: '1 u', p: 55, c: 75, f: 52 },
+    { cat: 'Sánguches', id: 'milanga-comun', al: ['gluten', 'veg', 'egg'], label: 'Sánguche de milanesa común (carne o pollo, lechuga, tomate)', unit: '1 u', p: 40, c: 80, f: 32, tip: 'Pedila al horno si hay, con lechuga y tomate y sin mayonesa (−90 kcal por cda). Es casi una comida completa: que el resto del día sea carne magra, verduras y fruta.' },
+    { cat: 'Sánguches', id: 'milanga', al: ['gluten', 'veg', 'egg', 'lactose', 'dairy'], label: 'Sánguche de milanesa especial (jamón, queso y huevo)', unit: '1 u', p: 58, c: 82, f: 55, tip: 'El especial suma ≈ +290 kcal vs el común (jamón, queso y huevo frito ≈ 23 g de grasa más). Si lo elegís, bajá las grasas del día: sin aceite extra ni frutos secos en la cena y una colación de fruta o yogur.' },
+    { cat: 'Sánguches', id: 'lomito-comun', al: ['gluten', 'veg'], label: 'Lomito común (bife de lomo, lechuga, tomate)', unit: '1 u', p: 45, c: 70, f: 30, tip: 'Buena proteína magra. Sin papas fritas (o compartilas) y sin aderezos en cantidad: queda en el rango de un almuerzo grande.' },
+    { cat: 'Sánguches', id: 'lomito', al: ['gluten', 'veg', 'egg', 'lactose', 'dairy'], label: 'Lomito completo / especial (jamón, queso y huevo)', unit: '1 u', p: 62, c: 74, f: 52, tip: 'El completo suma ≈ +280 kcal vs el común. Pedilo sin papas fritas o compartilas, y que la cena sea liviana: proteína magra con verduras, sin pan ni postre.' },
+    { cat: 'Sánguches', id: 'papas-fritas', al: [], label: 'Papas fritas (porción individual)', unit: '1 porción (150 g)', p: 5, c: 52, f: 22, tip: 'Una porción individual ≈ 430 kcal. Compartirla entre 2-3 o cambiarla por ensalada es el ajuste más fácil del día.' },
+    { cat: 'Sushi', id: 'sushi-rolls', al: ['shellfish', 'veg', 'gluten', 'lactose', 'dairy'], label: 'Sushi · 10 rolls clásicos (Philadelphia, New York, ebi / salmón con queso crema o palta)', unit: '10 piezas', p: 24, c: 78, f: 22, tip: 'El queso crema y el arroz con azúcar suman: ≈ 60 kcal por pieza. Combiná con sashimi o niguiris y pedí salsa de soja reducida en sodio.' },
+    { cat: 'Sushi', id: 'sushi-fresco', al: ['shellfish', 'veg'], label: 'Sushi · 10 piezas frescas (sashimi + niguiris de salmón / pescado blanco)', unit: '10 piezas', p: 36, c: 38, f: 12, tip: 'La opción más liviana y proteica (≈ 40 kcal por pieza). Sumá una sopa miso o ensalada de algas y tomá agua o té verde. Celíacos: salsa de soja sin TACC.' },
+    { cat: 'Sushi', id: 'sashimi-10', al: ['shellfish', 'veg'], label: 'Sashimi solo (10 piezas de salmón / pescado blanco)', unit: '10 piezas', p: 40, c: 0, f: 14, tip: 'Pura proteína y grasas buenas: apto Keto y Low Carb. Completá con ensalada de algas o pepino.' },
+    { cat: 'Sushi', id: 'sushi-tempura', al: ['shellfish', 'veg', 'gluten', 'egg', 'lactose', 'dairy'], label: 'Sushi · 10 rolls tempura / fritos (hot rolls, crocantes)', unit: '10 piezas', p: 22, c: 90, f: 38, tip: 'Los rolls fritos casi duplican la grasa (≈ 80 kcal por pieza). Limitá a 4-5 piezas y completá con sashimi o niguiris.' },
+    { cat: 'Sushi', id: 'sushi-combinado-15', al: ['shellfish', 'veg', 'gluten', 'lactose', 'dairy'], label: 'Sushi · combinado de 15 piezas (rolls + niguiris + sashimi)', unit: '15 piezas', p: 42, c: 95, f: 26, tip: 'Un combinado de 15 es una comida completa (≈ 780 kcal). Elegí mitad piezas frescas, y si es de noche, que el resto del día tenga menos carbohidratos.' },
     { cat: 'Pizza', id: 'pizza-muzza', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza de muzzarella', unit: '1 porción (1/8)', p: 12, c: 30, f: 11 },
     { cat: 'Pizza', id: 'pizza-fuga', al: ['gluten', 'lactose', 'dairy'], label: 'Fugazzeta', unit: '1 porción (1/8)', p: 13, c: 30, f: 14 },
     { cat: 'Postres y helado', id: 'helado-bocha', al: ['lactose', 'dairy'], label: 'Helado de crema', unit: '1 bocha', p: 2.5, c: 18, f: 6.5 },
@@ -308,6 +316,13 @@ const runtime = String.raw`
     if (!pr) return true;
     var c = x.nc != null ? x.nc : x.c, drink = !x.unit;
     return c <= (pr === 'keto' ? (drink ? 8 : 6) : (drink ? 18 : 15));
+  }
+  // Semáforo de ajuste: lo que suma una porción contra la comida del plan que reemplaza.
+  function outLight(x, mealKcal) {
+    var k = kcalOf(x), r = mealKcal > 0 ? k / mealKcal : 1;
+    if (r <= 1.1) return { c: 'ok', t: 'entra en tu comida del plan' };
+    if (r <= 1.45) return { c: 'mid', t: '+' + n0(k - mealKcal) + ' kcal: compensá en la próxima comida' };
+    return { c: 'hi', t: '+' + n0(k - mealKcal) + ' kcal: compartilo o ajustá el resto del día' };
   }
   function outFood(id) { return OUT_FOODS.filter(function (x) { return x.id === id; })[0]; }
   function outDrink(id) { return OUT_DRINKS.filter(function (x) { return x.id === id; })[0]; }
@@ -997,8 +1012,8 @@ const runtime = String.raw`
         cats.forEach(function (c) {
           h3 += '<div class="oc-h">' + esc(c) + '</div>';
           OUT_FOODS.filter(function (x) { return x.cat === c && outOk(x); }).forEach(function (x) {
-            var nn = oc[x.id] || 0;
-            h3 += '<div class="oc-row' + (nn ? ' on' : '') + '"><span class="oc-n">' + esc(x.label) + '<i>' + esc(x.unit) + ' · P ' + n0(x.p) + ' · C ' + n0(x.c) + ' · G ' + n0(x.f) + '</i></span><b>' + n0(kcalOf(x)) + ' kcal</b>' + (nn ? '<button data-outfoodrm="' + x.id + '" aria-label="Quitar uno">−</button><em>' + nn + '</em>' : '') + '<button data-outfood="' + x.id + '" aria-label="Sumar uno">+</button></div>';
+            var nn = oc[x.id] || 0, lt = outLight(x, tsel.kcal);
+            h3 += '<div class="oc-row' + (nn ? ' on' : '') + '" data-out-row="' + x.id + '"><span class="oc-light ' + lt.c + '" data-out-light="' + lt.c + '" title="' + esc(lt.t) + '" aria-label="' + esc(lt.t) + '"></span><span class="oc-n">' + esc(x.label) + '<i>' + esc(x.unit) + ' · P ' + n0(x.p) + ' · C ' + n0(x.c) + ' · G ' + n0(x.f) + ' · ' + esc(lt.t) + '</i>' + (x.tip ? '<s class="oc-tip" data-out-tip>💡 ' + esc(x.tip) + '</s>' : '') + '</span><b>' + n0(kcalOf(x)) + ' kcal</b>' + (nn ? '<button data-outfoodrm="' + x.id + '" aria-label="Quitar uno">−</button><em>' + nn + '</em>' : '') + '<button data-outfood="' + x.id + '" aria-label="Sumar uno">+</button></div>';
           });
         });
         h3 += '</details>';

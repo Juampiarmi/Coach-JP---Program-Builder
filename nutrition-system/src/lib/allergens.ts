@@ -99,6 +99,13 @@ export const FOOD_ALLERGENS: Record<string, Allergen[]> = {
   'soja-texturizada': ['legumes'],
   tofu: ['legumes'],
   mani: ['nuts', 'legumes'],
+  'mani-tostado': ['nuts', 'legumes'],
+  'barrita-quelopaleo-negro': ['nuts', 'legumes', 'lactose', 'dairy'],
+  'barrita-quelopaleo-blanco': ['nuts', 'legumes', 'lactose', 'dairy'],
+  'barrita-cereal-mix': ['gluten', 'lactose', 'dairy', 'legumes'],
+  'barra-quinoa-pop': [],
+  'granola-sin-azucar': ['gluten', 'nuts'],
+  'leche-proteica': ['lactose', 'dairy'],
   nueces: ['nuts'],
 };
 
@@ -107,8 +114,10 @@ export const FOOD_ALLERGENS: Record<string, Allergen[]> = {
 // leche y yogures, hummus y soja texturizada. Low carb: fuera cereales refinados, tubérculos altos en carbos,
 // azúcares y frutas muy dulces (se mantienen avena, pan integral, quinoa, legumbres, calabaza y frutas enteras).
 const KETO_FRUIT_OK = new Set(['frutillas']);
-const KETO_OUT = new Set(['leche', 'leche-deslactosada', 'yogur', 'yogur-deslactosado', 'yogur-vegetal', 'yogur-proteico', 'hummus', 'soja-texturizada']);
-const LOWCARB_OUT = new Set(['pan-lactal', 'pan-arabe', 'pan-sin-tacc', 'galletitas-agua', 'galletas-arroz', 'tutucas', 'copos-maiz', 'tostadas-arroz', 'harina-arroz', 'tapa-tarta', 'tapa-tarta-sin-tacc', 'tapa-tarta-comun', 'rapiditas', 'rapiditas-integrales', 'granola', 'granola-sin-tacc', 'fideos', 'fideos-sin-tacc', 'noquis', 'polenta', 'arroz', 'pan-rallado', 'tortillas-maiz', 'avena-instantanea', 'papa', 'batata', 'choclo', 'pasas', 'banana']);
+const KETO_OUT = new Set(['leche', 'leche-proteica', 'leche-deslactosada', 'yogur', 'yogur-deslactosado', 'yogur-vegetal', 'yogur-proteico', 'hummus', 'soja-texturizada']);
+const LOWCARB_OUT = new Set(['pan-lactal', 'pan-arabe', 'pan-sin-tacc', 'galletitas-agua', 'galletas-arroz', 'tutucas', 'copos-maiz', 'tostadas-arroz', 'harina-arroz', 'tapa-tarta', 'tapa-tarta-sin-tacc', 'tapa-tarta-comun', 'rapiditas', 'rapiditas-integrales', 'granola', 'granola-sin-azucar', 'granola-sin-tacc', 'fideos', 'fideos-sin-tacc', 'noquis', 'polenta', 'arroz', 'pan-rallado', 'tortillas-maiz', 'avena-instantanea', 'papa', 'batata', 'choclo', 'pasas', 'banana']);
+// Low Carb moderado: barrita de 14 g netos por unidad (no apta Keto estricto).
+const LOWCARB_OK = new Set(['barrita-quelopaleo-negro', 'barrita-quelopaleo-blanco']);
 export const ketoBanned = (id: string) => {
   const f = FOOD_BY_ID[id];
   if (!f || f.custom) return false;
@@ -118,7 +127,7 @@ export const ketoBanned = (id: string) => {
 export const lowcarbBanned = (id: string) => {
   const f = FOOD_BY_ID[id];
   if (!f || f.custom) return false;
-  return f.group === 'sport-carb' || f.group === 'protein-snack' || LOWCARB_OUT.has(id);
+  return ((f.group === 'sport-carb' || f.group === 'protein-snack') && !LOWCARB_OK.has(id)) || LOWCARB_OUT.has(id);
 };
 for (const id of Object.keys(FOOD_BY_ID)) {
   const tags = [...(FOOD_ALLERGENS[id] ?? [])];
@@ -239,6 +248,12 @@ const SUBS: Record<string, (c: SubCtx) => string[]> = {
   'galletitas-agua': () => ['galletas-arroz'],
   'pan-rallado': () => ['harina-arroz'],
   'barrita-cereal': () => ['galletas-arroz', 'banana'],
+  'barrita-cereal-mix': () => ['barra-quinoa-pop', 'galletas-arroz', 'banana'],
+  'barrita-quelopaleo-negro': () => ['barra-quinoa-pop', 'yogur-proteico', 'banana'],
+  'barrita-quelopaleo-blanco': () => ['barra-quinoa-pop', 'yogur-proteico', 'banana'],
+  'mani-tostado': () => ['semillas', 'palta'],
+  'granola-sin-azucar': () => ['granola-sin-tacc', 'avena-sin-tacc'],
+  'leche-proteica': () => ['leche-deslactosada', 'bebida-soja', 'bebida-almendra'],
   'alfajor-proteico': PROTEIN_SNACK,
   'barra-proteica': PROTEIN_SNACK,
 };
@@ -317,7 +332,10 @@ const TERMS: Record<string, RegExp> = {
   'queso-light': /queso(?: light| cremoso(?: light)?)?(?! untable| sin lactosa)/gi,
   ricota: /ricota/gi,
   nueces: /nueces|frutos secos/gi,
-  mani: /pasta de man[ií]|man[ií]/gi,
+  mani: /pasta de man[ií]|man[ií](?! tostado)/gi,
+  'mani-tostado': /man[ií] tostado(?: sin sal)?/gi,
+  'leche-proteica': /leche proteica(?: descremada)?/gi,
+  'granola-sin-azucar': /granola sin azúcar(?: agregada)?/gi,
   granola: /granola/gi,
   lentejas: /lentejas/gi,
   garbanzos: /garbanzos/gi,

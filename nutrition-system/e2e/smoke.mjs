@@ -580,6 +580,16 @@ try {
   await pwa.locator('[data-drink="vino"]').click();
   await pwa.locator('[data-drink="vino"]').click();
   check((await pwa.locator('.oc-row.on em').innerText()) === '2', 'Comer afuera: catálogo argentino con cantidades');
+  {
+    const ids = ['milanga-comun', 'milanga', 'lomito-comun', 'lomito', 'papas-fritas', 'sushi-rolls', 'sushi-fresco', 'sashimi-10', 'sushi-tempura', 'sushi-combinado-15'];
+    const found = await pwa.evaluate((xs) => xs.filter((id) => document.querySelector(`[data-out-row="${id}"]`)), ids);
+    check(found.length === ids.length, `Comer afuera: milanesa común / especial, lomito común / completo, papas y sushi (${found.length}/${ids.length})`);
+    const lights = await pwa.locator('[data-out-light]').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-out-light')))]);
+    check(lights.includes('ok') && lights.includes('hi'), `Comer afuera: semáforo de ajuste a la comida del plan (${lights.join(', ')})`);
+    const tip = await pwa.locator('[data-out-row="milanga"] [data-out-tip]').innerText();
+    check(/\+\s?\d+ kcal vs el común/.test(tip), 'Comer afuera: el especial explica la diferencia vs el común y cómo ajustar el día');
+    check((await pwa.locator('[data-out-row="sushi-fresco"] [data-out-tip]').count()) === 1 && (await pwa.locator('[data-out-row="lomito"] [data-out-tip]').innerText()).includes('papas'), 'Comer afuera: tips de sushi fresco y lomito sin papas');
+  }
   check(/empanadas de carne al horno/.test(await pwa.locator('.out-swap').innerText()), 'Comer afuera: trueques de alcohol en comida real');
   check(/Se registra como 786 kcal/.test(await pwa.locator('.out-sum').innerText()), 'Comer afuera: suma 2 empanadas + 2 copas (786 kcal)');
   if (process.env.SHOTS) await pwa.locator('.sheet').screenshot({ path: process.env.SHOTS + '/out.png' });

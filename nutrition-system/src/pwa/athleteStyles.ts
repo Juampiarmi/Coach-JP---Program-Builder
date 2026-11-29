@@ -237,6 +237,7 @@ body.standalone .dock{display:none}
 .cobrand .brand{font-size:14.5px;white-space:nowrap}
 .cbx{color:rgba(148,163,184,.55);font-weight:400;font-size:13px}
 .brand{color:#FFFFFF}.brand .jp{color:#F97316}
+.oc-light{flex:none;width:10px;height:10px;border-radius:50%;margin:5px 8px 0 0;align-self:flex-start}.oc-light.ok{background:#22C55E}.oc-light.mid{background:#FACC15}.oc-light.hi{background:#EF4444}.oc-tip{display:block;margin-top:3px;text-decoration:none;color:#FCD34D;font-size:11.5px;line-height:1.35}
 .xs-head{margin-top:12px}.opt .xwarn{display:block;margin-top:2px;color:#FCD34D;font-size:11.5px}
 .pre-tag{display:inline-block;vertical-align:2px;margin-left:6px;padding:1px 6px;border:1px solid rgba(249,115,22,.45);border-radius:6px;font-size:9.5px;font-weight:700;letter-spacing:.06em;color:#FDBA74;text-transform:uppercase}
 .ncw i{font-style:normal;color:var(--nc-green)}.ncw em{font-style:normal;color:var(--nc-orange)}

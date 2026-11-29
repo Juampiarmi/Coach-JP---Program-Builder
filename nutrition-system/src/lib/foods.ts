@@ -67,6 +67,7 @@ export const FOODS: FoodRef[] = [
   { id: 'ricota', name: 'Ricota magra', group: 'dairy-protein', p: 11, c: 3.5, f: 4, leucine: 1.15 },
   { id: 'yogur', name: 'Yogur griego descremado', group: 'dairy-protein', p: 10, c: 4, f: 0.4, leucine: 1.0 },
   { id: 'untable', name: 'Queso untable descremado', group: 'dairy-protein', p: 10, c: 4, f: 1, leucine: 0.98 },
+  { id: 'leche-proteica', name: 'Leche proteica descremada', group: 'dairy-protein', unit: { label: 'taza', grams: 250 }, p: 6, c: 4.8, f: 0.6, leucine: 0.6, equiv: ['leche'] },
   { id: 'leche', name: 'Leche descremada', group: 'dairy-protein', unit: { label: 'taza', grams: 250 }, p: 3.3, c: 5, f: 0.1, leucine: 0.33 },
   { id: 'whey', name: 'Whey protein (concentrado)', group: 'whey', unit: { label: 'scoop', grams: 30 }, p: 78, c: 7, f: 6, leucine: 8.5 },
   { id: 'avena', name: 'Avena arrollada', group: 'cereal', p: 13, c: 60, f: 7, leucine: 1.0 },
@@ -108,7 +109,8 @@ export const FOODS: FoodRef[] = [
   { id: 'miel', name: 'Miel', group: 'sport-carb', p: 0.3, c: 82, f: 0, leucine: 0 },
   { id: 'isotonica', name: 'Bebida isotónica', group: 'sport-carb', unit: { label: 'botella', grams: 500 }, p: 0, c: 6, f: 0, leucine: 0 },
   { id: 'dulce-membrillo', name: 'Dulce de membrillo', group: 'sport-carb', p: 0.4, c: 65, f: 0, leucine: 0 },
-  { id: 'mani', name: 'Pasta de maní', group: 'fat', p: 25, c: 16, f: 50, leucine: 1.6 },
+  { id: 'mani', name: 'Pasta de maní natural', group: 'fat', unit: { label: 'cda sopera', grams: 16 }, p: 26, c: 16, f: 49, leucine: 1.7 },
+  { id: 'mani-tostado', name: 'Maní tostado sin sal', group: 'fat', unit: { label: 'puñado chico', grams: 20 }, p: 26, c: 16, f: 49, leucine: 1.7, equiv: ['mani', 'almendras'] },
   { id: 'palta', name: 'Palta', group: 'fat', p: 2, c: 8.5, f: 15, leucine: 0.14 },
   { id: 'oliva', name: 'Aceite de oliva extra virgen', group: 'fat', unit: { label: 'cda', grams: 13 }, p: 0, c: 0, f: 100, leucine: 0 },
   { id: 'nueces', name: 'Nueces', group: 'fat', p: 15, c: 14, f: 65, leucine: 1.17 },
@@ -119,6 +121,11 @@ export const FOODS: FoodRef[] = [
   { id: 'queso-light', name: 'Queso cremoso light', group: 'dairy-protein', p: 22, c: 2, f: 14, leucine: 2.0, equiv: ['ricota', 'untable'] },
   { id: 'galletitas-agua', name: 'Galletitas de agua', group: 'cereal', unit: { label: 'u', grams: 6 }, p: 10, c: 70, f: 12, leucine: 0.75, equiv: ['galletas-arroz', 'tostadas-arroz', 'pan'] },
   { id: 'pan-lactal', name: 'Pan lactal integral', group: 'cereal', unit: { label: 'rebanada', grams: 25 }, p: 10, c: 43, f: 4, leucine: 0.7, equiv: ['pan', 'tostadas-arroz'] },
+  // Colaciones envasadas (valores de etiqueta por 100 g; la unidad es la porción de la etiqueta).
+  { id: 'barrita-quelopaleo-negro', name: 'Barrita Quelopaleo chocolate negro', group: 'protein-snack', unit: { label: 'u', grams: 50 }, p: 24, c: 34, f: 32, leucine: 1.6, equiv: ['barrita-quelopaleo-blanco'] },
+  { id: 'barrita-quelopaleo-blanco', name: 'Barrita Quelopaleo chocolate blanco', group: 'protein-snack', unit: { label: 'u', grams: 50 }, p: 24, c: 34, f: 32, leucine: 1.6, equiv: ['barrita-quelopaleo-negro'] },
+  { id: 'barrita-cereal-mix', name: 'Barrita Cereal Mix (clásica / light)', group: 'sport-carb', unit: { label: 'u', grams: 25 }, p: 6, c: 72, f: 8, leucine: 0.4, equiv: ['barrita-cereal'] },
+  { id: 'barra-quinoa-pop', name: 'Barra de quinoa pop y chocolate amargo', group: 'sport-carb', unit: { label: 'u', grams: 28 }, p: 9, c: 57, f: 18, leucine: 0.4, equiv: ['barrita-cereal'] },
   { id: 'barrita-cereal', name: 'Barrita de cereal', group: 'sport-carb', unit: { label: 'u', grams: 23 }, p: 6, c: 70, f: 9, leucine: 0.4, equiv: ['banana', 'dulce-membrillo'] },
   { id: 'vegetales', name: 'Vegetales mixtos / ensalada', group: 'veg', p: 1.5, c: 4, f: 0.2, leucine: 0.08 },
   // Verduras de todos los días (crudas, por 100 g · ARGENFOODS / USDA): para recetas propias y la carga rápida.
@@ -174,6 +181,7 @@ export const FOODS: FoodRef[] = [
   // Banco de planes maestros: platos típicos argentinos y variantes Sin TACC / vegetariana (valores promedio de tabla AR).
   { id: 'jamon', name: 'Jamón cocido natural', group: 'lean-protein', unit: { label: 'feta', grams: 20 }, p: 19, c: 1, f: 3.5, leucine: 1.5 },
   { id: 'granola', name: 'Granola', group: 'cereal', p: 9, c: 64, f: 14, leucine: 0.7, equiv: ['avena'] },
+  { id: 'granola-sin-azucar', name: 'Granola sin azúcar agregada (avena, semillas y frutos secos)', group: 'cereal', unit: { label: 'cda sopera', grams: 10 }, p: 11, c: 56, f: 17, leucine: 0.8, equiv: ['granola', 'avena'] },
   { id: 'polenta', name: 'Polenta (cocida)', group: 'starch', p: 1.6, c: 15, f: 0.3, leucine: 0.15, equiv: ['papa', 'arroz'] },
   { id: 'calabaza', name: 'Calabaza / zapallo (cocido)', group: 'starch', p: 1, c: 7, f: 0.1, leucine: 0.05, equiv: ['papa', 'batata'] },
   { id: 'harina-arroz', name: 'Harina de arroz sin TACC', group: 'cereal', p: 6, c: 80, f: 1.4, leucine: 0.5 },
@@ -393,6 +401,13 @@ function matchAlias(n: string): FoodRef | undefined {
     [/queso (cremoso|fresco|port salut)/, 'queso-light'],
     [/galletit.*agua|criollita|crackers?/, 'galletitas-agua'],
     [/pan lactal|lactal/, 'pan-lactal'],
+    [/quelopaleo.*blanc/, 'barrita-quelopaleo-blanco'],
+    [/quelopaleo/, 'barrita-quelopaleo-negro'],
+    [/cereal mix/, 'barrita-cereal-mix'],
+    [/quinoa pop/, 'barra-quinoa-pop'],
+    [/mani tostado|mani sin sal|mani pelado/, 'mani-tostado'],
+    [/granola sin azucar/, 'granola-sin-azucar'],
+    [/leche proteica|leche (con|alta en) proteina/, 'leche-proteica'],
     [/queso (en )?fetas? (magro|light|descremad)|danbo light|tybo light/, 'queso-fetas-light'],
     [/queso (en )?fetas?|danbo|tybo|queso de maquina|queso de sandwich/, 'queso-fetas'],
     [/rapidita integral|tortillas? (de trigo )?integral|wrap integral/, 'rapiditas-integrales'],
@@ -486,8 +501,9 @@ export const round2 = (n: number) => Math.round(n * 100) / 100;
  * usan los protocolos Keto (≤ 30-50 g netos/día) y Low Carb (~50-100 g netos/día). Fuente: tablas USDA / ARGENFOOD.
  */
 export const FIBER: Record<string, number> = {
+  'barrita-quelopaleo-negro': 6, 'barrita-quelopaleo-blanco': 6, 'barrita-cereal-mix': 3, 'barra-quinoa-pop': 4, 'mani-tostado': 8.5, mani: 8.5, 'granola-sin-azucar': 8,
   rapiditas: 2.5, 'rapiditas-integrales': 6, 'tapa-tarta-comun': 2,
-  palta: 6.7, nueces: 6.7, almendras: 12.5, mani: 6, semillas: 15, aceitunas: 3.2, frutillas: 2, arandanos: 2.4, manzana: 2.4, pera: 3.1, kiwi: 3, naranja: 2.4, banana: 2.6,
+  palta: 6.7, nueces: 6.7, almendras: 12.5, semillas: 15, aceitunas: 3.2, frutillas: 2, arandanos: 2.4, manzana: 2.4, pera: 3.1, kiwi: 3, naranja: 2.4, banana: 2.6,
   lentejas: 7.9, garbanzos: 7.6, porotos: 6.4, arvejas: 5.5, quinoa: 2.8, avena: 10, 'avena-sin-tacc': 10, 'harina-avena': 10, pan: 7, 'fideos-integrales': 4, 'fideos-legumbres': 7, yamani: 1.8, choclo: 2.7, batata: 3, papa: 1.8, calabaza: 2,
   espinaca: 2.2, brocoli: 2.6, lechuga: 1.3, tomate: 1.2, zucchini: 1, zapallito: 1.1, champinones: 1, morron: 2, rucula: 1.6, pepino: 0.5, apio: 1.6, cebolla: 1.7, berenjena: 3, zanahoria: 2.8, vegetales: 2.5,
   hummus: 6, granola: 7, 'granola-sin-tacc': 7, 'galletas-arroz': 3, tofu: 0.3, 'soja-texturizada': 13, 'bebida-almendra': 0.4,

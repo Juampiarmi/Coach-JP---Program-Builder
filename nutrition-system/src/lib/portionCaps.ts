@@ -134,6 +134,13 @@ export const PORTION_CAPS: Record<string, SexRange> = {
   palta: both(30, 70),
   nueces: both(10, 30),
   mani: both(10, 30),
+  'mani-tostado': both(15, 30),
+  'granola-sin-azucar': both(20, 40),
+  'barrita-quelopaleo-negro': both(50, 50),
+  'barrita-quelopaleo-blanco': both(50, 50),
+  'barrita-cereal-mix': both(25, 50),
+  'barra-quinoa-pop': both(28, 56),
+  'leche-proteica': both(150, 300),
   semillas: both(10, 30),
   'cacao-amargo': both(5, 20),
   // Carbos de rápida absorción
