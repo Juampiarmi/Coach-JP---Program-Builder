@@ -19436,6 +19436,48 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     }
     return h ? '<div class="jp-tbs-chips">' + h + '</div>' : '';
   }
+  /* v44 · REFERENCIAS DE CARGA EN LA HOJA (solo lectura, nada se guarda):
+       · «Última vez (S2): 80 × 7»: la misma búsqueda que usa la sugerencia (regUltRegKey: Semana 1 o la semana anterior más cercana; si no, por nombre)
+       · «Discos por lado»: con barra olímpica (20 kg) y en KG, con el repartidor de discos de siempre (window.CoachDiscos)
+       · «Aproximación»: en la serie 1 de un ejercicio con barra, 50 % × 8 · 70 % × 5 · 85 % × 2 de la carga de trabajo (no se registran) */
+  var RX_BARRA_TB = /\\bcon barra\\b|\\bbarbell\\b|\\bbarra ol[ií]mpica\\b/i, RX_NO_BARRA_TB = /polea|jal[oó]n|smith|multipower|landmine|barra\\s*(?:t|z|ez|hexagonal)\\b|trap\\s*bar|m[aá]quina/i;
+  function tbConBarra(x){ var nm = String((x && x.k && x.k.e && x.k.e.nombre) || ''); return RX_BARRA_TB.test(nm) && !RX_NO_BARRA_TB.test(nm); }
+  function tbFmtN(v){ var n = Math.round(qrNum(v) * 100) / 100; return String(n).replace('.', ','); }
+  function tbKgActual(x, n){ var v = TB.vals && TB.vals[n] ? TB.vals[n].kg : ''; if(v !== '' && v != null) return qrNum(v); var s = tbSugIt(x); return qrNum(s.kg); }
+  function tbUltimaVez(x){
+    if(!x || x.fin || x.ix < 0) return null;
+    try{ var u = regUltRegKey(x.k.c, x.k.e, qrIdxClave(x.k.e, x.ix + 1)); if(u && ((u.kg != null && u.kg !== '') || (u.reps != null && u.reps !== ''))) return u; }catch(e){}
+    return null;
+  }
+  function tbDiscosTxt(kg){
+    if(tbUni() !== 'kg' || !(kg > 20) || typeof window.CoachDiscos !== 'function') return '';
+    var d = window.CoachDiscos(kg, 20); if(!d || !d.ok || !d.lista.length) return '';
+    return d.lista.map(function(p){ return (p.n > 1 ? p.n + '×' : '') + tbFmtN(p.d); }).join(' + ') + (d.sobra > 0 ? ' (sobran ' + tbFmtN(d.sobra) + ')' : '');
+  }
+  function tbAproxTxt(kg){
+    var paso = tbUni() === 'lb' ? 5 : 2.5, min = tbUni() === 'lb' ? 45 : 20;
+    if(!(kg >= (tbUni() === 'lb' ? 95 : 40))) return '';
+    return [[.5, 8], [.7, 5], [.85, 2]].map(function(p){ return tbFmtN(Math.max(min, Math.round(kg * p[0] / paso) * paso)) + '×' + p[1]; }).join(' · ');
+  }
+  function tbInfoHtml(x, n){
+    if(!x || x.m.sinKg) return '';
+    var h = '', u = tbUltimaVez(x), kg = tbKgActual(x, n), barra = tbConBarra(x);
+    if(u) h += '<div class="jp-tbs-ref ult"><small>Última vez' + (u.w != null ? ' (S' + (u.w + 1) + ')' : '') + '</small><b>' + escSB(qrTbTxt(u.kg != null ? String(u.kg) : '', u.reps != null ? String(u.reps) : '', x.m, x.un)) + '</b></div>';
+    if(barra){
+      var dz = tbDiscosTxt(kg); if(dz) h += '<div class="jp-tbs-ref discos"><small>Discos por lado</small><b>' + escSB(dz) + '</b></div>';
+      if(x.ix === 0 && !x.fin){ var ap = tbAproxTxt(kg); if(ap) h += '<div class="jp-tbs-ref aprox"><small>Aproximación</small><b>' + escSB(ap) + '</b><em>no se registran</em></div>'; }
+    }
+    return h;
+  }
+  /* el botón de descanso del ejercicio (o el del biset / triset al cerrar la ronda): el mismo INICIAR DESCANSO de la tarjeta */
+  function tbBotonDescanso(xs){
+    if(!xs || !xs.length) return null;
+    var card = xs[xs.length - 1].card, bis = card.closest('.jp-sb-biset');
+    if(xs.length === 1 && bis) return null;      /* una estación suelta de un biset va sin pausa: el descanso es al cerrar la ronda */
+    var cont = xs.length > 1 ? bis : (card.closest('.jp-sb-ex') || card.closest('.jp-sb-board'));
+    if(!cont) return null;
+    var bs = cont.querySelectorAll('.jp-rest-go[data-rest-go]'); return bs.length ? bs[bs.length - 1] : null;
+  }
   function tbFijar(n, f, v){
     if(!TB.vals || !TB.vals[n] || (f !== 'kg' && f !== 'rp')) return false;
     TB.vals[n][f] = String(v == null ? '' : v).replace(',', '.'); tbPintar(); return true;
@@ -19457,9 +19499,12 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       var ref = repsObj ? 'objetivo ' + repsObj + ' ' + x.un : '';
       h += '<div class="jp-tbs-e" data-n="' + n + '">' + (multi ? '<div class="jp-tbs-n"><span class="jp-tbs-l">' + escSB(x.id) + '</span>' + escSB(regNombreCorto(e.nombre)) + '</div>' : '') +
         '<div class="jp-tbs-r' + (x.m.sinKg ? ' uno' : '') + '">' + (x.m.sinKg ? '' : tbStp(n, 'kg', v.kg, s.kg, tbUni() === 'lb' ? 5 : 2.5, tbUni() === 'lb' ? 'LBS' : 'KG')) + tbStp(n, 'rp', v.rp, s.rp, 1, x.un.toUpperCase()) + '</div>' +
-        tbAtajosHtml(x, n) + (ref ? '<div class="jp-tbs-a">' + escSB(ref) + '</div>' : '') + '</div>';
+        tbAtajosHtml(x, n) + '<div class="jp-tbs-info" data-n="' + n + '">' + tbInfoHtml(x, n) + '</div>' + (ref ? '<div class="jp-tbs-a">' + escSB(ref) + '</div>' : '') + '</div>';
     });
-    h += '</div><div class="jp-tbs-dock"><button type="button" class="jp-tbs-ok' + (todos ? ' on' : '') + '" data-tba="ok">' + (todos ? '✓ Registrada · tocá para desmarcar' : '✓ Registrar ' + escSB(TB.que)) + '</button></div></div>';
+    /* v44 · «✓ y descansar»: registra y arranca el descanso del ejercicio en el mismo toque (en un biset, solo al registrar la ronda entera) */
+    var bd = todos ? null : tbBotonDescanso(xs), segD = bd ? parseInt(bd.getAttribute('data-rest-go'), 10) || 0 : 0;
+    h += '</div><div class="jp-tbs-dock' + (segD ? ' doble' : '') + '"><button type="button" class="jp-tbs-ok' + (todos ? ' on' : '') + '" data-tba="ok">' + (todos ? '✓ Registrada · tocá para desmarcar' : '✓ Registrar ' + escSB(TB.que)) + '</button>' +
+      (segD ? '<button type="button" class="jp-tbs-okr" data-tba="okrest" aria-label="Registrar y arrancar el descanso de ' + segD + ' segundos"><b>✓ y descansar</b><small>' + Math.floor(segD / 60) + ':' + ('0' + (segD % 60)).slice(-2) + '</small></button>' : '') + '</div></div>';
     el.innerHTML = h;
   }
   function tbAbrir(items, titulo, sub, que){
@@ -19476,9 +19521,44 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     el.classList.remove('on'); document.documentElement.classList.remove('jp-tbs-on');
     setTimeout(function(){ if(!TB.items){ el.hidden = true; el.innerHTML = ''; } }, 200);
   }
-  function tbRegistrar(){
+  /* v44 · PASAR AL SIGUIENTE: cuando el ejercicio (o la ronda del biset) queda completo, la vista baja sola al próximo ejercicio con series pendientes.
+     Solo desplazamiento y un pulso visual de 1,2 s; nada se guarda. */
+  function tbCompleto(qk, qi){
+    var card = null; Array.prototype.some.call(document.querySelectorAll('.jp-qc'), function(cd){ if(cd.getAttribute('data-qk') === qk && cd.getAttribute('data-qi') === String(qi)){ card = cd; return true; } return false; });
+    if(!card) return { card: null, ok: false };
+    var k = qrCtx(card); if(!k) return { card: card, ok: false };
+    var m = qrModelo(k.c, k.e, qi); return { card: card, ok: m.filas.length > 0 && m.filas.every(function(f){ return f.done; }) };
+  }
+  function tbIrAlSiguiente(desde){
+    var cards = Array.prototype.slice.call(document.querySelectorAll('.jp-qc')), ix = cards.indexOf(desde); if(ix < 0) return null;
+    var bisD = desde.closest('.jp-sb-biset');
+    for(var q = ix + 1; q < cards.length; q++){
+      var cd = cards[q]; if(bisD && cd.closest('.jp-sb-biset') === bisD) continue;
+      var kq = qrCtx(cd); if(!kq) continue;
+      var mq = qrModelo(kq.c, kq.e, parseInt(cd.getAttribute('data-qi'), 10)); if(!mq.filas.some(function(f){ return !f.done; })) continue;
+      var dest = cd.closest('.jp-sb-biset') || cd.closest('.jp-sb-ex') || cd;
+      if(!dest.offsetParent){ var blq = dest.closest('.block'); dest = blq && blq.offsetParent ? blq : null; }
+      if(!dest) continue;
+      try{ dest.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){ dest.scrollIntoView(); }
+      dest.classList.add('jp-sigue-pulso'); setTimeout(function(){ dest.classList.remove('jp-sigue-pulso'); }, 1300);
+      return dest;
+    }
+    return null;
+  }
+  window.jpIrAlSiguiente = tbIrAlSiguiente;
+  function tbTrasRegistrar(items, descansar){
+    var ult = items[items.length - 1], todosOk = items.every(function(it){ return tbCompleto(it.qk, it.qi).ok; });
+    if(descansar && descansar.boton){
+      var b = descansar.boton;
+      if(!document.body.contains(b)){ var c0 = tbCompleto(ult.qk, ult.qi).card, x0 = c0 ? [{ card: c0 }] : null; b = x0 ? tbBotonDescanso(items.length > 1 ? items.map(function(it){ return { card: tbCompleto(it.qk, it.qi).card || c0 }; }) : x0) : null; }
+      if(b) b.click();
+    }
+    if(todosOk){ var cu = tbCompleto(ult.qk, ult.qi).card; if(cu) tbIrAlSiguiente(cu); }
+  }
+  function tbRegistrar(conDescanso){
     var xs = (TB.items || []).map(tbItem);
     if(!xs.length || xs.some(function(x){ return !x; })){ tbCerrar(); return; }
+    var itemsR = TB.items.slice(), bdR = conDescanso ? tbBotonDescanso(xs) : null;
     TB.guardando = true;
     try{
       if(xs.every(function(x){ return x.f.done; })){                            /* ya registrada: desmarca (como el segundo toque del ✓) */
@@ -19505,12 +19585,13 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
         if(y.fin) qrFinal(y.card); else qrGuardarSerie(y.card, y.row);
       });
       tbCerrar();
+      setTimeout(function(){ try{ tbTrasRegistrar(itemsR, conDescanso ? { boton: bdR } : null); }catch(eT){} }, 360);
     } finally {
       TB.guardando = false;
       setTimeout(function(){ jpTbRefrescarRondas(); }, 300);
     }
   }
-  window.jpTablero = { abrir: tbAbrir, cerrar: tbCerrar, registrar: tbRegistrar, estado: function(){ return TB; }, fijar: tbFijar };
+  window.jpTablero = { abrir: tbAbrir, cerrar: tbCerrar, registrar: tbRegistrar, estado: function(){ return TB; }, fijar: tbFijar, aproximacion: tbAproxTxt, discos: tbDiscosTxt };
   document.addEventListener('click', function(ev){
     var t = ev.target; if(!t || !t.closest) return;
     var abT = t.closest('.jp-tb-abrir');
@@ -19552,6 +19633,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     var act = a.getAttribute('data-tba');
     if(act === 'cerrar'){ tbCerrar(); return; }
     if(act === 'ok'){ tbRegistrar(); return; }
+    if(act === 'okrest'){ tbRegistrar(true); return; }
     if(act === 'uni'){ try{ window.CoachUnidad.fijar(a.getAttribute('data-u')); }catch(eU){} tbPintar(); try{ if(navigator.vibrate) navigator.vibrate(12); }catch(eV){} return; }
     if((act === 'rep' || act === 'rm') && TB.items){
       var nR = parseInt(a.getAttribute('data-n'), 10), xR = tbItem(TB.items[nR]); if(!xR) return;
@@ -19575,6 +19657,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     if(vq !== t.value) t.value = vq;
     TB.vals[n][f] = vq;
     var stp = t.closest('.jp-tbs-stp'); if(stp){ stp.classList.toggle('aj', vq !== ''); var tag = stp.querySelector('small i'); if(tag) tag.textContent = vq !== '' ? 'ajustado' : 'sugerido'; }
+    if(f === 'kg' && TB.items){ var inf = document.querySelector('#jpTbSheet .jp-tbs-info[data-n="' + n + '"]'), xi = tbItem(TB.items[n]); if(inf && xi) inf.innerHTML = tbInfoHtml(xi, n); }
   });
   document.addEventListener('keydown', function(ev){ if(ev.key === 'Escape' && TB.items) tbCerrar(); });
   /* v31 · BOTÓN FLOTANTE QUE NO TAPA: si el menú flotante (#hdDock) quedaría encima de una ronda, una ficha, «Generar Story Card» o «Finalizar día», se corre hacia
@@ -51702,6 +51785,35 @@ html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est > .jp-sb-plain-pill{
   color:#8FE6FA !important; border:1px solid rgba(92,225,255,.42) !important; background:rgba(92,225,255,.08) !important; font-family:'Chakra Petch',sans-serif !important;
 }
+/* v44 · HOJA DE REGISTRO CON REFERENCIAS Y «✓ Y DESCANSAR» (app del alumno). Va al final de la cascada (después de 110). Solo presentación.
+     1 · referencias de carga debajo de los atajos: Última vez (cian, dato), Discos por lado y Aproximación (texto tenue: no se registran)
+     2 · pie con dos botones: «✓ Registrar» y «✓ y descansar 3:00» (naranja, la acción del flujo)
+     3 · pulso del ejercicio siguiente al completar uno */
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-info{ display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-info:empty{ display:none; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref{
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px; padding:7px 10px; border-radius:10px;
+  border:1px solid rgba(150,178,240,.2); background:rgba(150,178,240,.05);
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref small{ flex:0 0 auto; min-width:108px; color:#9FB0D8; font:700 .62rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref b{ flex:1 1 auto; min-width:0; color:#EEF3FF; font:700 .88rem/1.35 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; letter-spacing:.02em; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref em{ flex:1 1 100%; color:#7F8DB0; font:italic 400 .72rem/1.3 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref.ult{ border-color:rgba(92,225,255,.36); background:rgba(92,225,255,.07); }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-ref.ult small{ color:#5CE1FF; }
+/* pie: dos botones lado a lado */
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-dock.doble{ display:grid !important; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:8px; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-dock.doble .jp-tbs-ok{ min-width:0 !important; font-size:.82rem !important; padding-left:8px !important; padding-right:8px !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-okr{
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:52px; padding:6px 8px; border:0; border-radius:14px; cursor:pointer;
+  background:linear-gradient(180deg,#FF7A3A,#EE5A12); color:#FFFFFF; box-shadow:0 10px 24px -12px rgba(238,90,18,.7), inset 0 1px 0 rgba(255,255,255,.22);
+}
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-okr b{ font:700 .86rem/1.1 'Chakra Petch',sans-serif; letter-spacing:.06em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-okr small{ font:700 .74rem/1 'Chakra Petch',sans-serif; opacity:.9; font-variant-numeric:tabular-nums; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpTbSheet .jp-tbs-okr:active{ transform:scale(.98); }
+/* el ejercicio que sigue se marca un instante al llegar */
+@keyframes jpSiguePulso{ 0%{ box-shadow:0 0 0 0 rgba(92,225,255,.0); } 30%{ box-shadow:0 0 0 3px rgba(92,225,255,.55); } 100%{ box-shadow:0 0 0 0 rgba(92,225,255,0); } }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sigue-pulso{ animation:jpSiguePulso 1.2s ease-out 1; border-radius:14px; }
+@media (prefers-reduced-motion: reduce){ html body:not(#_):not(#__):not(#___):not(#____) .jp-sigue-pulso{ animation:none; } }
 </style>
 
 </body>

@@ -64,8 +64,27 @@ jobs:
       - name: Asistente "Conectar nube en 1 paso" (Playwright)
         run: npm run test:connect
 
+  # Suite completa de la app de entrenamiento (tests/parsers/runner.html: parsers, Banco, app del alumno compilada y Builder en sandbox)
+  # en Chromium headless. Si un solo caso queda en rojo, no se publica.
+  suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: index.html coincide con src/
+        run: node tools/build.js --check
+      - name: App del alumno (sintaxis y plantilla)
+        run: node tools/check-alumno.js
+      - name: Suite de tests (Playwright headless)
+        run: |
+          npm i --no-save --no-package-lock playwright@1.63.0
+          npx playwright install --with-deps chromium
+          node tools/test-runner.mjs
+
   build:
-    needs: tests
+    needs: [tests, suite]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

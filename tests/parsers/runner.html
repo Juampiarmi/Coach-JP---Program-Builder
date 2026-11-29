@@ -74,6 +74,7 @@
 <script src="cases-v41.js"></script>
 <script src="cases-v42.js"></script>
 <script src="cases-v43.js"></script>
+<script src="cases-v44.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -2981,6 +2982,8 @@
   function medirBuilder(w2, fin){
     var S2 = w2.eval('S'), d2 = w2.document, cs2 = function(e){ return w2.getComputedStyle(e); };
     if(!w2.JP_SANDBOX_OK) return fin({ error: 'el iframe no está en sandbox' });
+    /* v44 · medidas estables: sin transiciones ni animaciones en el Builder del sandbox (bld.02 / bld.05 contaban botones y opacidades a mitad de un fundido de 0,2 s) */
+    (function(){ var st = d2.createElement('style'); st.id = 'jpSinTransiciones'; st.textContent = '*, *::before, *::after{ transition:none !important; animation:none !important; }'; d2.head.appendChild(st); })();
     [].forEach.call(d2.querySelectorAll('.modal-bg.on, .jp-modal.on'), function(m){ m.classList.remove('on'); });
     [].forEach.call(d2.querySelectorAll('button'), function(b){ if(/^CERRAR$/i.test(String(b.textContent).trim()) && b.offsetParent) b.click(); });
     var a = { id: 'ath_hud_smoke', nombre: 'Alumno', apellido: 'Ejemplo', freq: 4, nivel: 'Intermedio', genero: 'M', createdAt: Date.now(), foco: 'Hipertrofia' };
@@ -3279,6 +3282,13 @@
   }
   /* v41 / v42 · app del alumno: reloj con grilla y vidrio, tips sin cortes, EMOM y rondas, Perfil; sesión ágil (hoja, Cargas de RM y %, descanso), piel HUD común y pirámides.
      Todo se mide sobre la app compilada del runner y se deshace: la hoja nunca registra, la unidad vuelve a la que estaba y los bloques de prueba se quitan. */
+  /* v44 · pasada asíncrona de la hoja (registrar y descansar, pasar al siguiente): corre antes de los casos y deja el resultado en HOJA44 */
+  var HOJA44 = null;
+  function prepararHoja44(listo){
+    var hecho = false, fin = function(r){ if(hecho) return; hecho = true; HOJA44 = r; listo(); };
+    try{ Promise.resolve(v42Caso({ caso: 'hojaV44pasada' })).then(fin, function(e){ fin({ error: String(e && e.message || e) }); }); }catch(e){ fin({ error: String(e && e.message || e) }); }
+    setTimeout(function(){ fin({ error: 'la pasada de la hoja no terminó a tiempo' }); }, 8000);
+  }
   function v42Caso(c){
     var w = alumnoWin(); if(!w || !w.document) throw new Error('la app del alumno no cargó');
     var d = w.document, cs = function(e, p){ return w.getComputedStyle(e, p || null); }, R = function(e){ return e.getBoundingClientRect(); };
@@ -3411,6 +3421,59 @@
       if(mb){ mb.click(); var its = [].slice.call(d.querySelectorAll('#jpUxMenu [data-uxm]')); o3.menuConRm = its.some(function(b){ return b.getAttribute('data-uxm') === 'rm'; }); o3.menuSinEmojis = its.every(function(b){ return sinEmoji(b.textContent); }); var bg = d.getElementById('jpUxMenuBg'); if(bg) bg.click(); }
       else { o3.menuConRm = true; o3.menuSinEmojis = true; }
       return o3;
+    }
+    if(c.caso === 'ciSuite'){
+      /* la suite corre en GitHub antes de publicar: el job «suite» existe, ejecuta tools/test-runner.mjs y el build lo espera */
+      var leer = function(u){ var x = new XMLHttpRequest(); x.open('GET', u, false); x.send(null); return x.status === 200 ? x.responseText : ''; };
+      var yml = leer('../../.github/workflows/pages.yml'), mjs = leer('../../tools/test-runner.mjs');
+      var tiene = function(txt, s){ return txt.indexOf(s) >= 0; };
+      return { jobSuite: /\r?\n  suite:\r?\n/.test(yml) && tiene(yml, 'node tools/test-runner.mjs') && tiene(yml, 'node tools/build.js --check'),
+        publicarEspera: tiene(yml, 'needs: [tests, suite]'), scriptFallaSiHayRojo: tiene(mjs, 'process.exit(codigo)') && tiene(mjs, 'runner.html') && tiene(mjs, 'width: 1440') };
+    }
+    if(c.caso === 'hojaV44'){
+      if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
+      return HOJA44;
+    }
+    if(c.caso === 'hojaV44pasada'){
+      /* hoja con referencias, «✓ y descansar» y pasar al siguiente. Lo registrado se deshace: loads / completed / session vuelven a como estaban. */
+      var y0 = w.scrollY, stH = w.eval('state'), salv = JSON.stringify({ l: stH.loads, c: stH.completed, s: stH.session, r: stH.rir }), U = w.CoachUnidad, u0 = U.actual();
+      var cajaV = poner('<div class="blocks-stack"></div>'), dib = function(id, items){ var b = d.createElement('div'); b.className = 'block'; b.innerHTML = '<div class="block-body"></div>'; cajaV.appendChild(b); w.jpPizarraSports(b, { id: id, title: 'Fuerza', category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1'); return b; };
+      var st4 = poner('<style>#restHud, #restHud *, #jpTbSheet, #jpTbSheet *{ transition:none !important; animation:none !important; }</style>', d.head);
+      try{
+        U.fijar('kg');
+        var b1 = dib('tv44a' + Date.now(), ['Press de banca plano con barra', '2x5 | RIR 2', 'Rest 90s']), b2 = dib('tv44b' + Date.now(), ['Curl de bíceps con mancuernas', '3x10 | RIR 2', 'Rest 60s']);
+        var T = w.jpTablero, c1 = b1.querySelector('.jp-qc'), o = {};
+        o.discosPuros = T.discos(100) === '2×20' && T.discos(62.5) === '20 + 1,25' && T.discos(20) === '';
+        o.aproximacionPura = T.aproximacion(100) === '50×8 · 70×5 · 85×2' && T.aproximacion(30) === '';
+        T.abrir([{ qk: c1.getAttribute('data-qk'), qi: parseInt(c1.getAttribute('data-qi'), 10), j: 1 }], 'Press', '01 · serie 1', 'serie 1');
+        T.fijar(0, 'kg', '100');
+        var sh = d.getElementById('jpTbSheet'), dz = sh.querySelector('.jp-tbs-ref.discos b'), ap = sh.querySelector('.jp-tbs-ref.aprox b'), okr = sh.querySelector('[data-tba="okrest"]');
+        o.referenciasEnLaHoja = !!dz && dz.textContent === '2×20' && !!ap && ap.textContent === '50×8 · 70×5 · 85×2';
+        o.botonDescansar = !!okr && /1:30/.test(okr.textContent);
+        okr.click();
+        return new Promise(function(res){ setTimeout(function(){
+          try{
+            var hud = d.getElementById('restHud');
+            o.registraYDescansa = hud.classList.contains('on') && d.getElementById('rhTime').textContent === '01:30' && /Press de banca/.test(d.getElementById('rhLb').textContent) && !!b1.querySelector('.jp-tb-t.on');
+            try{ d.getElementById('rhX').click(); }catch(eX){}
+            /* serie 2 con el registrar común: el ejercicio queda completo y la vista pasa al siguiente (el curl, que es otro ejercicio sin biset) */
+            T.abrir([{ qk: c1.getAttribute('data-qk'), qi: parseInt(c1.getAttribute('data-qi'), 10), j: 2 }], 'Press', '01 · serie 2', 'serie 2');
+            T.registrar();
+            setTimeout(function(){
+              try{
+                var pul = d.querySelector('.jp-sigue-pulso');
+                o.pasaAlSiguiente = !!pul && b2.contains(pul);
+                o.mancuernasSinDiscos = (function(){ var c2 = b2.querySelector('.jp-qc'); T.abrir([{ qk: c2.getAttribute('data-qk'), qi: parseInt(c2.getAttribute('data-qi'), 10), j: 1 }], 'Curl', '02 · serie 1', 'serie 1'); T.fijar(0, 'kg', '14'); var ok = !d.querySelector('#jpTbSheet .jp-tbs-ref.discos') && !d.querySelector('#jpTbSheet .jp-tbs-ref.aprox'); T.cerrar(); return ok; })();
+              }catch(e2){ o.error = String(e2 && e2.message || e2); }
+              finally{
+                var sv = JSON.parse(salv); stH.loads = sv.l; stH.completed = sv.c; stH.session = sv.s; stH.rir = sv.r;
+                try{ U.fijar(u0); }catch(eU){} cajaV.remove(); st4.remove(); try{ w.scrollTo(0, y0); }catch(eY){}
+              }
+              res(o);
+            }, 700);
+          }catch(e1){ var sv1 = JSON.parse(salv); stH.loads = sv1.l; stH.completed = sv1.c; stH.session = sv1.s; stH.rir = sv1.r; cajaV.remove(); st4.remove(); try{ w.scrollTo(0, y0); }catch(eY){} res({ error: String(e1 && e1.message || e1) }); }
+        }, 650); });
+      } catch(e0){ var sv0 = JSON.parse(salv); stH.loads = sv0.l; stH.completed = sv0.c; stH.session = sv0.s; stH.rir = sv0.r; try{ U.fijar(u0); }catch(eU0){} cajaV.remove(); st4.remove(); try{ w.scrollTo(0, y0); }catch(eY){} throw e0; }
     }
     if(c.caso === 'builderV43'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
@@ -3987,7 +4050,7 @@
   function esperarBanco(n){
     var ok = false;
     try{ var b = getS().banco || []; ok = b.some(function(r){ return r && r.depDeporte === 'hyx' && (r.dias || []).length; }) && b.some(function(r){ return r && r.std && (r.dias || []).length; }); }catch(e){}
-    if(ok || n > 60) setTimeout(function(){ silenciarAudio(win); prepararAlumno(function(){ silenciarAudio(alumnoWin()); prepararIA(function(){ prepararBuilder(function(){ var r = correr(); limpiarAlumno(); pintar(r); }); }); }); }, 300); else setTimeout(function(){ esperarBanco(n + 1); }, 250);
+    if(ok || n > 60) setTimeout(function(){ silenciarAudio(win); prepararAlumno(function(){ silenciarAudio(alumnoWin()); prepararIA(function(){ prepararBuilder(function(){ prepararHoja44(function(){ var r = correr(); limpiarAlumno(); pintar(r); }); }); }); }); }, 300); else setTimeout(function(){ esperarBanco(n + 1); }, 250);
   }
   function listo(){
     try{ win = frame.contentWindow; return !!(win && win.jpAutoFormat && typeof win.jpDosisCanon === 'function' && typeof win.parsearImportacion === 'function' && typeof win.detectarFormatoCF === 'function' && typeof win.impCampoCoachDeTag === 'function'); }catch(e){ return false; }
