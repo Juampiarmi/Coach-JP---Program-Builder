@@ -42435,12 +42435,20 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   function esc2(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   var cola = [], pend = 0, obs = null;
+  /* v46 · un <option> no puede llevar un ícono SVG: en los desplegables del Builder (modalidad, sede, disciplina, nivel...) se quita el emoji y queda el texto */
+  var RX_EMO_OPT = /(?:\p{Extended_Pictographic}|️|‍)+\s*/gu;
+  function limpiarOpciones(raiz){
+    if(!raiz || raiz.nodeType !== 1) return;
+    var ops = raiz.nodeName === 'OPTION' ? [raiz] : (raiz.querySelectorAll ? raiz.querySelectorAll('option') : []);
+    Array.prototype.forEach.call(ops, function(o){ var t = o.textContent || ''; RX_EMO_OPT.lastIndex = 0; if(!RX_EMO_OPT.test(t)) return; RX_EMO_OPT.lastIndex = 0; o.textContent = t.replace(RX_EMO_OPT, '').trim(); });
+  }
+  window.jpLimpiarOpciones = limpiarOpciones;
   function procesar(){
     pend = 0;
     if(obs) obs.disconnect();
     try{
       var lote = cola; cola = [];
-      lote.forEach(function(x){ if(x && (x.isConnected || x.nodeType === 3)) reemplazar(x); });
+      lote.forEach(function(x){ if(x && (x.isConnected || x.nodeType === 3)){ reemplazar(x); limpiarOpciones(x.nodeType === 1 ? x : x.parentNode); } });
       uiExtra();
     }catch(e){ console.warn('console HUD', e); }
     if(obs) obs.observe(document.body, { childList:true, subtree:true, characterData:true });
@@ -42532,7 +42540,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       var tabs = ta.parentNode.querySelector(':scope > .jp-tips-tabs');
       if(!tabs){
         tabs = document.createElement('div'); tabs.className = 'jp-tips-tabs';
-        tabs.innerHTML = '<button type="button" data-tipsmodo="edit">✏️ Editar</button><button type="button" data-tipsmodo="prev">👁️ Vista Previa</button>';
+        tabs.innerHTML = '<button type="button" data-tipsmodo="edit">Editar</button><button type="button" data-tipsmodo="prev">Vista previa</button>';      /* v46: sin emojis (piel HUD) */
         ta.parentNode.insertBefore(tabs, ta);
       }
       if(!prev){ prev = document.createElement('div'); prev.className = 'jp-tips-prev'; ta.parentNode.insertBefore(prev, ta.nextSibling); }
@@ -52793,4 +52801,11 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </style>
 <script>
 @@include coach/builder-memoria.js@@
+</script>
+<!-- Builder · versiones de esta sesión (v46): fotos del plan SOLO en memoria (sin claves nuevas), volver con confirmación -->
+<style id="jpBuilderVersiones">
+@@include coach/estilos/builder-versiones.css@@
+</style>
+<script>
+@@include coach/builder-versiones.js@@
 </script>

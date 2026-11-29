@@ -76,6 +76,7 @@
 <script src="cases-v43.js"></script>
 <script src="cases-v44.js"></script>
 <script src="cases-v45.js"></script>
+<script src="cases-v46.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3041,6 +3042,7 @@
             .then(function(){ return medirV40(w2, S2, a, r).catch(function(e){ r.v40Error = String(e && e.message || e); }); })
             .then(function(){ return medirV43(w2, S2, a, r).catch(function(e){ r.v43Error = String(e && e.message || e); }); })
             .then(function(){ return medirV45(w2, S2, a, r).catch(function(e){ r.v45Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV46(w2, S2, a, r).catch(function(e){ r.v46Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3508,6 +3510,10 @@
           vidrioConGrilla: cs(wp).backgroundImage.split('linear-gradient').length >= 4 && cs(dp).backgroundImage.split('linear-gradient').length >= 4 };
       } finally { if(!on0) wp.classList.remove('on'); }
     }
+    if(c.caso === 'builderV46'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v46 || { error: BLD_RES.v46Error || 'sin medidas v46' };
+    }
     if(c.caso === 'builderEjercicios'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v45 || { error: BLD_RES.v45Error || 'sin medidas v45' };
@@ -3606,6 +3612,38 @@
   /* pasada v43 en el Builder del sandbox (almacenamiento en memoria): memoria local (análisis, liberar SOLO lo auxiliar, rotación de la copia de rescate),
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
+  /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  async function medirV46(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, LS = w2.localStorage;
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
+    var claves = function(){ var k = []; for(var i = 0; i < LS.length; i++) k.push(LS.key(i)); return k.sort().join('|'); }, k0 = claves();
+    w2.renderBuilder(); await espera(400);
+    var EP = /\p{Extended_Pictographic}/u;
+    o.desplegablesSinEmojis = [].filter.call(d2.querySelectorAll('#v-builder select option'), function(x){ return EP.test(x.textContent); }).length === 0 && d2.querySelectorAll('#v-builder select.blk-modalidad option').length > 0;
+    o.opcionDeModalidadLegible = [].some.call(d2.querySelectorAll('#v-builder select.blk-modalidad option'), function(x){ return x.textContent === 'Carga · Fuerza'; });
+    var J = w2.JPV; J.limpiar(); J.foto('Estado al abrir', a.id);
+    /* una edición real: una serie más en el primer bloque (chip de la mesa) */
+    var bl = d2.querySelector('#dayPanel .block'); if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(400); bl = d2.querySelector('#dayPanel .block'); }
+    bl.querySelector('.jpm-dosis [data-jpmd="s+"]').click(); await espera(1700);
+    var ls = J.lista(a.id);
+    o.fotoTrasGuardar = ls.length === 2 && /D1/.test(ls[0].etiqueta) && P() !== inicio;
+    /* menú «Plan» y Ctrl+K */
+    var mesa = d2.getElementById('jpbMesa');
+    o.enMenuPlan = !!(mesa && mesa.querySelector('.jpm-pop [data-jpm="p-vers"]'));
+    o.enCtrlK = w2.JPP.comandos().some(function(x){ return /^Versiones de esta sesión/.test(x.t); });
+    /* volver con dos toques desde el panel */
+    var ov = J.abrir(), b = ov.querySelector('[data-jpvv="1"]');
+    o.panel = !!ov && ov.querySelectorAll('.jpv-f').length === 2 && !!ov.querySelector('.jpv-tag') && !!b;
+    b.click(); var conf = ov.querySelector('[data-jpvv="1"].conf'); o.pideConfirmar = !!conf && P() !== inicio;
+    conf.click(); await espera(300);
+    o.vuelveIdentico = P() === inicio;
+    J.cerrar();
+    o.sinClavesNuevas = claves() === k0;
+    o.livianoEnMemoria = J._total() > 0 && J._total() < 8000000;
+    J.limpiar();
+    o.planIntacto = P() === inicio;
+    r.v46 = o;
+  }
   async function medirV45(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
     var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();

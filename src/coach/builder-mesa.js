@@ -102,7 +102,8 @@
           '<span class="jpm-pop-sep" aria-hidden="true"></span>' +
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
-          '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button></div></div>' +
+          '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button></div></div>' +
         '<button type="button" class="jpm-b" data-jpm="herr" aria-expanded="false" title="Configuración, plantillas, IA, mesociclo, backup, auditoría y exportar">Herramientas</button>' +
         '<button type="button" class="jpm-b jpm-ayuda" data-jpm="ayuda" title="Atajos de teclado (?)" aria-label="Atajos de teclado">?</button>';
       v.insertBefore(bar, v.firstChild);
@@ -394,6 +395,7 @@
       else if(k === 'p-proy'){ menuCopiar(false); var bo = document.querySelector('#dayPanel [data-ondularmeso]'); if(bo) bo.click(); else aviso('Abrí un día con bloques para proyectar las semanas', 'warn'); }
       else if(k === 'p-sede'){ menuCopiar(false); if(!clickId('sbSedeAdapt')) aviso('La adaptación a la sede está en Herramientas', 'warn'); }
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
+      else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
       else if(k === 'vista') vistaAlumno();
       else if(k === 'ayuda') ayuda();
       else if(k === 'ayuda-x') ayuda(false);
