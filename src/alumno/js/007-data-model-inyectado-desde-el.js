@@ -2322,6 +2322,29 @@ function jpBloquesComplementarios(day){
   const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
   return all.filter(function(b){ return b && b.optional; });
 }
+/* v47 · EL SELECTOR 60 / 90 MIN SOLO DONDE HAY CARDIO: en Sports se muestra en los días que tienen bloques de cardio / finisher / cierre metabólico
+   (y reaparece apenas el día los tenga). En un día sin cardio queda oculto y el día muestra TODOS sus bloques (también los marcados como complementarios,
+   por ejemplo un core): nunca se pierde un bloque por un selector que no está a la vista. La preferencia guardada del alumno (state.mode) no se toca.
+   El coach puede forzarlo desde el Builder («Plan» → Selector 60 / 90 min: automático · siempre visible · oculto). */
+function jpEsBloqueCardio(b){
+  if(!b) return false;
+  var cat = String(b.category || ''), mod = String(b.modalidad || ''), t = String(b.title || b.label || '');
+  if(mod === 'calentamiento' || cat === 'warmup') return false;
+  return mod === 'metcon' || /^(?:cardio|metcon|endurance|hyrox)$/.test(cat) || /cardio|zona\s*2|\bz2\b|cinta|rodaje|intervalos?\b|finisher|cierre\s+metab|hiit|emom|amrap|for\s*time/i.test(t);
+}
+function jpDiaTieneCardio(day){
+  if(!day) return false;
+  if(day.finisher || day.hyrox) return true;
+  return (day.blocks || []).some(jpEsBloqueCardio);
+}
+function jpSelectorVersionVisible(day){
+  if(window.COACH_DISCIPLINA !== 'sports') return true;      /* CrossFit / Hyrox de box: sin cambios */
+  var pref = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.selectorVersion) || 'auto';
+  if(pref === 'ocultar') return false;
+  if(pref === 'mostrar') return true;
+  return jpDiaTieneCardio(day);
+}
+window.jpEsBloqueCardio = jpEsBloqueCardio; window.jpDiaTieneCardio = jpDiaTieneCardio; window.jpSelectorVersionVisible = jpSelectorVersionVisible;
 function jpNombreBloqueCorto(b){
   const t = String(b.title || b.label || '').replace(/^\s*(?:bloque\s*\d+\s*[|:–-]?\s*|block\s*[a-z0-9]+\s*[:–-]\s*)/i, '').replace(/\s*[·–—:|(-].*$/, '').trim();
   return t.length > 24 ? t.slice(0, 23).trim() + '…' : t;
@@ -2357,7 +2380,8 @@ document.addEventListener('click', function(ev){
 });
 function visibleBlocks(day){
   const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
-  return all.filter(function(b){ return state.mode === 'complete' || !b.optional; });
+  var conSelector = jpSelectorVersionVisible(day);      /* v47: sin selector a la vista, el día muestra todos sus bloques */
+  return all.filter(function(b){ return state.mode === 'complete' || !b.optional || !conSelector; });
 }
 /* algunos generadores de CrossFit marcan una semana de menor frecuencia dejando
    un bloque sin contenido real, con un texto centinela fijo en vez de la
@@ -2889,7 +2913,7 @@ function renderBlock(block, day, weekIdx, idx){
      específica, no de acá. */
   const catCls = block.category === 'strength' ? 'cat-strength' : (block.category === 'warmup' ? 'cat-warmup' : (block.category === 'metcon' ? 'cat-metcon' : ((block.category === 'cardio' || block.category === 'endurance') ? 'cat-cardio' : 'cat-accessory')));
   const done = isBlockDone(weekIdx, day.id, block.id);
-  const optionalCls = block.optional ? ' block-optional' : '';
+  const optionalCls = (block.optional && jpSelectorVersionVisible(day)) ? ' block-optional' : '';      /* v47: sin selector, el complementario no se esconde en ESTÁNDAR */
   const vacioSemana = esBloqueSinSemana(block, weekIdx);
   /* directiva ("Refactoring maestro UI/UX Sports: doble header
      desincronizado") -- para un bloque de Pizarra Sports, esta cabecera
@@ -3036,7 +3060,7 @@ function renderMain(){
      completo: el scroll baja directo del título de la sesión al primer
      bloque. Sólo sobrevive el Foco Técnico, como banner fijo siempre
      visible (ver renderFocoTecnico() más arriba). */
-  if(window.COACH_DISCIPLINA === 'sports') html += jpVersionHtml(day);
+  if(window.COACH_DISCIPLINA === 'sports' && jpSelectorVersionVisible(day)) html += jpVersionHtml(day);
   html += renderFocoTecnico(day);
   html += '<div class="blocks-stack">';
   blocks.forEach(function(b, idx){ html += renderBlock(b, day, weekIdx, idx); });

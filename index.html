@@ -15668,6 +15668,29 @@ function jpBloquesComplementarios(day){
   const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
   return all.filter(function(b){ return b && b.optional; });
 }
+/* v47 · EL SELECTOR 60 / 90 MIN SOLO DONDE HAY CARDIO: en Sports se muestra en los días que tienen bloques de cardio / finisher / cierre metabólico
+   (y reaparece apenas el día los tenga). En un día sin cardio queda oculto y el día muestra TODOS sus bloques (también los marcados como complementarios,
+   por ejemplo un core): nunca se pierde un bloque por un selector que no está a la vista. La preferencia guardada del alumno (state.mode) no se toca.
+   El coach puede forzarlo desde el Builder («Plan» → Selector 60 / 90 min: automático · siempre visible · oculto). */
+function jpEsBloqueCardio(b){
+  if(!b) return false;
+  var cat = String(b.category || ''), mod = String(b.modalidad || ''), t = String(b.title || b.label || '');
+  if(mod === 'calentamiento' || cat === 'warmup') return false;
+  return mod === 'metcon' || /^(?:cardio|metcon|endurance|hyrox)$/.test(cat) || /cardio|zona\\s*2|\\bz2\\b|cinta|rodaje|intervalos?\\b|finisher|cierre\\s+metab|hiit|emom|amrap|for\\s*time/i.test(t);
+}
+function jpDiaTieneCardio(day){
+  if(!day) return false;
+  if(day.finisher || day.hyrox) return true;
+  return (day.blocks || []).some(jpEsBloqueCardio);
+}
+function jpSelectorVersionVisible(day){
+  if(window.COACH_DISCIPLINA !== 'sports') return true;      /* CrossFit / Hyrox de box: sin cambios */
+  var pref = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.selectorVersion) || 'auto';
+  if(pref === 'ocultar') return false;
+  if(pref === 'mostrar') return true;
+  return jpDiaTieneCardio(day);
+}
+window.jpEsBloqueCardio = jpEsBloqueCardio; window.jpDiaTieneCardio = jpDiaTieneCardio; window.jpSelectorVersionVisible = jpSelectorVersionVisible;
 function jpNombreBloqueCorto(b){
   const t = String(b.title || b.label || '').replace(/^\\s*(?:bloque\\s*\\d+\\s*[|:–-]?\\s*|block\\s*[a-z0-9]+\\s*[:–-]\\s*)/i, '').replace(/\\s*[·–—:|(-].*$/, '').trim();
   return t.length > 24 ? t.slice(0, 23).trim() + '…' : t;
@@ -15703,7 +15726,8 @@ document.addEventListener('click', function(ev){
 });
 function visibleBlocks(day){
   const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
-  return all.filter(function(b){ return state.mode === 'complete' || !b.optional; });
+  var conSelector = jpSelectorVersionVisible(day);      /* v47: sin selector a la vista, el día muestra todos sus bloques */
+  return all.filter(function(b){ return state.mode === 'complete' || !b.optional || !conSelector; });
 }
 /* algunos generadores de CrossFit marcan una semana de menor frecuencia dejando
    un bloque sin contenido real, con un texto centinela fijo en vez de la
@@ -16235,7 +16259,7 @@ function renderBlock(block, day, weekIdx, idx){
      específica, no de acá. */
   const catCls = block.category === 'strength' ? 'cat-strength' : (block.category === 'warmup' ? 'cat-warmup' : (block.category === 'metcon' ? 'cat-metcon' : ((block.category === 'cardio' || block.category === 'endurance') ? 'cat-cardio' : 'cat-accessory')));
   const done = isBlockDone(weekIdx, day.id, block.id);
-  const optionalCls = block.optional ? ' block-optional' : '';
+  const optionalCls = (block.optional && jpSelectorVersionVisible(day)) ? ' block-optional' : '';      /* v47: sin selector, el complementario no se esconde en ESTÁNDAR */
   const vacioSemana = esBloqueSinSemana(block, weekIdx);
   /* directiva ("Refactoring maestro UI/UX Sports: doble header
      desincronizado") -- para un bloque de Pizarra Sports, esta cabecera
@@ -16382,7 +16406,7 @@ function renderMain(){
      completo: el scroll baja directo del título de la sesión al primer
      bloque. Sólo sobrevive el Foco Técnico, como banner fijo siempre
      visible (ver renderFocoTecnico() más arriba). */
-  if(window.COACH_DISCIPLINA === 'sports') html += jpVersionHtml(day);
+  if(window.COACH_DISCIPLINA === 'sports' && jpSelectorVersionVisible(day)) html += jpVersionHtml(day);
   html += renderFocoTecnico(day);
   html += '<div class="blocks-stack">';
   blocks.forEach(function(b, idx){ html += renderBlock(b, day, weekIdx, idx); });
@@ -52620,6 +52644,8 @@ function buildProgramConfig(ath){
     athNivel: (ath && ath.nivel) || '',      /* v31: nivel del alumno para el subtítulo del header (BODYBUILDING · AVANZADO) cuando el plan no trae mesoNivel; solo lectura */
     disciplina: (p.meta && p.meta.mesoDisc) || '',
     modoSemanal: !!discCF,
+    /* v47 · selector ESTÁNDAR / EXTENDIDA: 'auto' (solo en días con cardio) · 'mostrar' · 'ocultar' (campo opcional del plan, ver «Plan» en la mesa) */
+    selectorVersion: (p.meta && /^(mostrar|ocultar)$/.test(p.meta.selectorVersion || '')) ? p.meta.selectorVersion : 'auto',
     /* estilo de tarjeta de ejercicio que el coach fijó en el Showroom (1 Clean Tech · 2 High-Performance · 4 Compacto de élite; el 3 se descartó; el 4 es el estilo por defecto) */
     estiloTarjeta: (function(){ const n = parseInt(S.ui && S.ui.estiloTarjeta, 10); return (n === 1 || n === 2 || n === 4) ? n : 4; })(),
     /* directiva ("Estrategia & Enfoque de la Semana") -- campo nuevo,
@@ -98476,7 +98502,9 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
-          '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button></div></div>' +
+          '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
+          '<span class="jpm-pop-sep" aria-hidden="true"></span>' +
+          '<button type="button" role="menuitem" data-jpm="p-selver" title="Selector ESTÁNDAR · 60 MIN / EXTENDIDA · 90 MIN en la app del alumno: automático (solo en los días con cardio), siempre visible u oculto">Selector 60 / 90 min: automático</button></div></div>' +
         '<button type="button" class="jpm-b" data-jpm="herr" aria-expanded="false" title="Configuración, plantillas, IA, mesociclo, backup, auditoría y exportar">Herramientas</button>' +
         '<button type="button" class="jpm-b jpm-ayuda" data-jpm="ayuda" title="Atajos de teclado (?)" aria-label="Atajos de teclado">?</button>';
       v.insertBefore(bar, v.firstChild);
@@ -98495,6 +98523,22 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
   function menuCopiar(ab){
     var b = document.querySelector('#jpbMesa [data-jpm="copiar"]'), p = document.querySelector('#jpbMesa .jpm-pop'); if(!b || !p) return;
     ab = ab == null ? p.hidden : !!ab; p.hidden = !ab; b.setAttribute('aria-expanded', String(ab));
+    if(ab) pintarSelVer();
+  }
+  /* v47 · SELECTOR 60 / 90 MIN DEL ALUMNO: automático (se muestra solo en los días con bloques de cardio), siempre visible u oculto.
+     Es un campo opcional del plan (meta.selectorVersion) que se escribe SOLO cuando el coach lo cambia; sin él, el plan se comporta como siempre (automático). */
+  function planActivo(){ try{ var S = window.eval('S'); return (S && S.activeId && typeof window.plan === 'function') ? window.plan(S.activeId) : null; }catch(e){ return null; } }
+  var SELVER = ['auto', 'mostrar', 'ocultar'], SELVER_LB = { auto: 'automático', mostrar: 'siempre visible', ocultar: 'oculto' };
+  function selVerActual(){ var p = planActivo(); var v = p && p.meta && p.meta.selectorVersion; return SELVER.indexOf(v) >= 0 ? v : 'auto'; }
+  function pintarSelVer(){ var it = document.querySelector('#jpbMesa [data-jpm="p-selver"]'); if(it) it.textContent = 'Selector 60 / 90 min: ' + SELVER_LB[selVerActual()]; }
+  function selectorVersion(valor){
+    var p = planActivo(); if(!p) return null;
+    var v = SELVER.indexOf(valor) >= 0 ? valor : SELVER[(SELVER.indexOf(selVerActual()) + 1) % SELVER.length];
+    p.meta = p.meta || {};
+    if(v === 'auto') delete p.meta.selectorVersion; else p.meta.selectorVersion = v;
+    guardarYDibujar(); pintarSelVer();
+    aviso('Selector 60 / 90 min en la app del alumno: ' + SELVER_LB[v] + (v === 'auto' ? ' (solo en los días con cardio)' : ''));
+    return v;
   }
   function clickId(id){ var e = document.getElementById(id); if(e){ e.click(); return true; } return false; }
   function vistaAlumno(){
@@ -98769,6 +98813,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
       else if(k === 'p-sede'){ menuCopiar(false); if(!clickId('sbSedeAdapt')) aviso('La adaptación a la sede está en Herramientas', 'warn'); }
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
+      else if(k === 'p-selver'){ selectorVersion(); }
       else if(k === 'vista') vistaAlumno();
       else if(k === 'ayuda') ayuda();
       else if(k === 'ayuda-x') ayuda(false);

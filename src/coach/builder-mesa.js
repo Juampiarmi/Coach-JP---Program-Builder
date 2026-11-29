@@ -103,7 +103,9 @@
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
-          '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button></div></div>' +
+          '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
+          '<span class="jpm-pop-sep" aria-hidden="true"></span>' +
+          '<button type="button" role="menuitem" data-jpm="p-selver" title="Selector ESTÁNDAR · 60 MIN / EXTENDIDA · 90 MIN en la app del alumno: automático (solo en los días con cardio), siempre visible u oculto">Selector 60 / 90 min: automático</button></div></div>' +
         '<button type="button" class="jpm-b" data-jpm="herr" aria-expanded="false" title="Configuración, plantillas, IA, mesociclo, backup, auditoría y exportar">Herramientas</button>' +
         '<button type="button" class="jpm-b jpm-ayuda" data-jpm="ayuda" title="Atajos de teclado (?)" aria-label="Atajos de teclado">?</button>';
       v.insertBefore(bar, v.firstChild);
@@ -122,6 +124,22 @@
   function menuCopiar(ab){
     var b = document.querySelector('#jpbMesa [data-jpm="copiar"]'), p = document.querySelector('#jpbMesa .jpm-pop'); if(!b || !p) return;
     ab = ab == null ? p.hidden : !!ab; p.hidden = !ab; b.setAttribute('aria-expanded', String(ab));
+    if(ab) pintarSelVer();
+  }
+  /* v47 · SELECTOR 60 / 90 MIN DEL ALUMNO: automático (se muestra solo en los días con bloques de cardio), siempre visible u oculto.
+     Es un campo opcional del plan (meta.selectorVersion) que se escribe SOLO cuando el coach lo cambia; sin él, el plan se comporta como siempre (automático). */
+  function planActivo(){ try{ var S = window.eval('S'); return (S && S.activeId && typeof window.plan === 'function') ? window.plan(S.activeId) : null; }catch(e){ return null; } }
+  var SELVER = ['auto', 'mostrar', 'ocultar'], SELVER_LB = { auto: 'automático', mostrar: 'siempre visible', ocultar: 'oculto' };
+  function selVerActual(){ var p = planActivo(); var v = p && p.meta && p.meta.selectorVersion; return SELVER.indexOf(v) >= 0 ? v : 'auto'; }
+  function pintarSelVer(){ var it = document.querySelector('#jpbMesa [data-jpm="p-selver"]'); if(it) it.textContent = 'Selector 60 / 90 min: ' + SELVER_LB[selVerActual()]; }
+  function selectorVersion(valor){
+    var p = planActivo(); if(!p) return null;
+    var v = SELVER.indexOf(valor) >= 0 ? valor : SELVER[(SELVER.indexOf(selVerActual()) + 1) % SELVER.length];
+    p.meta = p.meta || {};
+    if(v === 'auto') delete p.meta.selectorVersion; else p.meta.selectorVersion = v;
+    guardarYDibujar(); pintarSelVer();
+    aviso('Selector 60 / 90 min en la app del alumno: ' + SELVER_LB[v] + (v === 'auto' ? ' (solo en los días con cardio)' : ''));
+    return v;
   }
   function clickId(id){ var e = document.getElementById(id); if(e){ e.click(); return true; } return false; }
   function vistaAlumno(){
@@ -396,6 +414,7 @@
       else if(k === 'p-sede'){ menuCopiar(false); if(!clickId('sbSedeAdapt')) aviso('La adaptación a la sede está en Herramientas', 'warn'); }
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
+      else if(k === 'p-selver'){ selectorVersion(); }
       else if(k === 'vista') vistaAlumno();
       else if(k === 'ayuda') ayuda();
       else if(k === 'ayuda-x') ayuda(false);

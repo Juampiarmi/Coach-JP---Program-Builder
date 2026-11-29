@@ -77,6 +77,7 @@
 <script src="cases-v44.js"></script>
 <script src="cases-v45.js"></script>
 <script src="cases-v46.js"></script>
+<script src="cases-v47.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -2283,6 +2284,14 @@
   }
   /* versión de la sesión (ESTÁNDAR · 60 MIN / EXTENDIDA · 90 MIN), notas del ejercicio compactas, plan de cargas por semana y valores por defecto del Banco */
   function alumnoVersion(c){
+    /* v47: el selector 60 / 90 min solo aparece en días con cardio; estos casos prueban el selector en sí (y el día del runner no tiene cardio): se fuerza visible y se restaura */
+    if(/^(?:selector|estimada|preserva|filtra)$/.test(c.caso)){
+      var PCx = alumnoWin().eval('PROGRAM_CONFIG'), pvx = PCx.selectorVersion; PCx.selectorVersion = 'mostrar';
+      try{ return alumnoVersion0(c); } finally { PCx.selectorVersion = pvx; try{ alumnoWin().renderMain(); }catch(eR){} }
+    }
+    return alumnoVersion0(c);
+  }
+  function alumnoVersion0(c){
     if(c.caso === 'bancoVersion'){
       var PB = win.__jpPB, f = win.jpEsBloqueComplementario; if(!PB || typeof f !== 'function') throw new Error('el Builder no expone jpEsBloqueComplementario');
       var tpl = PB.LISTA.filter(function(x){ return x.id === 'jp26_m4_i'; })[0], dias = PB.construirDias(tpl);
@@ -3043,6 +3052,7 @@
             .then(function(){ return medirV43(w2, S2, a, r).catch(function(e){ r.v43Error = String(e && e.message || e); }); })
             .then(function(){ return medirV45(w2, S2, a, r).catch(function(e){ r.v45Error = String(e && e.message || e); }); })
             .then(function(){ return medirV46(w2, S2, a, r).catch(function(e){ r.v46Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV47(w2, S2, a, r).catch(function(e){ r.v47Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3510,6 +3520,32 @@
           vidrioConGrilla: cs(wp).backgroundImage.split('linear-gradient').length >= 4 && cs(dp).backgroundImage.split('linear-gradient').length >= 4 };
       } finally { if(!on0) wp.classList.remove('on'); }
     }
+    if(c.caso === 'selectorVersion'){
+      var PC = w.eval('PROGRAM_CONFIG'), st = w.eval('state'), pref0 = PC.selectorVersion, modo0 = st.mode, disc0 = w.COACH_DISCIPLINA;
+      var core = { id: 'c', title: 'Core – Crunch en polea alta', modalidad: 'core', category: 'accessory', optional: true };
+      var fuerza = { id: 'f', title: 'Fuerza principal – Hip thrust', modalidad: 'fuerza', category: 'strength' };
+      var cardio = { id: 'k', title: 'Cierre metabólico · Intervalos 40:20', modalidad: 'metcon', category: 'metcon', optional: true };
+      var calor = { id: 'w', title: 'Entrada en calor · Glúteo', modalidad: 'calentamiento', category: 'warmup' };
+      var sinCardio = { blocks: [calor, fuerza, core] }, conCardio = { blocks: [calor, fuerza, core, cardio] };
+      try{
+        w.COACH_DISCIPLINA = 'sports'; st.mode = 'quick';
+        PC.selectorVersion = 'auto';
+        var o = { detectaCardio: w.jpEsBloqueCardio(cardio) && !w.jpEsBloqueCardio(core) && !w.jpEsBloqueCardio(calor) && w.jpEsBloqueCardio({ title: 'Cardio · Rodaje en zona 2' }) && w.jpEsBloqueCardio({ title: 'Finisher EMOM', category: 'strength' }),
+          ocultoSinCardio: !w.jpSelectorVersionVisible(sinCardio), visibleConCardio: w.jpSelectorVersionVisible(conCardio) };
+        var ids = function(d){ return w.visibleBlocks(d).map(function(b){ return b.id; }).join(','); };
+        o.sinSelectorMuestraTodo = ids(sinCardio) === 'w,f,c';
+        o.conSelectorEstandarComoSiempre = ids(conCardio) === 'w,f';
+        PC.selectorVersion = 'ocultar'; o.manualOculta = !w.jpSelectorVersionVisible(conCardio) && ids(conCardio) === 'w,f,c,k';
+        PC.selectorVersion = 'mostrar'; o.manualMuestra = w.jpSelectorVersionVisible(sinCardio) && ids(sinCardio) === 'w,f';
+        w.COACH_DISCIPLINA = 'crossfit'; PC.selectorVersion = 'auto'; o.crossfitSinCambios = w.jpSelectorVersionVisible(sinCardio) === true;
+        o.preferenciaIntacta = st.mode === 'quick';
+        return o;
+      } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
+    }
+    if(c.caso === 'builderV47'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v47 || { error: BLD_RES.v47Error || 'sin medidas v47' };
+    }
     if(c.caso === 'builderV46'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v46 || { error: BLD_RES.v46Error || 'sin medidas v46' };
@@ -3613,6 +3649,24 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v47: control manual del selector 60 / 90 min en el menú «Plan» (automático → siempre visible → oculto → automático) */
+  async function medirV47(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P(), pl = S2.plans[a.id];
+    w2.renderBuilder(); await espera(300);
+    var mesa = d2.getElementById('jpbMesa'), item = mesa && mesa.querySelector('.jpm-pop [data-jpm="p-selver"]');
+    o.enMenuPlan = !!item;
+    var cfg = function(){ var h = w2.compile(a); var m = /"selectorVersion":"(\w+)"/.exec(h); return m ? m[1] : ''; };
+    o.porDefectoAutomatico = !(pl.meta && pl.meta.selectorVersion) && cfg() === 'auto';
+    mesa.querySelector('[data-jpm="copiar"]').click(); await espera(100);
+    o.etiqueta = /automático/.test(item.textContent);
+    item.click(); await espera(250); var v1 = pl.meta.selectorVersion, c1 = cfg();
+    item = d2.querySelector('#jpbMesa .jpm-pop [data-jpm="p-selver"]'); item.click(); await espera(250); var v2 = pl.meta.selectorVersion, c2 = cfg();
+    item = d2.querySelector('#jpbMesa .jpm-pop [data-jpm="p-selver"]'); item.click(); await espera(250);
+    o.cicla = v1 === 'mostrar' && c1 === 'mostrar' && v2 === 'ocultar' && c2 === 'ocultar' && !('selectorVersion' in (pl.meta || {}));
+    o.planIntacto = P() === inicio;
+    r.v47 = o;
+  }
   async function medirV46(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, LS = w2.localStorage;
     var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
