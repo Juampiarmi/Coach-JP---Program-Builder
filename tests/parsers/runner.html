@@ -79,6 +79,7 @@
 <script src="cases-v46.js"></script>
 <script src="cases-v47.js"></script>
 <script src="cases-v48.js"></script>
+<script src="cases-v49.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3055,6 +3056,7 @@
             .then(function(){ return medirV46(w2, S2, a, r).catch(function(e){ r.v46Error = String(e && e.message || e); }); })
             .then(function(){ return medirV47(w2, S2, a, r).catch(function(e){ r.v47Error = String(e && e.message || e); }); })
             .then(function(){ return medirV48(w2, S2, a, r).catch(function(e){ r.v48Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV49(w2, S2, a, r).catch(function(e){ r.v49Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3544,6 +3546,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV49'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v49 || { error: BLD_RES.v49Error || 'sin medidas v49' };
+    }
     if(c.caso === 'builderV48'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v48 || { error: BLD_RES.v48Error || 'sin medidas v48' };
@@ -3655,6 +3661,63 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v49: «Cambiar» un ejercicio desde su fila de dosis (buscador en modo reemplazo: alternativas de la familia, se mantienen letra y dosis, el título acompaña, Deshacer) */
+  async function medirV49(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, Q = w2.JPQ, L = S2.exercises;
+    var nm = function(x){ return x.map(function(e){ return e.es; }); };
+    var tecla = function(el, k){ el.dispatchEvent(new w2.KeyboardEvent('keydown', { key: k, bubbles: true })); };
+    /* 1 · parte pura */
+    var p = Q.partesLinea('A2. Curl femoral acostado (Lying Leg Curl)'), p2 = Q.partesLinea('Hip thrust con barra');
+    o.leeLinea = p.cod === 'A2.' && p.es === 'Curl femoral acostado' && p.en === 'Lying Leg Curl' && p2.cod === '' && p2.es === 'Hip thrust con barra' && p2.en === '';
+    var VIEJA = 'A2. Curl femoral acostado (Lying Leg Curl)', NUEVA = 'A2. Curl nórdico (Nordic Hamstring Curl)', NORD = { es: 'Curl nórdico', en: 'Nordic Hamstring Curl' };
+    var txt = 'A1. Peso muerto rumano (Romanian Deadlift)\n3x8-10 | RIR 2\n' + VIEJA + '\n3x10-12 | Tempo 3011 | RIR 1\nRest 120s';
+    o.reemplazaSoloElNombre = Q.reemplazarTexto(txt, 2, NORD, VIEJA) === txt.replace(VIEJA, NUEVA);
+    var corrido = 'Nota: técnica\n' + txt;
+    o.sigueLaLinea = Q.reemplazarTexto(corrido, 2, NORD, VIEJA) === corrido.replace(VIEJA, NUEVA) && Q.reemplazarTexto(txt, 2, NORD, 'A2. Otro ejercicio') === null;
+    var aF = nm(Q.alternativas('Curl femoral acostado', L, 'F')), aM = nm(Q.alternativas('Curl femoral acostado', L, 'M'));
+    o.familiaYGenero = aF.indexOf('Curl femoral de pie en polea') >= 0 && aF.indexOf('Curl femoral acostado') < 0 && aF.indexOf('Curl femoral sentado') < 0 && aM.indexOf('Curl femoral sentado') >= 0;
+    var hip = nm(Q.alternativas('Hip thrust con barra', L, 'F'));
+    o.noSeSugiereASiMismo = hip.length > 0 && hip.indexOf('Hip thrust con barra') < 0;
+    var ap = nm(Q.alternativas('Aperturas con mancuernas en banco plano', L, 'M'));
+    o.nombreLibreAproxima = ap[0] === 'Aperturas en banco plano' && /^Aperturas/.test(ap[1] || '');
+    o.aliasEnBuscador = nm(Q.buscar('glute bridge', [{ es: 'Puente X', en: 'Bridge X', aliases: ['glute bridge'] }, { es: 'Otro', en: 'Other' }])).join('|') === 'Puente X';
+    /* 2 · en el editor real (última pasada: arma su propio día) */
+    var dia = w2.curDay(), mk = function(t, items){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = t; b.category = 'strength'; b.items = items; return b; };
+    dia.bloques = [ mk('Fuerza principal – Hip thrust con barra', ['Hip thrust con barra (Barbell Hip Thrust)', '4x6-8 | Tempo 2011 | RIR 2', 'Rest 150s']),
+      mk('Hipertrofia – Biset Peso muerto rumano + Curl femoral acostado', ['A1. Peso muerto rumano (Romanian Deadlift)', '3x8-10 | RIR 2', VIEJA, '3x10-12 | Tempo 3011 | RIR 1', 'Rest 120s']) ];
+    w2.renderBuilder(); await espera(400);
+    var sws = function(){ return [].slice.call(d2.querySelectorAll('#dayPanel .jpm-swap')); };
+    o.botonPorEjercicio = sws().map(function(b){ return b.getAttribute('data-jpqcambiar'); }).join(',') === '0,0,2' &&
+      ![].some.call(d2.querySelectorAll('#dayPanel .jpm-fila'), function(f){ return /Descanso/.test(f.textContent) && !!f.querySelector('.jpm-swap'); }) &&
+      sws().every(function(b){ return /Cambiar/.test(b.textContent) && !/\p{Extended_Pictographic}/u.test(b.textContent); });
+    var antes = dia.bloques[1].items.join('\n');
+    sws()[2].click(); await espera(150);
+    var caja = d2.querySelector('#dayPanel .jpq.jpq-cambiando'), modo = caja && caja.querySelector('.jpq-modo');
+    var ops = caja ? [].map.call(caja.querySelectorAll('.jpq-o b'), function(x){ return x.textContent; }) : [];
+    o.entraEnModo = !!caja && /A2/.test(modo.textContent) && /Curl femoral acostado/.test(modo.textContent) && /Alternativas/.test((caja.querySelector('.jpq-cab') || {}).textContent || '') &&
+      ops.length > 0 && ops.indexOf('Curl femoral acostado') < 0 && caja.parentNode.contains(sws()[2]);
+    tecla(caja.querySelector('.jpq-q'), 'Escape'); await espera(80);
+    o.escCancela = !d2.querySelector('.jpq.jpq-cambiando') && dia.bloques[1].items.join('\n') === antes;
+    var pila0 = w2.CoachUndo ? w2.CoachUndo.pila() : -1;
+    sws()[2].click(); await espera(150);
+    caja = d2.querySelector('#dayPanel .jpq.jpq-cambiando');
+    var elegido = caja.querySelector('.jpq-o b').textContent;
+    tecla(caja.querySelector('.jpq-q'), 'Enter'); await espera(300);
+    var it1 = dia.bloques[1].items, ls0 = antes.split('\n');
+    o.mantieneLetraYDosis = it1.length === 5 && it1[2].indexOf('A2. ' + elegido) === 0 && it1[3] === ls0[3] && it1[0] === ls0[0] && it1[1] === ls0[1] && it1[4] === ls0[4] && !d2.querySelector('.jpq.jpq-cambiando');
+    o.tituloAcompana = dia.bloques[1].titulo.indexOf(elegido) >= 0 && dia.bloques[1].titulo.indexOf('Curl femoral acostado') < 0;
+    await espera(1600);
+    o.quedaEnDeshacer = pila0 >= 0 && w2.CoachUndo.pila() === pila0 + 1;
+    sws()[0].click(); await espera(150);
+    caja = d2.querySelector('#dayPanel .jpq.jpq-cambiando');
+    var q = caja.querySelector('.jpq-q'); q.value = 'hip thrust maquina'; q.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(80);
+    var ops2 = [].map.call(caja.querySelectorAll('.jpq-o b'), function(x){ return x.textContent; });
+    tecla(q, 'Enter'); await espera(300);
+    var b0 = dia.bloques[0];
+    o.escribirYReemplazar = ops2[0] === 'Hip thrust en máquina' && ops2.indexOf('Hip thrust con barra') < 0 && b0.items[0] === 'Hip thrust en máquina (Machine Hip Thrust)' &&
+      b0.items[1] === '4x6-8 | Tempo 2011 | RIR 2' && b0.items[2] === 'Rest 150s' && b0.titulo === 'Fuerza principal – Hip thrust en máquina';
+    r.v49 = o;
+  }
   /* pasada v48: tablero de cumplimiento (cálculo puro + vista de solo lectura) y buscador con autocompletado del editor de bloques */
   async function medirV48(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, C = w2.JPC, Q = w2.JPQ;
