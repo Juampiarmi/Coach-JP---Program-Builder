@@ -64,7 +64,7 @@ const person = (sex: Sex, kg: number, allergies: string[]): AthletePlan => {
   p.anamnesis = { ...(p.anamnesis as NonNullable<AthletePlan['anamnesis']>), allergies };
   return applyBankPlan(p, precalc(p).sel);
 };
-for (const [id, cat, role] of [['mer-arroz-con-leche-fit', 'merienda', 'snack'], ['des-arroz-con-leche-miel', 'desayuno', 'breakfast']] as const) {
+for (const [id, cat, role] of [['mer-arroz-con-leche-fit', 'postre', 'snack'], ['des-arroz-con-leche-miel', 'postre', 'snack']] as const) {
   const d = CATALOG.find((x) => x.id === id);
   if (!d || d.category !== cat) { fails.push(`Recetario: falta ${id} (${cat})`); continue; }
   if (!d.std.steps.some((st) => /35-40 g en crudo/.test(st))) fails.push(`${id}: los pasos no aclaran el arroz en crudo`);

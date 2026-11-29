@@ -20,6 +20,7 @@ import { setPartnerResolver } from '@/lib/exportHtml';
 import { acceptForPlan, allergenConflicts, allergiesOf, fixPlanAllergens, planIsMeatFree, protocolOf, type DietProtocol } from '@/lib/allergens';
 import { setDefaultCapDiet, setDefaultCapSex } from '@/lib/portionCaps';
 import { applyMidMorningPrefs, excludeMidMorning, includeMidMorning } from '@/lib/midMorning';
+import { closePlannedDay, dessertsFor } from '@/lib/dayClose';
 import { equivalentOptions } from '@/lib/planBuild';
 import { applyBankPlan, BANK_GOALS, goalOf, type BankGoal, type BankSelection } from '@/lib/planBank';
 import { precalc, sessionKcalFor, sportOf } from '@/lib/precalc';
@@ -156,6 +157,8 @@ interface PlanState {
   setAnamnesis: (patch: Partial<Anamnesis>) => void;
   /** Incluye / excluye la «Colación de media mañana» en el día de entreno o de descanso (reparte sus kcal). */
   setMidMorning: (day: DayMode, include: boolean) => number;
+  /** Suma un «Postre saludable» (después de la cena) escalado a lo que le falta al día. */
+  addDessert: (day: DayMode, dishId: string) => boolean;
 
   toggleSupplement: (id: string) => void;
   updateSupplement: (id: string, patch: Partial<Supplement>) => void;
@@ -214,6 +217,13 @@ export function listAthletes(s: Pick<PlanState, 'plan' | 'roster'>) {
 }
 
 const touch = (plan: AthletePlan): AthletePlan => ({ ...plan, updatedAt: Date.now() });
+
+/** El postre va 15 min después de la cena (sin pasar las 22:30). */
+function dessertTime(t: string) {
+  const [h, m] = t.split(':').map(Number);
+  const x = Math.min(22 * 60 + 30, Math.max(h * 60 + m, (h * 60 + m + 15) % 1440));
+  return `${String(Math.floor(x / 60)).padStart(2, '0')}:${String(x % 60).padStart(2, '0')}`;
+}
 
 /** Guarda el plan; si este alumno define el menú del Modo Parejas, la pareja recibe el cambio con sus gramos. */
 function commitWithPartner(set: (p: Partial<PlanState>) => void, s: PlanState, next: AthletePlan) {
@@ -660,6 +670,16 @@ export const usePlanStore = create<PlanState>()(
         const timed = retimeMeals(kept, s.plan.profile, s.plan.anamnesis);
         set({ plan: balancePlan(touch({ ...s.plan, meals: timed })).plan });
         return removed;
+      },
+      addDessert: (day, dishId) => {
+        const s = get();
+        const r = closePlannedDay(s.plan, day);
+        const o = (r.kind === 'short' ? r.desserts : dessertsFor(s.plan, { c: 30, kcal: 200 }, 6)).find((x) => x.id === dishId);
+        if (!o) return false;
+        const dinner = s.plan.meals.filter((m) => (m.day === day || m.day === 'both') && m.role === 'dinner').sort((a, b) => b.time.localeCompare(a.time))[0];
+        const meal: Meal = { id: uid(), name: 'Postre saludable', time: dessertTime(dinner?.time ?? '21:15'), day, role: 'dinner', title: o.title, steps: o.steps, items: o.items.map((i) => ({ ...i, id: uid() })) };
+        set({ plan: touch({ ...s.plan, meals: [...s.plan.meals, meal] }) });
+        return true;
       },
       setMidMorning: (day, include) => {
         const s = get();

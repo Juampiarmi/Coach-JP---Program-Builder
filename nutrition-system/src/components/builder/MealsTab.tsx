@@ -4,6 +4,7 @@ import { bestCatalogFor } from '@/lib/bankAssign';
 import { useState } from 'react';
 import { ChevronDown, CopyPlus, ExternalLink, LayoutList, Pill, Plus, RefreshCcw, RefreshCw, Table2, Trash2, Utensils, X, Zap } from 'lucide-react';
 import { shownDayTotals } from '@/lib/netCarbView';
+import { closePlannedDay } from '@/lib/dayClose';
 import { BankSwapButton, CrossSwapButton } from './OptionTools';
 import { computeTelemetry, dayTotals, fmt0, fmt1, isMpsMeal, LEUCINE_THRESHOLD, mealTotals, PHASE_LABEL } from '@/lib/bioenergetics';
 import { CITES, doiUrl } from '@/lib/evidence';
@@ -794,6 +795,51 @@ function AltCard({ meal, alt, slot }: { meal: Meal; alt: MealOption; slot: numbe
   );
 }
 
+/**
+ * Cierre del día: si faltan carbos / kcal sugiere un postre saludable ya escalado (un clic lo agrega como
+ * «Postre saludable» después de la cena); si el día se pasa, cuánto exactamente y el ajuste sin extremos.
+ */
+function DayCloseCards() {
+  const plan = usePlanStore((s) => s.plan);
+  const addDessert = usePlanStore((s) => s.addDessert);
+  const res = (['on', 'off'] as const).map((d) => ({ d, r: closePlannedDay(plan, d) })).filter((x) => x.r.kind !== 'ok');
+  if (!res.length) return null;
+  return (
+    <div className="mt-3 grid gap-3 lg:grid-cols-2" data-day-close>
+      {res.map(({ d, r }) => (
+        <div key={d} data-day-close-card={r.kind} className={cx('rounded-lg border p-3', r.kind === 'short' ? 'border-[#22C55E]/40 bg-[#22C55E]/[0.05]' : 'border-gold/40 bg-gold/[0.06]')}>
+          <div className={cx('font-mono text-[10px] font-bold tracking-[0.14em]', r.kind === 'short' ? 'text-[#4ADE80]' : 'text-gold')}>
+            {d === 'on' ? 'DÍA DE ENTRENO' : 'DÍA DE DESCANSO'} · {r.kind === 'short' ? 'CIERRE CORTO DE CARBOS' : 'SUPERÁVIT CALÓRICO'}
+          </div>
+          {r.advice.map((a, i) => (
+            <p key={i} className="mt-1 text-[12.5px] leading-snug text-steel">
+              {a}
+            </p>
+          ))}
+          {r.kind === 'short' && (
+            <div className="mt-2 space-y-1.5">
+              {r.desserts.map((o) => (
+                <div key={o.id} className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-carbon px-2.5 py-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[12.5px] font-semibold text-ink">{o.title}</div>
+                    <div className="tnum font-mono text-[10.5px] text-steel">
+                      {fmt0(o.kcal)} kcal · C {fmt0(o.c)} g · P {fmt0(o.p)} g · {o.items.map((i) => `${fmt0(i.grams)} g ${i.food.replace(/ \(.*\)$/, '').toLowerCase()}`).join(' · ')}
+                    </div>
+                  </div>
+                  <button type="button" data-add-dessert={o.id} onClick={() => addDessert(d, o.id)} className="min-h-[36px] rounded-md bg-[#22C55E] px-3 text-[12px] font-bold text-carbon hover:bg-[#4ADE80]">
+                    + Sumar como postre
+                  </button>
+                </div>
+              ))}
+              {!r.desserts.length && <p className="text-[12px] text-mute">No hay postres aptos para sus restricciones: sumá carbos en la cena.</p>}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function DayCompare({ day }: { day: DayMode }) {
   const plan = usePlanStore((s) => s.plan);
   const t = computeTelemetry(plan);
@@ -864,6 +910,7 @@ export function MealsTab() {
           <DayCompare day="on" />
           <DayCompare day="off" />
         </div>
+        <DayCloseCards />
         <BalanceBanner />
         <RetimeBar />
         <SaveTemplateBar />

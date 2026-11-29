@@ -140,7 +140,7 @@ export const PORTION_CAPS: Record<string, SexRange> = {
   'barrita-quelopaleo-blanco': both(50, 50),
   'barrita-cereal-mix': both(25, 50),
   'barra-quinoa-pop': both(28, 56),
-  'leche-proteica': both(150, 300),
+  'leche-proteica': both(200, 300),
   semillas: both(10, 30),
   'cacao-amargo': both(5, 20),
   // Carbos de rápida absorción

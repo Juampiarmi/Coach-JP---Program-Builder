@@ -63,6 +63,39 @@ const browser = await chromium.launch();
   await ctx.close();
 }
 
+// 1b · Cierre del día en la app: al marcar todas las comidas, postre saludable si faltan carbos o aviso de superávit.
+for (const [file, kind] of [['short.html', 'short'], ['over.html', 'over']]) {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.goto('file://' + join(dir, 'file', file));
+  await page.waitForTimeout(400);
+  const welcome = page.getByText('Entendido, arrancar');
+  if (await welcome.count()) await welcome.click();
+  await page.locator('[data-mode="on"]').first().click();
+  const n = await page.locator('.hd [data-check]').count();
+  for (let i = 0; i < n; i++) {
+    await page.locator('.hd [data-check]').nth(i).click();
+    await page.waitForTimeout(60);
+  }
+  const card = page.locator(`[data-close-card="${kind}"]`);
+  check((await card.count()) === 1, `App: cierre del día «${kind === 'short' ? 'faltan carbos → postre saludable' : 'superávit'}» al marcar la cena`);
+  if (kind === 'short') {
+    const opts = await card.locator('[data-dessert]').count();
+    const txt = (await card.innerText()).replace(/\s+/g, ' ');
+    check(opts >= 1 && /Te faltan \d+ g de carbohidratos/.test(txt), `App: ${opts} postres saludables sugeridos con lo que falta (${txt.slice(0, 80)})`);
+    await card.locator('[data-dessert]').first().click();
+    await page.waitForTimeout(200);
+    check((await page.locator('.item.extra', { hasText: 'Postre saludable' }).count()) > 0, 'App: «+ Lo sumo» agrega el postre a la cena');
+  } else {
+    const txt = (await card.innerText()).replace(/\s+/g, ' ');
+    check(/\+\d+ kcal/.test(txt) && /bajá suavemente (1[5-9]\d|2[0-4]\d|250) kcal/.test(txt) && /15-20 minutos de caminata/.test(txt) && /Sin ayunos/.test(txt), `App: superávit con kcal exactas, −150 a −250 kcal mañana, NEAT y sin ayunos (${txt.slice(0, 90)})`);
+  }
+  check(errs.length === 0, `App (${kind}): sin errores de JS ${errs.join(' | ')}`);
+  await ctx.close();
+}
+
 // 2 · Service Worker: al recargar el link entra la versión nueva de la app (sin quedar en una vieja cacheada).
 // Lee la marca de versión tolerando la recarga automática que hace la app cuando entra un Service Worker nuevo.
 const verOf = async (page) => {

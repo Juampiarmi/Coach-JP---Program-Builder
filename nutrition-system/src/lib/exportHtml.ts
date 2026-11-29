@@ -16,6 +16,7 @@ import { autoTechnique, autoTitle, fixTechnique, optionSteps, prepMinutes } from
 import { fitsSlot, foodSlots } from './mealSlots';
 import { friendlyMealName, modernizeName, uniqueMealNames } from './foodBrandDb';
 import { portionCap } from './portionCaps';
+import { dessertsFor } from './dayClose';
 import { QUICK_SWAPS } from './quickSwaps';
 import { CROSS_ANY_SLOT, CROSS_MAX, CROSS_MEATS, CROSS_MIN, CROSS_TARGETS } from './crossSwaps';
 import { BRAND_TIERS, needsGlutenSeal, SUGGESTED_BRAND, TIER_LABEL, TIER_OF_BUDGET } from './brandTiers';
@@ -204,6 +205,8 @@ export function buildPayload(plan: AthletePlan, opts: { preview: boolean; mode: 
       off: { kcal: Math.round(t.kcalOff), ...t.gramsOff },
     },
     threshold: LEUCINE_THRESHOLD,
+    // Postres saludables aptos ya escalados (cierre del día si faltan carbos al marcar la cena).
+    desserts: dessertsFor(plan, { c: 30, kcal: 200 }, 4).map((o) => ({ id: o.id, title: o.title, kcal: Math.round(o.kcal), p: o.p, c: o.c, f: o.f, items: o.items.map((i) => ({ foodId: i.foodId, food: i.food, grams: i.grams, p: i.p, c: i.c, f: i.f, leucine: i.leucine })) })),
     // Ingredientes repetidos fusionados y orden cronológico estricto antes de exportar.
     // Opciones culinarias: título, técnica y pasos de la Opción 1 (automáticos si el coach no los cargó) y opciones 2 a 5.
     meals: uniqueMealNames([...plan.meals].sort(byTime).map((m) => ({ ...m, name: friendlyMealName(m.name) }))).map((m) => {

@@ -51,7 +51,8 @@ const FOOD_SLOTS: Record<string, FoodSlot[]> = {
   'leche-proteica': ['am', 'peri'],
   'granola-sin-azucar': ['am', 'peri'],
   semillas: ['am', 'peri', 'main'],
-  arroz: ['main', 'peri'],
+  // Arroz también en desayuno / merienda (arroz con leche proteico).
+  arroz: ['main', 'peri', 'am'],
   batata: ['main', 'peri'],
   oliva: ['am', 'main'],
   isotonica: ['peri'],

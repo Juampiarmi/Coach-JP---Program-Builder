@@ -5,7 +5,7 @@ import { stepsWithYield, type YieldInfo } from './yieldInfo';
 import { FOOD_BY_ID, macrosFor, snapUnit, unitStep } from './foods';
 import { itemFromFood as itemFromFoodSafe } from './seed';
 import { CATALOG } from './catalog';
-import { catalogDishForMeal, fitRecipeToMeal, ROLES_OF_CATEGORY, type BankRecipe } from './planBank';
+import { catalogDishForMeal, categoryFits, fitRecipeToMeal, type BankRecipe } from './planBank';
 import { portionCap } from './portionCaps';
 import { macroOf } from './quickSwaps';
 import type { AthletePlan, FoodItem, Meal } from './types';
@@ -92,7 +92,7 @@ export function previewTriple(src: BankSource, meal: Meal, plan: Pick<AthletePla
   const main = previewAssign(src, meal, plan, db);
   if (!main) return [];
   const t = totalsOf(main.items);
-  const alts = CATALOG.filter((d) => !(src.kind === 'catalog' && src.id === d.id) && ROLES_OF_CATEGORY[d.category].includes(meal.role))
+  const alts = CATALOG.filter((d) => !(src.kind === 'catalog' && src.id === d.id) && categoryFits(d.category, meal))
     .map((d) => catalogDishForMeal(d.id, { ...meal, items: main.items }, plan))
     .filter((o): o is NonNullable<typeof o> => !!o && o.title !== main.title)
     .map((o) => {
@@ -110,7 +110,7 @@ export function bestCatalogFor(meal: Meal, plan: Pick<AthletePlan, 'anamnesis' |
   const t = totalsOf(meal.items);
   let best: { id: string; score: number } | null = null;
   for (const d of CATALOG) {
-    if (!ROLES_OF_CATEGORY[d.category].includes(meal.role)) continue;
+    if (!categoryFits(d.category, meal)) continue;
     const o = catalogDishForMeal(d.id, meal, plan);
     if (!o) continue;
     const u = totalsOf(o.items);
@@ -159,7 +159,7 @@ export function bankCandidates(meal: Meal, items: FoodItem[], plan: Pick<Athlete
     const dp = t.p > 0 ? u.p / t.p - 1 : 0;
     out.push({ src, name, origin, preview, dk, dp, score: Math.abs(dk) + Math.abs(dp) * 1.5 });
   };
-  for (const d of CATALOG) if (ROLES_OF_CATEGORY[d.category].includes(meal.role)) push({ kind: 'catalog', id: d.id }, d.title, 'Recetario');
+  for (const d of CATALOG) if (categoryFits(d.category, meal)) push({ kind: 'catalog', id: d.id }, d.title, 'Recetario');
   for (const b of db) {
     if (!DISH_CATEGORIES.includes(b.categoria) || !b.ingredientes?.length) continue;
     const roles = DB_ROLES[b.categoria] ?? ['lunch', 'dinner'];

@@ -14,7 +14,7 @@ import { individual, inferYield, stepsWithYield, type YieldInfo, type YieldType 
  *   · Vegetariana: sin carnes, aves ni pescados (huevo, lácteos, legumbres, tofu).
  *   · Mujer: sin leche fluida como bebida (receta `female`: yogur griego o agua).
  */
-export type CatCategory = 'desayuno' | 'plato_principal' | 'merienda' | 'colacion';
+export type CatCategory = 'desayuno' | 'plato_principal' | 'merienda' | 'colacion' | 'postre';
 export type CatComplexity = 'rapida' | 'elaborada';
 export type CatVariant = 'Estandar' | 'Sin TACC' | 'Vegetariana';
 
@@ -58,6 +58,7 @@ export const CAT_LABEL: Record<CatCategory, string> = {
   plato_principal: 'Plato principal',
   merienda: 'Merienda',
   colacion: 'Colación',
+  postre: 'Postre saludable',
 };
 
 const P = (id: string, extra: Partial<ComboPart> = {}): ComboPart => ({ id, r: 'p', ...extra });
@@ -117,15 +118,15 @@ const DESAYUNOS: CatalogDish[] = [
   dish({
     id: 'des-arroz-con-leche-miel',
     title: 'Arroz con leche proteico fit con miel (versión energética)',
-    category: 'desayuno',
+    category: 'postre',
     complexity: 'elaborada',
     variants: ALL,
     base: ['arroz blanco o yamaní', 'leche proteica descremada', 'miel', 'canela en rama', 'ralladura de limón'],
     prep: 'Igual que el arroz con leche proteico fit, endulzado con 10 g de miel (1 cdita colmada) en lugar de edulcorante: para días de entreno o cuando los carbohidratos del alumno lo permiten. Sin lactosa: con leche descremada deslactosada.',
-    adjust: 'Escalá el arroz para carbohidratos y la leche proteica para proteína; la miel queda fija en 10 g.',
+    adjust: 'Escalá el arroz para carbohidratos; la leche proteica queda en 200-250 ml y la miel en 10 g.',
     std: {
       title: 'Arroz con leche proteico fit con miel (versión energética)',
-      parts: [P('leche-proteica', { min: 200, max: 250 }), C('arroz', { min: 95, max: 115 }), X('miel', 10)],
+      parts: [X('leche-proteica', 220), C('arroz', { min: 80, max: 115 }), X('miel', 10)],
       steps: [
         'Poné en una olla {leche-proteica} de leche proteica descremada con 1 rama de canela y la cáscara de ½ limón.',
         'Cuando rompa el hervor sumá el arroz blanco o yamaní (35-40 g en crudo, rinde {arroz} cocido) y cociná a fuego bajo 25-30 min, revolviendo seguido, hasta que espese.',
@@ -927,15 +928,15 @@ const MERIENDAS: CatalogDish[] = [
   dish({
     id: 'mer-arroz-con-leche-fit',
     title: 'Arroz con leche proteico fit con canela y limón',
-    category: 'merienda',
+    category: 'postre',
     complexity: 'elaborada',
     variants: ALL,
     base: ['arroz blanco o yamaní', 'leche proteica descremada', 'canela en rama', 'ralladura de limón', 'edulcorante (stevia / sucralosa)'],
     prep: 'Cociná el arroz (35-40 g en crudo) a fuego bajo en 200-250 ml de leche proteica descremada con canela en rama y cáscara de limón, revolviendo seguido 25-30 min hasta que espese. Fuera del fuego endulzá con stevia o sucralosa. Sin lactosa: con leche descremada deslactosada.',
-    adjust: 'Escalá el arroz para carbohidratos y la leche proteica para proteína; versión energética con 10 g de miel si los carbos del alumno lo permiten.',
+    adjust: 'Escalá el arroz para carbohidratos; la leche proteica queda en 200-250 ml. Versión energética con 10 g de miel si los carbos del alumno lo permiten.',
     std: {
       title: 'Arroz con leche proteico fit con canela y limón',
-      parts: [P('leche-proteica', { min: 200, max: 250 }), C('arroz', { min: 95, max: 115 })],
+      parts: [X('leche-proteica', 220), C('arroz', { min: 80, max: 115 })],
       steps: [
         'Poné en una olla {leche-proteica} de leche proteica descremada con 1 rama de canela y la cáscara de ½ limón (sin la parte blanca).',
         'Cuando rompa el hervor sumá el arroz blanco o yamaní (35-40 g en crudo, rinde {arroz} cocido) y cociná a fuego bajo 25-30 min, revolviendo seguido para que no se pegue, hasta que espese.',
@@ -1167,6 +1168,80 @@ const MERIENDAS: CatalogDish[] = [
 // 4 · COLACIONES
 // =====================================================================================================
 const COLACIONES: CatalogDish[] = [
+  dish({
+    id: 'pos-mousse-cacao',
+    title: 'Mousse proteico de cacao amargo y yogur griego',
+    category: 'postre',
+    complexity: 'rapida',
+    variants: ALL,
+    base: ['yogur griego descremado', 'queso untable descremado', 'cacao amargo', 'edulcorante (stevia)', 'whey (opcional)'],
+    prep: 'Batí el yogur griego con el queso untable, el cacao amargo tamizado y stevia hasta que quede aireado. Opcional: sumá 1 medida de whey de chocolate para más proteína. Enfriá 30 min.',
+    adjust: 'Escalá el yogur griego para proteína; el cacao queda en 10 g.',
+    std: {
+      title: 'Mousse proteico de cacao amargo y yogur griego',
+      parts: [P('yogur', { min: 120, max: 250 }), X('untable', 30), X('cacao-amargo', 10)],
+      steps: [
+        'Batí {yogur} de yogur griego con {untable} de queso untable descremado.',
+        'Sumá {cacao-amargo} de cacao amargo tamizado y stevia a gusto (opcional: 1 medida de whey de chocolate) y batí hasta que quede aireado.',
+        'Llevá a la heladera 30 min y serví frío.',
+      ],
+    },
+  }),
+  dish({
+    id: 'pos-flan-proteico',
+    title: 'Flan proteico casero de huevo y claras con vainilla',
+    category: 'postre',
+    complexity: 'rapida',
+    variants: ALL,
+    base: ['huevo', 'claras de huevo', 'leche proteica descremada', 'esencia de vainilla', 'canela', 'edulcorante'],
+    prep: 'Batí huevo, claras, leche proteica descremada, vainilla y edulcorante. Cociná en flanera al microondas 3-4 min (de a 1 min) o a baño María en horno 180 °C 35 min. Enfriá y desmoldá.',
+    adjust: 'Escalá las claras (de a una) para proteína; el huevo y la leche quedan fijos.',
+    std: {
+      title: 'Flan proteico casero de huevo y claras con vainilla',
+      parts: [P('claras', { step: 33, min: 66, max: 165 }), X('huevo', 60), X('leche-proteica', 200)],
+      steps: [
+        'Batí {huevo} de huevo, {claras} de claras y {leche-proteica} de leche proteica descremada con esencia de vainilla, canela y edulcorante.',
+        'Volcá en una flanera o taza apta: microondas 3-4 min de a 1 min (hasta que tiemble apenas en el centro) o a baño María en horno a 180 °C, 35 min.',
+        'Enfriá en la heladera al menos 1 h antes de desmoldar.',
+      ],
+    },
+  }),
+  dish({
+    id: 'pos-manzana-asada',
+    title: 'Manzana asada con canela, yogur proteico y nueces',
+    category: 'postre',
+    complexity: 'rapida',
+    variants: ALL,
+    base: ['manzana o pera', 'canela', 'yogur proteico', 'nueces'],
+    prep: 'Asá la manzana (o pera) cortada en gajos con canela en horno 200 °C 20 min o microondas 4-5 min. Serví tibia con yogur proteico y 15 g de nueces picadas.',
+    adjust: 'Escalá la manzana para carbohidratos; el yogur proteico y las nueces (15 g) quedan fijos.',
+    std: {
+      title: 'Manzana asada con canela, yogur proteico y nueces',
+      parts: [C('manzana', { min: 100, max: 220 }), X('yogur-proteico', 120), X('nueces', 15)],
+      steps: [
+        'Cortá {manzana} de manzana (o pera) en gajos, espolvoreá canela y asala en horno a 200 °C 20 min o en microondas 4-5 min.',
+        'Serví tibia con {yogur-proteico} de yogur proteico y {nueces} de nueces picadas.',
+      ],
+    },
+  }),
+  dish({
+    id: 'pos-trufas-proteicas',
+    title: 'Trufas proteicas de avena, pasta de maní y cacao amargo',
+    category: 'postre',
+    complexity: 'rapida',
+    variants: ALL,
+    base: ['avena', 'pasta de maní', 'cacao amargo', 'whey', 'edulcorante'],
+    prep: 'Mezclá avena, whey, cacao amargo y 15 g de pasta de maní con un chorrito de agua hasta formar una masa. Armá bolitas, pasalas por cacao y enfriá 20 min.',
+    adjust: 'Escalá la avena para carbohidratos; el whey (15 g) y la pasta de maní (15 g) quedan fijos.',
+    std: {
+      title: 'Trufas proteicas de avena, pasta de maní y cacao amargo',
+      parts: [C('avena', { min: 15, max: 50 }), X('whey', 15), X('mani', 15), X('cacao-amargo', 8)],
+      steps: [
+        'Mezclá {avena} de avena, {whey} de whey, {cacao-amargo} de cacao amargo y {mani} de pasta de maní con 2-3 cdas de agua hasta formar una masa.',
+        'Armá 4-5 bolitas, pasalas por cacao amargo y enfrialas 20 min en la heladera.',
+      ],
+    },
+  }),
   dish({
     id: 'col-frutas-rojas-kiwi',
     title: 'Kiwi, frutillas o arándanos frescos',

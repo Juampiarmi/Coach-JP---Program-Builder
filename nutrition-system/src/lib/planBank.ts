@@ -413,7 +413,8 @@ export const RECIPES: Record<BankVariant, Record<SlotKind, R[]>> = { std: STD, s
  *  · desayuno → Desayuno · plato principal → Almuerzo y Cena · merienda → Merienda
  *  · colación → Colación de media mañana / de tarde (y antes de entrenar si es de fácil digestión)
  */
-const KINDS_OF: Record<CatCategory, SlotKind[]> = { desayuno: ['breakfast'], plato_principal: ['lunch', 'dinner'], merienda: ['merienda'], colacion: ['mid', 'extra'] };
+// Postre saludable: también en la merienda / colación de la tarde y en el postre de la cena.
+const KINDS_OF: Record<CatCategory, SlotKind[]> = { desayuno: ['breakfast'], plato_principal: ['lunch', 'dinner'], merienda: ['merienda'], colacion: ['mid', 'extra'], postre: ['merienda', 'dessert'] };
 export const CATALOG_RECIPES: Record<BankVariant, Record<SlotKind, R[]>> = Object.fromEntries(
   (['std', 'stacc', 'veg', 'keto', 'lowcarb'] as BankVariant[]).map((v) => {
     const out = Object.fromEntries((Object.keys(STD) as SlotKind[]).map((k) => [k, [] as R[]])) as Record<SlotKind, R[]>;
@@ -894,7 +895,9 @@ function fitAlt(rec: R, g: Record<string, number>, kcal: number, slot: SlotDef, 
     let moved = 0;
     for (const k of (gap > 0 ? ['c', 'f', 'p'] : ['f', 'c', 'p']) as ('p' | 'c' | 'f')[]) {
       for (const id of adjustable(w, k)) {
-        moved = nudge(w, id, gap, ctx, { floor: gap < 0 && k !== 'p' ? 0 : undefined });
+        // Al recortar, el carbo / grasa que da nombre al plato no baja de su mínimo explícito (el arroz del arroz con leche).
+        const pm = rec.parts.find((p) => p.id === id)?.min;
+        moved = nudge(w, id, gap, ctx, { floor: gap < 0 && k !== 'p' ? (pm && pm > 0 ? pm : 0) : undefined });
         if (moved) break;
       }
       if (moved) break;
@@ -1240,7 +1243,15 @@ export function variantFor(plan: Pick<AthletePlan, 'anamnesis'>): BankVariant {
 }
 
 /** Comidas del día donde va cada categoría del recetario. */
-export const ROLES_OF_CATEGORY: Record<CatCategory, MealRole[]> = { desayuno: ['breakfast'], plato_principal: ['lunch', 'dinner'], merienda: ['snack'], colacion: ['snack', 'peri', 'post'] };
+export const ROLES_OF_CATEGORY: Record<CatCategory, MealRole[]> = { desayuno: ['breakfast'], plato_principal: ['lunch', 'dinner'], merienda: ['snack'], colacion: ['snack', 'peri', 'post'], postre: ['snack', 'dinner'] };
+
+/** Una comida «Postre» (después de la cena) sólo recibe postres; un postre sólo reemplaza una colación o un postre. */
+export const isDessertMeal = (m: Pick<Meal, 'name'>) => /postre/i.test(m.name);
+export function categoryFits(cat: CatCategory, meal: Pick<Meal, 'role' | 'name'>) {
+  if (!ROLES_OF_CATEGORY[cat].includes(meal.role)) return false;
+  if (isDessertMeal(meal)) return cat === 'postre';
+  return cat !== 'postre' || meal.role === 'snack';
+}
 
 /**
  * El plato del recetario para esa comida: variante del alumno, alérgenos sustituidos, versión sin leche fluida en la

@@ -147,6 +147,24 @@ try {
     const dis = await ed.locator('[data-pct-apply="on"]').isDisabled();
     check(/Suma 100/.test(sumTxt) || dis, `Macros: la suma se auto-balancea o bloquea el aplicar (${sumTxt.slice(0, 40)})`);
   }
+  // Cierre del día en el Builder: si faltan carbos, sugiere un postre saludable y lo suma en un clic.
+  {
+    await page.locator('[data-builder-tabs] button', { hasText: /Comidas/ }).click();
+    await page.waitForTimeout(200);
+    const names0 = await page.locator('input[type="time"] + input').evaluateAll((els) => els.map((e) => e.value));
+    const g = page.locator('input[aria-label^="Gramos de Arroz"], input[aria-label^="Gramos de Papa"], input[aria-label^="Gramos de Fideos"], input[aria-label^="Batata"]').first();
+    await g.fill('0');
+    await g.press('Tab');
+    await page.waitForTimeout(300);
+    const card = page.locator('[data-day-close-card="short"]').first();
+    check((await card.count()) === 1, 'Builder: cierre corto de carbos sugiere postres saludables');
+    if (await card.count()) {
+      await card.locator('[data-add-dessert]').first().click();
+      await page.waitForTimeout(300);
+      const names1 = await page.locator('input[type="time"] + input').evaluateAll((els) => els.map((e) => e.value));
+      check(names1.filter((x) => x === 'Postre saludable').length === names0.filter((x) => x === 'Postre saludable').length + 1, 'Builder: «+ Sumar como postre» agrega «Postre saludable» después de la cena');
+    }
+  }
 
   // Exportación + indicador de plan desactualizado (con la nube, la descarga manual está en «Opciones avanzadas»).
   const openPublish = async () => {
@@ -574,7 +592,7 @@ try {
   await pwa.waitForTimeout(150);
   await pwa.locator('[data-scene]').first().click();
   await pwa.waitForTimeout(100);
-  await pwa.locator('.out-cat summary').click();
+  await pwa.locator('.out-cat > summary').click();
   await pwa.locator('[data-outfood="emp-carne-h"]').click();
   await pwa.locator('[data-outfood="emp-carne-h"]').click();
   await pwa.locator('[data-drink="vino"]').click();
@@ -586,9 +604,19 @@ try {
     check(found.length === ids.length, `Comer afuera: milanesa común / especial, lomito común / completo, papas y sushi (${found.length}/${ids.length})`);
     const lights = await pwa.locator('[data-out-light]').evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute('data-out-light')))]);
     check(lights.includes('ok') && lights.includes('hi'), `Comer afuera: semáforo de ajuste a la comida del plan (${lights.join(', ')})`);
-    const tip = await pwa.locator('[data-out-row="milanga"] [data-out-tip]').innerText();
+    const tip = await pwa.locator('[data-out-row="milanga"] [data-out-tip]').textContent();
     check(/\+\s?\d+ kcal vs el común/.test(tip), 'Comer afuera: el especial explica la diferencia vs el común y cómo ajustar el día');
-    check((await pwa.locator('[data-out-row="sushi-fresco"] [data-out-tip]').count()) === 1 && (await pwa.locator('[data-out-row="lomito"] [data-out-tip]').innerText()).includes('papas'), 'Comer afuera: tips de sushi fresco y lomito sin papas');
+    const fam = ['vacio-fino', 'lomo-parrilla', 'pechuga-parrilla', 'ensalada-criolla', 'chorizo', 'morcilla', 'achuras', 'emp-carne-h', 'emp-carne-f', 'emp-jyq-h', 'pizza-muzza', 'pizza-molde', 'pizza-masa-madre', 'avocado-toast', 'bowl-yogur', 'waffles-avena', 'tostado-cafe', 'medialunas-cafe', 'helado-agua-vasito', 'helado-choco70-vasito', 'helado-crema-vasito', 'helado-ddl-vasito', 'cucurucho'];
+    const famOk = await pwa.evaluate((xs) => xs.filter((id) => !document.querySelector(`[data-out-row="${id}"]`)), fam);
+    check(!famOk.length, `Comer afuera: parrilla, empanadas, pizza, cafetería y heladería completas${famOk.length ? ' · faltan ' + famOk.join(', ') : ''}`);
+    check(/2 u ≈ [\d.]+ kcal · 3 u ≈ [\d.]+ kcal/.test(await pwa.locator('[data-out-row="emp-carne-f"] [data-out-pack]').innerText()), 'Comer afuera: empanadas y pizza con equivalencia por 2 o 3 unidades');
+    const ovl = await pwa.evaluate(() => [...document.querySelectorAll('[data-out-row]')].filter((r) => { const t = r.querySelector('.oc-n'), k = r.querySelector(':scope > b'); return t && k && t.getBoundingClientRect().right > k.getBoundingClientRect().left + 1; }).map((r) => r.getAttribute('data-out-row')));
+    check(!ovl.length, `Comer afuera: textos sin pisar las kcal${ovl.length ? ' · ' + ovl.join(', ') : ''}`);
+    const tipD = pwa.locator('[data-out-row="pizza-masa-madre"] [data-out-tip]');
+    const closed = !(await tipD.evaluate((e) => e.open));
+    await tipD.locator('summary').click();
+    check(closed && (await tipD.evaluate((e) => e.open)) && /fermentación lenta/.test(await tipD.innerText()), 'Comer afuera: «Ver tip de la nutri» plegable (masa madre)');
+    check((await pwa.locator('[data-out-row="sushi-fresco"] [data-out-tip]').count()) === 1 && (await pwa.locator('[data-out-row="lomito"] [data-out-tip]').textContent()).includes('papas'), 'Comer afuera: tips de sushi fresco y lomito sin papas');
   }
   check(/empanadas de carne al horno/.test(await pwa.locator('.out-swap').innerText()), 'Comer afuera: trueques de alcohol en comida real');
   check(/Se registra como 786 kcal/.test(await pwa.locator('.out-sum').innerText()), 'Comer afuera: suma 2 empanadas + 2 copas (786 kcal)');

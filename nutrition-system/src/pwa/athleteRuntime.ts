@@ -279,14 +279,34 @@ const runtime = String.raw`
   ];
   // Catálogo argentino para salir a comer: kcal y macros aproximados por porción real.
   var OUT_FOODS = [
-    { cat: 'Empanadas', id: 'emp-carne-h', al: ['gluten', 'veg'], label: 'Empanada de carne al horno', unit: '1 u', p: 11, c: 27, f: 13 },
-    { cat: 'Empanadas', id: 'emp-carne-f', al: ['gluten', 'veg'], label: 'Empanada de carne frita', unit: '1 u', p: 11, c: 27, f: 21 },
-    { cat: 'Empanadas', id: 'emp-pollo-h', al: ['gluten', 'veg'], label: 'Empanada de pollo al horno', unit: '1 u', p: 12, c: 26, f: 9 },
-    { cat: 'Empanadas', id: 'emp-pollo-f', al: ['gluten', 'veg'], label: 'Empanada de pollo frita', unit: '1 u', p: 12, c: 26, f: 16 },
-    { cat: 'Parrilla', id: 'asado-tira', al: ['veg'], label: 'Asado de tira', unit: '200 g cocido', p: 48, c: 0, f: 44 },
-    { cat: 'Parrilla', id: 'vacio', al: ['veg'], label: 'Vacío', unit: '200 g cocido', p: 50, c: 0, f: 34 },
-    { cat: 'Parrilla', id: 'chorizo', al: ['veg'], label: 'Chorizo', unit: '1 u (100 g)', p: 14, c: 2, f: 27 },
-    { cat: 'Parrilla', id: 'provoleta', al: ['lactose', 'dairy'], label: 'Provoleta', unit: '1 porción (100 g)', p: 25, c: 2, f: 27 },
+    // Parrilla / asado argentino: cortes magros + ensalada (apto Keto / Low Carb) vs chorizo, morcilla y achuras.
+    { cat: 'Parrilla', id: 'vacio-fino', al: ['veg'], label: 'Vacío fino / desgrasado', unit: '200 g cocido', p: 54, c: 0, f: 18, tip: 'De los cortes jugosos, el más equilibrado si le sacás la grasa visible. Acompañalo con ensalada criolla o mixta y dejá el pan para otra ocasión.' },
+    { cat: 'Parrilla', id: 'lomo-parrilla', al: ['veg'], label: 'Bife de lomo', unit: '200 g cocido', p: 56, c: 0, f: 12, tip: 'El corte más magro de la parrilla. Un bife del tamaño de tu mano ya cubre la proteína de la comida.' },
+    { cat: 'Parrilla', id: 'bife-chorizo', al: ['veg'], label: 'Bife de chorizo', unit: '250 g cocido', p: 62, c: 0, f: 30, tip: 'Muy proteico pero con grasa intramuscular: sacale el borde de grasa y compartí si viene grande.' },
+    { cat: 'Parrilla', id: 'cuadril-parrilla', al: ['veg'], label: 'Cuadril / colita de cuadril', unit: '200 g cocido', p: 56, c: 0, f: 14, tip: 'Magro y rendidor. Ideal con ensalada y una papa o batata al rescoldo si es día de entreno.' },
+    { cat: 'Parrilla', id: 'pechuga-parrilla', al: ['veg'], label: 'Pechuga / pollo a la parrilla (sin piel)', unit: '200 g cocido', p: 62, c: 0, f: 8, tip: 'La opción más liviana del asado. Sin piel ahorrás ≈ 10 g de grasa.' },
+    { cat: 'Parrilla', id: 'ensalada-criolla', al: [], label: 'Ensalada criolla (tomate, cebolla y morrón)', unit: '1 porción (200 g)', p: 2, c: 10, nc: 6, f: 10, tip: 'Apta Keto y Low Carb. El aliño es la grasa: 1 cda de aceite por porción alcanza; limón y vinagre son libres.' },
+    { cat: 'Parrilla', id: 'ensalada-mixta', al: [], label: 'Ensalada mixta (lechuga, tomate y cebolla)', unit: '1 porción (200 g)', p: 2, c: 9, nc: 6, f: 10, tip: 'Apta Keto y Low Carb. Llená medio plato de ensalada antes de servirte la carne: llegás con menos hambre.' },
+    { cat: 'Parrilla', id: 'asado-tira', al: ['veg'], label: 'Asado de tira', unit: '200 g cocido', p: 48, c: 0, f: 44, tip: 'Rico pero graso (≈ 590 kcal): mejor un pedazo y completá con un corte magro.' },
+    { cat: 'Parrilla', id: 'vacio', al: ['veg'], label: 'Vacío con grasa', unit: '200 g cocido', p: 50, c: 0, f: 34, tip: 'Con la grasa suma ≈ 140 kcal más que el vacío fino. Sacale el borde.' },
+    { cat: 'Parrilla', id: 'chorizo', al: ['veg'], label: 'Chorizo', unit: '1 u (100 g)', p: 14, c: 2, f: 27, tip: 'Uno solo y compartido: ≈ 310 kcal y mucha grasa saturada. En choripán, ≈ +150 kcal por el pan.' },
+    { cat: 'Parrilla', id: 'morcilla', al: ['veg'], label: 'Morcilla', unit: '1 u (100 g)', p: 14, c: 8, f: 32, tip: 'Una de las piezas más calóricas (≈ 370 kcal). Probá un pedacito y seguí con carne magra.' },
+    { cat: 'Parrilla', id: 'achuras', al: ['veg'], label: 'Achuras (chinchulines / molleja)', unit: '1 porción (150 g)', p: 30, c: 0, f: 40, tip: 'Mucha grasa (≈ 480 kcal por porción). Si te gustan, una porción chica compartida y sin pan.' },
+    { cat: 'Parrilla', id: 'provoleta', al: ['lactose', 'dairy'], label: 'Provoleta', unit: '1 porción (100 g)', p: 25, c: 2, f: 27, tip: 'Compartila entre 2-3: sola es casi una comida en grasas.' },
+    // Empanadas: al horno vs fritas, equivalencias por 2 o 3 unidades.
+    { cat: 'Empanadas', id: 'emp-carne-h', al: ['gluten', 'veg'], label: 'Empanada de carne cortada a cuchillo al horno', unit: '1 u', pack: [2, 3], p: 11, c: 27, f: 13, tip: 'Al horno es la mejor opción. 2-3 empanadas + ensalada es una comida completa.' },
+    { cat: 'Empanadas', id: 'emp-carne-f', al: ['gluten', 'veg'], label: 'Empanada de carne cortada a cuchillo frita', unit: '1 u', pack: [2, 3], p: 11, c: 27, f: 21, tip: 'Frita suma ≈ +72 kcal por unidad (≈ +215 kcal en 3): pedilas al horno o quedate en 2.' },
+    { cat: 'Empanadas', id: 'emp-pollo-h', al: ['gluten', 'veg'], label: 'Empanada de pollo al horno', unit: '1 u', pack: [2, 3], p: 12, c: 26, f: 9, tip: 'La más liviana de la carta. Sumale una ensalada para la fibra.' },
+    { cat: 'Empanadas', id: 'emp-pollo-f', al: ['gluten', 'veg'], label: 'Empanada de pollo frita', unit: '1 u', pack: [2, 3], p: 12, c: 26, f: 16, tip: 'Frita suma ≈ +63 kcal por unidad frente al horno.' },
+    { cat: 'Empanadas', id: 'emp-jyq-h', al: ['gluten', 'veg', 'lactose', 'dairy'], label: 'Empanada de jamón y queso al horno', unit: '1 u', pack: [2, 3], p: 10, c: 26, f: 12, tip: 'Menos proteína que la de carne: si comés 2, que la tercera sea de carne o pollo.' },
+    { cat: 'Empanadas', id: 'emp-jyq-f', al: ['gluten', 'veg', 'lactose', 'dairy'], label: 'Empanada de jamón y queso frita', unit: '1 u', pack: [2, 3], p: 10, c: 26, f: 19, tip: 'Frita y con queso: ≈ +63 kcal por unidad. Mejor al horno.' },
+    // Pizza: a la piedra, al molde y de masa madre (2 o 3 porciones).
+    { cat: 'Pizza', id: 'pizza-muzza', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza muzzarella a la piedra', unit: '1 porción (1/8)', pack: [2, 3], p: 12, c: 30, f: 11, tip: 'A la piedra tiene menos masa que al molde. 2 porciones + ensalada antes de empezar.' },
+    { cat: 'Pizza', id: 'pizza-molde', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza muzzarella al molde', unit: '1 porción (1/8)', pack: [2, 3], p: 14, c: 38, f: 15, tip: 'Al molde lleva más masa y queso: ≈ +80 kcal por porción. Quedate en 2.' },
+    { cat: 'Pizza', id: 'pizza-napo', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza napolitana (tomate, ajo y orégano)', unit: '1 porción (1/8)', pack: [2, 3], p: 13, c: 31, f: 11, tip: 'El tomate suma volumen y casi nada de calorías: buena elección.' },
+    { cat: 'Pizza', id: 'pizza-rucula', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza de rúcula y jamón crudo', unit: '1 porción (1/8)', pack: [2, 3], p: 15, c: 30, f: 12, tip: 'Más proteína por el jamón crudo y fibra por la rúcula.' },
+    { cat: 'Pizza', id: 'pizza-masa-madre', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza de masa madre (muzzarella)', unit: '1 porción (1/8)', pack: [2, 3], p: 12, c: 29, f: 10, tip: 'La fermentación lenta la hace más digerible y con menor respuesta glucémica, pero las calorías son similares según la cubierta: la porción sigue contando.' },
+    { cat: 'Pizza', id: 'pizza-fuga', al: ['gluten', 'lactose', 'dairy'], label: 'Fugazzeta', unit: '1 porción (1/8)', pack: [2, 3], p: 13, c: 30, f: 14, tip: 'Rellena suma mucho queso: elegí la simple o compartí.' },
     { cat: 'Sánguches', id: 'milanga-comun', al: ['gluten', 'veg', 'egg'], label: 'Sánguche de milanesa común (carne o pollo, lechuga, tomate)', unit: '1 u', p: 40, c: 80, f: 32, tip: 'Pedila al horno si hay, con lechuga y tomate y sin mayonesa (−90 kcal por cda). Es casi una comida completa: que el resto del día sea carne magra, verduras y fruta.' },
     { cat: 'Sánguches', id: 'milanga', al: ['gluten', 'veg', 'egg', 'lactose', 'dairy'], label: 'Sánguche de milanesa especial (jamón, queso y huevo)', unit: '1 u', p: 58, c: 82, f: 55, tip: 'El especial suma ≈ +290 kcal vs el común (jamón, queso y huevo frito ≈ 23 g de grasa más). Si lo elegís, bajá las grasas del día: sin aceite extra ni frutos secos en la cena y una colación de fruta o yogur.' },
     { cat: 'Sánguches', id: 'lomito-comun', al: ['gluten', 'veg'], label: 'Lomito común (bife de lomo, lechuga, tomate)', unit: '1 u', p: 45, c: 70, f: 30, tip: 'Buena proteína magra. Sin papas fritas (o compartilas) y sin aderezos en cantidad: queda en el rango de un almuerzo grande.' },
@@ -297,14 +317,24 @@ const runtime = String.raw`
     { cat: 'Sushi', id: 'sashimi-10', al: ['shellfish', 'veg'], label: 'Sashimi solo (10 piezas de salmón / pescado blanco)', unit: '10 piezas', p: 40, c: 0, f: 14, tip: 'Pura proteína y grasas buenas: apto Keto y Low Carb. Completá con ensalada de algas o pepino.' },
     { cat: 'Sushi', id: 'sushi-tempura', al: ['shellfish', 'veg', 'gluten', 'egg', 'lactose', 'dairy'], label: 'Sushi · 10 rolls tempura / fritos (hot rolls, crocantes)', unit: '10 piezas', p: 22, c: 90, f: 38, tip: 'Los rolls fritos casi duplican la grasa (≈ 80 kcal por pieza). Limitá a 4-5 piezas y completá con sashimi o niguiris.' },
     { cat: 'Sushi', id: 'sushi-combinado-15', al: ['shellfish', 'veg', 'gluten', 'lactose', 'dairy'], label: 'Sushi · combinado de 15 piezas (rolls + niguiris + sashimi)', unit: '15 piezas', p: 42, c: 95, f: 26, tip: 'Un combinado de 15 es una comida completa (≈ 780 kcal). Elegí mitad piezas frescas, y si es de noche, que el resto del día tenga menos carbohidratos.' },
-    { cat: 'Pizza', id: 'pizza-muzza', al: ['gluten', 'lactose', 'dairy'], label: 'Pizza de muzzarella', unit: '1 porción (1/8)', p: 12, c: 30, f: 11 },
-    { cat: 'Pizza', id: 'pizza-fuga', al: ['gluten', 'lactose', 'dairy'], label: 'Fugazzeta', unit: '1 porción (1/8)', p: 13, c: 30, f: 14 },
-    { cat: 'Postres y helado', id: 'helado-bocha', al: ['lactose', 'dairy'], label: 'Helado de crema', unit: '1 bocha', p: 2.5, c: 18, f: 6.5 },
-    { cat: 'Postres y helado', id: 'helado-agua', al: [], label: 'Helado al agua / frutal', unit: '1 bocha', p: 0.5, c: 22, f: 0.5 },
-    { cat: 'Postres y helado', id: 'helado-cuarto', al: ['lactose', 'dairy'], label: 'Helado de crema', unit: '¼ kg', p: 9, c: 63, f: 23 },
-    { cat: 'Postres y helado', id: 'flan-ddl', al: ['egg', 'lactose', 'dairy'], label: 'Flan con dulce de leche', unit: '1 porción', p: 7, c: 50, f: 11 },
-    { cat: 'Postres y helado', id: 'flan', al: ['egg', 'lactose', 'dairy'], label: 'Flan solo', unit: '1 porción', p: 5, c: 30, f: 5.5 },
-    { cat: 'Postres y helado', id: 'panqueque-ddl', al: ['gluten', 'egg', 'lactose', 'dairy'], label: 'Panqueque con dulce de leche', unit: '1 u', p: 7, c: 52, f: 12 },
+    // Cafetería: desayunos y meriendas afuera (saludables vs clásicas).
+    { cat: 'Cafetería', id: 'avocado-toast', al: ['gluten', 'egg'], label: 'Avocado toast en pan de masa madre con huevos revueltos / poché y semillas', unit: '1 plato', p: 22, c: 40, f: 26, tip: 'Desayuno completo: proteína del huevo, grasas buenas de la palta y fibra. Con café solo o con leche descremada.' },
+    { cat: 'Cafetería', id: 'bowl-yogur', al: ['lactose', 'dairy', 'gluten', 'nuts'], label: 'Bowl de yogur natural / griego con granola, frutas y miel', unit: '1 bowl', p: 18, c: 60, f: 12, tip: 'Pedí poca granola (es lo más denso) y la miel aparte: con 1 cdita alcanza.' },
+    { cat: 'Cafetería', id: 'waffles-avena', al: ['gluten', 'egg', 'nuts', 'lactose', 'dairy'], label: 'Waffles o panqueques de avena y banana con pasta de maní y frutas', unit: '1 plato', p: 18, c: 70, f: 18, tip: 'Buena opción pre-entreno. La pasta de maní suma rápido: 1 cda (16 g) ya es suficiente.' },
+    { cat: 'Cafetería', id: 'tostado-cafe', al: ['gluten', 'lactose', 'dairy'], label: 'Tostado de jamón y queso (árabe o miga) + café con leche descremada', unit: '1 u + 1 taza', p: 30, c: 50, f: 20, tip: 'Un clásico equilibrado: el de pan árabe tiene menos manteca que el de miga.' },
+    { cat: 'Cafetería', id: 'medialunas-cafe', al: ['gluten', 'lactose', 'dairy', 'egg'], label: '2 medialunas (dulce o salada) + café con leche', unit: '2 u + 1 taza', p: 14, c: 62, f: 26, tip: 'Casi el doble de grasas que un tostado y mucha azúcar refinada (≈ 540 kcal). De vez en cuando está bien; para todos los días, mejor tostado o avocado toast.' },
+    // Heladería: vasito chico (1-2 bochas ≈ 120-150 g) por perfil de sabor y cucurucho artesanal.
+    { cat: 'Heladería', id: 'helado-agua-vasito', al: [], label: 'Vasito chico · frutas al agua (limón, frutilla, maracuyá)', unit: '1-2 bochas (≈ 140 g)', p: 1, c: 36, f: 0.5, tip: 'Sin grasa, sólo carbohidratos: el más liviano. Encaja bien después de entrenar.' },
+    { cat: 'Heladería', id: 'helado-choco70-vasito', al: ['lactose', 'dairy'], label: 'Vasito chico · chocolate amargo / 70 % cacao', unit: '1-2 bochas (≈ 140 g)', p: 5, c: 30, f: 14, tip: 'Más grasas (del cacao) y antioxidantes, menos azúcar que el dulce de leche. Elegí una bocha si es de noche.' },
+    { cat: 'Heladería', id: 'helado-crema-vasito', al: ['lactose', 'dairy', 'egg'], label: 'Vasito chico · cremas (vainilla, sambayón, tramontana)', unit: '1-2 bochas (≈ 140 g)', p: 5, c: 33, f: 13, tip: 'Una bocha de crema + una de fruta al agua baja ≈ 60 kcal sin dejar el gusto.' },
+    { cat: 'Heladería', id: 'helado-ddl-vasito', al: ['lactose', 'dairy'], label: 'Vasito chico · dulce de leche / dulce de leche granizado', unit: '1-2 bochas (≈ 140 g)', p: 6, c: 42, f: 14, tip: 'El de mayor densidad calórica y azúcares (≈ 320 kcal). Encajalo en el día bajando harinas en la cena.' },
+    { cat: 'Heladería', id: 'cucurucho', al: ['gluten'], label: 'Cucurucho artesanal (la oblea, sumala al helado)', unit: '1 cucurucho', p: 2, c: 24, f: 2, tip: 'La oblea suma ≈ 110-130 kcal: el vasito es la opción más liviana con el mismo helado.' },
+    { cat: 'Heladería', id: 'helado-cuarto', al: ['lactose', 'dairy'], label: 'Helado de crema · ¼ kg', unit: '¼ kg', p: 9, c: 63, f: 23, tip: 'Un cuarto es para compartir entre 2-3.' },
+    { cat: 'Postres', id: 'helado-bocha', al: ['lactose', 'dairy'], label: 'Helado de crema', unit: '1 bocha', p: 2.5, c: 18, f: 6.5 },
+    { cat: 'Postres', id: 'helado-agua', al: [], label: 'Helado al agua / frutal', unit: '1 bocha', p: 0.5, c: 22, f: 0.5 },
+    { cat: 'Postres', id: 'flan-ddl', al: ['egg', 'lactose', 'dairy'], label: 'Flan con dulce de leche', unit: '1 porción', p: 7, c: 50, f: 11 },
+    { cat: 'Postres', id: 'flan', al: ['egg', 'lactose', 'dairy'], label: 'Flan solo', unit: '1 porción', p: 5, c: 30, f: 5.5 },
+    { cat: 'Postres', id: 'panqueque-ddl', al: ['gluten', 'egg', 'lactose', 'dairy'], label: 'Panqueque con dulce de leche', unit: '1 u', p: 7, c: 52, f: 12 },
   ];
   // Lo que el alumno no puede comer (alergias o vegetariano) directamente no aparece.
   // Protocolo Keto / Low Carb: sólo lo que entra en su tope de carbos por porción (keto ≤ 6 g por plato / 8 g por
@@ -319,7 +349,8 @@ const runtime = String.raw`
   }
   // Semáforo de ajuste: lo que suma una porción contra la comida del plan que reemplaza.
   function outLight(x, mealKcal) {
-    var k = kcalOf(x), r = mealKcal > 0 ? k / mealKcal : 1;
+    // Empanadas y pizza: el semáforo mira la porción típica (2 unidades / porciones), no una sola.
+    var k = kcalOf(x) * (x.pack ? x.pack[0] : 1), r = mealKcal > 0 ? k / mealKcal : 1;
     if (r <= 1.1) return { c: 'ok', t: 'entra en tu comida del plan' };
     if (r <= 1.45) return { c: 'mid', t: '+' + n0(k - mealKcal) + ' kcal: compensá en la próxima comida' };
     return { c: 'hi', t: '+' + n0(k - mealKcal) + ' kcal: compartilo o ajustá el resto del día' };
@@ -1013,7 +1044,8 @@ const runtime = String.raw`
           h3 += '<div class="oc-h">' + esc(c) + '</div>';
           OUT_FOODS.filter(function (x) { return x.cat === c && outOk(x); }).forEach(function (x) {
             var nn = oc[x.id] || 0, lt = outLight(x, tsel.kcal);
-            h3 += '<div class="oc-row' + (nn ? ' on' : '') + '" data-out-row="' + x.id + '"><span class="oc-light ' + lt.c + '" data-out-light="' + lt.c + '" title="' + esc(lt.t) + '" aria-label="' + esc(lt.t) + '"></span><span class="oc-n">' + esc(x.label) + '<i>' + esc(x.unit) + ' · P ' + n0(x.p) + ' · C ' + n0(x.c) + ' · G ' + n0(x.f) + ' · ' + esc(lt.t) + '</i>' + (x.tip ? '<s class="oc-tip" data-out-tip>💡 ' + esc(x.tip) + '</s>' : '') + '</span><b>' + n0(kcalOf(x)) + ' kcal</b>' + (nn ? '<button data-outfoodrm="' + x.id + '" aria-label="Quitar uno">−</button><em>' + nn + '</em>' : '') + '<button data-outfood="' + x.id + '" aria-label="Sumar uno">+</button></div>';
+            var packTxt = x.pack ? x.pack.map(function (q) { return q + ' u ≈ ' + n0(kcalOf(x) * q) + ' kcal'; }).join(' · ') + ' · ' : '';
+            h3 += '<div class="oc-row' + (nn ? ' on' : '') + '" data-out-row="' + x.id + '"><span class="oc-light ' + lt.c + '" data-out-light="' + lt.c + '" title="' + esc(lt.t) + '" aria-label="' + esc(lt.t) + '"></span><span class="oc-n">' + esc(x.label) + '<i>' + esc(x.unit) + ' · P ' + n0(x.p) + ' · C ' + n0(x.c) + ' · G ' + n0(x.f) + ' · ' + (x.pack ? '<span class="oc-pack" data-out-pack>' + packTxt + '</span>' : '') + esc(lt.t) + '</i>' + (x.tip ? '<details class="oc-tipd" data-out-tip><summary>💡 Ver tip de la nutri</summary><p>' + esc(x.tip) + '</p></details>' : '') + '</span><b>' + n0(kcalOf(x)) + ' kcal</b>' + (nn ? '<button data-outfoodrm="' + x.id + '" aria-label="Quitar uno">−</button><em>' + nn + '</em>' : '') + '<button data-outfood="' + x.id + '" aria-label="Sumar uno">+</button></div>';
           });
         });
         h3 += '</details>';
@@ -1976,6 +2008,7 @@ const runtime = String.raw`
     h += nextCard(list, mode);
 
     h += '<section class="card"><div class="row"><span class="tag">[ TU DÍA EN NÚMEROS ]</span><span class="hv">' + doneCount + ' de ' + list.length + ' comidas</span></div>' + gauge(tgt, eaten, complete, streak()) + '</section>';
+    h += dayCloseCard(list, tgt, eaten);
 
     h += '<button class="scan-cta" data-photo="pick">📷 Escanear plato / subir foto<span>' + (getKey() ? 'Sacale una foto: la IA te dice qué tiene, cuánto pesa y cómo se compara con tu plan' : 'Mandásela a tu coach, o activá el análisis con IA en tu celular') + '</span></button>';
     // Herramientas en una grilla compacta 2 × 3 (sin scroll extra en el celular).
@@ -2026,7 +2059,7 @@ const runtime = String.raw`
           return;
         }
         if (it.extra) {
-          h += '<div class="item extra"><span class="g">' + n0(it.grams) + ' g</span><span class="fd">' + esc(it.food) + '<s class="ia">Agregado desde la foto · ' + mshort(it.p, it.c, it.f) + '</s></span><button class="rm" data-rmextra="' + esc(m.id) + '|' + esc(it.id) + '" aria-label="Quitar">✕</button></div>';
+          h += '<div class="item extra"><span class="g">' + n0(it.grams) + ' g</span><span class="fd">' + esc(it.food) + '<s class="ia">' + (it.dessert ? '🍮 Postre saludable · ' + esc(it.dessert) : 'Agregado desde la foto') + ' · ' + mshort(it.p, it.c, it.f) + '</s></span><button class="rm" data-rmextra="' + esc(m.id) + '|' + esc(it.id) + '" aria-label="Quitar">✕</button></div>';
           return;
         }
         var canSwap = !it.adjusted && (!!it.swappedFrom || (x.src[idx] && x.src[idx].id === it.id && swapOptions(x.src[idx], m.role).length > 0));
@@ -2254,6 +2287,48 @@ const runtime = String.raw`
     S.scan = { kind: 'label', name: String(json.productName || 'Producto'), brand: json.brand ? String(json.brand) : '', servingG: serving, per100: p100 };
   }
 
+  // ---------- Cierre del día: postre saludable si faltan carbos / alerta de superávit sin extremos ----------
+  // Se evalúa al marcar la cena (o todas las comidas): faltan ≥ 15 g de HC o ≥ 120 kcal → postre saludable ya
+  // calculado; ≥ 120 kcal de más → cuánto exactamente y el ajuste suave del día siguiente (−150 a −250 kcal o NEAT).
+  function dayCloseCard(list, tgt, eaten) {
+    var real = list.filter(function (x) { return x.m.id !== '__out'; });
+    var dinner = real.filter(function (x) { return x.m.role === 'dinner' && !/postre/i.test(x.m.name); }).pop();
+    var closed = real.length && (real.every(function (x) { return S.checks[x.m.id]; }) || (dinner && S.checks[dinner.m.id]));
+    if (!closed || !tgt) return '';
+    var gk = tgt.kcal - eaten.k, gc = tgt.c - eaten.c, gf = tgt.f - eaten.f;
+    if (-gk >= 120) {
+      var over = -gk, cut = Math.min(250, Math.max(150, Math.round(over / 20) * 10));
+      var parts = [gc < -5 ? n0(-gc) + ' g de carbohidratos' : '', gf < -3 ? n0(-gf) + ' g de grasas' : ''].filter(Boolean);
+      return '<section class="card close-card over" data-close-card="over"><div class="tag">[ CIERRE DEL DÍA · TE PASASTE ]</div><p><b>+' + n0(over) + ' kcal</b> sobre tu objetivo de hoy' + (parts.length ? ' (' + parts.join(' y ') + ' de más)' : '') + '.</p>'
+        + '<ul class="close-adv"><li>Mañana bajá suavemente <b>' + cut + ' kcal</b>: menos harinas y grasas extra (pan, aceite, frutos secos, dulces), con la <b>proteína y el agua intactas</b>.</li><li>O sumá <b>15-20 minutos de caminata</b> o movimiento extra (NEAT) hoy o mañana.</li><li>Sin ayunos ni días de castigo: aumentan el rebote y te quitan rendimiento. Un día no arruina el proceso; la constancia lo construye.</li></ul></section>';
+    }
+    if ((gc >= 15 || gk >= 120) && D.desserts && D.desserts.length) {
+      var opts = D.desserts.filter(function (o) { return o.kcal <= Math.max(gk, 0) + 120; }).slice(0, 3);
+      if (!opts.length) opts = D.desserts.slice(0, 1);
+      var hh = '<section class="card close-card short" data-close-card="short"><div class="tag">[ CIERRE DEL DÍA · POSTRE SALUDABLE ]</div><p>Te faltan <b>' + n0(Math.max(0, gc)) + ' g de carbohidratos</b> y <b>' + n0(Math.max(0, gk)) + ' kcal</b> para cerrar tu día. Completalo con un postre liviano y rico:</p>';
+      opts.forEach(function (o) {
+        hh += '<div class="dessert-opt"><div><b>' + esc(o.title) + '</b><span>' + o.items.map(function (i) { return n0(i.grams) + ' g ' + esc(i.food.split(' (')[0].toLowerCase()); }).join(' · ') + '</span><span>' + n0(o.kcal) + ' kcal · ' + n0(o.c) + ' g carbos · ' + n0(o.p) + ' g proteína</span></div><button data-dessert="' + esc(o.id) + '">+ Lo sumo</button></div>';
+      });
+      return hh + '</section>';
+    }
+    return '';
+  }
+
+  function addDessert(id) {
+    var o = (D.desserts || []).filter(function (x) { return x.id === id; })[0];
+    if (!o) return;
+    var list = mealsFor(S.mode).filter(function (x) { return x.m.id !== '__out' && x.m.role === 'dinner'; });
+    var dinner = list[list.length - 1] || mealsFor(S.mode).filter(function (x) { return x.m.id !== '__out'; }).pop();
+    if (!dinner) return;
+    var stamp = Date.now().toString(36);
+    var add = o.items.map(function (i, k) { return { id: 'ps-' + stamp + '-' + k, foodId: i.foodId, food: i.food, grams: i.grams, p: i.p, c: i.c, f: i.f, leucine: i.leucine || 0, extra: true, dessert: o.title }; });
+    S.extras[dinner.m.id] = (S.extras[dinner.m.id] || []).concat(add);
+    store.set('extras:' + S.date, S.extras);
+    haptic();
+    render();
+    toast('Postre saludable sumado a tu ' + mealName(dinner.m, S.mode).toLowerCase());
+  }
+
   function addScanToMeal() {
     if (!S.scan) return;
     if (S.scan.kind === 'label') {
@@ -2289,7 +2364,7 @@ const runtime = String.raw`
   // ---------- Eventos ----------
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'w-in') { e.preventDefault(); saveWeight(); } });
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-mode],[data-check],[data-swap],[data-pick],[data-itab],[data-panel],[data-cup],[data-water],[data-shopcheck],[data-copyshop],[data-shopreset],[data-photo],[data-aicfg],[data-tl],[data-close],[data-rmextra],[data-day],[data-dir],[data-scantab],[data-portion],[data-scene],[data-imputar],[data-drink],[data-outfood],[data-outfoodrm],[data-outrebal],[data-unfree],[data-washop],[data-shopcouple],[data-fridgeuse],[data-fradd],[data-guidego],[data-frauto],[data-batchcopy],[data-batchwa],[data-batchmode],[data-batchdone],[data-batchreset],[data-storyshare],[data-storykind],[data-storymetric],[data-storyphoto],[data-scanstory],[data-opt],[data-hy],[data-wsave],[data-ci],[data-cisave],[data-goto],[data-welcome],[data-migrate],[data-help],#sheet-bg,#install,#reset');
+    var el = e.target.closest('[data-mode],[data-check],[data-swap],[data-pick],[data-itab],[data-panel],[data-cup],[data-water],[data-shopcheck],[data-copyshop],[data-shopreset],[data-photo],[data-aicfg],[data-tl],[data-close],[data-rmextra],[data-day],[data-dir],[data-scantab],[data-portion],[data-scene],[data-imputar],[data-drink],[data-outfood],[data-outfoodrm],[data-outrebal],[data-unfree],[data-washop],[data-shopcouple],[data-fridgeuse],[data-fradd],[data-guidego],[data-frauto],[data-batchcopy],[data-batchwa],[data-batchmode],[data-batchdone],[data-batchreset],[data-storyshare],[data-dessert],[data-storykind],[data-storymetric],[data-storyphoto],[data-scanstory],[data-opt],[data-hy],[data-wsave],[data-ci],[data-cisave],[data-goto],[data-welcome],[data-migrate],[data-help],#sheet-bg,#install,#reset');
     if (!el) return;
     var ds = el.dataset;
     if (ds.close) { S.ci = null; return closeSheet(); }
@@ -2369,6 +2444,7 @@ const runtime = String.raw`
     if (ds.batchdone) { if (S.batchDone[ds.batchdone]) delete S.batchDone[ds.batchdone]; else S.batchDone[ds.batchdone] = 1; store.set('batch:' + weekKey, S.batchDone); haptic(); return renderSheet(); }
     if (ds.batchreset) { S.batchDone = {}; store.set('batch:' + weekKey, S.batchDone); return renderSheet(); }
     if (ds.batchwa) return window.open('https://wa.me/?text=' + encodeURIComponent(batchText()), '_blank');
+    if (ds.dessert) return addDessert(ds.dessert);
     if (ds.storyshare) return shareStory();
     if (ds.storykind) { storyState().kind = ds.storykind; haptic(); return renderSheet(); }
     if (ds.storymetric) { storyState().metric = ds.storymetric; return renderSheet(); }

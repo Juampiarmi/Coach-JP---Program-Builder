@@ -8,7 +8,7 @@ import { CAT_LABEL, CATALOG, catalogRecipe, type CatalogDish } from '@/lib/catal
 import { categoryLabel, DISH_CATEGORIES, dishYield, emptyDishBase, type BrandCategory, type BrandFood } from '@/lib/foodBrandDb';
 import { FOOD_BY_ID, FOODS, GROUP_LABEL, macrosFor, type FoodRef } from '@/lib/foods';
 import { houseMeasure } from '@/lib/household';
-import { catalogDishForMeal, ROLES_OF_CATEGORY } from '@/lib/planBank';
+import { catalogDishForMeal, categoryFits, ROLES_OF_CATEGORY } from '@/lib/planBank';
 import type { FoodItem, Meal, MealDay } from '@/lib/types';
 import { useFoodDbStore } from '@/store/useFoodDbStore';
 import { usePlanStore } from '@/store/usePlanStore';
@@ -38,7 +38,8 @@ const DISH_CATS: { id: Group; label: string }[] = [
   { id: 'desayuno', label: 'Desayunos' },
   { id: 'plato_principal', label: 'Almuerzo / cena' },
   { id: 'merienda', label: 'Meriendas' },
-  { id: 'colacion', label: 'Colaciones y postres' },
+  { id: 'colacion', label: 'Colaciones' },
+  { id: 'postre', label: 'Postres saludables' },
 ];
 const FISH = /merluza|atun|salm[oó]n|pescad|camar|mariscos?/;
 const LEGUMES = new Set(['lentejas', 'garbanzos', 'porotos', 'arvejas', 'tofu', 'soja-texturizada', 'fideos-legumbres', 'hummus']);
@@ -64,7 +65,7 @@ const catOfFood = (f: FoodRef): Group => {
       return 'extras';
   }
 };
-const dbMoment = (b: BrandFood): Group => (b.categoria === 'desayuno' ? 'desayuno' : ['colacion', 'postre', 'licuado', 'snack'].includes(b.categoria) ? 'colacion' : 'plato_principal');
+const dbMoment = (b: BrandFood): Group => (b.categoria === 'desayuno' ? 'desayuno' : b.categoria === 'postre' ? 'postre' : ['colacion', 'licuado', 'snack'].includes(b.categoria) ? 'colacion' : 'plato_principal');
 const RESTR: { id: Restriction; label: string }[] = [
   { id: 'gluten', label: 'Sin TACC' },
   { id: 'lactose', label: 'Sin lactosa' },
@@ -97,8 +98,8 @@ const yieldSub = (y?: YieldInfo) => (y?.yieldType === 'batch' ? ` · 🥧 rinde 
 const partsAllergens = (ids: string[]) => [...new Set(ids.flatMap((id) => FOOD_ALLERGENS[id] ?? []))] as Allergen[];
 
 /** Comida de referencia para la ficha de un plato del recetario (porción estándar del alumno activo). */
-const refMeal = (d: CatalogDish, meals: Meal[]): Meal => meals.find((m) => ROLES_OF_CATEGORY[d.category].includes(m.role)) ?? { id: 'ref', name: CAT_LABEL[d.category], time: '13:00', day: 'on', role: ROLES_OF_CATEGORY[d.category][0], items: [] };
-const DB_CAT: Record<CatalogDish['category'], BrandCategory> = { desayuno: 'desayuno', plato_principal: 'principal', merienda: 'desayuno', colacion: 'colacion' };
+const refMeal = (d: CatalogDish, meals: Meal[]): Meal => meals.find((m) => categoryFits(d.category, m)) ?? { id: 'ref', name: CAT_LABEL[d.category], time: '13:00', day: 'on', role: ROLES_OF_CATEGORY[d.category][0], items: [] };
+const DB_CAT: Record<CatalogDish['category'], BrandCategory> = { desayuno: 'desayuno', plato_principal: 'principal', merienda: 'desayuno', colacion: 'colacion', postre: 'postre' };
 
 /**
  * BANCO GLOBAL: explorador de todos los alimentos base y platos armados (Recetario Coach JP + platos del coach), con

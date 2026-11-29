@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { BookOpen, ChevronDown, Plus, Replace } from 'lucide-react';
 import { CAT_LABEL, CATALOG, type CatCategory, type CatComplexity, catalogRecipe } from '@/lib/catalog';
-import { catalogDishForMeal, ROLES_OF_CATEGORY, variantFor } from '@/lib/planBank';
+import { catalogDishForMeal, categoryFits, variantFor } from '@/lib/planBank';
 import { FOOD_BY_ID } from '@/lib/foods';
 import { usePlanStore } from '@/store/usePlanStore';
 import { cx, Panel } from '../hud/primitives';
@@ -49,7 +49,7 @@ export function RecipeCatalog() {
       {open && (
         <div className="mt-3" data-catalog>
           <div className="flex flex-wrap gap-1.5">
-            {(['all', 'desayuno', 'plato_principal', 'merienda', 'colacion'] as const).map((c) => (
+            {(['all', 'desayuno', 'plato_principal', 'merienda', 'colacion', 'postre'] as const).map((c) => (
               <button key={c} type="button" data-catalog-cat={c} onClick={() => setCat(c)} className={cx('rounded-md border px-2.5 py-1 text-[12px]', cat === c ? 'border-cyan-hud bg-cyan-hud/10 text-ink' : 'border-line text-steel')}>
                 {c === 'all' ? 'Todos' : CAT_LABEL[c]} ({CATALOG.filter((d) => (c === 'all' || d.category === c) && catalogRecipe(d, variant)).length})
               </button>
@@ -64,7 +64,7 @@ export function RecipeCatalog() {
           {msg && <p className="mt-2 text-[12.5px] text-[#34D399]">{msg}</p>}
           <div className="mt-3 grid gap-2 lg:grid-cols-2">
             {list.map((d) => {
-              const meals = sorted.filter((m) => ROLES_OF_CATEGORY[d.category].includes(m.role));
+              const meals = sorted.filter((m) => categoryFits(d.category, m));
               const mealId = target[d.id] && meals.some((m) => m.id === target[d.id]) ? target[d.id] : meals[0]?.id;
               const meal = meals.find((m) => m.id === mealId);
               const preview = meal ? catalogDishForMeal(d.id, meal, plan) : null;
