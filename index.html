@@ -98502,6 +98502,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
           '<button type="button" role="menuitem" data-jpm="p-proy" title="Ondula el mesociclo: S2 y S3 suben el esfuerzo (RPE) y S4 es descarga con una serie menos">Proyectar S1 → S2–S4 (RPE y volumen)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-sede" title="Cambia los ejercicios que la sede del alumno no tiene por equivalentes">Adaptar a la sede / equipamiento</button>' +
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-cump" title="Sesiones hechas vs planificadas, RPE reportado vs objetivo, cargas y PRs (solo lectura)">Cumplimiento del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
           '<span class="jpm-pop-sep" aria-hidden="true"></span>' +
           '<button type="button" role="menuitem" data-jpm="p-selver" title="Selector ESTÁNDAR · 60 MIN / EXTENDIDA · 90 MIN en la app del alumno: automático (solo en los días con cardio), siempre visible u oculto">Selector 60 / 90 min: automático</button></div></div>' +
@@ -98814,6 +98815,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
       else if(k === 'p-rev'){ menuCopiar(false); if(window.JPP && typeof window.JPP.revisar === 'function') window.JPP.revisar(); }
       else if(k === 'p-vers'){ menuCopiar(false); if(window.JPV && typeof window.JPV.abrir === 'function') window.JPV.abrir(); }
       else if(k === 'p-selver'){ selectorVersion(); }
+      else if(k === 'p-cump'){ menuCopiar(false); var pa = planActivo(), Sx = null; try{ Sx = window.eval('S'); }catch(eS){} if(window.JPC) window.JPC.abrir(Sx && Sx.activeId); }
       else if(k === 'vista') vistaAlumno();
       else if(k === 'ayuda') ayuda();
       else if(k === 'ayuda-x') ayuda(false);
@@ -99934,5 +99936,372 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
     window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Versiones de esta sesión (volver a un estado anterior del plan)', run: abrir }]; });
   }
   window.JPV = { foto: foto, lista: lista, volver: volver, abrir: abrir, cerrar: cerrar, limpiar: function(){ VERS = {}; ULT = {}; }, _total: total };
+})();
+</script>
+<!-- Builder · v48: tablero de cumplimiento (solo lectura) y buscador con autocompletado en el editor del bloque -->
+<style id="jpBuilderV48">
+/* v48 · tablero de cumplimiento (builder-cumplimiento.js), buscador con autocompletado (builder-buscador.js) y editor compacto a 375 px.
+   Piel HUD: vidrio oscuro + grilla sutil, Chakra Petch, naranja para acción / alerta y cian para información / estado. */
+
+/* ---------- 1 · tablero de cumplimiento ---------- */
+.jpc-ov{ position:fixed; inset:0; z-index:10050; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,8,20,.74); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.jpc{
+  width:min(760px, 100%); max-height:calc(100vh - 32px); overflow:auto; box-sizing:border-box; padding:18px; border-radius:18px; color:#EEF3FF; font-family:Inter,system-ui,sans-serif;
+  border:1px solid rgba(150,178,240,.3); box-shadow:0 26px 60px -24px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(28,43,86,.95), rgba(12,20,46,.97));
+}
+.jpc-h{ display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
+.jpc-h > div{ flex:1 1 auto; min-width:0; }
+.jpc-h small{ display:block; color:#5CE1FF; font:700 .64rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpc-h b{ display:block; margin-top:3px; font:700 1.15rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.04em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jpc-h em{ display:block; margin-top:2px; color:#9FB0D8; font:400 .78rem/1.3 Inter,system-ui,sans-serif; font-style:normal; }
+.jpc-x{ flex:0 0 36px; width:36px; height:36px; border-radius:10px; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.2rem; line-height:1; cursor:pointer; }
+.jpc-aviso{ margin:0 0 12px; padding:10px 12px; border-radius:12px; border:1px solid rgba(92,225,255,.3); background:rgba(92,225,255,.06); color:#C9D4EC; font-size:.8rem; line-height:1.5; }
+.jpc-l{ display:flex; flex-direction:column; gap:8px; }
+.jpc-row{
+  display:grid; grid-template-columns:minmax(0, 1fr) 64px 54px 48px auto; align-items:center; gap:10px; width:100%; padding:10px 12px; text-align:left; cursor:pointer;
+  border-radius:12px; border:1px solid rgba(150,178,240,.22); background:rgba(150,178,240,.05); color:inherit; font:inherit;
+}
+.jpc-row:hover{ border-color:rgba(238,90,18,.45); }
+.jpc-n{ min-width:0; }
+.jpc-n b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:700 .9rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.03em; }
+.jpc-n small, .jpc-k small{ display:block; color:#9FB0D8; font:500 .68rem/1.3 Inter,system-ui,sans-serif; }
+.jpc-k{ text-align:center; }
+.jpc-k b{ display:block; font:700 1rem/1.15 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; color:#FFFFFF; }
+.jpc-st{ display:inline-flex; align-items:center; justify-content:center; padding:4px 8px; border-radius:8px; font:700 .62rem/1 'Chakra Petch',sans-serif !important; letter-spacing:.14em; white-space:nowrap; border:1px solid; }
+.jpc-st.cy{ color:#5CE1FF; border-color:rgba(92,225,255,.45); background:rgba(92,225,255,.08); }
+.jpc-st.or{ color:#FF8A4C; border-color:rgba(238,90,18,.5); background:rgba(238,90,18,.1); }
+.jpc-st.mu{ color:#9FB0D8; border-color:rgba(150,178,240,.3); background:rgba(150,178,240,.06); }
+.jpc-kpis{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-bottom:12px; }
+.jpc-kpi{ padding:10px 12px; border-radius:12px; border:1px solid rgba(150,178,240,.22); background:rgba(150,178,240,.05); min-width:0; }
+.jpc-kpi small{ display:block; color:#9FB0D8; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; }
+.jpc-kpi b{ display:block; margin:4px 0 2px; font:700 1.5rem/1.1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; color:#FFFFFF; }
+.jpc-kpi b i{ font-style:normal; font-size:.8rem; color:#9FB0D8; }
+.jpc-kpi em, .jpc-tr em{ font-style:normal; font:500 .72rem/1.3 Inter,system-ui,sans-serif; }
+em.cy{ color:#5CE1FF; } em.or{ color:#FF8A4C; } em.mu{ color:#9FB0D8; }
+.jpc-sec{ margin-top:12px; }
+.jpc-sec h4{ margin:0 0 8px; color:#8FE6FA; font:700 .68rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpc-bars{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+.jpc-bar{ display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px 6px; border-radius:12px; border:1px solid rgba(150,178,240,.2); background:rgba(150,178,240,.04); }
+.jpc-bar-col{ position:relative; width:26px; height:70px; border-radius:6px; background:rgba(150,178,240,.08); overflow:hidden; }
+.jpc-bar-col i{ position:absolute; left:0; right:0; bottom:0; border-radius:6px; }
+.jpc-bar-col i.pl{ background:rgba(92,225,255,.22); }
+.jpc-bar-col i.co{ background:linear-gradient(180deg,#FF7A3A,#EE5A12); left:5px; right:5px; }
+.jpc-bar b{ font:700 .9rem/1.1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; }
+.jpc-bar small{ color:#9FB0D8; font:500 .66rem/1.2 Inter,system-ui,sans-serif; }
+.jpc-bar em{ font-style:normal; color:#8FE6FA; font:700 .64rem/1.2 'Chakra Petch',sans-serif; }
+.jpc-tab{ display:flex; flex-direction:column; gap:6px; }
+.jpc-tr{ display:grid; grid-template-columns:minmax(0, 1fr) auto auto auto; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; border:1px solid rgba(150,178,240,.18); background:rgba(150,178,240,.04); }
+.jpc-tr span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#DCE6FA; font:500 .8rem/1.3 Inter,system-ui,sans-serif; }
+.jpc-tr b{ font:700 .84rem/1.2 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; color:#FFFFFF; }
+.jpc-tr small{ color:#9FB0D8; font:500 .7rem/1.2 Inter,system-ui,sans-serif; }
+.jpc-tr.al{ border-color:rgba(238,90,18,.35); }
+.jpc-vacio{ margin:0; padding:12px; border-radius:12px; border:1px dashed rgba(150,178,240,.3); color:#9FB0D8; font-size:.8rem; text-align:center; }
+@media (max-width:640px){
+  .jpc-ov{ align-items:flex-end; padding:0; }
+  .jpc{ width:100%; max-height:86vh; border-radius:18px 18px 0 0; padding:16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .jpc-row{ grid-template-columns:minmax(0, 1fr) 46px 40px auto; }
+  .jpc-row > .jpc-k:nth-of-type(3){ display:none; }
+  .jpc-kpis{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .jpc-tr{ grid-template-columns:minmax(0, 1fr) auto; }
+  .jpc-tr small, .jpc-tr em{ grid-column:1 / -1; }
+}
+
+/* ---------- 2 · buscador con autocompletado ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body > .jpq{ order:0; position:relative; margin:0 0 8px; }
+.jpq-in{ display:flex; align-items:center; gap:8px; min-height:42px; padding:0 12px; border-radius:12px; border:1px solid rgba(150,178,240,.32); background:rgba(8,14,36,.72); }
+.jpq-in:focus-within{ border-color:#5CE1FF; box-shadow:0 0 0 3px rgba(92,225,255,.15); }
+.jpq-in svg{ flex:0 0 16px; width:16px; height:16px; fill:none; stroke:#5CE1FF; stroke-width:2.2; stroke-linecap:round; }
+.jpq-q{ flex:1 1 auto; min-width:0; height:40px; border:0 !important; outline:none !important; background:transparent !important; color:#EEF3FF !important; font:500 .9rem/1.2 Inter,system-ui,sans-serif !important; box-shadow:none !important; padding:0 !important; }
+.jpq-q::placeholder{ color:#7F8DB0; }
+.jpq-l{ position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:40; display:flex; flex-direction:column; gap:2px; padding:4px; max-height:320px; overflow:auto; border-radius:12px;
+  border:1px solid rgba(150,178,240,.3); background:linear-gradient(180deg, rgba(28,43,86,.98), rgba(12,20,46,.99)); box-shadow:0 18px 40px -16px rgba(0,0,0,.9); }
+.jpq-l[hidden]{ display:none; }
+.jpq-o{ display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:6px 10px; border:0; border-radius:10px; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+.jpq-o.sel, .jpq-o:hover{ background:rgba(238,90,18,.12); }
+.jpq-t{ flex:1 1 auto; min-width:0; }
+.jpq-t b{ display:block; color:#FFFFFF; font:600 .86rem/1.25 Inter,system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jpq-t small{ display:block; color:#9FB0D8; font:400 .72rem/1.2 Inter,system-ui,sans-serif; }
+.jpq-o em{ flex:0 0 auto; font-style:normal; padding:3px 6px; border-radius:6px; font:700 .58rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; }
+.jpq-o em.v{ color:#5CE1FF; border:1px solid rgba(92,225,255,.45); }
+.jpq-o em.nv{ color:#9FB0D8; border:1px solid rgba(150,178,240,.25); }
+.jpq-vacio{ padding:10px; color:#9FB0D8; font-size:.8rem; text-align:center; }
+
+/* ---------- 3 · editor compacto a 375 px: series y RPE de cada ejercicio en un solo renglón ---------- */
+@media (max-width:640px){
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-dosis{ padding:8px !important; gap:8px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila{ display:grid !important; grid-template-columns:auto auto minmax(0, 1fr); align-items:center; gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila > .jpm-ej{ grid-column:1 / -1; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila > .jpm-x{ font-size:.78rem; white-space:nowrap; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila > .jpm-ch.jpm-rir{ justify-self:end; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-ch{ gap:2px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-ch button{ min-width:36px !important; min-height:38px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-ch small{ font-size:.62rem !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-acc{ display:flex !important; flex-wrap:wrap !important; gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-acc > .jpm-b{ flex:1 1 calc(50% - 6px) !important; min-height:40px !important; }
+  .jpq-q{ font-size:16px !important; }
+}
+</style>
+<script>
+/* =========================================================
+   v48 · TABLERO DE CUMPLIMIENTO DEL ALUMNO (Builder) — SOLO LECTURA
+   Junta lo que el Builder ya recibe, sin escribir nada:
+     · feed de actividad de la nube (window.CoachActivity.items(): sesion_completa con volumen / series / PRs, checkout_rpe, pr, readiness_molestia, fatiga, feedback)
+     · checkouts ya aplicados (S.checkouts[athId|diaId] = { rpe, zonas, ts })
+     · buzón local de PRs (coachjp_pr_hub_v1: { prs: [{ athId, ex, kg, reps, e1rm, ts }] }) — se LEE, nunca se escribe
+     · el plan del alumno (días planificados por semana y RPE objetivo de cada semana del mesociclo)
+   Vista general (todos los alumnos: sesiones de la semana / planificadas, última señal, RPE reportado vs objetivo, PRs, alertas) y detalle por alumno
+   (últimas 4 semanas, RPE por sesión vs objetivo, tonelaje, PRs, molestias). Menú «Plan» y Ctrl+K. API: window.JPC = { resumen, abrir, cerrar }.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPC) return;
+  var D = document, DIA = 86400000;
+  function S_(){ try{ return window.eval('S'); }catch(e){ return null; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function lunes(t){ var d = new Date(t); d.setHours(0, 0, 0, 0); var w = (d.getDay() + 6) % 7; return d.getTime() - w * DIA; }
+  function rpeMedio(txt){
+    var s = String(txt || ''), m = /RPE\s*([\d.,]+)(?:\s*[-–]\s*([\d.,]+))?/i.exec(s);
+    if(m){ var a = parseFloat(m[1].replace(',', '.')), b = m[2] ? parseFloat(m[2].replace(',', '.')) : a; return (a + b) / 2; }
+    var r = /RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i.exec(s); if(r){ var x = +r[1], y = r[2] != null ? +r[2] : x; return 10 - (x + y) / 2; }
+    return null;
+  }
+  function fmt1(n){ return n == null ? '—' : String(Math.round(n * 10) / 10).replace('.', ','); }
+  function leerBuzon(){ try{ return JSON.parse(localStorage.getItem('coachjp_pr_hub_v1') || '{}') || {}; }catch(e){ return {}; } }
+  function planificadasPorSemana(p, ath){
+    var dias = (p && p.dias) || [], n = dias.filter(function(d){ return d && !d.optional && (d.bloques || []).length; }).length;
+    return n || parseInt(ath && ath.freq, 10) || 0;
+  }
+
+  /* ---------- cálculo puro (para los tests): o = { items, checkouts, buzon, plan, ath, ahora } ---------- */
+  function resumen(athId, o){
+    o = o || {};
+    var ahora = o.ahora || Date.now(), items = (o.items || []).filter(function(it){ return it && it.athId === athId; });
+    var ts = function(it){ return it._ts || it.ts || 0; };
+    var plan = o.plan || null, plan4 = planificadasPorSemana(plan, o.ath), meso = (plan && plan.meso) || [];
+    var l0 = lunes(ahora), semanas = [];
+    for(var k = 0; k < 4; k++){
+      var desde = l0 - k * 7 * DIA, hasta = desde + 7 * DIA, vistos = {}, comp = 0, vol = 0, series = 0;
+      items.forEach(function(it){
+        var t = ts(it); if(it.tipo !== 'sesion_completa' || t < desde || t >= hasta) return;
+        var key = (it.diaId || it.dia || '') + '|' + (it.semana || '') + '|' + new Date(t).toDateString(); if(vistos[key]) return; vistos[key] = 1;
+        comp++; vol += +it.vol || 0; series += +it.series || 0;
+      });
+      semanas.push({ desde: desde, completadas: comp, planificadas: plan4, tonelaje: Math.round(vol), series: series });
+    }
+    /* RPE reportado (checkout) vs objetivo de la semana del mesociclo que el alumno estaba haciendo */
+    var rpes = [], vistosR = {};
+    items.forEach(function(it){
+      if(it.tipo !== 'checkout_rpe' || it.rpe == null) return;
+      var k2 = (it.diaId || it.dia || '') + '|' + ts(it); if(vistosR[k2]) return; vistosR[k2] = 1;
+      var w = parseInt(it.semana, 10) || 0, obj = w ? rpeMedio((meso[w - 1] || {}).rpe) : null;
+      rpes.push({ ts: ts(it), dia: it.dia || it.diaId || '', semana: w, rpe: +it.rpe, objetivo: obj, desvio: obj != null ? Math.round((+it.rpe - obj) * 10) / 10 : null });
+    });
+    Object.keys(o.checkouts || {}).forEach(function(kc){
+      var p2 = kc.split('|'); if(p2[0] !== athId) return; var c = o.checkouts[kc]; if(!c || c.rpe == null) return;
+      var k3 = p2[1] + '|' + (c.ts || 0); if(vistosR[k3] || rpes.some(function(r){ return Math.abs(r.ts - (c.ts || 0)) < 1000; })) return; vistosR[k3] = 1;
+      rpes.push({ ts: c.ts || 0, dia: p2[1], semana: 0, rpe: +c.rpe, objetivo: null, desvio: null });
+    });
+    rpes.sort(function(a, b){ return b.ts - a.ts; });
+    var conObj = rpes.filter(function(r){ return r.desvio != null; }).slice(0, 6);
+    var rpeProm = rpes.length ? rpes.slice(0, 6).reduce(function(s, r){ return s + r.rpe; }, 0) / Math.min(6, rpes.length) : null;
+    var desvProm = conObj.length ? conObj.reduce(function(s, r){ return s + r.desvio; }, 0) / conObj.length : null;
+    /* PRs: feed + buzón local, sin repetir */
+    var prs = [], vistosP = {};
+    var sumar = function(p){ if(!p || !p.ex) return; var k4 = String(p.ex).toLowerCase() + '|' + p.kg + '|' + p.reps; if(vistosP[k4]) return; vistosP[k4] = 1; prs.push({ ex: p.ex, kg: p.kg, reps: p.reps, e1rm: p.e1rm, ts: p.ts || p._ts || 0 }); };
+    items.forEach(function(it){ if(it.tipo === 'pr') sumar(it); });
+    ((o.buzon && o.buzon.prs) || []).forEach(function(p){ if(p && p.athId === athId) sumar(p); });
+    prs.sort(function(a, b){ return b.ts - a.ts; });
+    var alertas = items.filter(function(it){ return (it.tipo === 'readiness_molestia' || it.tipo === 'fatiga') && ahora - ts(it) < 14 * DIA; })
+      .map(function(it){ return { ts: ts(it), tipo: it.tipo, txt: it.tipo === 'fatiga' ? (it.nota || 'Aviso de fatiga') : 'Molestia' + (it.zonas && it.zonas.length ? ' en ' + it.zonas.join(', ') : '') }; })
+      .sort(function(a, b){ return b.ts - a.ts; });
+    var ultima = 0; items.forEach(function(it){ ultima = Math.max(ultima, ts(it)); }); prs.forEach(function(p){ ultima = Math.max(ultima, p.ts || 0); }); rpes.forEach(function(r){ ultima = Math.max(ultima, r.ts || 0); });
+    var sem = semanas[0], pct = sem.planificadas ? Math.round(sem.completadas / sem.planificadas * 100) : null;
+    var dias = ultima ? Math.floor((ahora - ultima) / DIA) : null;
+    var estado = !ultima ? 'sin-datos' : (dias >= 7 ? 'inactivo' : (alertas.length ? 'alerta' : (pct != null && pct >= 100 ? 'al-dia' : 'en-curso')));
+    return { semanas: semanas, rpes: rpes, rpePromedio: rpeProm, desvioPromedio: desvProm, prs: prs, alertas: alertas, ultima: ultima, diasSinSenal: dias, cumplimientoSemana: pct, estado: estado };
+  }
+
+  /* ---------- datos reales ---------- */
+  function entradas(id){
+    var S = S_(), ath = S && (S.athletes || []).filter(function(a){ return a.id === id; })[0];
+    var items = []; try{ items = (window.CoachActivity && typeof window.CoachActivity.items === 'function' && window.CoachActivity.items()) || []; }catch(e){}
+    var p = null; try{ p = typeof window.plan === 'function' && ath ? window.plan(id) : null; }catch(e2){}
+    return { items: items, checkouts: (S && S.checkouts) || {}, buzon: leerBuzon(), plan: p, ath: ath };
+  }
+  var ESTADO = { 'al-dia': ['AL DÍA', 'cy'], 'en-curso': ['EN CURSO', 'cy'], 'alerta': ['ALERTA', 'or'], 'inactivo': ['SIN SEÑAL', 'or'], 'sin-datos': ['SIN DATOS', 'mu'] };
+  function hace(t){ if(!t) return 'sin registros'; var d = Math.floor((Date.now() - t) / DIA); return d <= 0 ? 'hoy' : (d === 1 ? 'ayer' : 'hace ' + d + ' días'); }
+  /* desvío del RPE reportado respecto del objetivo: dentro de medio punto = en el objetivo (cian); más = más exigente / más liviano de lo pautado (naranja) */
+  function desvioTxt(d){
+    if(d == null) return '<em class="mu">sin objetivo</em>';
+    var a = Math.abs(d); if(a < 0.6) return '<em class="cy">en el objetivo</em>';
+    return '<em class="or">' + (d > 0 ? '+' : '−') + fmt1(a) + ' ' + (d > 0 ? 'más exigente' : 'más liviano') + '</em>';
+  }
+  function barras(sem){
+    var max = Math.max(1, Math.max.apply(null, sem.map(function(s){ return Math.max(s.planificadas, s.completadas); })));
+    return '<div class="jpc-bars">' + sem.slice().reverse().map(function(s, i){
+      var etiqueta = i === 3 ? 'Esta semana' : 'Hace ' + (3 - i) + ' sem';
+      return '<div class="jpc-bar"><div class="jpc-bar-col"><i class="pl" style="height:' + Math.round(s.planificadas / max * 100) + '%"></i><i class="co" style="height:' + Math.round(s.completadas / max * 100) + '%"></i></div>' +
+        '<b>' + s.completadas + '/' + s.planificadas + '</b><small>' + etiqueta + '</small><em>' + (s.tonelaje ? s.tonelaje.toLocaleString('es-AR') + ' kg' : '—') + '</em></div>';
+    }).join('') + '</div>';
+  }
+  function pintarGeneral(ov){
+    var S = S_(), aths = ((S && S.athletes) || []).slice(), conNube = !!(window.CoachActivity && (window.CoachActivity.items() || []).length);
+    var filas = aths.map(function(a){ return { a: a, r: resumen(a.id, entradas(a.id)) }; });
+    var orden = { inactivo: 0, alerta: 1, 'en-curso': 2, 'al-dia': 3, 'sin-datos': 4 };
+    filas.sort(function(x, y){ return (orden[x.r.estado] - orden[y.r.estado]) || String(x.a.nombre).localeCompare(String(y.a.nombre)); });
+    var h = cabecera('Cumplimiento de los alumnos', aths.length + ' alumno' + (aths.length === 1 ? '' : 's'));
+    if(!conNube) h += '<p class="jpc-aviso">Para ver sesiones y RPE en vivo, conectá la nube (Supabase) en Herramientas: el tablero lee el mismo feed de actividad. Mientras tanto se ve lo que llegó al buzón local (PRs) y los checkouts aplicados.</p>';
+    h += '<div class="jpc-l">' + filas.map(function(f){
+      var r = f.r, s0 = r.semanas[0], e = ESTADO[r.estado];
+      return '<button type="button" class="jpc-row" data-jpcath="' + esc(f.a.id) + '"><span class="jpc-n"><b>' + esc(((f.a.nombre || '') + ' ' + (f.a.apellido || '')).trim() || 'Sin nombre') + '</b><small>' + esc(hace(r.ultima)) + '</small></span>' +
+        '<span class="jpc-k"><b>' + s0.completadas + '/' + s0.planificadas + '</b><small>sesiones</small></span>' +
+        '<span class="jpc-k"><b>' + (r.rpePromedio != null ? fmt1(r.rpePromedio) : '—') + '</b><small>RPE</small></span>' +
+        '<span class="jpc-k"><b>' + r.prs.length + '</b><small>PRs</small></span>' +
+        '<span class="jpc-st ' + e[1] + '">' + e[0] + '</span></button>';
+    }).join('') + '</div>';
+    ov.innerHTML = '<div class="jpc" role="dialog" aria-modal="true" aria-label="Cumplimiento de los alumnos">' + h + '</div>';
+  }
+  function cabecera(t, sub, volver){
+    return '<div class="jpc-h">' + (volver ? '<button type="button" class="jpc-x" data-jpc="volver" aria-label="Volver a todos">‹</button>' : '') + '<div><small>Cumplimiento · solo lectura</small><b>' + esc(t) + '</b>' + (sub ? '<em>' + esc(sub) + '</em>' : '') + '</div>' +
+      '<button type="button" class="jpc-x" data-jpc="cerrar" aria-label="Cerrar">&times;</button></div>';
+  }
+  function pintarAlumno(ov, id){
+    var E = entradas(id), r = resumen(id, E), a = E.ath || {}, s0 = r.semanas[0], e = ESTADO[r.estado];
+    var h = cabecera(((a.nombre || '') + ' ' + (a.apellido || '')).trim() || 'Alumno', 'Última señal: ' + hace(r.ultima), true);
+    h += '<div class="jpc-kpis">' +
+      '<div class="jpc-kpi"><small>Sesiones esta semana</small><b>' + s0.completadas + '<i>/' + s0.planificadas + '</i></b><em>' + (r.cumplimientoSemana != null ? r.cumplimientoSemana + ' % de lo planificado' : 'sin días planificados') + '</em></div>' +
+      '<div class="jpc-kpi"><small>RPE reportado</small><b>' + (r.rpePromedio != null ? fmt1(r.rpePromedio) : '—') + '</b>' + desvioTxt(r.desvioPromedio) + '</div>' +
+      '<div class="jpc-kpi"><small>Tonelaje esta semana</small><b>' + (s0.tonelaje ? s0.tonelaje.toLocaleString('es-AR') : '0') + '<i> kg</i></b><em>' + s0.series + ' series registradas</em></div>' +
+      '<div class="jpc-kpi"><small>Estado</small><b class="jpc-st ' + e[1] + '">' + e[0] + '</b><em>' + r.prs.length + ' PRs · ' + r.alertas.length + ' alertas</em></div></div>';
+    h += '<div class="jpc-sec"><h4>Sesiones por semana</h4>' + barras(r.semanas) + '</div>';
+    h += '<div class="jpc-sec"><h4>RPE por sesión vs objetivo</h4>' + (r.rpes.length ? '<div class="jpc-tab">' + r.rpes.slice(0, 8).map(function(x){
+      return '<div class="jpc-tr"><span>' + esc(new Date(x.ts).toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' })) + ' · ' + esc(x.dia || '—') + (x.semana ? ' · S' + x.semana : '') + '</span><b>RPE ' + fmt1(x.rpe) + '</b><small>' + (x.objetivo != null ? 'obj ' + fmt1(x.objetivo) : '') + '</small>' + desvioTxt(x.desvio) + '</div>';
+    }).join('') + '</div>' : '<p class="jpc-vacio">Todavía no reportó el esfuerzo de una sesión.</p>') + '</div>';
+    h += '<div class="jpc-sec"><h4>Marcas y PRs</h4>' + (r.prs.length ? '<div class="jpc-tab">' + r.prs.slice(0, 6).map(function(p){
+      return '<div class="jpc-tr"><span>' + esc(p.ex) + '</span><b>' + esc(p.kg != null ? p.kg + ' kg' : '') + (p.reps ? ' × ' + esc(p.reps) : '') + '</b><small>' + (p.e1rm ? 'e1RM ' + Math.round(p.e1rm) : '') + '</small><em class="mu">' + esc(hace(p.ts)) + '</em></div>';
+    }).join('') + '</div>' : '<p class="jpc-vacio">Sin marcas nuevas registradas.</p>') + '</div>';
+    if(r.alertas.length) h += '<div class="jpc-sec"><h4>Alertas (14 días)</h4><div class="jpc-tab">' + r.alertas.slice(0, 5).map(function(x){ return '<div class="jpc-tr al"><span>' + esc(x.txt) + '</span><em class="or">' + esc(hace(x.ts)) + '</em></div>'; }).join('') + '</div></div>';
+    ov.innerHTML = '<div class="jpc" role="dialog" aria-modal="true" aria-label="Cumplimiento del alumno">' + h + '</div>';
+  }
+  function cerrar(){ var ov = D.getElementById('jpCumpOv'); if(ov) ov.remove(); }
+  function abrir(id){
+    cerrar();
+    var ov = D.createElement('div'); ov.id = 'jpCumpOv'; ov.className = 'jpc-ov'; D.body.appendChild(ov);
+    if(id) pintarAlumno(ov, id); else pintarGeneral(ov);
+    ov.addEventListener('click', function(e){
+      if(e.target === ov || (e.target.closest && e.target.closest('[data-jpc="cerrar"]'))){ cerrar(); return; }
+      if(e.target.closest && e.target.closest('[data-jpc="volver"]')){ pintarGeneral(ov); return; }
+      var row = e.target.closest && e.target.closest('[data-jpcath]'); if(row) pintarAlumno(ov, row.getAttribute('data-jpcath'));
+    });
+    return ov;
+  }
+  D.addEventListener('keydown', function(e){ if(e.key === 'Escape' && D.getElementById('jpCumpOv')) cerrar(); });
+  if(window.JPP && typeof window.JPP.sumarComandos === 'function'){
+    window.JPP.sumarComandos(function(){
+      var S = S_(); return [{ g: 'Acción', t: 'Cumplimiento de los alumnos (sesiones, RPE, cargas y PRs)', run: function(){ abrir(); } },
+        { g: 'Acción', t: 'Cumplimiento del alumno activo', run: function(){ abrir(S && S.activeId); } }];
+    });
+  }
+  window.JPC = { resumen: resumen, abrir: abrir, cerrar: cerrar, entradas: entradas };
+})();
+</script>
+<script>
+/* =========================================================
+   v48 · BUSCADOR CON AUTOCOMPLETADO EN EL EDITOR DEL BLOQUE (Builder, pensado para el celular)
+   Sobre el texto de cada bloque de Sports aparece «Agregar ejercicio…»: busca en la biblioteca (nombre en español o en inglés, sin tildes, por
+   palabras), muestra hasta 8 resultados con su estado de video y, al elegir uno, lo agrega al texto del bloque en el formato de siempre
+   («Nombre ES (Name EN)» + «3x10-12 | RIR 2»), antes de la línea de descanso y, si el bloque es un biset / triset, con la letra que sigue (A3.).
+   El video se vincula solo por el nombre (como cualquier ejercicio de la biblioteca). Escribe por el mismo camino que el teclado (evento input
+   del textarea → guardado de siempre); con ↑ ↓ Enter se elige sin mouse. API: window.JPQ = { buscar, insertar }.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPQ) return;
+  var D = document;
+  function S_(){ try{ return window.eval('S'); }catch(e){ return null; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function nrm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /* resultados ordenados: el nombre empieza con lo escrito > alguna palabra empieza > contiene todas las palabras; con video primero ante el empate */
+  function buscar(q, lista, max){
+    var t = nrm(q); if(t.length < 2) return [];
+    var ws = t.split(' '), out = [];
+    (lista || []).forEach(function(e){
+      if(!e || !e.es) return;
+      var es = nrm(e.es), en = nrm(e.en), todo = es + ' ' + en;
+      if(!ws.every(function(w){ return todo.indexOf(w) >= 0; })) return;
+      var p = es.indexOf(t) === 0 || en.indexOf(t) === 0 ? 0 : ((' ' + todo).indexOf(' ' + ws[0]) >= 0 ? 1 : 2);
+      out.push({ e: e, p: p, v: (e.videoId || e.video) ? 0 : 1 });
+    });
+    out.sort(function(a, b){ return (a.p - b.p) || (a.v - b.v) || String(a.e.es).length - String(b.e.es).length || String(a.e.es).localeCompare(String(b.e.es)); });
+    return out.slice(0, max || 8).map(function(x){ return x.e; });
+  }
+  function nombreDe(e){ return e.en && nrm(e.en) !== nrm(e.es) ? e.es + ' (' + e.en + ')' : e.es; }
+  /* inserta el ejercicio en el texto: antes de la línea de descanso; con letra si el bloque ya usa A1. / B2. ... */
+  function insertar(ta, e, dosis){
+    var ls = String(ta.value || '').split('\n'), resto = -1;
+    ls.forEach(function(l, i){ if(/^\s*(?:rest|descanso|pausa)\b/i.test(l)) resto = i; });
+    var cods = ls.map(function(l){ var m = /^\s*([A-F])(\d{1,2})[.)]\s/i.exec(l); return m ? { L: m[1].toUpperCase(), n: +m[2] } : null; }).filter(Boolean);
+    var pre = '';
+    if(cods.length){ var u = cods[cods.length - 1]; pre = u.L + (u.n + 1) + '. '; }
+    var nuevas = [pre + nombreDe(e), dosis || '3x10-12 | RIR 2'];
+    if(resto >= 0) Array.prototype.splice.apply(ls, [resto, 0].concat(nuevas));
+    else { if(ls.length && !String(ls[ls.length - 1]).trim()) ls.pop(); ls = ls.concat(nuevas); }
+    ta.value = ls.join('\n').replace(/^\n+/, '');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+    return ta.value;
+  }
+  /* ---------- UI ---------- */
+  function cajaHtml(){
+    return '<div class="jpq" data-jpq="1"><div class="jpq-in"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>' +
+      '<input type="search" class="jpq-q" placeholder="Agregar ejercicio… (nombre en español o inglés)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar un ejercicio para agregar al bloque" aria-autocomplete="list"></div>' +
+      '<div class="jpq-l" role="listbox" hidden></div></div>';
+  }
+  function montar(){
+    Array.prototype.forEach.call(D.querySelectorAll('#dayPanel .block-body > textarea[data-bf="items"]'), function(ta){
+      var body = ta.parentNode; if(!body || body.querySelector(':scope > .jpq')) return;
+      var w = D.createElement('div'); w.innerHTML = cajaHtml(); var caja = w.firstChild;
+      body.insertBefore(caja, ta);
+    });
+  }
+  function pintarLista(caja, res, sel){
+    var l = caja.querySelector('.jpq-l');
+    if(!res.length){ var q = caja.querySelector('.jpq-q').value.trim(); l.innerHTML = q.length >= 2 ? '<div class="jpq-vacio">Sin coincidencias en la biblioteca</div>' : ''; l.hidden = q.length < 2; return; }
+    l.innerHTML = res.map(function(e, i){
+      var vid = !!(e.videoId || e.video);
+      return '<button type="button" class="jpq-o' + (i === sel ? ' sel' : '') + '" role="option" aria-selected="' + (i === sel) + '" data-jpqi="' + i + '"><span class="jpq-t"><b>' + esc(e.es) + '</b>' + (e.en && nrm(e.en) !== nrm(e.es) ? '<small>' + esc(e.en) + '</small>' : '') + '</span>' +
+        '<em class="' + (vid ? 'v' : 'nv') + '">' + (vid ? 'VIDEO' : 'SIN VIDEO') + '</em></button>';
+    }).join('');
+    l.hidden = false;
+  }
+  var ESTADO = new WeakMap();
+  D.addEventListener('input', function(ev){
+    var q = ev.target; if(!q || !q.classList || !q.classList.contains('jpq-q')) return;
+    var caja = q.closest('.jpq'), S = S_(), res = buscar(q.value, (S && S.exercises) || [], 8);
+    ESTADO.set(caja, { res: res, sel: res.length ? 0 : -1 }); pintarLista(caja, res, res.length ? 0 : -1);
+  });
+  function elegir(caja, i){
+    var st = ESTADO.get(caja), e = st && st.res[i]; if(!e) return;
+    var ta = caja.parentNode.querySelector(':scope > textarea[data-bf="items"]'); if(!ta) return;
+    insertar(ta, e);
+    var q = caja.querySelector('.jpq-q'); q.value = ''; caja.querySelector('.jpq-l').hidden = true; ESTADO.delete(caja);
+    try{ if(typeof window.toast === 'function') window.toast('Agregado: ' + e.es + ((e.videoId || e.video) ? ' · con video' : '')); }catch(e2){}
+  }
+  D.addEventListener('keydown', function(ev){
+    var q = ev.target; if(!q || !q.classList || !q.classList.contains('jpq-q')) return;
+    var caja = q.closest('.jpq'), st = ESTADO.get(caja); if(!st || !st.res.length) return;
+    if(ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){ ev.preventDefault(); st.sel = (st.sel + (ev.key === 'ArrowDown' ? 1 : st.res.length - 1)) % st.res.length; pintarLista(caja, st.res, st.sel); }
+    else if(ev.key === 'Enter'){ ev.preventDefault(); elegir(caja, st.sel < 0 ? 0 : st.sel); }
+    else if(ev.key === 'Escape'){ caja.querySelector('.jpq-l').hidden = true; }
+  });
+  D.addEventListener('mousedown', function(ev){ if(ev.target.closest && ev.target.closest('.jpq-o')) ev.preventDefault(); });      /* que el toque no le saque el foco al campo antes del click */
+  D.addEventListener('click', function(ev){
+    var o = ev.target.closest && ev.target.closest('.jpq-o'); if(o){ ev.preventDefault(); elegir(o.closest('.jpq'), parseInt(o.getAttribute('data-jpqi'), 10)); return; }
+    Array.prototype.forEach.call(D.querySelectorAll('.jpq-l:not([hidden])'), function(l){ if(!l.parentNode.contains(ev.target)) l.hidden = true; });
+  });
+  var pend = 0;
+  try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
+  montar();
+  window.JPQ = { buscar: buscar, insertar: insertar, montar: montar };
 })();
 </script>

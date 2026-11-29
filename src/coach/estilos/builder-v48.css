@@ -1,0 +1,101 @@
+/* v48 · tablero de cumplimiento (builder-cumplimiento.js), buscador con autocompletado (builder-buscador.js) y editor compacto a 375 px.
+   Piel HUD: vidrio oscuro + grilla sutil, Chakra Petch, naranja para acción / alerta y cian para información / estado. */
+
+/* ---------- 1 · tablero de cumplimiento ---------- */
+.jpc-ov{ position:fixed; inset:0; z-index:10050; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,8,20,.74); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.jpc{
+  width:min(760px, 100%); max-height:calc(100vh - 32px); overflow:auto; box-sizing:border-box; padding:18px; border-radius:18px; color:#EEF3FF; font-family:Inter,system-ui,sans-serif;
+  border:1px solid rgba(150,178,240,.3); box-shadow:0 26px 60px -24px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(28,43,86,.95), rgba(12,20,46,.97));
+}
+.jpc-h{ display:flex; align-items:flex-start; gap:10px; margin-bottom:12px; }
+.jpc-h > div{ flex:1 1 auto; min-width:0; }
+.jpc-h small{ display:block; color:#5CE1FF; font:700 .64rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpc-h b{ display:block; margin-top:3px; font:700 1.15rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.04em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jpc-h em{ display:block; margin-top:2px; color:#9FB0D8; font:400 .78rem/1.3 Inter,system-ui,sans-serif; font-style:normal; }
+.jpc-x{ flex:0 0 36px; width:36px; height:36px; border-radius:10px; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.2rem; line-height:1; cursor:pointer; }
+.jpc-aviso{ margin:0 0 12px; padding:10px 12px; border-radius:12px; border:1px solid rgba(92,225,255,.3); background:rgba(92,225,255,.06); color:#C9D4EC; font-size:.8rem; line-height:1.5; }
+.jpc-l{ display:flex; flex-direction:column; gap:8px; }
+.jpc-row{
+  display:grid; grid-template-columns:minmax(0, 1fr) 64px 54px 48px auto; align-items:center; gap:10px; width:100%; padding:10px 12px; text-align:left; cursor:pointer;
+  border-radius:12px; border:1px solid rgba(150,178,240,.22); background:rgba(150,178,240,.05); color:inherit; font:inherit;
+}
+.jpc-row:hover{ border-color:rgba(238,90,18,.45); }
+.jpc-n{ min-width:0; }
+.jpc-n b{ display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:700 .9rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.03em; }
+.jpc-n small, .jpc-k small{ display:block; color:#9FB0D8; font:500 .68rem/1.3 Inter,system-ui,sans-serif; }
+.jpc-k{ text-align:center; }
+.jpc-k b{ display:block; font:700 1rem/1.15 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; color:#FFFFFF; }
+.jpc-st{ display:inline-flex; align-items:center; justify-content:center; padding:4px 8px; border-radius:8px; font:700 .62rem/1 'Chakra Petch',sans-serif !important; letter-spacing:.14em; white-space:nowrap; border:1px solid; }
+.jpc-st.cy{ color:#5CE1FF; border-color:rgba(92,225,255,.45); background:rgba(92,225,255,.08); }
+.jpc-st.or{ color:#FF8A4C; border-color:rgba(238,90,18,.5); background:rgba(238,90,18,.1); }
+.jpc-st.mu{ color:#9FB0D8; border-color:rgba(150,178,240,.3); background:rgba(150,178,240,.06); }
+.jpc-kpis{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; margin-bottom:12px; }
+.jpc-kpi{ padding:10px 12px; border-radius:12px; border:1px solid rgba(150,178,240,.22); background:rgba(150,178,240,.05); min-width:0; }
+.jpc-kpi small{ display:block; color:#9FB0D8; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; }
+.jpc-kpi b{ display:block; margin:4px 0 2px; font:700 1.5rem/1.1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; color:#FFFFFF; }
+.jpc-kpi b i{ font-style:normal; font-size:.8rem; color:#9FB0D8; }
+.jpc-kpi em, .jpc-tr em{ font-style:normal; font:500 .72rem/1.3 Inter,system-ui,sans-serif; }
+em.cy{ color:#5CE1FF; } em.or{ color:#FF8A4C; } em.mu{ color:#9FB0D8; }
+.jpc-sec{ margin-top:12px; }
+.jpc-sec h4{ margin:0 0 8px; color:#8FE6FA; font:700 .68rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpc-bars{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:8px; }
+.jpc-bar{ display:flex; flex-direction:column; align-items:center; gap:3px; padding:10px 6px; border-radius:12px; border:1px solid rgba(150,178,240,.2); background:rgba(150,178,240,.04); }
+.jpc-bar-col{ position:relative; width:26px; height:70px; border-radius:6px; background:rgba(150,178,240,.08); overflow:hidden; }
+.jpc-bar-col i{ position:absolute; left:0; right:0; bottom:0; border-radius:6px; }
+.jpc-bar-col i.pl{ background:rgba(92,225,255,.22); }
+.jpc-bar-col i.co{ background:linear-gradient(180deg,#FF7A3A,#EE5A12); left:5px; right:5px; }
+.jpc-bar b{ font:700 .9rem/1.1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; }
+.jpc-bar small{ color:#9FB0D8; font:500 .66rem/1.2 Inter,system-ui,sans-serif; }
+.jpc-bar em{ font-style:normal; color:#8FE6FA; font:700 .64rem/1.2 'Chakra Petch',sans-serif; }
+.jpc-tab{ display:flex; flex-direction:column; gap:6px; }
+.jpc-tr{ display:grid; grid-template-columns:minmax(0, 1fr) auto auto auto; align-items:center; gap:10px; padding:8px 10px; border-radius:10px; border:1px solid rgba(150,178,240,.18); background:rgba(150,178,240,.04); }
+.jpc-tr span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#DCE6FA; font:500 .8rem/1.3 Inter,system-ui,sans-serif; }
+.jpc-tr b{ font:700 .84rem/1.2 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; color:#FFFFFF; }
+.jpc-tr small{ color:#9FB0D8; font:500 .7rem/1.2 Inter,system-ui,sans-serif; }
+.jpc-tr.al{ border-color:rgba(238,90,18,.35); }
+.jpc-vacio{ margin:0; padding:12px; border-radius:12px; border:1px dashed rgba(150,178,240,.3); color:#9FB0D8; font-size:.8rem; text-align:center; }
+@media (max-width:640px){
+  .jpc-ov{ align-items:flex-end; padding:0; }
+  .jpc{ width:100%; max-height:86vh; border-radius:18px 18px 0 0; padding:16px 12px calc(16px + env(safe-area-inset-bottom, 0px)); }
+  .jpc-row{ grid-template-columns:minmax(0, 1fr) 46px 40px auto; }
+  .jpc-row > .jpc-k:nth-of-type(3){ display:none; }
+  .jpc-kpis{ grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .jpc-tr{ grid-template-columns:minmax(0, 1fr) auto; }
+  .jpc-tr small, .jpc-tr em{ grid-column:1 / -1; }
+}
+
+/* ---------- 2 · buscador con autocompletado ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body > .jpq{ order:0; position:relative; margin:0 0 8px; }
+.jpq-in{ display:flex; align-items:center; gap:8px; min-height:42px; padding:0 12px; border-radius:12px; border:1px solid rgba(150,178,240,.32); background:rgba(8,14,36,.72); }
+.jpq-in:focus-within{ border-color:#5CE1FF; box-shadow:0 0 0 3px rgba(92,225,255,.15); }
+.jpq-in svg{ flex:0 0 16px; width:16px; height:16px; fill:none; stroke:#5CE1FF; stroke-width:2.2; stroke-linecap:round; }
+.jpq-q{ flex:1 1 auto; min-width:0; height:40px; border:0 !important; outline:none !important; background:transparent !important; color:#EEF3FF !important; font:500 .9rem/1.2 Inter,system-ui,sans-serif !important; box-shadow:none !important; padding:0 !important; }
+.jpq-q::placeholder{ color:#7F8DB0; }
+.jpq-l{ position:absolute; left:0; right:0; top:calc(100% + 4px); z-index:40; display:flex; flex-direction:column; gap:2px; padding:4px; max-height:320px; overflow:auto; border-radius:12px;
+  border:1px solid rgba(150,178,240,.3); background:linear-gradient(180deg, rgba(28,43,86,.98), rgba(12,20,46,.99)); box-shadow:0 18px 40px -16px rgba(0,0,0,.9); }
+.jpq-l[hidden]{ display:none; }
+.jpq-o{ display:flex; align-items:center; gap:10px; width:100%; min-height:44px; padding:6px 10px; border:0; border-radius:10px; background:transparent; color:inherit; text-align:left; cursor:pointer; }
+.jpq-o.sel, .jpq-o:hover{ background:rgba(238,90,18,.12); }
+.jpq-t{ flex:1 1 auto; min-width:0; }
+.jpq-t b{ display:block; color:#FFFFFF; font:600 .86rem/1.25 Inter,system-ui,sans-serif; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jpq-t small{ display:block; color:#9FB0D8; font:400 .72rem/1.2 Inter,system-ui,sans-serif; }
+.jpq-o em{ flex:0 0 auto; font-style:normal; padding:3px 6px; border-radius:6px; font:700 .58rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; }
+.jpq-o em.v{ color:#5CE1FF; border:1px solid rgba(92,225,255,.45); }
+.jpq-o em.nv{ color:#9FB0D8; border:1px solid rgba(150,178,240,.25); }
+.jpq-vacio{ padding:10px; color:#9FB0D8; font-size:.8rem; text-align:center; }
+
+/* ---------- 3 · editor compacto a 375 px: series y RPE de cada ejercicio en un solo renglón ---------- */
+@media (max-width:640px){
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-dosis{ padding:8px !important; gap:8px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila{ display:grid !important; grid-template-columns:auto auto minmax(0, 1fr); align-items:center; gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila > .jpm-ej{ grid-column:1 / -1; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila > .jpm-x{ font-size:.78rem; white-space:nowrap; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-fila > .jpm-ch.jpm-rir{ justify-self:end; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-ch{ gap:2px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-ch button{ min-width:36px !important; min-height:38px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-ch small{ font-size:.62rem !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-acc{ display:flex !important; flex-wrap:wrap !important; gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-acc > .jpm-b{ flex:1 1 calc(50% - 6px) !important; min-height:40px !important; }
+  .jpq-q{ font-size:16px !important; }
+}

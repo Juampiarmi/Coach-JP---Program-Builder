@@ -37,6 +37,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v45.js` | Rótulos de tips tolerantes (Builder y app), ejercicios sin título propio en el Builder (pasada `medirV45`), video al lado del ejercicio, selectores de Semana / Día, RPE objetivo por semana, proyección S1-S4 con cargas computadas y las 6 sesiones base de Running del Banco. |
 | `cases-v46.js` | Builder: desplegables sin emojis y «Versiones de esta sesión» (fotos solo en memoria, volver con dos toques, sin claves nuevas; pasada `medirV46`). |
 | `cases-v47.js` | Selector 60 / 90 min solo en días con cardio (sin él se ven todos los bloques; state.mode intacto) y su control manual en el menú «Plan» del Builder (pasada `medirV47`). |
+| `cases-v48.js` | Tablero de cumplimiento del alumno (cálculo puro: semanas, RPE vs objetivo, PRs sin repetir, alertas y estados; vista de solo lectura en «Plan» y Ctrl+K) y buscador con autocompletado del editor de bloques (pasada `medirV48`). |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 
