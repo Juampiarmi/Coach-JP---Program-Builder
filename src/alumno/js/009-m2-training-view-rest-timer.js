@@ -1788,9 +1788,40 @@
     if(!(kg >= (tbUni() === 'lb' ? 95 : 40))) return '';
     return [[.5, 8], [.7, 5], [.85, 2]].map(function(p){ return tbFmtN(Math.max(min, Math.round(kg * p[0] / paso) * paso)) + '×' + p[1]; }).join(' · ');
   }
+  /* v50 · POR QUÉ ESTE PESO (solo se lee, nada se guarda). En la primera serie pendiente del ejercicio —la que decide la carga del día— muestra el peso que ya
+     propone el casillero (window.jpSugerirCarga, la misma regla de siempre) con su razón en una línea, hablando de HOY: la marca de la otra semana sigue
+     solo en «Última vez» (v32: la hoja no repite referencias a otras semanas). */
+  function tbRpeDeRir(rir){
+    var m = /(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?/.exec(String(rir == null ? '' : rir)); if(!m) return '';
+    var a = 10 - qrNum(m[1]), b = m[2] != null ? 10 - qrNum(m[2]) : a, f = function(v){ return String(Math.max(0, Math.min(10, v))).replace('.', ','); };
+    return 'RPE ' + (a !== b ? f(Math.min(a, b)) + '-' + f(Math.max(a, b)) : f(a));
+  }
+  function tbRazonPeso(x){
+    if(!x || x.fin || x.ix < 0 || x.m.sinKg || x.f.done || typeof window.jpSugerirCarga !== 'function') return null;
+    var primera = -1; x.m.filas.some(function(f, i){ if(!f.done){ primera = i; return true; } return false; });
+    if(primera !== x.ix) return null;
+    var sug = null; try{ sug = window.jpSugerirCarga(x.k.c, x.k.e, qrIdxClave(x.k.e, x.ix + 1)); }catch(e){}
+    if(!sug) return null;
+    var un = tbUni() === 'lb' ? 'lbs' : 'kg', t = String(sug.txt || ''), u = tbUltimaVez(x), uk = u ? qrNum(u.kg) : 0, kg = qrNum(sug.kg), rr = qrRango(x.k.e.reps), r = '';
+    var cant = function(v){ return qrTbFmt(Math.round(v * 100) / 100) + ' ' + un; };
+    if(sug.origen === 'progresion'){
+      if(uk > 0 && kg > uk){ var pc = /\+([\d.,]+)%/.exec(t); r = 'Subís +' + cant(kg - uk) + (pc ? ': la progresión de esta semana (+' + pc[1].replace('.', ',') + ' %)' : ': la última vez completaste el rango de reps'); }
+      else if(/no llegaste a/.test(t) || (rr && u && qrNum(u.reps) > 0 && qrNum(u.reps) < rr.min)) r = 'Mismo peso: la última vez no llegaste a ' + (rr ? rr.min + ' reps' : 'el mínimo de reps');
+      else if(/RIR 0/.test(t)) r = 'Mismo peso: la última vez llegaste al fallo; sumá reservas antes de subir';
+      else r = 'Mismo peso: buscá ' + (rr ? rr.max + ' reps' : 'más reps') + ' antes de subir';
+    }
+    else if(sug.origen === 'descarga'){ var pd = /−\s*(\d+)\s*%/.exec(t); r = 'Semana de descarga: ' + (pd ? '−' + pd[1] + ' % ' : 'menos peso ') + 'para recuperar'; }
+    else if(sug.origen === 'real'){ var rm = /1RM est\.\s*([\d.,]+)/.exec(t); r = 'Según tu marca' + (rm ? ': 1RM estimado ' + rm[1] + ' ' + un : ''); }
+    else if(sug.origen === 'coach') r = 'Peso pautado por tu coach';
+    else if(sug.origen === 'ultima') r = 'El mismo peso que la última vez';
+    else if(sug.origen === 'rir'){ var rp = tbRpeDeRir(x.k.e.rir); r = 'Primera vez: elegí un peso que te deje reps en reserva' + (rp ? ' (' + rp + ')' : ''); }
+    if(!r) return null;
+    return { kg: kg > 0 ? kg : 0, un: un, txt: r, origen: sug.origen };
+  }
   function tbInfoHtml(x, n){
     if(!x || x.m.sinKg) return '';
-    var h = '', u = tbUltimaVez(x), kg = tbKgActual(x, n), barra = tbConBarra(x);
+    var h = '', u = tbUltimaVez(x), kg = tbKgActual(x, n), barra = tbConBarra(x), rz = tbRazonPeso(x);
+    if(rz) h += '<div class="jp-tbs-ref sug"><small>Sugerido hoy</small><b>' + (rz.kg ? escSB(qrTbFmt(rz.kg) + ' ' + rz.un) : 'A elección') + '</b><em>' + escSB(rz.txt) + '</em></div>';
     if(u) h += '<div class="jp-tbs-ref ult"><small>Última vez' + (u.w != null ? ' (S' + (u.w + 1) + ')' : '') + '</small><b>' + escSB(qrTbTxt(u.kg != null ? String(u.kg) : '', u.reps != null ? String(u.reps) : '', x.m, x.un)) + '</b></div>';
     if(barra){
       var dz = tbDiscosTxt(kg); if(dz) h += '<div class="jp-tbs-ref discos"><small>Discos por lado</small><b>' + escSB(dz) + '</b></div>';
@@ -1825,7 +1856,8 @@
       var s = tbSugIt(x), v = TB.vals[n], e = x.k.e;
       /* v42 · en una pirámide (12-10-8-8) el objetivo es el de ESTA serie, no el último tramo */
       var repsObj = (!x.fin && x.ix >= 0 && e.rp && e.rp.length > x.ix && e.rp[x.ix]) ? e.rp[x.ix] : e.reps;
-      var ref = repsObj ? 'objetivo ' + repsObj + ' ' + x.un : '';
+      var rpeObj = (!x.m.sinKg && e.rir) ? tbRpeDeRir(e.rir) : '';      /* v50: con el esfuerzo de esta semana al lado */
+      var ref = repsObj ? 'objetivo ' + repsObj + ' ' + x.un + (rpeObj ? ' · ' + rpeObj : '') : '';
       h += '<div class="jp-tbs-e" data-n="' + n + '">' + (multi ? '<div class="jp-tbs-n"><span class="jp-tbs-l">' + escSB(x.id) + '</span>' + escSB(regNombreCorto(e.nombre)) + '</div>' : '') +
         '<div class="jp-tbs-r' + (x.m.sinKg ? ' uno' : '') + '">' + (x.m.sinKg ? '' : tbStp(n, 'kg', v.kg, s.kg, tbUni() === 'lb' ? 5 : 2.5, tbUni() === 'lb' ? 'LBS' : 'KG')) + tbStp(n, 'rp', v.rp, s.rp, 1, x.un.toUpperCase()) + '</div>' +
         tbAtajosHtml(x, n) + '<div class="jp-tbs-info" data-n="' + n + '">' + tbInfoHtml(x, n) + '</div>' + (ref ? '<div class="jp-tbs-a">' + escSB(ref) + '</div>' : '') + '</div>';

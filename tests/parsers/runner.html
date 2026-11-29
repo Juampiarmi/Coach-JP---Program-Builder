@@ -80,6 +80,7 @@
 <script src="cases-v47.js"></script>
 <script src="cases-v48.js"></script>
 <script src="cases-v49.js"></script>
+<script src="cases-v50.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3057,6 +3058,7 @@
             .then(function(){ return medirV47(w2, S2, a, r).catch(function(e){ r.v47Error = String(e && e.message || e); }); })
             .then(function(){ return medirV48(w2, S2, a, r).catch(function(e){ r.v48Error = String(e && e.message || e); }); })
             .then(function(){ return medirV49(w2, S2, a, r).catch(function(e){ r.v49Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV50(w2, S2, a, r).catch(function(e){ r.v50Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3546,6 +3548,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV50'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v50 || { error: BLD_RES.v50Error || 'sin medidas v50' };
+    }
     if(c.caso === 'builderV49'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v49 || { error: BLD_RES.v49Error || 'sin medidas v49' };
@@ -3577,6 +3583,36 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'hojaV50'){
+      /* «Sugerido hoy» en la hoja de registro: el peso que ya propone el casillero con su razón; solo en la primera serie pendiente. Lo sembrado se deshace. */
+      var stS = w.eval('state'), salvS = JSON.stringify({ l: stS.loads, c: stS.completed }), U5 = w.CoachUnidad, u5 = U5.actual(), T5 = w.jpTablero, cajas5 = [];
+      var arma5 = function(id, s1, items, set){
+        s1.forEach(function(x, i){ stS.loads['0|dia1|' + id + '|e0|' + (i + 1)] = { kg: String(x[0]), reps: String(x[1]), done: true, ex: 'Hip thrust con barra', ts: Date.now() - 7 * 864e5 }; });
+        var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas5.push(caja);
+        var b = caja.querySelector('.block');
+        w.jpPizarraSports(b, { id: id, title: 'Fuerza principal', category: 'strength', items: items, objective: '', tips: '' }, 1, 'dia1');
+        var c1 = b.querySelector('.jp-qc');
+        T5.abrir([{ qk: c1.getAttribute('data-qk'), qi: parseInt(c1.getAttribute('data-qi'), 10), j: set || 1 }], 'Ejercicio', '01', 'serie');
+        var sh = d.getElementById('jpTbSheet'), sg = sh.querySelector('.jp-tbs-ref.sug'), kgI = sh.querySelector('.jp-tbs-stp[data-f="kg"] input');
+        var r = { sug: sg ? sg.querySelector('b').textContent + ' | ' + sg.querySelector('em').textContent : '', ref: (sh.querySelector('.jp-tbs-a') || {}).textContent || '', kgPh: kgI ? kgI.placeholder : '',
+          naranja: sg ? /238, 90, 18/.test(cs(sg).borderTopColor) : false, sinEmoji: sg ? sinEmoji(sg.textContent) : true };      /* solo el rótulo nuevo (la hoja ya trae el ✓ de «✓ Registrar») */
+        T5.cerrar(); return r;
+      };
+      try{
+        U5.fijar('kg');
+        var ID5 = 'tv50' + Date.now(), HT = ['Hip thrust con barra (Barbell Hip Thrust)', '3x8-10 | RIR 1', 'Rest 120s'];
+        var sube = arma5(ID5 + 'a', [[80, 10], [80, 10], [80, 10]], HT), mant = arma5(ID5 + 'b', [[80, 7], [80, 7], [80, 7]], HT), s2 = arma5(ID5 + 'c', [[80, 10], [80, 10], [80, 10]], HT, 2);
+        var l0 = JSON.stringify(stS.loads), nuevo = arma5(ID5 + 'd', [], ['Sentadilla búlgara con mancuernas (Dumbbell Bulgarian Split Squat)', '3x8-10 | RIR 2', 'Rest 90s']), l1 = JSON.stringify(stS.loads);
+        return {
+          subeConRazon: sube.sug === '82,5 kg | Subís +2,5 kg: la progresión de esta semana (+2,5 %)' && sube.kgPh === '82.5' && sube.naranja && sube.sinEmoji,
+          mantieneConRazon: mant.sug === '80 kg | Mismo peso: la última vez no llegaste a 8 reps' && mant.kgPh === '80',
+          soloEnLaPrimeraPendiente: s2.sug === '' && s2.kgPh === '82.5',
+          primeraVez: /^A elección \| Primera vez: elegí un peso que te deje reps en reserva \(RPE 8\)$/.test(nuevo.sug),
+          rpeJuntoAlObjetivo: sube.ref === 'objetivo 8-10 reps · RPE 9' && nuevo.ref === 'objetivo 8-10 reps · RPE 8',
+          noGuardaNada: l0 === l1
+        };
+      } finally { var sv5 = JSON.parse(salvS); stS.loads = sv5.l; stS.completed = sv5.c; try{ U5.fijar(u5); }catch(e5){} cajas5.forEach(function(x){ x.remove(); }); }
     }
     if(c.caso === 'hojaV44pasada'){
       /* hoja con referencias, «✓ y descansar» y pasar al siguiente. Lo registrado se deshace: loads / completed / session vuelven a como estaban. */
@@ -3661,6 +3697,56 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v50: volumen semanal por grupo muscular (cálculo puro, indicador de la mesa, detalle, panel unificado y solo lectura) */
+  async function medirV50(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, V = w2.JPVol;
+    var P = function(){ return JSON.stringify(S2.plans, function(k, v){ return k === '_ts' ? undefined : v; }); };
+    var claves = function(){ try{ return Object.keys(w2.localStorage).sort().join(','); }catch(e){ return ''; } };
+    var L = function(t, items, cat){ return { tipo: 'list', sportsPizarra: true, titulo: t, category: cat || 'strength', items: items }; };
+    var nm = function(x){ return x.map(function(e){ return e.nombre + ' ' + e.sets; }).join(' | '); };
+    /* 1 · lectura del texto */
+    o.leeElTexto = nm(V.ejerciciosDeBloque(L('Fuerza principal – Hip thrust con barra', ['4x6-8 | RIR 2', 'Rest 150s']))) === 'Hip thrust con barra 4' &&
+      nm(V.ejerciciosDeBloque(L('Hipertrofia – Biset', ['B1. Peso muerto rumano (Romanian Deadlift)', '3x8-10 | RIR 2', 'Nota: bisagra limpia', 'B2. Curl femoral acostado (Lying Leg Curl)', '3x10-12', 'Rest 120s']))) === 'Peso muerto rumano 3 | Curl femoral acostado 3' &&
+      nm(V.ejerciciosDeBloque(L('Fuerza', ['Sentadilla con barra', '4x5-7 | RIR 2', '2x10 | RIR 3', 'Rest 180s']))) === 'Sentadilla con barra 6';
+    o.soloBloquesDeTrabajo = !V.esTrabajo(L('Entrada en calor · Glúteo', ['2x15'], 'warmup')) && !V.esTrabajo(L('Cardio · Rodaje en zona 2', ['20 min'], 'strength')) && !V.esTrabajo(L('Finisher EMOM', ['10 min'])) && V.esTrabajo(L('Hipertrofia – Biset', ['3x10']));
+    /* 2 · cálculo con rangos del Banco */
+    var planF = { dias: [
+      { bloques: [ L('Entrada en calor', ['Puente de glúteo con banda', '2x15'], 'warmup'), L('Fuerza principal – Hip thrust con barra', ['4x6-8 | RIR 2']), L('Hipertrofia – Biset', ['A1. Peso muerto rumano', '3x8-10', 'A2. Curl femoral acostado', '3x10-12', 'A3. Ejercicio inventado raro', '3x12']) ] },
+      { bloques: [] },
+      { bloques: [ L('Fuerza principal – Sentadilla', ['Sentadilla con barra', '4x5-7 | RIR 2']) ] },
+      { optional: true, bloques: [ L('Extra', ['Sentadilla con barra', '5x5']) ] } ] };
+    var rF = V.calcular(planF, { genero: 'F', nivel: 'Intermedio' }), g = function(r, x){ return r.filas.filter(function(f){ return f.g === x; })[0] || {}; };
+    var glu = g(rF, 'Glúteo'), isq = g(rF, 'Isquios'), cua = g(rF, 'Cuádriceps');
+    o.rangosPorGeneroYNivel = rF.genero === 'F' && !rF.avanzado && glu.lo === 14 && glu.hi === 25 && glu.v === 4 && glu.est === 'lo' && isq.v === 6 && isq.est === 'ok';
+    o.diaRealYOpcional = rF.dias === 2 && cua.v === 4 && JSON.stringify(cua.dias) === '{"2":4}' && rF.contadas === 14;
+    o.listaLoQueNoReconoce = rF.sinGrupo.join('|') === 'Ejercicio inventado raro';
+    var rM = V.calcular({ dias: [0, 1, 2, 3].map(function(){ return { bloques: [ L('Press', ['Press de banca plano con barra', '4x6-8']) ] }; }) }, { genero: 'M', nivel: 'Avanzado' });
+    o.avanzadoRangoCompleto = rM.avanzado && g(rM, 'Pecho').lo === 10 && g(rM, 'Pecho').hi === 16 && g(rM, 'Pecho').v === 16 && g(rM, 'Pecho').est === 'ok';
+    /* 3 · en el Builder */
+    var dia = w2.curDay(), mk = function(t, items){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = t; b.category = 'strength'; b.items = items; return b; };
+    dia.bloques = [ mk('Fuerza principal – Press de banca', ['Press de banca plano con barra', '4x6-8 | RIR 2', 'Rest 150s']), mk('Hipertrofia – Biset', ['A1. Jalón al pecho con agarre ancho', '3x10-12 | RIR 1', 'A2. Remo Pendlay', '3x8-10 | RIR 2', 'Rest 120s']) ];
+    w2.renderBuilder(); await espera(400);
+    var antes = P(), k0 = claves(), real = V.calcular(w2.plan(a.id), a);
+    var ch = d2.querySelector('#jpbMesa .jpm-vol');
+    o.indicadorEnLaMesa = !!ch && !ch.hidden && /Volumen semanal/.test(ch.title) && ch.textContent.trim() === ((real.bajos + real.altos) ? String(real.bajos + real.altos) : '') && !!ch.querySelector('svg');
+    var mesa = d2.getElementById('jpbMesa'); mesa.querySelector('[data-jpm="copiar"]').click(); await espera(100);
+    o.enMenuPlan = !!mesa.querySelector('.jpm-pop [data-jpm="p-vol"]'); w2.document.body.click(); await espera(50);
+    ch.click(); await espera(150);
+    var ov = d2.getElementById('jpVolOv');
+    o.abreDetalle = !!ov && ov.querySelectorAll('.jpvo-r').length === real.filas.length && new RegExp(real.contadas + ' series de trabajo').test(ov.textContent) && !/\p{Extended_Pictographic}/u.test(ov.textContent);
+    var ta = d2.querySelectorAll('#dayPanel .block-body > textarea[data-bf="items"]')[0];
+    w2.JPQ.insertar(ta, { es: 'Press inclinado con mancuernas', en: 'Incline Dumbbell Press' }, '3x8-10 | RIR 2'); await espera(700);
+    o.enVivo = new RegExp((real.contadas + 3) + ' series de trabajo').test((d2.getElementById('jpVolOv') || {}).textContent || '');
+    d2.body.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
+    o.cierraConEsc = !d2.getElementById('jpVolOv');
+    w2.renderBuilder(); await espera(300);
+    var vc = d2.getElementById('volCard'), real2 = V.calcular(w2.plan(a.id), a);
+    o.panelUnificado = !!vc && !!vc.querySelector('[data-jpvol="abrir"]') && new RegExp('^' + real2.contadas + ' series').test((vc.querySelector('.pill') || {}).textContent || '') && /Rangos del Banco/.test(vc.textContent);
+    o.enCtrlK = w2.JPP.comandos().some(function(x){ return /Volumen semanal por músculo/.test(x.t); });
+    var ahora = P();
+    o.soloLectura = claves() === k0 && ahora.indexOf('Press inclinado con mancuernas') >= 0;      /* lo único que cambió es lo que escribió la prueba (por el camino de siempre) */
+    r.v50 = o;
+  }
   /* pasada v49: «Cambiar» un ejercicio desde su fila de dosis (buscador en modo reemplazo: alternativas de la familia, se mantienen letra y dosis, el título acompaña, Deshacer) */
   async function medirV49(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, Q = w2.JPQ, L = S2.exercises;

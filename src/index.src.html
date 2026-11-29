@@ -16534,7 +16534,28 @@ document.addEventListener('DOMContentLoaded', init);
        con datos parciales de algún bloque tradicional suelto. */
     if(p.meta && p.meta.mesoDisc === 'crossfit'){ wrap.innerHTML = ''; return; }
     const v = calcVolumen(p);
-    try{ pintarGruposTabs(p, v); }catch(eGt){ console.warn('grupos·tabs', eGt); }
+    /* v50 · una sola cuenta en pantalla: con builder-volumen.js el panel usa el mismo cálculo que el indicador VOLUMEN de la mesa (rangos del Banco por
+       género, nivel y cantidad de días; glúteo e isquios por separado; lo que no se reconoce se lista). calcVolumen() sigue igual para métricas, agenda y entrega. */
+    const rv = (window.JPVol && typeof window.JPVol.calcular === 'function') ? (function(){ try{ return window.JPVol.calcular(p, active()); }catch(eV){ return null; } })() : null;
+    try{ pintarGruposTabs(p, (rv && rv.contadas) ? { porDia: window.JPVol.porDia(rv) } : v); }catch(eGt){ console.warn('grupos·tabs', eGt); }      /* rótulos de las pestañas de día: los mismos grupos que el panel */
+    if(rv && rv.contadas){
+      const ordenV = { lo: 0, hi: 1, ok: 2, na: 3 }, clsV = { lo: 'under', hi: 'over', ok: 'ok', na: 'ok' };
+      const fs = rv.filas.filter(f => f.v > 0 || f.est === 'lo').sort((a, b) => (ordenV[a.est] - ordenV[b.est]) || (b.v - a.v));
+      const hoy = rv.filas.filter(f => f.dias[S.ui.day]).sort((a, b) => b.dias[S.ui.day] - a.dias[S.ui.day]);
+      wrap.innerHTML = '<div class="vol-card">' +
+        '<div class="vol-head"><h3>📈 Volumen semanal de series efectivas</h3>' +
+          '<span class="pill gold">' + rv.contadas + ' series / semana</span>' +
+          '<div class="spacer"></div>' +
+          '<span class="hint" style="margin:0">Rangos del Banco · ' + esc(window.JPVol.perfilTxt(rv)) + (rv.dias <= 3 ? ' · plan de ' + rv.dias + ' días' : '') + '</span>' +
+        '</div>' +
+        '<div class="vol-chips">' + fs.map(f => '<span class="vchip ' + clsV[f.est] + '" title="' + esc(f.g) + ': ' + (f.lo != null ? 'rango ' + f.lo + '-' + f.hi + ' series/semana' : 'sin rango del Banco') + (f.est === 'lo' ? ' — faltan ' + (f.lo - f.v) : (f.est === 'hi' ? ' — sobran ' + (f.v - f.hi) : '')) + '">' +
+          esc(f.g) + ' <b>' + f.v + '</b><span class="vr">/' + (f.lo != null ? f.lo + '-' + f.hi : '—') + '</span></span>').join('') +
+          '<button type="button" class="vol-det" data-jpvol="abrir">Ver detalle</button></div>' +
+        (hoy.length ? '<div class="vol-sub"><b style="color:var(--txt-2)">' + esc((p.dias[S.ui.day] || {}).short || 'Día') + ':</b> ' + hoy.map(f => esc(f.g) + ' ' + f.dias[S.ui.day]).join(' · ') + '</div>' : '') +
+        (rv.sinGrupo.length ? '<div class="vol-sub">No cuento (no están en la biblioteca): ' + esc(rv.sinGrupo.slice(0, 8).join(', ')) + (rv.sinGrupo.length > 8 ? '…' : '') + '</div>' : '') +
+      '</div>';
+      return;
+    }
     const keys = Object.keys(v.total).sort((a, b) => v.total[b] - v.total[a]);
     const suma = keys.reduce((s, k) => s + v.total[k], 0);
     const dia = v.porDia[S.ui.day] || {};
@@ -52820,4 +52841,11 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </script>
 <script>
 @@include coach/builder-buscador.js@@
+</script>
+<!-- Builder · v50: volumen semanal por grupo muscular (solo lectura) -->
+<style id="jpBuilderV50">
+@@include coach/estilos/builder-v50.css@@
+</style>
+<script>
+@@include coach/builder-volumen.js@@
 </script>

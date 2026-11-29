@@ -39,6 +39,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v47.js` | Selector 60 / 90 min solo en días con cardio (sin él se ven todos los bloques; state.mode intacto) y su control manual en el menú «Plan» del Builder (pasada `medirV47`). |
 | `cases-v48.js` | Tablero de cumplimiento del alumno (cálculo puro: semanas, RPE vs objetivo, PRs sin repetir, alertas y estados; vista de solo lectura en «Plan» y Ctrl+K) y buscador con autocompletado del editor de bloques (pasada `medirV48`). |
 | `cases-v49.js` | «Cambiar» un ejercicio desde su fila de dosis: buscador en modo reemplazo con alternativas de la familia (filtro por género, sin sugerirse a sí mismo, nombre libre aproximado), mantiene letra y dosis, título y Deshacer (pasada `medirV49`). |
+| `cases-v50.js` | «Sugerido hoy» en la hoja de registro del alumno (razón del peso, solo en la primera serie pendiente, RPE junto al objetivo, no guarda nada) y volumen semanal por grupo muscular en el Builder (lectura del texto, rangos del Banco por género / nivel / días, indicador compacto en la mesa, detalle, panel unificado; pasada `medirV50`). |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 
