@@ -73,6 +73,7 @@
 <script src="cases-v40.js"></script>
 <script src="cases-v41.js"></script>
 <script src="cases-v42.js"></script>
+<script src="cases-v43.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3034,6 +3035,7 @@
           medirMesa(w2, S2, a, r).then(function(){ return medirPro(w2, S2, a, r).catch(function(e){ r.proError = String(e && e.message || e); }); }, function(e){ r.mesaError = String(e && e.message || e); })
             .then(function(){ return medirPresets(w2, S2, a, r).catch(function(e){ r.presetsError = String(e && e.message || e); }); })
             .then(function(){ return medirV40(w2, S2, a, r).catch(function(e){ r.v40Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV43(w2, S2, a, r).catch(function(e){ r.v43Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3410,6 +3412,29 @@
       else { o3.menuConRm = true; o3.menuSinEmojis = true; }
       return o3;
     }
+    if(c.caso === 'builderV43'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      if(BLD_RES.error) return { error: BLD_RES.error };
+      if(BLD_RES.v43Error) return { error: BLD_RES.v43Error };
+      return BLD_RES.v43 || { error: 'sin medidas v43' };
+    }
+    if(c.caso === 'cfHud'){
+      var cls0 = d.body.className; d.body.classList.add('cf-disc');
+      var cj = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-cfboard"><div class="jp-cf-tag">[ CROSSFIT · METCON ]</div><div class="jp-cf-rows"><div class="jp-cf-row"><span class="jp-cf-rn">01</span> 20 cal bike</div></div>' +
+        '<button type="button" class="jp-cf-wodtimer">INICIAR WOD</button><div class="wod-score"><input type="text" placeholder="RONDAS"></div><div class="jp-cf-acc"><div class="jp-cf-accrow jp-ux-acc"><span class="lb">\ud83d\udee0\ufe0f NOTA TÉCNICA</span><p>x</p></div></div>' +
+        '<details class="jp-warm-acc"><summary><span class="jp-warm-lb"><span class="jp-ic" data-i="flame"><svg viewBox="0 0 24 24"><path d="M8 2"/></svg></span> ACTIVACIÓN</span></summary></details></div>' +
+        '<div class="wod-board jp-sb-board"><div class="jp-sb-plain jp-sb-plain-est"><span class="jp-sb-ex-id">01</span><span class="jp-sb-plain-nombre">Sled push</span><span class="jp-sb-plain-pill">25 M</span></div></div></div></div>');
+      try{
+        w.jpIconosHud.aplicar(cj);
+        var bd = cj.querySelector('.jp-cfboard'), lbC = cj.querySelector('.jp-cf-accrow > .lb'), ic = cj.querySelector('.jp-warm-lb .jp-ic svg'), pill = cj.querySelector('.jp-sb-plain-pill'), est = cj.querySelector('.jp-sb-plain-est');
+        return { tableroConGrilla: cs(bd).backgroundImage.split('linear-gradient').length >= 4 && cs(cj.querySelector('.jp-sb-board')).backgroundImage.split('linear-gradient').length >= 4,
+          rotulosChakra: /Chakra Petch/.test(cs(cj.querySelector('.jp-cf-tag')).fontFamily) && /Chakra Petch/.test(cs(cj.querySelector('.jp-cf-rn')).fontFamily),
+          wodNaranja: naranja(cj.querySelector('.jp-cf-wodtimer')) && cs(cj.querySelector('.jp-cf-wodtimer')).color === 'rgb(255, 255, 255)',
+          scoreVidriado: /blur/.test(cs(cj.querySelector('.wod-score')).backdropFilter || cs(cj.querySelector('.wod-score')).webkitBackdropFilter || ''),
+          pautasSinEmojis: !!lbC.querySelector('svg') && sinEmoji(lbC.textContent), iconoConMedida: !!ic && parseFloat(cs(ic).width) <= 24,
+          estacionNaranjaYCian: /238, 90, 18/.test(cs(est).borderLeftColor) && cs(pill).color === 'rgb(143, 230, 250)' };
+      } finally { cj.remove(); d.body.className = cls0; }
+    }
     if(c.caso === 'piramide'){
       var cj = bloque(['Sentadilla en multipower', '4x12-10-8-8 | RIR 1-2', 'Rest 150s']), cj2 = bloque(['Press de banca', '1x6 (top set) + 3x8 (back-off) | RIR 1', 'Rest 180s']);
       try{
@@ -3425,6 +3450,58 @@
     throw new Error('caso v42 desconocido: ' + c.caso);
   }
   /* pasada v40 en el Builder del sandbox (después de los presets): todo se deshace y el plan queda igual */
+  /* pasada v43 en el Builder del sandbox (almacenamiento en memoria): memoria local (análisis, liberar SOLO lo auxiliar, rotación de la copia de rescate),
+     la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
+  async function medirV43(w2, S2, a, r){
+    var d2 = w2.document, LS = w2.localStorage, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {};
+    var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, inicio = P();
+    var CL = ['coachjp_rescate_v0', 'coachjp_rescate_v1', 'coachjp_audit_backup_v1', 'coachjp_audit_backup_v1_alumnos', 'coachjp_prueba-v43_progress_v1', 'coachjp_prueba-v43_progress_v1_unidad', 'coachjp_presets_v1'];
+    var guard = {}; CL.forEach(function(k){ guard[k] = LS.getItem(k); });
+    try{
+      /* ---- memoria: análisis y liberar ---- */
+      var lib0 = LS.getItem('coachjp_lib_v1'), pl0 = LS.getItem('coachjp_plans_sports_v1');
+      LS.setItem('coachjp_rescate_v0', JSON.stringify({ t: 1, n: 1, ath: [{ id: 'x' }], vid: { e1: ['', 'abc', ''] }, plans: { x: { dias: new Array(400).join('relleno ') } } }));
+      LS.setItem('coachjp_audit_backup_v1_alumnos', JSON.stringify({ ts: Date.now() - 10 * 86400000, planes: { x: new Array(300).join('copia ') } }));
+      LS.setItem('coachjp_prueba-v43_progress_v1', '{"loads":{}}'); LS.setItem('coachjp_prueba-v43_progress_v1_unidad', 'kg');
+      LS.setItem('coachjp_presets_v1', guard['coachjp_presets_v1'] != null ? guard['coachjp_presets_v1'] : '{"v":1,"presets":[]}');
+      var M = w2.JPMem, an = M.analizar(), cat = function(id){ return an.cats.filter(function(c){ return c.id === id; })[0]; };
+      o.memAnaliza = !!cat('datos') && cat('datos').prot && cat('resc0').b > 0 && !cat('resc0').prot && cat('reparacion').sel === true && cat('previas').b > 0 && cat('previas').sel === false && cat('otros').prot;
+      var res = M.liberar(['datos', 'otros', 'resc0', 'reparacion', 'previas']), r0 = JSON.parse(LS.getItem('coachjp_rescate_v0') || 'null');
+      o.memDatosIntactos = LS.getItem('coachjp_lib_v1') === lib0 && LS.getItem('coachjp_plans_sports_v1') === pl0 && LS.getItem('coachjp_presets_v1') != null;
+      o.memRescateConserva = !!r0 && r0.ath && r0.ath.length === 1 && !!r0.vid && !r0.plans;
+      o.memAuxiliaresFuera = LS.getItem('coachjp_audit_backup_v1_alumnos') == null && LS.getItem('coachjp_prueba-v43_progress_v1') == null && LS.getItem('coachjp_prueba-v43_progress_v1_unidad') == null && res.liberado > 0;
+      M.abrir(); var ov = d2.getElementById('jpMemOv');
+      o.memPanel = !!ov && ov.querySelectorAll('.jpmem-f.prot').length >= 1 && !ov.querySelector('.jpmem-f.prot input') && !!ov.querySelector('.jpmem-ok');
+      M.cerrar();
+      o.memEnCtrlK = w2.JPP.comandos().some(function(x){ return /^Memoria local/.test(x.t); });
+      /* ---- rotación: la copia ANTERIOR queda sin planes ---- */
+      LS.setItem('coachjp_rescate_v1', JSON.stringify({ t: Date.now(), n: 9, ath: [{ id: 'y' }], plans: { y: { dias: [] } } })); LS.removeItem('coachjp_rescate_v0');
+      w2.eval("_ultSnapSig = ''; _ultSnapT = 0; _ultSnapN = -1; jpSnapshotRescate();");
+      var rv0 = JSON.parse(LS.getItem('coachjp_rescate_v0') || 'null'), rv1 = JSON.parse(LS.getItem('coachjp_rescate_v1') || 'null');
+      o.rotacionSinPlanes = !!rv0 && rv0.n === 9 && !rv0.plans && !!rv1 && !!rv1.ath;
+      /* ---- la vista previa se descarta al cerrarla ---- */
+      w2.abrirPreviewModal('<p>vista</p>', 'Prueba');
+      var fr = d2.getElementById('prevFrame'), abierta = !!fr && fr.srcdoc.length > 0;
+      w2.closeModal('mPrev'); await espera(60);
+      o.previaSeLibera = abierta && fr.srcdoc === '' && w2.eval('prevCode') === '';
+      /* ---- Builder angosto (375 px) ---- */
+      var fe = w2.frameElement, ancho0 = fe.style.width;
+      fe.style.width = '375px'; w2.renderBuilder(); await espera(500);
+      try{
+        var mesa = d2.getElementById('jpbMesa'), cs = function(e){ return w2.getComputedStyle(e); };
+        o.mesaUnaFranja = !!mesa && mesa.getBoundingClientRect().height <= 80 && cs(mesa).flexWrap === 'nowrap' && /auto|scroll/.test(cs(mesa).overflowX) && d2.documentElement.scrollWidth <= 376;
+        var pb = mesa.querySelector('[data-jpm="copiar"]'); pb.click(); await espera(150);
+        var pop = mesa.querySelector('.jpm-pop'), pr = pop.getBoundingClientRect();
+        o.planHojaInferior = cs(pop).position === 'fixed' && pr.left >= 0 && pr.right <= 376 && pr.bottom <= w2.innerHeight && pr.height > 100;
+        pb.click(); await espera(100);
+        var bh = d2.querySelector('#dayPanel .block-h'), sp = bh && bh.querySelector(':scope > .spacer'), bt = bh && bh.querySelector(':scope > input.bt');
+        o.bloqueComodo = !!sp && cs(sp).flexBasis === '100%' && !!bt && bt.getBoundingClientRect().width >= 300 && [].every.call(bh.querySelectorAll('.icon-btn'), function(b){ return b.getBoundingClientRect().height >= 39; });
+        var inp = d2.querySelector('#dayPanel input, #dayPanel textarea'); o.camposSinZoom = !!inp && parseFloat(cs(inp).fontSize) >= 16;
+      } finally { fe.style.width = ancho0; w2.renderBuilder(); await espera(300); }
+      o.planIntacto = P() === inicio;
+    } finally { CL.forEach(function(k){ if(guard[k] == null) LS.removeItem(k); else LS.setItem(k, guard[k]); }); }
+    r.v43 = o;
+  }
   async function medirV40(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
     var p = S2.plans[a.id], P = function(){ return JSON.stringify(p, function(k, v){ return k === '_ts' ? undefined : v; }); }, dia = p.dias[0], M = function(){ return d2.getElementById('jpbMesa'); };

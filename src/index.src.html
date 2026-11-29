@@ -2553,7 +2553,8 @@ function jpSnapshotRescate(){
     if(prev){
       let n0 = 0, t0 = 0; try{ const p0 = JSON.parse(localStorage.getItem(RESCATE_K0) || 'null'); if(p0){ n0 = p0.n || 0; t0 = p0.t || 0; } }catch(e){}
       let pp = null; try{ pp = JSON.parse(prev); }catch(e){}
-      if(pp && ((pp.n || 0) >= n0 || ahora - t0 > 7 * 86400000)) localStorage.setItem(RESCATE_K0, prev);
+      /* v43 · la copia ANTERIOR rota sin los planes (alumnos + videos): los planes ya están en su clave real y en la copia más reciente; así las dos copias no duplican ~1 MB */
+      if(pp && ((pp.n || 0) >= n0 || ahora - t0 > 7 * 86400000)){ if(pp.plans){ delete pp.plans; pp.planesQuitados = ahora; } localStorage.setItem(RESCATE_K0, JSON.stringify(pp)); }
     }
     localStorage.setItem(RESCATE_K1, txt);
   }catch(e){
@@ -10271,6 +10272,9 @@ function seriesPizarraPorEjercicio(b){
     if(btn) btn.classList.remove('teal');
     const panel = document.getElementById('splitViewPanel');
     if(panel) panel.classList.remove('on');
+    /* v43 · al cerrar la vista dividida se descarta la app compilada (varios MB en memoria y sus relojes corriendo) */
+    const fr = document.getElementById('splitViewFrame');
+    if(fr){ fr.srcdoc = ''; fr.removeAttribute('src'); }
   }
   document.addEventListener('click', function(e){
     if(e.target.id === 'btnSplitView'){
@@ -11974,6 +11978,14 @@ function bindPreview(){
       if(!w) toast('El navegador bloqueó la pestaña emergente', 'err');
     }catch(e){ toast('No se pudo abrir la pestaña', 'err'); }
   });
+  /* v43 · la vista previa (la app entera compilada, ~3-4 MB) se descarta al cerrar el modal por cualquier camino (X, fondo o Escape), no solo por la X */
+  const mp = document.getElementById('mPrev');
+  if(mp && window.MutationObserver) new MutationObserver(function(){
+    if(mp.classList.contains('on')) return;
+    const f = document.getElementById('prevFrame'); if(f && (f.srcdoc || f.getAttribute('src'))){ f.srcdoc = ''; f.removeAttribute('src'); }
+    prevCode = '';
+    if(prevBlobURL){ try{ URL.revokeObjectURL(prevBlobURL); }catch(e){} prevBlobURL = null; }
+  }).observe(mp, { attributes: true, attributeFilter: ['class'] });
   const x = document.querySelector('#mPrev [data-close="mPrev"]');
   if(x) x.addEventListener('click', () => {
     const f = $('#prevFrame');
@@ -52748,4 +52760,15 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </style>
 <script>
 @@include coach/builder-presets.js@@
+</script>
+<!-- Builder · memoria local (v43): qué ocupa el almacenamiento y liberar SOLO copias auxiliares, con confirmación del coach -->
+<style id="jpBuilderMemoria">
+@@include coach/estilos/builder-memoria.css@@
+</style>
+<!-- Builder · cómodo en el celular (v43): mesa en una franja, menús como hoja inferior, toques de 40 px -->
+<style id="jpBuilderMovil">
+@@include coach/estilos/builder-movil.css@@
+</style>
+<script>
+@@include coach/builder-memoria.js@@
 </script>

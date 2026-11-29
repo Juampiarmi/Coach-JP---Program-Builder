@@ -32,6 +32,7 @@
     dumb: '<path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/>',
     utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     cal: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'
   };
   var MAPA = {
@@ -39,11 +40,11 @@
     '🗣': 'voz', '🔊': 'voz', '🔈': 'voz', '🔇': 'mute', '🔔': 'bell', '⏸': 'pause', '▶': 'play', '⏯': 'play',
     '📖': 'book', '📚': 'book', '📲': 'phone', '📱': 'phone', '📊': 'bar', '📈': 'bar', '🏆': 'trophy', '🥇': 'trophy',
     '⚡': 'zap', '🎯': 'target', '📌': 'pin', '👁': 'eye', '🎬': 'clap', '✅': 'check', '⚠': 'alert', '🛑': 'alert',
-    '💪': 'dumb', '🏋': 'dumb', '🥗': 'utensils', '🍽': 'utensils', '👤': 'user', '📅': 'cal', '📆': 'cal'
+    '💪': 'dumb', '🏋': 'dumb', '🥗': 'utensils', '🍽': 'utensils', '👤': 'user', '📅': 'cal', '📆': 'cal', '🛠': 'wrench', '🔧': 'wrench'
   };
   /* emojis y símbolos de media (sin la flecha ▶︎ de las miniaturas de video, que no entra en la lista de controles) */
   var RX = /(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]|[☀-➿⌀-⏿⭐▶])(?:️|︎)?(?:‍[♀♂]️?)?/g;
-  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb, .ph-head h3, .ph-tab, .modal-head h2, .nm-modal-overlay h3, .jp-pct-pop-lb, .prhub .ph-sub, .gd-card-btn .gcb-ic, .hdp-acc-summary .ic, .hdp-row-lb, .nm-h';
+  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb, .ph-head h3, .ph-tab, .modal-head h2, .nm-modal-overlay h3, .jp-pct-pop-lb, .prhub .ph-sub, .gd-card-btn .gcb-ic, .hdp-acc-summary .ic, .hdp-row-lb, .nm-h, .jp-cf-accrow > .lb';
   function base(ch){ return String(ch).replace(/[️︎]|‍[♀♂]️?/g, ''); }
   function svg(n){ return '<span class="jp-svgi" data-i="' + n + '" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' + P[n] + '</svg></span>'; }
   function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }

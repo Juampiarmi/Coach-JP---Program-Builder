@@ -2553,7 +2553,8 @@ function jpSnapshotRescate(){
     if(prev){
       let n0 = 0, t0 = 0; try{ const p0 = JSON.parse(localStorage.getItem(RESCATE_K0) || 'null'); if(p0){ n0 = p0.n || 0; t0 = p0.t || 0; } }catch(e){}
       let pp = null; try{ pp = JSON.parse(prev); }catch(e){}
-      if(pp && ((pp.n || 0) >= n0 || ahora - t0 > 7 * 86400000)) localStorage.setItem(RESCATE_K0, prev);
+      /* v43 · la copia ANTERIOR rota sin los planes (alumnos + videos): los planes ya están en su clave real y en la copia más reciente; así las dos copias no duplican ~1 MB */
+      if(pp && ((pp.n || 0) >= n0 || ahora - t0 > 7 * 86400000)){ if(pp.plans){ delete pp.plans; pp.planesQuitados = ahora; } localStorage.setItem(RESCATE_K0, JSON.stringify(pp)); }
     }
     localStorage.setItem(RESCATE_K1, txt);
   }catch(e){
@@ -10271,6 +10272,9 @@ function seriesPizarraPorEjercicio(b){
     if(btn) btn.classList.remove('teal');
     const panel = document.getElementById('splitViewPanel');
     if(panel) panel.classList.remove('on');
+    /* v43 · al cerrar la vista dividida se descarta la app compilada (varios MB en memoria y sus relojes corriendo) */
+    const fr = document.getElementById('splitViewFrame');
+    if(fr){ fr.srcdoc = ''; fr.removeAttribute('src'); }
   }
   document.addEventListener('click', function(e){
     if(e.target.id === 'btnSplitView'){
@@ -49130,6 +49134,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     dumb: '<path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/>',
     utensils: '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
     user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
     cal: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>'
   };
   var MAPA = {
@@ -49137,11 +49142,11 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     '🗣': 'voz', '🔊': 'voz', '🔈': 'voz', '🔇': 'mute', '🔔': 'bell', '⏸': 'pause', '▶': 'play', '⏯': 'play',
     '📖': 'book', '📚': 'book', '📲': 'phone', '📱': 'phone', '📊': 'bar', '📈': 'bar', '🏆': 'trophy', '🥇': 'trophy',
     '⚡': 'zap', '🎯': 'target', '📌': 'pin', '👁': 'eye', '🎬': 'clap', '✅': 'check', '⚠': 'alert', '🛑': 'alert',
-    '💪': 'dumb', '🏋': 'dumb', '🥗': 'utensils', '🍽': 'utensils', '👤': 'user', '📅': 'cal', '📆': 'cal'
+    '💪': 'dumb', '🏋': 'dumb', '🥗': 'utensils', '🍽': 'utensils', '👤': 'user', '📅': 'cal', '📆': 'cal', '🛠': 'wrench', '🔧': 'wrench'
   };
   /* emojis y símbolos de media (sin la flecha ▶︎ de las miniaturas de video, que no entra en la lista de controles) */
   var RX = /(?:\\uD83C[\\uDC00-\\uDFFF]|\\uD83D[\\uDC00-\\uDFFF]|\\uD83E[\\uDC00-\\uDFFF]|[☀-➿⌀-⏿⭐▶])(?:️|︎)?(?:‍[♀♂]️?)?/g;
-  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb, .ph-head h3, .ph-tab, .modal-head h2, .nm-modal-overlay h3, .jp-pct-pop-lb, .prhub .ph-sub, .gd-card-btn .gcb-ic, .hdp-acc-summary .ic, .hdp-row-lb, .nm-h';
+  var SELECTORES = '.jp-emo, #cwtVoz, #cfGo, #cwtGo, .hud-ray, .hdp-row-lb, .ses-pause, .hud-btn.hud-play, .jmb-timer, .gcb-ic, .pwa-athlete, .cwt-fs, span.ic, .hdp-uni-b, .jp-brief-dir, .jp-dir-modal h4, .jp-sb-vid-title, .jp-warm-lb, .jp-sb-pauta-lb, .ph-head h3, .ph-tab, .modal-head h2, .nm-modal-overlay h3, .jp-pct-pop-lb, .prhub .ph-sub, .gd-card-btn .gcb-ic, .hdp-acc-summary .ic, .hdp-row-lb, .nm-h, .jp-cf-accrow > .lb';
   function base(ch){ return String(ch).replace(/[️︎]|‍[♀♂]️?/g, ''); }
   function svg(n){ return '<span class="jp-svgi" data-i="' + n + '" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' + P[n] + '</svg></span>'; }
   function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
@@ -51632,6 +51637,71 @@ html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar.jp-db-
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar.jp-db-pir .jp-vr{ font-size:.8em !important; letter-spacing:.01em !important; white-space:nowrap !important; font-variant-numeric:tabular-nums; }
 /* la calculadora abierta desde la hoja de registro va POR ENCIMA de la hoja (9500) */
 html body:not(#_):not(#__):not(#___):not(#____) #calcModal{ z-index:9600 !important; }
+/* v43 · PIEL HUD EN CROSSFIT & HYROX (app del alumno). Va al final de la cascada (después de 109). Solo presentación: ningún dato, clave ni plan cambia.
+     1 · íconos de línea con tamaño propio (en CrossFit la llama de ACTIVACIÓN salía gigante: <span class="jp-ic"> sin medida)
+     2 · tableros de bloque (CrossFit y Sports / Hyrox): la misma grilla técnica sutil con un brillo de vidrio arriba
+     3 · CrossFit: rótulos y números en Chakra Petch, filas con separador fino, INICIAR WOD naranja, SCORE vidriado, acordeones de pautas y la barra de abajo
+     4 · Hyrox / estaciones: placa naranja (lo activo) y la cantidad como dato en cian */
+
+/* ---------- 1 · íconos ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) span.jp-ic{ display:inline-flex !important; align-items:center; justify-content:center; width:1.05em !important; height:1.05em !important; flex:0 0 auto; vertical-align:-.16em; }
+html body:not(#_):not(#__):not(#___):not(#____) span.jp-ic > svg{ width:100% !important; height:100% !important; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-lb{ min-width:0; }
+
+/* ---------- 2 · tableros con grilla y vidrio ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .wod-board.jp-sb-board,
+html body:not(#_):not(#__):not(#___):not(#____) .wod-board.jp-cfboard{
+  background-image:
+    linear-gradient(180deg, rgba(255,255,255,.035), rgba(255,255,255,0) 38%),
+    linear-gradient(rgba(150,178,240,.04) 1px, transparent 1px), linear-gradient(90deg, rgba(150,178,240,.04) 1px, transparent 1px) !important;
+  background-size:auto, 18px 18px, 18px 18px !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+
+/* ---------- 3 · CrossFit ---------- */
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-tag{ font-family:'Chakra Petch','JetBrains Mono',monospace !important; color:#5CE1FF !important; letter-spacing:.14em !important; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-title,
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-t1{ font-family:'Chakra Petch',sans-serif !important; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-rn,
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-num{ font-family:'Chakra Petch',monospace !important; color:#FF8A4C !important; font-variant-numeric:tabular-nums; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-row + .jp-cf-row{ border-top-color:rgba(150,178,240,.12) !important; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .cf-format-badge,
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-fmtbadge{ font-family:'Chakra Petch',sans-serif !important; color:#FF8A4C !important; letter-spacing:.12em !important; }
+/* INICIAR WOD: la acción principal, en el naranja de la app */
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .jp-cf-wodtimer{
+  background:linear-gradient(180deg,#FF7A3A,#EE5A12) !important; border:0 !important; color:#FFFFFF !important; text-shadow:none !important;
+  font-family:'Chakra Petch',sans-serif !important; letter-spacing:.1em !important; box-shadow:0 10px 24px -12px rgba(238,90,18,.7), inset 0 1px 0 rgba(255,255,255,.22) !important;
+}
+/* SCORE vidriado: rótulo cian, campos oscuros con foco cian */
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .wod-score{
+  background:linear-gradient(180deg, rgba(28,43,86,.72), rgba(14,23,52,.82)) !important; border:1px solid rgba(150,178,240,.28) !important; border-radius:14px !important;
+  -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); box-shadow:inset 0 1px 0 rgba(255,255,255,.06) !important;
+}
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .wod-score input,
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .wod-score .wod-score-in{
+  background:rgba(8,14,36,.72) !important; border:1px solid rgba(150,178,240,.3) !important; border-radius:10px !important; color:#EEF3FF !important; font-family:'Chakra Petch',sans-serif !important;
+}
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cfboard .wod-score input:focus{ outline:none !important; border-color:#5CE1FF !important; box-shadow:0 0 0 3px rgba(92,225,255,.16) !important; }
+/* acordeones de pautas (FOCO DEL ESTÍMULO, PACING, NOTA TÉCNICA): rótulo Chakra con ícono cian */
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cf-acc .jp-cf-accrow{ border-color:rgba(150,178,240,.18) !important; background:rgba(150,178,240,.04) !important; border-radius:12px !important; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cf-acc .jp-cf-accrow > .lb{ font-family:'Chakra Petch',sans-serif !important; color:#C9D6F5 !important; letter-spacing:.1em !important; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cf-acc .jp-cf-accrow > .lb .jp-svgi{ color:#5CE1FF; margin-right:.4em; }
+html body.cf-disc:not(#_):not(#__):not(#___):not(#____) .jp-cf-acc .jp-cf-accrow > p{ color:#C9D4EC !important; }
+/* barra de herramientas de abajo (% 1RM · Timer · KG · Readiness): vidrio con grilla, íconos cian */
+html body:not(#_):not(#__):not(#___):not(#____) #hdDock.hd-dock{
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 16px 16px, linear-gradient(180deg, rgba(28,43,86,.9), rgba(12,20,46,.94)) !important;
+  -webkit-backdrop-filter:blur(16px) saturate(1.2); backdrop-filter:blur(16px) saturate(1.2);
+  border:1px solid rgba(150,178,240,.3) !important; box-shadow:0 18px 40px -18px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____) #hdDock .hdd-b .ic{ color:#5CE1FF !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #hdDock .hdd-b .tx{ font-family:'Chakra Petch',sans-serif !important; letter-spacing:.04em !important; color:#EEF3FF !important; }
+
+/* ---------- 4 · Hyrox / estaciones: placa naranja, cantidad en cian ---------- */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est{ border-left-color:#EE5A12 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est > .jp-sb-ex-id{ color:#FF8A4C !important; border-color:rgba(238,90,18,.5) !important; background:rgba(238,90,18,.12) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-sb-plain.jp-sb-plain-est > .jp-sb-plain-pill{
+  color:#8FE6FA !important; border:1px solid rgba(92,225,255,.42) !important; background:rgba(92,225,255,.08) !important; font-family:'Chakra Petch',sans-serif !important;
+}
 </style>
 
 </body>
@@ -52722,6 +52792,14 @@ function bindPreview(){
       if(!w) toast('El navegador bloqueó la pestaña emergente', 'err');
     }catch(e){ toast('No se pudo abrir la pestaña', 'err'); }
   });
+  /* v43 · la vista previa (la app entera compilada, ~3-4 MB) se descarta al cerrar el modal por cualquier camino (X, fondo o Escape), no solo por la X */
+  const mp = document.getElementById('mPrev');
+  if(mp && window.MutationObserver) new MutationObserver(function(){
+    if(mp.classList.contains('on')) return;
+    const f = document.getElementById('prevFrame'); if(f && (f.srcdoc || f.getAttribute('src'))){ f.srcdoc = ''; f.removeAttribute('src'); }
+    prevCode = '';
+    if(prevBlobURL){ try{ URL.revokeObjectURL(prevBlobURL); }catch(e){} prevBlobURL = null; }
+  }).observe(mp, { attributes: true, attributeFilter: ['class'] });
   const x = document.querySelector('#mPrev [data-close="mPrev"]');
   if(x) x.addEventListener('click', () => {
     const f = $('#prevFrame');
@@ -98954,5 +99032,255 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
   [800, 2500, 6000].forEach(function(ms){ setTimeout(function(){ montar(); }, ms); });
   window.JPS = { CLAVE: CLAVE, leer: leer, guardarPreset: guardarPreset, usarPreset: usarPreset, borrarPreset: borrarPreset, panel: panel, dialogoGuardar: dialogoGuardar,
     confirmarGuardar: confirmarGuardar, sincronizarBarra: sincronizarBarra, comandos: comandos };
+})();
+</script>
+<!-- Builder · memoria local (v43): qué ocupa el almacenamiento y liberar SOLO copias auxiliares, con confirmación del coach -->
+<style id="jpBuilderMemoria">
+/* v43 · panel «Memoria local» del Builder (builder-memoria.js): misma piel HUD (vidrio oscuro + grilla, Chakra Petch, naranja acción / cian info) */
+.jpmem-ov{ position:fixed; inset:0; z-index:10050; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,8,20,.74); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+.jpmem{
+  width:min(560px, 100%); max-height:calc(100vh - 32px); overflow:auto; box-sizing:border-box; padding:18px; border-radius:18px; color:#EEF3FF;
+  border:1px solid rgba(150,178,240,.3); box-shadow:0 26px 60px -24px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.07);
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(28,43,86,.94), rgba(12,20,46,.97));
+  font-family:Inter,system-ui,sans-serif;
+}
+.jpmem-h{ display:flex; align-items:flex-start; gap:12px; }
+.jpmem-h > div{ flex:1 1 auto; min-width:0; }
+.jpmem-h small{ display:block; color:#5CE1FF; font:700 .66rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpmem-h b{ display:block; margin-top:4px; font:700 1.15rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.04em; }
+.jpmem-x{ flex:0 0 34px; width:34px; height:34px; border-radius:10px; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.2rem; line-height:1; cursor:pointer; }
+.jpmem-bar{ height:8px; margin:12px 0 10px; border-radius:6px; background:rgba(150,178,240,.12); overflow:hidden; }
+.jpmem-bar i{ display:block; height:100%; border-radius:6px; background:linear-gradient(90deg,#00B8D4,#5CE1FF); }
+.jpmem-bar.alto i{ background:linear-gradient(90deg,#EE5A12,#FF8A4C); }
+.jpmem-intro{ margin:0 0 12px; color:#B9C6E4; font-size:.84rem; line-height:1.5; }
+.jpmem-intro b{ color:#FFFFFF; }
+.jpmem-l{ display:flex; flex-direction:column; gap:8px; }
+.jpmem-f{ display:grid; grid-template-columns:26px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; border-radius:12px; border:1px solid rgba(150,178,240,.22); background:rgba(150,178,240,.05); cursor:pointer; }
+.jpmem-f.prot{ cursor:default; opacity:.9; }
+.jpmem-f.vacia{ opacity:.55; cursor:default; }
+.jpmem-f:has(input:checked){ border-color:rgba(238,90,18,.55); background:rgba(238,90,18,.08); }
+.jpmem-ck{ display:flex; align-items:center; justify-content:center; }
+.jpmem-ck input{ width:18px; height:18px; accent-color:#EE5A12; }
+.jpmem-lock{ width:14px; height:14px; border:2px solid #5CE1FF; border-radius:3px; position:relative; top:3px; opacity:.85; }
+.jpmem-lock::before{ content:''; position:absolute; left:1px; top:-8px; width:8px; height:7px; border:2px solid #5CE1FF; border-bottom:0; border-radius:6px 6px 0 0; }
+.jpmem-t{ min-width:0; }
+.jpmem-t b{ display:block; color:#FFFFFF; font:700 .86rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.03em; }
+.jpmem-t small{ display:block; margin-top:2px; color:#9FB0D8; font-size:.74rem; line-height:1.4; }
+.jpmem-f em{ font-style:normal; color:#5CE1FF; font:700 .8rem/1 'Chakra Petch',sans-serif; white-space:nowrap; }
+.jpmem-pie{ display:flex; justify-content:flex-end; margin-top:14px; }
+.jpmem-ok{ min-height:44px; padding:0 18px; border-radius:12px; border:0; background:linear-gradient(180deg,#FF7A3A,#EE5A12); color:#FFFFFF; font:700 .86rem/1 'Chakra Petch',sans-serif; letter-spacing:.06em; text-transform:uppercase; cursor:pointer; }
+.jpmem-ok:disabled{ background:rgba(150,178,240,.1); color:#7F8DB0; cursor:default; }
+.jpmem-kpi-cta{ margin-top:6px; color:#5CE1FF; font:700 .68rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.08em; text-transform:uppercase; }
+#homeKpis .kpi[data-jpmem]{ cursor:pointer; }
+@media (max-width:520px){ .jpmem{ padding:14px; } .jpmem-f{ grid-template-columns:22px minmax(0,1fr); } .jpmem-f em{ grid-column:2; } }
+</style>
+<!-- Builder · cómodo en el celular (v43): mesa en una franja, menús como hoja inferior, toques de 40 px -->
+<style id="jpBuilderMovil">
+/* v43 · BUILDER CÓMODO EN EL CELULAR (para una urgencia sin PC). Solo presentación, solo en pantallas angostas (≤ 640 px): el plan, los guardados y los
+   controles son los mismos que en la PC.
+     1 · mesa de trabajo fija y compacta: UNA franja deslizable (alumno · S1–S4 · D1–D4 · Vista alumno · Plan · Herramientas) en vez de 4 renglones (214 px)
+     2 · menús «Plan» y «Alumno» como hoja inferior (al alcance del pulgar, sin recortarse dentro de la franja)
+     3 · bloques: título a todo el ancho, acciones en su propio renglón con botones táctiles de 40 px, dosis / RPE sin apretujarse
+     4 · campos de 16 px (el teléfono no hace zoom al tocarlos) y el botón flotante de búsqueda por encima de la barra de navegación */
+@media (max-width:640px){
+  /* ---------- 1 · mesa ---------- */
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa{
+    display:flex !important; flex-wrap:nowrap !important; align-items:center !important; gap:6px !important; height:auto !important; min-height:0 !important;
+    overflow-x:auto !important; overflow-y:hidden !important; -webkit-overflow-scrolling:touch; scrollbar-width:none; overscroll-behavior-x:contain;
+    padding:8px 10px !important; margin-left:-2px; margin-right:-2px;
+    /* sin desenfoque de fondo: un backdrop-filter convierte a la franja en el contenedor de lo «fixed» y la hoja de «Plan» quedaba fuera de la pantalla */
+    -webkit-backdrop-filter:none !important; backdrop-filter:none !important; background:rgba(11,19,43,.97) !important;
+  }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa::-webkit-scrollbar{ display:none; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa > *{ flex:0 0 auto !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa > .jpm-sp,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa > .jpm-dur,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-dl{ display:none !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-alumno{ max-width:150px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jp-bpick-btn{ max-width:150px; min-height:40px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jp-bpick-btn b{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jp-bpick-btn .n{ display:none !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-sem,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-dia{ display:flex !important; flex-wrap:nowrap !important; align-items:center; gap:4px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-s,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-d{ min-width:38px !important; height:40px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-b{ min-height:40px !important; white-space:nowrap !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-rpe{ white-space:nowrap; }
+  /* ---------- 2 · menús como hoja inferior ---------- */
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-pop,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jp-bpick-pop{
+    position:fixed !important; left:10px !important; right:10px !important; top:auto !important; bottom:calc(84px + env(safe-area-inset-bottom, 0px)) !important;
+    width:auto !important; max-width:none !important; max-height:60vh !important; overflow:auto !important; z-index:10040 !important; border-radius:16px !important;
+    box-shadow:0 -10px 40px -10px rgba(0,0,0,.85) !important;
+  }
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-pop button,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpm-pop [data-jpm]{ min-height:46px !important; font-size:.95rem !important; }
+  /* ---------- 3 · bloques ---------- */
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h{ flex-wrap:wrap !important; row-gap:8px !important; column-gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .spacer{ flex:1 1 100% !important; height:0 !important; margin:0 !important; }      /* las acciones van a su propio renglón */
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > input.bt{ order:20; flex:1 1 100% !important; min-width:0 !important; width:100% !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpb-bres{ order:21; flex:1 1 100% !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h .icon-btn,
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > button{ min-width:40px !important; min-height:40px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > select.blk-modalidad{ max-width:100%; min-height:40px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body{ padding-left:10px !important; padding-right:10px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body textarea[data-bf="items"]{ min-height:180px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-dosis{ flex-wrap:wrap !important; gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpm-dosis button{ min-width:40px !important; min-height:40px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-quick-pills,
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .cf-fmt-tools{ flex-wrap:wrap !important; gap:6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-quick-pills button,
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .cf-fmt-tools button{ min-height:38px !important; }
+  /* ---------- 4 · campos y botón flotante ---------- */
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel input,
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel select,
+  html body:not(#_):not(#__):not(#___):not(#____) #dayPanel textarea,
+  html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa input{ font-size:16px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____) #gsFab{ bottom:calc(82px + env(safe-area-inset-bottom, 0px)) !important; }
+}
+</style>
+<script>
+/* =========================================================
+   v43 · MEMORIA LOCAL DEL BUILDER: diagnóstico y limpieza SEGURA
+   El indicador «Memoria local usada» de Inicio suma TODO el almacenamiento del navegador para este sitio (~5 MB). Además de los alumnos y los planes,
+   ahí se acumulan copias auxiliares. Este módulo las muestra por categoría y deja liberar SOLO lo auxiliar, con la confirmación del coach:
+     · PROTEGIDO (nunca se toca): alumnos y biblioteca, planes de las dos ramas, la copia de rescate más reciente, presets, credenciales,
+       configuración de IA, buzón de PRs y reportes, avisos, protocolos y cualquier clave que no sea de las listadas abajo.
+     · LIBERABLE (marcado por el coach):
+         - planes duplicados dentro de la copia de rescate ANTERIOR (coachjp_rescate_v0): se le quitan los planes y conserva alumnos + videos;
+           los planes siguen en su clave real y en la copia de rescate más reciente.
+         - copias previas de «Reparar plantillas» / «Alinear alumnos» (coachjp_audit_backup_v1 y _alumnos): sirven para deshacer esa acción puntual.
+         - restos de las vistas previas de la app del alumno en ESTE navegador (coachjp_<alumno>_progress_v1…): lo que quedó al probarla acá;
+           el progreso real de cada alumno vive en su teléfono y en la nube.
+   Además, sin borrar nada guardado, libera memoria de la sesión: la vista previa (app entera compilada, ~3-4 MB) se descarta al cerrarla.
+   API: window.JPMem = { analizar, liberar, abrir }.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPMem) return;
+  var D = document, LIMITE = 5 * 1024 * 1024;
+  var K_RESC0 = 'coachjp_rescate_v0', K_RESC1 = 'coachjp_rescate_v1', K_AUD = 'coachjp_audit_backup_v1', K_AUD_AL = 'coachjp_audit_backup_v1_alumnos';
+  var RX_PREVIA = /^coachjp_[a-z0-9-]+_progress_v1(?:$|_)/;
+  var PROTEGIDAS = ['coachjp_lib_v1', 'coachjp_plans_sports_v1', 'coachjp_plans_crossfit_v1', 'coachjp_console_v2', K_RESC1, 'coachjp_presets_v1', 'coachjp_cloud_v1',
+    'coachjp_ai_cfg_v2', 'coachjp_ai_cfg_v2_bk', 'coachjp_pr_hub_v1', 'coachjp_athlete_outbox_v1', 'coachjp_avisos_pendientes_v1', 'coachjp_protocolos_v1'];
+  function bytes(k, v){ try{ return new Blob([String(k) + String(v == null ? '' : v)]).size; }catch(e){ return (String(k).length + String(v || '').length); } }
+  function kb(b){ return b >= 1048576 ? (b / 1048576).toFixed(2).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function leerTodo(){
+    var out = [];
+    try{ for(var i = 0; i < localStorage.length; i++){ var k = localStorage.key(i); out.push({ k: k, v: localStorage.getItem(k) }); } }catch(e){}
+    return out;
+  }
+  function tsDe(v){ try{ var o = JSON.parse(v); return (o && (o.ts || o.t)) || 0; }catch(e){ return 0; } }
+  function sinPlanes(v){ try{ var o = JSON.parse(v); if(!o || typeof o !== 'object' || !o.plans) return null; delete o.plans; o.planesQuitados = Date.now(); return JSON.stringify(o); }catch(e){ return null; } }
+
+  /* ---------- análisis por categoría ---------- */
+  function analizar(){
+    var todo = leerTodo(), total = 0, cat = {
+      datos: { id: 'datos', lb: 'Alumnos, biblioteca y planes', d: 'Tus datos guardados. Protegido: nunca se toca.', b: 0, n: 0, prot: true },
+      rescate: { id: 'rescate', lb: 'Copia de rescate más reciente', d: 'Red de seguridad automática (alumnos, videos y planes). Protegida.', b: 0, n: 0, prot: true },
+      resc0: { id: 'resc0', lb: 'Planes duplicados en la copia de rescate anterior', d: 'Se le quitan los planes y conserva alumnos y videos: los planes siguen en su clave real y en la copia más reciente.', b: 0, n: 0, prot: false, sel: true },
+      reparacion: { id: 'reparacion', lb: 'Copias para deshacer «Reparar plantillas» / «Alinear alumnos»', d: 'Solo sirven para deshacer esa acción puntual.', b: 0, n: 0, prot: false, sel: false, dias: 0 },
+      previas: { id: 'previas', lb: 'Restos de vistas previas de la app del alumno', d: 'Lo que quedó al probar la app del alumno en ESTE navegador. El progreso real de cada alumno vive en su teléfono y en la nube.', b: 0, n: 0, prot: false, sel: false },
+      otros: { id: 'otros', lb: 'Ajustes, presets, IA, PRs y avisos', d: 'Configuración y buzones. Protegido.', b: 0, n: 0, prot: true }
+    };
+    todo.forEach(function(x){
+      var b = bytes(x.k, x.v); total += b;
+      if(x.k === 'coachjp_lib_v1' || /^coachjp_plans_/.test(x.k) || x.k === 'coachjp_console_v2'){ cat.datos.b += b; cat.datos.n++; return; }
+      if(x.k === K_RESC1){ cat.rescate.b += b; cat.rescate.n++; return; }
+      if(x.k === K_RESC0){
+        var sp = sinPlanes(x.v);
+        if(sp){ cat.resc0.b += b - bytes(x.k, sp); cat.resc0.n++; cat.rescate.b += bytes(x.k, sp); }
+        else cat.rescate.b += b;
+        return;
+      }
+      if(x.k === K_AUD || x.k === K_AUD_AL){
+        cat.reparacion.b += b; cat.reparacion.n++;
+        var t = tsDe(x.v); if(t){ var dias = Math.floor((Date.now() - t) / 86400000); cat.reparacion.dias = Math.max(cat.reparacion.dias, dias); }
+        return;
+      }
+      if(RX_PREVIA.test(x.k) && PROTEGIDAS.indexOf(x.k) < 0){ cat.previas.b += b; cat.previas.n++; return; }
+      cat.otros.b += b; cat.otros.n++;
+    });
+    if(cat.reparacion.n && cat.reparacion.dias >= 7) cat.reparacion.sel = true;      /* más de una semana: ya no se va a deshacer */
+    var lista = ['datos', 'rescate', 'resc0', 'reparacion', 'previas', 'otros'].map(function(k){ return cat[k]; });
+    return { total: total, limite: LIMITE, pct: Math.min(100, Math.round(total / LIMITE * 1000) / 10), cats: lista,
+      liberable: lista.filter(function(c){ return !c.prot; }).reduce(function(s, c){ return s + c.b; }, 0) };
+  }
+
+  /* ---------- liberar SOLO lo auxiliar ---------- */
+  function liberar(ids){
+    ids = (ids || []).filter(function(id){ return id === 'resc0' || id === 'reparacion' || id === 'previas'; });
+    var antes = analizar().total, quitadas = [];
+    ids.forEach(function(id){
+      try{
+        if(id === 'resc0'){ var v = localStorage.getItem(K_RESC0), sp = v && sinPlanes(v); if(sp){ localStorage.setItem(K_RESC0, sp); quitadas.push(K_RESC0 + ' (planes)'); } }
+        if(id === 'reparacion'){ [K_AUD, K_AUD_AL].forEach(function(k){ if(localStorage.getItem(k) != null){ localStorage.removeItem(k); quitadas.push(k); } }); }
+        if(id === 'previas'){ leerTodo().forEach(function(x){ if(RX_PREVIA.test(x.k) && PROTEGIDAS.indexOf(x.k) < 0){ localStorage.removeItem(x.k); quitadas.push(x.k); } }); }
+      }catch(e){ console.warn('[Memoria] no se pudo liberar ' + id, e); }
+    });
+    var despues = analizar().total;
+    return { liberado: Math.max(0, antes - despues), claves: quitadas, total: despues };
+  }
+
+  /* ---------- panel ---------- */
+  function pintar(ov){
+    var a = analizar(), alto = a.pct >= 80;
+    var h = '<div class="jpmem" role="dialog" aria-modal="true" aria-label="Memoria local del Builder"><div class="jpmem-h"><div><small>Memoria local de este navegador</small><b>' + kb(a.total) + ' de ~5 MB · ' + String(a.pct).replace('.', ',') + '%</b></div>' +
+      '<button type="button" class="jpmem-x" data-jpmem="cerrar" aria-label="Cerrar">&times;</button></div>' +
+      '<div class="jpmem-bar' + (alto ? ' alto' : '') + '"><i style="width:' + a.pct + '%"></i></div>' +
+      '<p class="jpmem-intro">Tus alumnos y planes <b>no se tocan</b>. Podés liberar solo copias auxiliares que se acumulan solas.</p><div class="jpmem-l">';
+    a.cats.forEach(function(c){
+      if(c.prot && !c.b) return;
+      var vacia = !c.prot && !c.b;
+      h += '<label class="jpmem-f' + (c.prot ? ' prot' : '') + (vacia ? ' vacia' : '') + '"><span class="jpmem-ck">' + (c.prot ? '<i class="jpmem-lock" aria-hidden="true"></i>' : '<input type="checkbox" data-jpmemck="' + c.id + '"' + (c.sel && c.b ? ' checked' : '') + (vacia ? ' disabled' : '') + '>') + '</span>' +
+        '<span class="jpmem-t"><b>' + esc(c.lb) + '</b><small>' + esc(c.d) + (c.id === 'reparacion' && c.n ? ' Tienen ' + c.dias + ' día(s).' : '') + '</small></span><em>' + (c.b ? kb(c.b) : '—') + '</em></label>';
+    });
+    h += '</div><div class="jpmem-pie"><button type="button" class="jpmem-ok" data-jpmem="liberar">Liberar lo marcado</button></div></div>';
+    ov.innerHTML = h;
+    actualizarBoton(ov);
+  }
+  function marcados(ov){ return [].map.call(ov.querySelectorAll('[data-jpmemck]:checked'), function(x){ return x.getAttribute('data-jpmemck'); }); }
+  function actualizarBoton(ov){
+    var a = analizar(), ids = marcados(ov), b = a.cats.filter(function(c){ return ids.indexOf(c.id) >= 0; }).reduce(function(s, c){ return s + c.b; }, 0), ok = ov.querySelector('.jpmem-ok');
+    if(ok){ ok.disabled = !b; ok.textContent = b ? 'Liberar ' + kb(b) : 'Nada marcado para liberar'; }
+  }
+  function cerrar(){ var ov = D.getElementById('jpMemOv'); if(ov) ov.remove(); }
+  function abrir(){
+    cerrar();
+    var ov = D.createElement('div'); ov.id = 'jpMemOv'; ov.className = 'jpmem-ov';
+    D.body.appendChild(ov); pintar(ov);
+    ov.addEventListener('click', function(e){
+      if(e.target === ov || (e.target.closest && e.target.closest('[data-jpmem="cerrar"]'))){ cerrar(); return; }
+      if(e.target.closest && e.target.closest('[data-jpmem="liberar"]')){
+        var ids = marcados(ov); if(!ids.length) return;
+        var r = liberar(ids);
+        try{ if(typeof window.toast === 'function') window.toast('Memoria liberada: ' + kb(r.liberado) + ' · tus alumnos y planes no se tocaron'); }catch(e2){}
+        try{ if(typeof window.renderHome === 'function') window.renderHome(); }catch(e3){}
+        pintar(ov);
+      }
+    });
+    ov.addEventListener('change', function(){ actualizarBoton(ov); });
+    return ov;
+  }
+  D.addEventListener('keydown', function(e){ if(e.key === 'Escape' && D.getElementById('jpMemOv')) cerrar(); });
+  /* la tarjeta «Memoria local usada» de Inicio abre el panel */
+  D.addEventListener('click', function(e){
+    var k = e.target && e.target.closest && e.target.closest('#homeKpis .kpi'); if(!k) return;
+    if(/Memoria local usada/.test(k.textContent || '')) abrir();
+  });
+  function marcarKpi(){
+    [].forEach.call(D.querySelectorAll('#homeKpis .kpi'), function(k){
+      if(!/Memoria local usada/.test(k.textContent || '') || k.getAttribute('data-jpmem')) return;
+      k.setAttribute('data-jpmem', '1'); k.setAttribute('role', 'button'); k.setAttribute('tabindex', '0'); k.title = 'Ver qué ocupa la memoria y liberar espacio';
+      var s = D.createElement('div'); s.className = 'jpmem-kpi-cta'; s.textContent = 'Ver detalle y liberar ›'; k.appendChild(s);
+    });
+  }
+  var _mk = 0; try{ new MutationObserver(function(){ if(_mk) return; _mk = setTimeout(function(){ _mk = 0; marcarKpi(); }, 250); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
+  marcarKpi();
+  if(window.JPP && typeof window.JPP.sumarComandos === 'function'){
+    window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Memoria local: ver qué ocupa y liberar espacio', run: abrir }]; });
+  }
+  window.JPMem = { analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
 })();
 </script>
