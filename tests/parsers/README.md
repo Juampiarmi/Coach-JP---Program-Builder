@@ -41,6 +41,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v49.js` | «Cambiar» un ejercicio desde su fila de dosis: buscador en modo reemplazo con alternativas de la familia (filtro por género, sin sugerirse a sí mismo, nombre libre aproximado), mantiene letra y dosis, título y Deshacer (pasada `medirV49`). |
 | `cases-v50.js` | «Sugerido hoy» en la hoja de registro del alumno (razón del peso, solo en la primera serie pendiente, RPE junto al objetivo, no guarda nada) y volumen semanal por grupo muscular en el Builder (lectura del texto, rangos del Banco por género / nivel / días, indicador compacto en la mesa, detalle, panel unificado; pasada `medirV50`). |
 | `cases-v51.js` | «Máquina ocupada»: botón y hoja de alternativas en la app del alumno, clave aprobada `state.cambiosEj` ({ de, a, en, v, ts }), aviso `cambio_ejercicio` al coach, reemplazo solo esa semana, cargas que no se mezclan, volver al original; alternativas compiladas por género y sede y cambios en el tablero de cumplimiento (pasada `medirV51`). |
+| `cases-v52.js` | Cierre del mesociclo en la tarjeta de fin de sesión: sesiones, tonelaje total y por semana, un PR por ejercicio, tendencia y lectura para el próximo bloque; solo al completar la última semana y sin emojis. |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 

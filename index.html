@@ -23599,6 +23599,49 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     });
     return out;
   }
+  /* v52 · CIERRE DE MESOCICLO (solo lee lo que ya se guarda; sin claves nuevas): al completar el último día de la última semana, la tarjeta de fin de
+     sesión suma «CIERRE DEL MESOCICLO» con sesiones cumplidas / planificadas, tonelaje total y por semana (resumenDatos), los mejores PRs del bloque
+     (state.session.prDetalle, el mejor e1RM por ejercicio) y una lectura para decidir el próximo bloque. */
+  function jpCierreDatos(){
+    var nW = (typeof WEEKS_META !== 'undefined' && WEEKS_META.length) || 4, dias = (typeof DAYS !== 'undefined' && DAYS) || [];
+    var semanas = [], hechas = 0, total = 0, ton = 0;
+    for(var w = 0; w < nW; w++){
+      var sem = (state.completed || {})[w] || {}, h = 0, t = 0;
+      dias.forEach(function(d){ if(sem[d.id] && sem[d.id].__dayDone) h++; t += resumenDatos(w, d).vol || 0; });
+      semanas.push({ w: w, hechas: h, total: dias.length, ton: Math.round(t), descarga: !!((WEEKS_META || [])[w] || {}).deload });
+      hechas += h; total += dias.length; ton += t;
+    }
+    var mejores = {};
+    ((state.session && state.session.prDetalle) || []).forEach(function(p){ if(!p || !p.ex) return; var k = nrmHist(p.ex), m = mejores[k]; if(!m || (p.e1rm || 0) > (m.e1rm || 0)) mejores[k] = p; });
+    var prs = Object.keys(mejores).map(function(k){ return mejores[k]; }).sort(function(a, b){ return (b.e1rm || 0) - (a.e1rm || 0); });
+    var pct = total ? Math.round(hechas / total * 100) : 0;
+    /* tendencia: tonelaje de la S1 frente a la mejor semana de carga (sin la descarga) */
+    var carga = semanas.filter(function(s){ return !s.descarga && s.ton > 0; }), s1 = semanas[0] ? semanas[0].ton : 0;
+    var pico = carga.reduce(function(m, s){ return s.ton > m.ton ? s : m; }, { ton: 0, w: -1 });
+    var tend = (s1 > 0 && pico.w > 0) ? Math.round((pico.ton - s1) / s1 * 100) : null;
+    var lectura = pct >= 90 ? (prs.length >= 2 ? 'Bloque muy bien cumplido y con marcas nuevas: listo para subir la exigencia (más volumen o un escalón de intensidad).' : 'Bloque muy bien cumplido: se puede subir la exigencia de a poco, sobre las cargas que lograste.')
+      : (pct >= 75 ? 'Buen cumplimiento: conviene repetir la estructura y progresar las cargas sobre lo que lograste.' : 'Cumplimiento bajo: conviene un bloque más simple o con menos días antes de subir la exigencia.');
+    return { semanas: semanas, hechas: hechas, total: total, pct: pct, ton: Math.round(ton), prs: prs, tendencia: tend, picoSemana: pico.w, lectura: lectura };
+  }
+  /* toca el cierre: última semana del mesociclo y el resto de los días de esa semana ya concluidos (el de hoy es el que se acaba de completar) */
+  function jpCierreToca(weekIdx, day){
+    var nW = (typeof WEEKS_META !== 'undefined' && WEEKS_META.length) || 4, sem = (state.completed || {})[weekIdx] || {};
+    return weekIdx === nW - 1 && !!day && (DAYS || []).every(function(d){ return d.id === day.id || (sem[d.id] && sem[d.id].__dayDone); });
+  }
+  function jpCierreHtml(){
+    var c = jpCierreDatos(), fmt = function(n){ return Math.round(n).toLocaleString('es-AR'); };
+    var max = Math.max.apply(null, c.semanas.map(function(s){ return s.ton; }).concat([1]));
+    return '<div class="jp-cm" data-jpcm="1"><div class="jp-cm-h"><small>Cierre del mesociclo</small><b>' + c.semanas.length + ' semanas completadas</b></div>' +
+      '<div class="jp-cm-k"><div><b>' + c.hechas + '<i>/' + c.total + '</i></b><small>sesiones · ' + c.pct + ' %</small></div>' +
+        '<div><b>' + fmt(c.ton) + '<i> kg</i></b><small>tonelaje total</small></div><div><b>' + c.prs.length + '</b><small>' + (c.prs.length === 1 ? 'marca nueva' : 'marcas nuevas') + '</small></div></div>' +
+      '<div class="jp-cm-sem">' + c.semanas.map(function(s){
+        return '<div class="jp-cm-s' + (s.descarga ? ' desc' : '') + '"><i style="height:' + Math.round(s.ton / max * 100) + '%"></i><b>S' + (s.w + 1) + '</b><small>' + s.hechas + '/' + s.total + '</small></div>';
+      }).join('') + '</div>' +
+      (c.tendencia != null ? '<p class="jp-cm-t">Tonelaje ' + (c.tendencia >= 0 ? '+' : '−') + Math.abs(c.tendencia) + ' % entre la S1 y la S' + (c.picoSemana + 1) + '</p>' : '') +
+      (c.prs.length ? '<div class="jp-cm-pr">' + c.prs.slice(0, 3).map(function(p){ return '<div><span>' + escSB(p.ex) + '</span><b>' + escSB(String(p.kg).replace('.', ',')) + ' kg × ' + escSB(p.reps) + '</b></div>'; }).join('') + '</div>' : '') +
+      '<div class="jp-cm-n"><small>Para el próximo bloque</small><p>' + escSB(c.lectura) + '</p></div></div>';
+  }
+  window.jpCierreMeso = { datos: jpCierreDatos, toca: jpCierreToca, html: jpCierreHtml };
   function pintarResumen(weekIdx, day, blocks){
     const ids = dayBlockIds(day);
     const hechos = ids.filter(id => isBlockDone(weekIdx, day.id, id)).length;
@@ -23688,6 +23731,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
              se leería como 316 y el odómetro reescribiría el texto final a "316" */
         '</div>' +
         (prs.length ? '<div class="sc-prs">' + prs.map(p => '<span>🔥 PR en ' + p + '</span>').join('') + '</div>' : '') +
+        (!esCF && jpCierreToca(weekIdx, day) ? (function(){ try{ return jpCierreHtml(); }catch(eCm){ return ''; } })() : '') +      /* v52: cierre del mesociclo */
         '<div class="sc-body">' +
           /* directiva de implementación (2026-09) -- checkout de RIR/RPE
              auto-reportado por el alumno/a (ítem 1 de la consultoría): se
@@ -52181,6 +52225,35 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpCambioSheet .jp-cambio-o em.n
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head .jp-cambio-btn{ width:34px; min-width:34px; padding:0; justify-content:center; }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head .jp-cambio-btn > span{ display:none; }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-subex-head .jp-cambio-btn svg{ width:16px; height:16px; flex-basis:16px; }
+/* v52 · CIERRE DEL MESOCICLO dentro de la tarjeta de fin de sesión (app del alumno). Va al final de la cascada (después de 114). Solo presentación.
+   Piel HUD con el dorado del escudo de la Story Card: es un hito del bloque, no una acción. */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm{
+  margin:12px 0 14px; padding:14px; border-radius:16px; color:#EEF3FF; text-align:left;
+  border:1px solid rgba(255,194,75,.45); box-shadow:0 18px 40px -22px rgba(0,0,0,.9), inset 0 1px 0 rgba(255,255,255,.06);
+  background:linear-gradient(rgba(255,194,75,.05) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(255,194,75,.05) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(40,34,18,.92), rgba(12,18,38,.96));
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-h small{ display:block; color:#FFC24B; font:700 .62rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.18em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-h b{ display:block; margin-top:3px; color:#FFFFFF; font:700 1.15rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.04em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-k{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-top:12px; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-k > div{ min-width:0; padding:10px 8px; border-radius:12px; border:1px solid rgba(255,194,75,.22); background:rgba(255,194,75,.05); text-align:center; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-k b{ display:block; color:#FFFFFF; font:700 1.25rem/1.1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-k b i{ font-style:normal; font-size:.72rem; color:#C9B58A; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-k small{ display:block; margin-top:4px; color:#C9B58A; font:600 .62rem/1.25 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-sem{ display:grid; grid-template-columns:repeat(auto-fit, minmax(0, 1fr)); gap:8px; margin-top:12px; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s{ position:relative; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:2px; height:86px; padding:6px 4px; border-radius:10px; background:rgba(150,178,240,.06); overflow:hidden; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s i{ position:absolute; left:8px; right:8px; bottom:0; border-radius:6px 6px 0 0; background:linear-gradient(180deg,#FFC24B,rgba(255,194,75,.35)); opacity:.55; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s.desc i{ background:linear-gradient(180deg,#5CE1FF,rgba(92,225,255,.3)); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s b, html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s small{ position:relative; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s b{ color:#FFFFFF; font:700 .8rem/1 'Chakra Petch',sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-s small{ color:#EEF3FF; font:600 .66rem/1 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-t{ margin:8px 0 0; color:#C9B58A; font:500 .74rem/1.35 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-pr{ display:flex; flex-direction:column; gap:6px; margin-top:12px; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-pr > div{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; padding:7px 10px; border-radius:10px; border:1px solid rgba(238,90,18,.35); background:rgba(238,90,18,.07); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-pr span{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#DCE6FA; font:500 .8rem/1.3 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-pr b{ flex:0 0 auto; color:#FFB088; font:700 .84rem/1.2 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-n{ margin-top:12px; padding:10px 12px; border-radius:12px; border:1px solid rgba(92,225,255,.3); background:rgba(92,225,255,.06); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-n small{ display:block; color:#5CE1FF; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-cm-n p{ margin:4px 0 0; color:#DCE6FA; font:400 .82rem/1.45 Inter,system-ui,sans-serif; }
 </style>
 
 </body>

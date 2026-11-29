@@ -5892,6 +5892,49 @@
     });
     return out;
   }
+  /* v52 · CIERRE DE MESOCICLO (solo lee lo que ya se guarda; sin claves nuevas): al completar el último día de la última semana, la tarjeta de fin de
+     sesión suma «CIERRE DEL MESOCICLO» con sesiones cumplidas / planificadas, tonelaje total y por semana (resumenDatos), los mejores PRs del bloque
+     (state.session.prDetalle, el mejor e1RM por ejercicio) y una lectura para decidir el próximo bloque. */
+  function jpCierreDatos(){
+    var nW = (typeof WEEKS_META !== 'undefined' && WEEKS_META.length) || 4, dias = (typeof DAYS !== 'undefined' && DAYS) || [];
+    var semanas = [], hechas = 0, total = 0, ton = 0;
+    for(var w = 0; w < nW; w++){
+      var sem = (state.completed || {})[w] || {}, h = 0, t = 0;
+      dias.forEach(function(d){ if(sem[d.id] && sem[d.id].__dayDone) h++; t += resumenDatos(w, d).vol || 0; });
+      semanas.push({ w: w, hechas: h, total: dias.length, ton: Math.round(t), descarga: !!((WEEKS_META || [])[w] || {}).deload });
+      hechas += h; total += dias.length; ton += t;
+    }
+    var mejores = {};
+    ((state.session && state.session.prDetalle) || []).forEach(function(p){ if(!p || !p.ex) return; var k = nrmHist(p.ex), m = mejores[k]; if(!m || (p.e1rm || 0) > (m.e1rm || 0)) mejores[k] = p; });
+    var prs = Object.keys(mejores).map(function(k){ return mejores[k]; }).sort(function(a, b){ return (b.e1rm || 0) - (a.e1rm || 0); });
+    var pct = total ? Math.round(hechas / total * 100) : 0;
+    /* tendencia: tonelaje de la S1 frente a la mejor semana de carga (sin la descarga) */
+    var carga = semanas.filter(function(s){ return !s.descarga && s.ton > 0; }), s1 = semanas[0] ? semanas[0].ton : 0;
+    var pico = carga.reduce(function(m, s){ return s.ton > m.ton ? s : m; }, { ton: 0, w: -1 });
+    var tend = (s1 > 0 && pico.w > 0) ? Math.round((pico.ton - s1) / s1 * 100) : null;
+    var lectura = pct >= 90 ? (prs.length >= 2 ? 'Bloque muy bien cumplido y con marcas nuevas: listo para subir la exigencia (más volumen o un escalón de intensidad).' : 'Bloque muy bien cumplido: se puede subir la exigencia de a poco, sobre las cargas que lograste.')
+      : (pct >= 75 ? 'Buen cumplimiento: conviene repetir la estructura y progresar las cargas sobre lo que lograste.' : 'Cumplimiento bajo: conviene un bloque más simple o con menos días antes de subir la exigencia.');
+    return { semanas: semanas, hechas: hechas, total: total, pct: pct, ton: Math.round(ton), prs: prs, tendencia: tend, picoSemana: pico.w, lectura: lectura };
+  }
+  /* toca el cierre: última semana del mesociclo y el resto de los días de esa semana ya concluidos (el de hoy es el que se acaba de completar) */
+  function jpCierreToca(weekIdx, day){
+    var nW = (typeof WEEKS_META !== 'undefined' && WEEKS_META.length) || 4, sem = (state.completed || {})[weekIdx] || {};
+    return weekIdx === nW - 1 && !!day && (DAYS || []).every(function(d){ return d.id === day.id || (sem[d.id] && sem[d.id].__dayDone); });
+  }
+  function jpCierreHtml(){
+    var c = jpCierreDatos(), fmt = function(n){ return Math.round(n).toLocaleString('es-AR'); };
+    var max = Math.max.apply(null, c.semanas.map(function(s){ return s.ton; }).concat([1]));
+    return '<div class="jp-cm" data-jpcm="1"><div class="jp-cm-h"><small>Cierre del mesociclo</small><b>' + c.semanas.length + ' semanas completadas</b></div>' +
+      '<div class="jp-cm-k"><div><b>' + c.hechas + '<i>/' + c.total + '</i></b><small>sesiones · ' + c.pct + ' %</small></div>' +
+        '<div><b>' + fmt(c.ton) + '<i> kg</i></b><small>tonelaje total</small></div><div><b>' + c.prs.length + '</b><small>' + (c.prs.length === 1 ? 'marca nueva' : 'marcas nuevas') + '</small></div></div>' +
+      '<div class="jp-cm-sem">' + c.semanas.map(function(s){
+        return '<div class="jp-cm-s' + (s.descarga ? ' desc' : '') + '"><i style="height:' + Math.round(s.ton / max * 100) + '%"></i><b>S' + (s.w + 1) + '</b><small>' + s.hechas + '/' + s.total + '</small></div>';
+      }).join('') + '</div>' +
+      (c.tendencia != null ? '<p class="jp-cm-t">Tonelaje ' + (c.tendencia >= 0 ? '+' : '−') + Math.abs(c.tendencia) + ' % entre la S1 y la S' + (c.picoSemana + 1) + '</p>' : '') +
+      (c.prs.length ? '<div class="jp-cm-pr">' + c.prs.slice(0, 3).map(function(p){ return '<div><span>' + escSB(p.ex) + '</span><b>' + escSB(String(p.kg).replace('.', ',')) + ' kg × ' + escSB(p.reps) + '</b></div>'; }).join('') + '</div>' : '') +
+      '<div class="jp-cm-n"><small>Para el próximo bloque</small><p>' + escSB(c.lectura) + '</p></div></div>';
+  }
+  window.jpCierreMeso = { datos: jpCierreDatos, toca: jpCierreToca, html: jpCierreHtml };
   function pintarResumen(weekIdx, day, blocks){
     const ids = dayBlockIds(day);
     const hechos = ids.filter(id => isBlockDone(weekIdx, day.id, id)).length;
@@ -5981,6 +6024,7 @@
              se leería como 316 y el odómetro reescribiría el texto final a "316" */
         '</div>' +
         (prs.length ? '<div class="sc-prs">' + prs.map(p => '<span>🔥 PR en ' + p + '</span>').join('') + '</div>' : '') +
+        (!esCF && jpCierreToca(weekIdx, day) ? (function(){ try{ return jpCierreHtml(); }catch(eCm){ return ''; } })() : '') +      /* v52: cierre del mesociclo */
         '<div class="sc-body">' +
           /* directiva de implementación (2026-09) -- checkout de RIR/RPE
              auto-reportado por el alumno/a (ítem 1 de la consultoría): se

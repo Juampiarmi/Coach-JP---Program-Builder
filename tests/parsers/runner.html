@@ -82,6 +82,7 @@
 <script src="cases-v49.js"></script>
 <script src="cases-v50.js"></script>
 <script src="cases-v51.js"></script>
+<script src="cases-v52.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3589,6 +3590,27 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'cierreMeso'){
+      /* cierre del mesociclo: datos desde lo que ya se guarda (completed, loads, prDetalle); solo en la última semana; lo sembrado se deshace */
+      var stM = w.eval('state'), DY = w.eval('DAYS'), WM = w.eval('WEEKS_META'), salvM = JSON.stringify({ c: stM.completed, l: stM.loads, p: (stM.session || {}).prDetalle });
+      try{
+        stM.completed = {}; stM.loads = {}; stM.session.prDetalle = [];
+        var nW = WM.length, ult = nW - 1;
+        for(var wq = 0; wq < nW; wq++){ stM.completed[wq] = {}; DY.forEach(function(dd, i){ if(!(wq === 1 && i === DY.length - 1) && !(wq === ult && i === 0)) stM.completed[wq][dd.id] = { __dayDone: true }; }); }
+        var kgs = [60, 62.5, 65, 50];
+        for(wq = 0; wq < nW; wq++) for(var sq = 1; sq <= 4; sq++) stM.loads[wq + '|' + DY[0].id + '|bX|e0|' + sq] = { kg: String(kgs[wq] || 50), reps: '8', done: true };
+        stM.session.prDetalle = [{ ex: 'Hip thrust con barra', kg: 110, reps: 8, e1rm: 139 }, { ex: 'Hip thrust con barra', kg: 100, reps: 8, e1rm: 126 }, { ex: 'Sentadilla búlgara', kg: 20, reps: 10, e1rm: 27 }];
+        var M = w.jpCierreMeso, dm = M.datos(), tot = nW * DY.length;
+        var o = { cuentaSesiones: dm.total === tot && dm.hechas === tot - 2 && dm.pct === Math.round((tot - 2) / tot * 100),
+          tonelajeDeLoQueYaSeGuarda: dm.ton === (60 + 62.5 + 65 + 50) * 4 * 8 && dm.semanas[0].ton === 1920,
+          prsSinRepetir: dm.prs.length === 2 && dm.prs[0].ex === 'Hip thrust con barra' && dm.prs[0].kg === 110,
+          lecturaParaElProximoBloque: /cumpli/i.test(dm.lectura) && dm.tendencia === 8 };
+        o.soloAlCerrarLaUltimaSemana = M.toca(ult, DY[0]) && !M.toca(ult, DY[1]) && !M.toca(ult - 1, DY[0]);
+        var hx = M.html();
+        o.tarjetaSinEmojis = /Cierre del mesociclo/.test(hx) && /\d+<i>\/\d+<\/i>/.test(hx) && /7\.600|7600/.test(hx) && /Para el próximo bloque/.test(hx) && sinEmoji(hx);
+        return o;
+      } finally { var svM = JSON.parse(salvM); stM.completed = svM.c; stM.loads = svM.l; stM.session.prDetalle = svM.p; }
     }
     if(c.caso === 'cambioEj'){
       /* «máquina ocupada»: botón, hoja, clave aprobada (state.cambiosEj), aviso al coach, reemplazo solo en esa semana, cargas que no se mezclan y volver al original.
