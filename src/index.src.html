@@ -2457,6 +2457,12 @@ function jpFusionarRemoto(r, o){
       const pb = +S.planesBorrados[id] || 0;
       if(pb && pb >= (+p._ts || 0)){ res.planesIgnorados++; return; }                               /* «Borrar todos los planes» posterior a ese plan */
       const cur = S.plans[id];
+      /* v58 · fusión desde el celular: si este plan se editó EN ESTE EQUIPO desde la última sincronización (o.protegerLocalDesde = C.pend, el mismo reloj que su _ts)
+         y la nube trae otra versión, se conserva la local y la de la nube vuelve en res.conflictos (queda en el respaldo previo). */
+      if(cur && o.protegerLocalDesde && (+cur._ts || 0) >= o.protegerLocalDesde - 1000 && ganaRemoto(cur, p) &&
+         JSON.stringify(cur, (k, v) => k === '_ts' ? undefined : v) !== JSON.stringify(p, (k, v) => k === '_ts' ? undefined : v)){
+        (res.conflictos = res.conflictos || {})[id] = _jpClon(p); return;
+      }
       if(!cur || ganaRemoto(cur, p)){ S.plans[id] = _jpClon(p); res.planes++; }
     });
     if(Array.isArray(r.sedes)){
@@ -20881,9 +20887,23 @@ body{overflow-x:hidden}
         nuevosAth + ' alumno/s y ' + nuevosEx + ' ejercicio/s nuevos). <b>Reemplazar</b> deja este equipo exactamente igual a la nube.</div>';
     openModal('mMerge');
   }
+  /* v58 · antes de fusionar (o reemplazar) se guarda un respaldo de ESTE equipo en IndexedDB (JPRes, builder-respaldos.js); si no se puede, se pregunta */
+  let aplicando = false;
   function aplicar(modo){
+    if(!remotoTmp || aplicando) return;
+    aplicando = true;
+    const seguir = idRes => { try{ aplicarYa(modo, idRes); } finally { aplicando = false; } };
+    if(window.JPRes && typeof window.JPRes.guardar === 'function'){
+      window.JPRes.guardar(modo === 'replace' ? 'reemplazo' : 'fusion').then(seguir, e => {
+        aplicando = false;
+        if(confirm('No se pudo guardar el respaldo previo (' + (e && e.message || e) + '). ¿' + (modo === 'replace' ? 'Reemplazar' : 'Fusionar') + ' igual?')){ aplicando = true; seguir(null); }
+      });
+    } else seguir(null);
+  }
+  function aplicarYa(modo, idRes){
     if(!remotoTmp) return;
     const r = remotoTmp.obj;
+    let conflictosN = 0;
     if(modo === 'replace'){
       try{ if(typeof exportarBackup === 'function') exportarBackup('antes-de-reemplazar-con-la-nube'); }catch(eB){}      /* seguro: copia del estado de este equipo */
       window.__jpBorradoOk = true;      /* reemplazo deliberado por la version de la nube */
@@ -20900,7 +20920,12 @@ body{overflow-x:hidden}
       try{ jpOrdenarAlumnos(); jpSembrarHuellas(); }catch(eO){}
     } else {
       /* fusión segura (jpFusionarRemoto): registro por registro gana la edición más reciente, los borrados no vuelven y los videos no se pierden */
-      const rf = jpFusionarRemoto(r, { tRemoto: remotoTmp.updatedAt, conPlanes: true });
+      const rf = jpFusionarRemoto(r, { tRemoto: remotoTmp.updatedAt, conPlanes: true, protegerLocalDesde: +C.pend || 0 });
+      conflictosN = Object.keys(rf.conflictos || {}).length;
+      if(conflictosN){
+        anotar('Se conservó la versión de este equipo de ' + conflictosN + ' plan(es) editados acá desde la última sincronización; la de la nube quedó en el respaldo previo', 'warn');
+        try{ if(idRes && window.JPRes) window.JPRes.anexar(idRes, { conflictos: rf.conflictos }); }catch(eA){}
+      }
       anotar('Fusión: +' + rf.athNuevos + ' alumno(s), ' + rf.athActualizados + ' actualizado(s) desde la nube, ' + rf.athQuitados + ' quitado(s) por estar borrados, ' + rf.athIgnorados + ' borrado(s) que no vuelven · ' + rf.planes + ' plan(es) · ' + rf.videos + ' video(s)');
     }
     C.lastSync = remotoTmp.updatedAt; saveCfg();
@@ -20912,6 +20937,7 @@ body{overflow-x:hidden}
       if(typeof window[f] === 'function'){ try{ window[f](); }catch(e){} }
     });
     toast('☁️ Datos de la nube aplicados · ' + contar(S));
+    try{ if(idRes && window.JPRes && window.JPRes.avisoFusion) window.JPRes.avisoFusion(idRes, conflictosN); }catch(eV){}
   }
 
   /* ---------- enganche con save() ---------- */
@@ -52859,4 +52885,8 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </style>
 <script>
 @@include coach/builder-vista-rapida.js@@
+</script>
+<!-- Builder · v58: respaldo antes de fusionar (IndexedDB coachjp_respaldos) -->
+<script>
+@@include coach/builder-respaldos.js@@
 </script>

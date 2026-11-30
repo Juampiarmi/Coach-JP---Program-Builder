@@ -86,6 +86,7 @@
 <script src="cases-v53.js"></script>
 <script src="cases-v54.js"></script>
 <script src="cases-v57.js"></script>
+<script src="cases-v58.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3067,6 +3068,7 @@
             .then(function(){ return medirV51(w2, S2, a, r).catch(function(e){ r.v51Error = String(e && e.message || e); }); })
             .then(function(){ return medirV53(w2, S2, a, r).catch(function(e){ r.v53Error = String(e && e.message || e); }); })
             .then(function(){ return medirV57(w2, S2, a, r).catch(function(e){ r.v57Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV58(w2, S2, a, r).catch(function(e){ r.v58Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3556,6 +3558,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV58'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v58 || { error: BLD_RES.v58Error || 'sin medidas v58' };
+    }
     if(c.caso === 'builderV57'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v57 || { error: BLD_RES.v57Error || 'sin medidas v57' };
@@ -3603,6 +3609,30 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'vidrioTactico'){
+      /* rondas en vidrio (sin naranja sólido), letras de estación en contorno, descanso y cierre finos; triset enlazado con «sin pausa» entre estaciones. Lo sembrado se deshace */
+      var st58 = w.eval('state'), salv58 = JSON.stringify(st58.loads), cajas58 = [], id58 = 'tv58' + Date.now();
+      var arma58 = function(id, tit, items){ var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas58.push(caja); var b = caja.querySelector('.block'); w.jpPizarraSports(b, { id: id, title: tit, category: 'strength', items: items, objective: '', tips: '' }, 0, 'dia1'); return b; };
+      var alfa = function(col){ var m = /rgba?\(([^)]+)\)/.exec(col || ''); if(!m) return 1; var p = m[1].split(',').map(function(x){ return parseFloat(x); }); return p.length > 3 ? p[3] : 1; };
+      try{
+        st58.loads['0|dia1|' + id58 + 'b|b0s0|1'] = { kg: '20', reps: '10', done: true }; st58.loads['0|dia1|' + id58 + 'b|b0s1|1'] = { kg: '12', reps: '12', done: true };
+        var B = arma58(id58 + 'b', 'Hipertrofia – Biset', ['A1. Press inclinado con mancuernas', '3x10 | RIR 2', 'A2. Aperturas en banco plano', '3x12 | RIR 1', 'Rest 90s']), o = {};
+        var hecha = B.querySelector('.jp-tb-rt.on'), sig = B.querySelector('.jp-tb-rt.nx'), letra = B.querySelector('.jp-tb-est b');
+        var cH = hecha && cs(hecha), cL = letra && cs(letra);
+        o.rondaHechaEnVidrio = !!hecha && /HECHA/i.test(hecha.textContent) && alfa(cH.backgroundColor) < .5 && !/255, 122, 58\)/.test(cH.backgroundImage) && /inset/.test(cH.boxShadow) && /238, 90, 18|255, 138, 76/.test(cH.borderTopColor);
+        o.estadosDistintos = !!sig && /EN CURSO/i.test(sig.textContent) && /92, 225, 255/.test(cs(sig).borderTopColor) && cs(B.querySelector('.jp-tb-rt:not(.on):not(.nx)')).borderTopStyle === 'dashed';
+        o.letrasEnContorno = !!letra && alfa(cL.backgroundColor) < .3 && /238, 90, 18/.test(cL.borderTopColor);
+        var rg = B.querySelector('.jp-rest-go'), done = B.querySelector('.jp-done-btn');
+        o.descansoFino = !!rg && Math.round(rg.getBoundingClientRect().height) <= 46 && parseFloat(cs(rg).borderTopWidth) <= 1.2 && /92, 225, 255/.test(cs(rg).borderTopColor) && alfa(cs(rg).backgroundColor) < .2;
+        o.cierreFino = !done || (/238, 90, 18/.test(cs(done).borderTopColor) && parseFloat(cs(done).borderTopWidth) <= 1.2 && alfa(cs(done).backgroundColor) < .3);
+        var T = arma58(id58 + 't', 'Accesorios – Triset', ['B1. Curl de bíceps con barra Z', '3x12 | RIR 1', 'B2. Extensión de tríceps en polea con soga', '3x12 | RIR 1', 'B3. Elevaciones laterales con mancuernas', '3x15 | RIR 1', 'Rest 75s']);
+        var tr = [].map.call(T.querySelectorAll('.jp-sb-trans'), function(x){ return x.textContent.replace(/\s+/g, ' ').trim(); });
+        o.trisetEnlazado = !!T.querySelector('.jp-sb-biset .jp-sb-bracket') && T.querySelectorAll('.jp-sb-subex-resumen').length === 3 && tr.length === 2 && /SIN PAUSA/.test(tr[0]) && /B2/.test(tr[0]) && /B3/.test(tr[1]) && T.querySelectorAll('.jp-rest-go').length === 1 &&
+          /238, 90, 18/.test(cs(T.querySelector('.jp-sb-bracket')).borderLeftColor);
+        o.sinEmojis = sinEmoji(hecha ? hecha.textContent.replace('✓', '') : '') && sinEmoji(tr.join(' '));      /* el ✓ de HECHA ya estaba */
+        return o;
+      } finally { st58.loads = JSON.parse(salv58); cajas58.forEach(function(x){ x.remove(); }); }
     }
     if(c.caso === 'escaleraRondas'){
       /* escalera en un solo renglón («20 - 18 - 16 - 14 - 12 REPS»), sin «S1…» ni casillas; pareja en escalera como biset enlazado; el número que sigue, marcado */
@@ -3837,6 +3867,46 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v58: respaldo antes de fusionar (IndexedDB), fusión que no pisa planes editados en este equipo y desglose de memoria (solo lectura) */
+  async function medirV58(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, J = w2.JPRes;
+    var claves = function(){ try{ return Object.keys(w2.localStorage).sort().join(','); }catch(e){ return ''; } };
+    var P = function(){ return JSON.stringify(S2.plans, function(k, v){ return k === '_ts' ? undefined : v; }); };
+    var k0 = claves(), plan0 = JSON.stringify(S2.plans[a.id]);
+    /* 1 · respaldo en IndexedDB: guardar, listar, tope de 5 */
+    var ids = []; for(var i = 0; i < 6; i++){ ids.push(await J.guardar('fusion')); await espera(5); }
+    var l = await J.listar();
+    o.respaldoEnIndexedDB = l.length === 5 && l[0].id === ids[5] && l.every(function(x){ return x.id !== ids[0]; }) && /alumnos · \d+ planes/.test(l[0].resumen) && /^(pc|celular)$/.test(l[0].equipo);
+    o.noTocaLocalStorage = claves() === k0;
+    /* 2 · fusión: un plan editado en este equipo desde la última sincronización no se pisa; sin cambios pendientes gana la nube como siempre */
+    var cur = S2.plans[a.id]; cur._ts = Date.now() - 60000; var loc = JSON.stringify(cur, function(k, v){ return k === '_ts' ? undefined : v; });
+    var rem = JSON.parse(plan0); rem._ts = Date.now() + 5000; rem.meta = Object.assign({}, rem.meta, { notaPrueba: 'nube' });
+    var rf = w2.jpFusionarRemoto({ plans: (function(){ var x = {}; x[a.id] = rem; return x; })() }, { tRemoto: Date.now() + 5000, conPlanes: true, protegerLocalDesde: Date.now() - 120000 });
+    o.noPisaLoEditadoAca = JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }) === loc && !!(rf.conflictos || {})[a.id] && rf.conflictos[a.id].meta.notaPrueba === 'nube';
+    w2.jpFusionarRemoto({ plans: (function(){ var x = {}; x[a.id] = rem; return x; })() }, { tRemoto: Date.now() + 5000, conPlanes: true });
+    o.sinPendientesGanaLaNube = (S2.plans[a.id].meta || {}).notaPrueba === 'nube';
+    /* 3 · restaurar vuelve a lo respaldado y antes guarda el estado actual */
+    var ok = true; w2.confirm = function(){ return true; };
+    await J.restaurar(ids[5]);
+    var l2 = await J.listar();
+    o.restaurarConRespaldoPrevio = !(S2.plans[a.id].meta || {}).notaPrueba && l2[0].motivo === 'antes-de-restaurar';
+    /* 4 · el aviso «Deshacer» y la lista en la configuración de la nube */
+    J.avisoFusion(ids[5], 1);
+    var av = d2.getElementById('jpResAviso');
+    o.avisoConDeshacer = !!av && !!av.querySelector('[data-jpres="deshacer"]') && /editado en los dos lados/.test(av.textContent);
+    av.querySelector('[data-jpres="cerrar-aviso"]').click();
+    var lista = J.abrir(); await espera(300);
+    o.listaEnLaNube = !!lista && lista.querySelectorAll('[data-jpres="restaurar"]').length >= 1 && !/\p{Extended_Pictographic}/u.test(lista.textContent);
+    try{ w2.closeModal('mCloud'); }catch(e){}
+    /* 5 · desglose de memoria: solo lectura */
+    var dz = w2.JPMem.desglose();
+    o.desgloseDeMemoria = !!dz && Array.isArray(dz.claves) && dz.claves.length > 0 && typeof dz.planes.tips === 'number' && claves() === k0;
+    w2.JPMem.abrir(); await espera(100);
+    var mo = d2.getElementById('jpMemOv');
+    o.panelQueOcupaMas = !!mo && /¿Qué ocupa más\?/.test(mo.textContent) && /Sugerencias/.test(mo.textContent) && claves() === k0;
+    w2.JPMem.cerrar && w2.JPMem.cerrar();
+    r.v58 = o;
+  }
   /* pasada v57: alternativas de CAMBIAR sin repetidos, ordenadas por equivalencia y con los ajustes del coach (S.altAjustes) */
   async function medirV57(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, Q = w2.JPQ, L = S2.exercises;

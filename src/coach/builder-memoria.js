@@ -66,6 +66,51 @@
       liberable: lista.filter(function(c){ return !c.prot; }).reduce(function(s, c){ return s + c.b; }, 0) };
   }
 
+  /* ---------- v58 · ¿QUÉ OCUPA MÁS? (solo lectura: no escribe ni borra nada) ----------
+     Cada clave con su peso, qué hay dentro de los planes (texto de tips, copias por semana, los planes más pesados) y si la copia de rescate repite los planes. */
+  var NOMBRES = { 'coachjp_lib_v1': 'Alumnos y biblioteca de ejercicios', 'coachjp_plans_sports_v1': 'Planes (Sports & Bodybuilding)', 'coachjp_plans_crossfit_v1': 'Planes (CrossFit & Hyrox)',
+    'coachjp_console_v2': 'Copia histórica (formato viejo, ya migrado)', 'coachjp_rescate_v1': 'Copia de rescate más reciente', 'coachjp_rescate_v0': 'Copia de rescate anterior',
+    'coachjp_presets_v1': 'Presets del coach', 'coachjp_pr_hub_v1': 'Buzón de PRs y reportes', 'coachjp_audit_backup_v1': 'Copia para deshacer «Reparar plantillas»', 'coachjp_athlete_outbox_v1': 'Avisos pendientes de la app del alumno' };
+  function json(v){ try{ return JSON.parse(v); }catch(e){ return null; } }
+  function desglose(){
+    var todo = leerTodo(), total = 0, claves = todo.map(function(x){ var b = bytes(x.k, x.v); total += b; return { k: x.k, b: b, v: x.v }; }).sort(function(a, b){ return b.b - a.b; });
+    var nombresAth = {}, lib = { ath: 0, ex: 0 };
+    claves.forEach(function(x){ if(x.k !== 'coachjp_lib_v1') return; var o = json(x.v); if(!o) return;
+      (o.athletes || []).forEach(function(a){ if(a && a.id) nombresAth[a.id] = ((a.nombre || '') + ' ' + (a.apellido || '')).trim(); });
+      lib.ath = bytes('', JSON.stringify(o.athletes || [])); lib.ex = bytes('', JSON.stringify(o.exercises || [])); });
+    var pl = { total: 0, tips: 0, semanas: 0, n: 0, top: [] };
+    claves.forEach(function(x){ if(!/^coachjp_plans_/.test(x.k)) return; var o = json(x.v); if(!o || !o.plans) return;
+      Object.keys(o.plans).forEach(function(id){
+        var p = o.plans[id] || {}, b = bytes('', JSON.stringify(p)), t = 0, w = 0; pl.n++; pl.total += b;
+        (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(bl){ t += bytes('', JSON.stringify(bl && bl.tips || '')); }); if(Array.isArray(d.bloquesPorSemana)) w += bytes('', JSON.stringify(d.bloquesPorSemana)); });
+        pl.tips += t; pl.semanas += w; pl.top.push({ id: id, nombre: nombresAth[id] || 'Alumno sin nombre', b: b });
+      }); });
+    pl.top.sort(function(a, b){ return b.b - a.b; }); pl.top = pl.top.slice(0, 5);
+    var resc = claves.filter(function(x){ return x.k === K_RESC1; })[0], rescPlanes = 0;
+    if(resc){ var or = json(resc.v); if(or && or.plans) rescPlanes = bytes('', JSON.stringify(or.plans)); }
+    var hist = claves.filter(function(x){ return x.k === 'coachjp_console_v2'; })[0];
+    return { total: total, claves: claves.slice(0, 8).map(function(x){ return { k: x.k, nombre: NOMBRES[x.k] || (RX_PREVIA.test(x.k) ? 'Vista previa de la app del alumno' : x.k), b: x.b, pct: total ? Math.round(x.b / total * 100) : 0 }; }),
+      planes: pl, lib: lib, rescatePlanes: rescPlanes, historica: hist ? hist.b : 0 };
+  }
+  function desgloseHtml(){
+    var d = desglose(), pct = function(b){ return d.total ? Math.round(b / d.total * 100) + ' %' : ''; }, h = '<div class="jpmem-des"><h4>¿Qué ocupa más?</h4><div class="jpmem-top">';
+    d.claves.forEach(function(c){ h += '<div class="jpmem-k"><span>' + esc(c.nombre) + '</span><i style="width:' + Math.max(2, c.pct) + '%"></i><b>' + kb(c.b) + '</b><small>' + c.pct + ' %</small></div>'; });
+    h += '</div>';
+    if(d.planes.n){
+      h += '<h4>Dentro de los planes (' + d.planes.n + ')</h4><ul class="jpmem-ul">' +
+        '<li><b>' + kb(d.planes.tips) + '</b> son textos de tips de los bloques (' + (d.planes.total ? Math.round(d.planes.tips / d.planes.total * 100) : 0) + ' % de los planes): se copian enteros en cada plan.</li>' +
+        (d.planes.semanas ? '<li><b>' + kb(d.planes.semanas) + '</b> son las copias por semana (S1–S4) de los días que se editaron semana a semana.</li>' : '') +
+        '<li>Los más pesados: ' + d.planes.top.map(function(t){ return esc(t.nombre) + ' (' + kb(t.b) + ')'; }).join(' · ') + '.</li></ul>';
+    }
+    var sug = [];
+    if(d.rescatePlanes > 100 * 1024) sug.push('La copia de rescate repite los planes (<b>' + kb(d.rescatePlanes) + '</b>, ' + pct(d.rescatePlanes) + '). Pasar las copias de seguridad a la base del navegador (IndexedDB, sin el tope de 5 MB) liberaría ese espacio: necesita tu OK.');
+    if(d.historica > 50 * 1024) sug.push('La copia histórica del formato viejo ocupa <b>' + kb(d.historica) + '</b> (' + pct(d.historica) + '). Ya está migrada a las claves de hoy, pero se conserva intacta por seguridad: liberarla necesita tu OK.');
+    if(d.planes.tips > 200 * 1024) sug.push('Guardar cada tip una sola vez (y que los planes lo referencien) liberaría hasta <b>' + kb(d.planes.tips) + '</b>, pero cambia el formato de los planes: necesita tu OK.');
+    sug.push('Mientras tanto, lo de arriba marcado como liberable (copias auxiliares) se puede quitar sin tocar alumnos ni planes, y la nube tiene una copia de todo.');
+    h += '<h4>Sugerencias (no se aplican solas)</h4><ul class="jpmem-ul">' + sug.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+    return h;
+  }
+
   /* ---------- liberar SOLO lo auxiliar ---------- */
   function liberar(ids){
     ids = (ids || []).filter(function(id){ return id === 'resc0' || id === 'reparacion' || id === 'previas'; });
@@ -94,7 +139,7 @@
       h += '<label class="jpmem-f' + (c.prot ? ' prot' : '') + (vacia ? ' vacia' : '') + '"><span class="jpmem-ck">' + (c.prot ? '<i class="jpmem-lock" aria-hidden="true"></i>' : '<input type="checkbox" data-jpmemck="' + c.id + '"' + (c.sel && c.b ? ' checked' : '') + (vacia ? ' disabled' : '') + '>') + '</span>' +
         '<span class="jpmem-t"><b>' + esc(c.lb) + '</b><small>' + esc(c.d) + (c.id === 'reparacion' && c.n ? ' Tienen ' + c.dias + ' día(s).' : '') + '</small></span><em>' + (c.b ? kb(c.b) : '—') + '</em></label>';
     });
-    h += '</div><div class="jpmem-pie"><button type="button" class="jpmem-ok" data-jpmem="liberar">Liberar lo marcado</button></div></div>';
+    h += '</div>' + desgloseHtml() + '<div class="jpmem-pie"><button type="button" class="jpmem-ok" data-jpmem="liberar">Liberar lo marcado</button></div></div>';
     ov.innerHTML = h;
     actualizarBoton(ov);
   }
@@ -139,5 +184,5 @@
   if(window.JPP && typeof window.JPP.sumarComandos === 'function'){
     window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Memoria local: ver qué ocupa y liberar espacio', run: abrir }]; });
   }
-  window.JPMem = { analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
+  window.JPMem = { desglose: desglose, analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
 })();

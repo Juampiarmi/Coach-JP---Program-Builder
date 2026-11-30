@@ -2457,6 +2457,12 @@ function jpFusionarRemoto(r, o){
       const pb = +S.planesBorrados[id] || 0;
       if(pb && pb >= (+p._ts || 0)){ res.planesIgnorados++; return; }                               /* «Borrar todos los planes» posterior a ese plan */
       const cur = S.plans[id];
+      /* v58 · fusión desde el celular: si este plan se editó EN ESTE EQUIPO desde la última sincronización (o.protegerLocalDesde = C.pend, el mismo reloj que su _ts)
+         y la nube trae otra versión, se conserva la local y la de la nube vuelve en res.conflictos (queda en el respaldo previo). */
+      if(cur && o.protegerLocalDesde && (+cur._ts || 0) >= o.protegerLocalDesde - 1000 && ganaRemoto(cur, p) &&
+         JSON.stringify(cur, (k, v) => k === '_ts' ? undefined : v) !== JSON.stringify(p, (k, v) => k === '_ts' ? undefined : v)){
+        (res.conflictos = res.conflictos || {})[id] = _jpClon(p); return;
+      }
       if(!cur || ganaRemoto(cur, p)){ S.plans[id] = _jpClon(p); res.planes++; }
     });
     if(Array.isArray(r.sedes)){
@@ -52325,7 +52331,46 @@ html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board .jp-dose-bar.jp-db-
 /* biset enlazado: el nombre de cada estación (columna angosta junto a la letra, «Cambiar» y el video) corta con guion y no a mitad de palabra */
 html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-biset .jp-sb-subex-tit{ word-break:normal !important; overflow-wrap:break-word !important; -webkit-hyphens:auto; hyphens:auto; }
 /* en el teléfono, un punto más chico: una palabra larga («KETTLEBELL») entra entera en su columna */
-@media (max-width:420px){ html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-biset .jp-sb-subex-tit{ font-size:1.03rem !important; } }
+@media (max-width:420px){ html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-biset .jp-sb-subex-tit{ font-size:.94rem !important; padding-left:8px !important; padding-right:6px !important; } }      /* v58: «ELEVACIONES», «MANCUERNAS» entran enteras (Chrome en Windows no corta con guion en español) */
+/* v58 · VIDRIO TÁCTICO EN RONDAS, DESCANSO Y CIERRE DE BLOQUE (app del alumno). Va al final de la cascada (después de 116). Solo presentación.
+   Sin bloques naranjas sólidos: vidrio oscuro con bordes finos. Estados: HECHA (filete naranja + barra lateral), EN CURSO (cian), PENDIENTE (punteado tenue).
+   Las letras de estación (A1, A2…) pasan de pastilla naranja sólida a contorno naranja. Descanso fino en cian; «Completar bloque» fino en naranja y, hecho, en cian. */
+
+/* rondas del biset / triset */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt{ background:rgba(8,13,30,.55) !important; border:1px dashed rgba(150,178,240,.22) !important; border-radius:12px !important; box-shadow:none !important; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt .jp-tb-rl small, html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt .jp-tb-rl b{ color:#7F8DB0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.nx{ border:1px solid rgba(92,225,255,.7) !important; background:linear-gradient(180deg, rgba(92,225,255,.09), rgba(92,225,255,.025)) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.04), 0 10px 24px -16px rgba(92,225,255,.7) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.nx .jp-tb-rl small, html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.nx .jp-tb-rl b{ color:#5CE1FF !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on{ border:1px solid rgba(255,138,76,.5) !important; background:linear-gradient(180deg, rgba(238,90,18,.13), rgba(238,90,18,.035)) !important; box-shadow:inset 3px 0 0 #EE5A12, 0 10px 24px -18px rgba(238,90,18,.7) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-rl small{ color:#FFB088 !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-rl b{ color:#FF8A4C !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-v, html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-est .jp-tb-v{ color:#FFFFFF !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-rv em{ color:#C9B9A6 !important; }
+/* cada estación dentro de la ronda y su letra (A1, A2…) */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-est{ background:rgba(6,11,28,.5) !important; border:1px solid rgba(150,178,240,.16) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-est b{ background:rgba(238,90,18,.1) !important; border:1px solid rgba(238,90,18,.45) !important; color:#FF8A4C !important; box-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-est{ background:rgba(6,11,28,.42) !important; border-color:rgba(255,138,76,.28) !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-tb-rt.on .jp-tb-est b{ background:rgba(238,90,18,.18) !important; color:#FFB088 !important; }
+
+/* INICIAR DESCANSO: fino (1 px, vidrio cian) con el alto táctil de 44 px, segundos tras un filete */
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-rest.jp-rest-go{
+  min-height:44px !important; padding:0 14px !important; gap:10px !important; border-radius:10px !important;
+  border:1px solid rgba(92,225,255,.45) !important; background:linear-gradient(180deg, rgba(92,225,255,.08), rgba(92,225,255,.02)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 22px -18px rgba(92,225,255,.8) !important; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-rest.jp-rest-go .jp-rest-tx{ color:#CFF6FF !important; font:700 .7rem/1 'Chakra Petch',sans-serif !important; letter-spacing:.2em !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-rest.jp-rest-go .jp-rest-t{ padding-left:10px !important; border-left:1px solid rgba(92,225,255,.35) !important; color:#5CE1FF !important; font:700 .82rem/1 'Chakra Petch',sans-serif !important; font-variant-numeric:tabular-nums; letter-spacing:.04em !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-sb-board .jp-dose-bar .jp-db-rest.jp-rest-go:active{ transform:scale(.99); border-color:#5CE1FF !important; }
+
+/* COMPLETAR BLOQUE: fino, contorno naranja; completado, en cian */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-done-btn.jp-done-foot{
+  min-height:44px !important; height:auto !important; width:min(100%, 300px) !important; padding:0 16px !important; border-radius:10px !important;
+  border:1px solid rgba(238,90,18,.5) !important; background:linear-gradient(180deg, rgba(238,90,18,.12), rgba(238,90,18,.03)) !important;
+  color:#FFB088 !important; font:700 .7rem/1 'Chakra Petch',sans-serif !important; letter-spacing:.2em !important; text-transform:uppercase !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04) !important; -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-done-btn.jp-done-foot.on{ border-color:rgba(92,225,255,.6) !important; background:linear-gradient(180deg, rgba(92,225,255,.1), rgba(92,225,255,.03)) !important; color:#8FE6FA !important; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-done-btn.jp-done-foot:active{ transform:scale(.99); }
 </style>
 
 </body>
@@ -62308,9 +62353,23 @@ body{overflow-x:hidden}
         nuevosAth + ' alumno/s y ' + nuevosEx + ' ejercicio/s nuevos). <b>Reemplazar</b> deja este equipo exactamente igual a la nube.</div>';
     openModal('mMerge');
   }
+  /* v58 · antes de fusionar (o reemplazar) se guarda un respaldo de ESTE equipo en IndexedDB (JPRes, builder-respaldos.js); si no se puede, se pregunta */
+  let aplicando = false;
   function aplicar(modo){
+    if(!remotoTmp || aplicando) return;
+    aplicando = true;
+    const seguir = idRes => { try{ aplicarYa(modo, idRes); } finally { aplicando = false; } };
+    if(window.JPRes && typeof window.JPRes.guardar === 'function'){
+      window.JPRes.guardar(modo === 'replace' ? 'reemplazo' : 'fusion').then(seguir, e => {
+        aplicando = false;
+        if(confirm('No se pudo guardar el respaldo previo (' + (e && e.message || e) + '). ¿' + (modo === 'replace' ? 'Reemplazar' : 'Fusionar') + ' igual?')){ aplicando = true; seguir(null); }
+      });
+    } else seguir(null);
+  }
+  function aplicarYa(modo, idRes){
     if(!remotoTmp) return;
     const r = remotoTmp.obj;
+    let conflictosN = 0;
     if(modo === 'replace'){
       try{ if(typeof exportarBackup === 'function') exportarBackup('antes-de-reemplazar-con-la-nube'); }catch(eB){}      /* seguro: copia del estado de este equipo */
       window.__jpBorradoOk = true;      /* reemplazo deliberado por la version de la nube */
@@ -62327,7 +62386,12 @@ body{overflow-x:hidden}
       try{ jpOrdenarAlumnos(); jpSembrarHuellas(); }catch(eO){}
     } else {
       /* fusión segura (jpFusionarRemoto): registro por registro gana la edición más reciente, los borrados no vuelven y los videos no se pierden */
-      const rf = jpFusionarRemoto(r, { tRemoto: remotoTmp.updatedAt, conPlanes: true });
+      const rf = jpFusionarRemoto(r, { tRemoto: remotoTmp.updatedAt, conPlanes: true, protegerLocalDesde: +C.pend || 0 });
+      conflictosN = Object.keys(rf.conflictos || {}).length;
+      if(conflictosN){
+        anotar('Se conservó la versión de este equipo de ' + conflictosN + ' plan(es) editados acá desde la última sincronización; la de la nube quedó en el respaldo previo', 'warn');
+        try{ if(idRes && window.JPRes) window.JPRes.anexar(idRes, { conflictos: rf.conflictos }); }catch(eA){}
+      }
       anotar('Fusión: +' + rf.athNuevos + ' alumno(s), ' + rf.athActualizados + ' actualizado(s) desde la nube, ' + rf.athQuitados + ' quitado(s) por estar borrados, ' + rf.athIgnorados + ' borrado(s) que no vuelven · ' + rf.planes + ' plan(es) · ' + rf.videos + ' video(s)');
     }
     C.lastSync = remotoTmp.updatedAt; saveCfg();
@@ -62339,6 +62403,7 @@ body{overflow-x:hidden}
       if(typeof window[f] === 'function'){ try{ window[f](); }catch(e){} }
     });
     toast('☁️ Datos de la nube aplicados · ' + contar(S));
+    try{ if(idRes && window.JPRes && window.JPRes.avisoFusion) window.JPRes.avisoFusion(idRes, conflictosN); }catch(eV){}
   }
 
   /* ---------- enganche con save() ---------- */
@@ -100078,6 +100143,51 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
       liberable: lista.filter(function(c){ return !c.prot; }).reduce(function(s, c){ return s + c.b; }, 0) };
   }
 
+  /* ---------- v58 · ¿QUÉ OCUPA MÁS? (solo lectura: no escribe ni borra nada) ----------
+     Cada clave con su peso, qué hay dentro de los planes (texto de tips, copias por semana, los planes más pesados) y si la copia de rescate repite los planes. */
+  var NOMBRES = { 'coachjp_lib_v1': 'Alumnos y biblioteca de ejercicios', 'coachjp_plans_sports_v1': 'Planes (Sports & Bodybuilding)', 'coachjp_plans_crossfit_v1': 'Planes (CrossFit & Hyrox)',
+    'coachjp_console_v2': 'Copia histórica (formato viejo, ya migrado)', 'coachjp_rescate_v1': 'Copia de rescate más reciente', 'coachjp_rescate_v0': 'Copia de rescate anterior',
+    'coachjp_presets_v1': 'Presets del coach', 'coachjp_pr_hub_v1': 'Buzón de PRs y reportes', 'coachjp_audit_backup_v1': 'Copia para deshacer «Reparar plantillas»', 'coachjp_athlete_outbox_v1': 'Avisos pendientes de la app del alumno' };
+  function json(v){ try{ return JSON.parse(v); }catch(e){ return null; } }
+  function desglose(){
+    var todo = leerTodo(), total = 0, claves = todo.map(function(x){ var b = bytes(x.k, x.v); total += b; return { k: x.k, b: b, v: x.v }; }).sort(function(a, b){ return b.b - a.b; });
+    var nombresAth = {}, lib = { ath: 0, ex: 0 };
+    claves.forEach(function(x){ if(x.k !== 'coachjp_lib_v1') return; var o = json(x.v); if(!o) return;
+      (o.athletes || []).forEach(function(a){ if(a && a.id) nombresAth[a.id] = ((a.nombre || '') + ' ' + (a.apellido || '')).trim(); });
+      lib.ath = bytes('', JSON.stringify(o.athletes || [])); lib.ex = bytes('', JSON.stringify(o.exercises || [])); });
+    var pl = { total: 0, tips: 0, semanas: 0, n: 0, top: [] };
+    claves.forEach(function(x){ if(!/^coachjp_plans_/.test(x.k)) return; var o = json(x.v); if(!o || !o.plans) return;
+      Object.keys(o.plans).forEach(function(id){
+        var p = o.plans[id] || {}, b = bytes('', JSON.stringify(p)), t = 0, w = 0; pl.n++; pl.total += b;
+        (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(bl){ t += bytes('', JSON.stringify(bl && bl.tips || '')); }); if(Array.isArray(d.bloquesPorSemana)) w += bytes('', JSON.stringify(d.bloquesPorSemana)); });
+        pl.tips += t; pl.semanas += w; pl.top.push({ id: id, nombre: nombresAth[id] || 'Alumno sin nombre', b: b });
+      }); });
+    pl.top.sort(function(a, b){ return b.b - a.b; }); pl.top = pl.top.slice(0, 5);
+    var resc = claves.filter(function(x){ return x.k === K_RESC1; })[0], rescPlanes = 0;
+    if(resc){ var or = json(resc.v); if(or && or.plans) rescPlanes = bytes('', JSON.stringify(or.plans)); }
+    var hist = claves.filter(function(x){ return x.k === 'coachjp_console_v2'; })[0];
+    return { total: total, claves: claves.slice(0, 8).map(function(x){ return { k: x.k, nombre: NOMBRES[x.k] || (RX_PREVIA.test(x.k) ? 'Vista previa de la app del alumno' : x.k), b: x.b, pct: total ? Math.round(x.b / total * 100) : 0 }; }),
+      planes: pl, lib: lib, rescatePlanes: rescPlanes, historica: hist ? hist.b : 0 };
+  }
+  function desgloseHtml(){
+    var d = desglose(), pct = function(b){ return d.total ? Math.round(b / d.total * 100) + ' %' : ''; }, h = '<div class="jpmem-des"><h4>¿Qué ocupa más?</h4><div class="jpmem-top">';
+    d.claves.forEach(function(c){ h += '<div class="jpmem-k"><span>' + esc(c.nombre) + '</span><i style="width:' + Math.max(2, c.pct) + '%"></i><b>' + kb(c.b) + '</b><small>' + c.pct + ' %</small></div>'; });
+    h += '</div>';
+    if(d.planes.n){
+      h += '<h4>Dentro de los planes (' + d.planes.n + ')</h4><ul class="jpmem-ul">' +
+        '<li><b>' + kb(d.planes.tips) + '</b> son textos de tips de los bloques (' + (d.planes.total ? Math.round(d.planes.tips / d.planes.total * 100) : 0) + ' % de los planes): se copian enteros en cada plan.</li>' +
+        (d.planes.semanas ? '<li><b>' + kb(d.planes.semanas) + '</b> son las copias por semana (S1–S4) de los días que se editaron semana a semana.</li>' : '') +
+        '<li>Los más pesados: ' + d.planes.top.map(function(t){ return esc(t.nombre) + ' (' + kb(t.b) + ')'; }).join(' · ') + '.</li></ul>';
+    }
+    var sug = [];
+    if(d.rescatePlanes > 100 * 1024) sug.push('La copia de rescate repite los planes (<b>' + kb(d.rescatePlanes) + '</b>, ' + pct(d.rescatePlanes) + '). Pasar las copias de seguridad a la base del navegador (IndexedDB, sin el tope de 5 MB) liberaría ese espacio: necesita tu OK.');
+    if(d.historica > 50 * 1024) sug.push('La copia histórica del formato viejo ocupa <b>' + kb(d.historica) + '</b> (' + pct(d.historica) + '). Ya está migrada a las claves de hoy, pero se conserva intacta por seguridad: liberarla necesita tu OK.');
+    if(d.planes.tips > 200 * 1024) sug.push('Guardar cada tip una sola vez (y que los planes lo referencien) liberaría hasta <b>' + kb(d.planes.tips) + '</b>, pero cambia el formato de los planes: necesita tu OK.');
+    sug.push('Mientras tanto, lo de arriba marcado como liberable (copias auxiliares) se puede quitar sin tocar alumnos ni planes, y la nube tiene una copia de todo.');
+    h += '<h4>Sugerencias (no se aplican solas)</h4><ul class="jpmem-ul">' + sug.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
+    return h;
+  }
+
   /* ---------- liberar SOLO lo auxiliar ---------- */
   function liberar(ids){
     ids = (ids || []).filter(function(id){ return id === 'resc0' || id === 'reparacion' || id === 'previas'; });
@@ -100106,7 +100216,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
       h += '<label class="jpmem-f' + (c.prot ? ' prot' : '') + (vacia ? ' vacia' : '') + '"><span class="jpmem-ck">' + (c.prot ? '<i class="jpmem-lock" aria-hidden="true"></i>' : '<input type="checkbox" data-jpmemck="' + c.id + '"' + (c.sel && c.b ? ' checked' : '') + (vacia ? ' disabled' : '') + '>') + '</span>' +
         '<span class="jpmem-t"><b>' + esc(c.lb) + '</b><small>' + esc(c.d) + (c.id === 'reparacion' && c.n ? ' Tienen ' + c.dias + ' día(s).' : '') + '</small></span><em>' + (c.b ? kb(c.b) : '—') + '</em></label>';
     });
-    h += '</div><div class="jpmem-pie"><button type="button" class="jpmem-ok" data-jpmem="liberar">Liberar lo marcado</button></div></div>';
+    h += '</div>' + desgloseHtml() + '<div class="jpmem-pie"><button type="button" class="jpmem-ok" data-jpmem="liberar">Liberar lo marcado</button></div></div>';
     ov.innerHTML = h;
     actualizarBoton(ov);
   }
@@ -100151,7 +100261,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
   if(window.JPP && typeof window.JPP.sumarComandos === 'function'){
     window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Memoria local: ver qué ocupa y liberar espacio', run: abrir }]; });
   }
-  window.JPMem = { analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
+  window.JPMem = { desglose: desglose, analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
 })();
 </script>
 <!-- Builder · versiones de esta sesión (v46): fotos del plan SOLO en memoria (sin claves nuevas), volver con confirmación -->
@@ -101267,6 +101377,41 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
   .jpvr-seg button{ flex:1 1 0; min-height:36px; }
 }
 @media (prefers-reduced-motion: reduce){ .jpvr-p, .jpvr-bg, .jpvr-f iframe{ transition:none; } }
+
+/* ---------- v58 · memoria: «¿Qué ocupa más?» (solo lectura) ---------- */
+.jpmem-des{ margin-top:14px; padding-top:12px; border-top:1px solid rgba(150,178,240,.18); }
+.jpmem-des h4{ margin:12px 0 8px; color:#8FE6FA; font:700 .64rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpmem-top{ display:flex; flex-direction:column; gap:6px; }
+.jpmem-k{ position:relative; display:grid; grid-template-columns:minmax(0, 1fr) auto 40px; align-items:center; gap:8px; padding:7px 10px; border-radius:9px; border:1px solid rgba(150,178,240,.16); background:rgba(8,14,36,.5); overflow:hidden; }
+.jpmem-k > i{ position:absolute; left:0; top:0; bottom:0; background:linear-gradient(90deg, rgba(92,225,255,.16), rgba(92,225,255,.04)); pointer-events:none; }
+.jpmem-k span{ position:relative; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#DCE6FA; font:500 .78rem/1.3 Inter,system-ui,sans-serif; }
+.jpmem-k b{ position:relative; color:#FFFFFF; font:700 .8rem/1 'Chakra Petch',sans-serif; font-variant-numeric:tabular-nums; }
+.jpmem-k small{ position:relative; text-align:right; color:#9FB0D8; font:700 .66rem/1 'Chakra Petch',sans-serif; }
+.jpmem-ul{ margin:0; padding-left:18px; color:#C9D4EC; font:400 .78rem/1.5 Inter,system-ui,sans-serif; }
+.jpmem-ul li{ margin:3px 0; }
+.jpmem-ul b{ color:#FFB088; }
+
+/* ---------- v58 · respaldos antes de fusionar: aviso con «Deshacer» y lista en la configuración de la nube ---------- */
+.jpres-aviso{
+  position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:10080; width:min(520px, calc(100% - 24px)); box-sizing:border-box;
+  display:flex; align-items:center; gap:10px; padding:12px 12px 12px 14px; border-radius:14px; color:#EEF3FF;
+  border:1px solid rgba(92,225,255,.4); box-shadow:0 18px 40px -18px rgba(0,0,0,.9); -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px);
+  background:linear-gradient(180deg, rgba(28,43,86,.96), rgba(12,20,46,.98));
+}
+.jpres-aviso > div{ flex:1 1 auto; min-width:0; }
+.jpres-aviso b{ display:block; color:#FFFFFF; font:700 .82rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.04em; }
+.jpres-aviso small{ display:block; margin-top:2px; color:#9FB0D8; font:400 .74rem/1.4 Inter,system-ui,sans-serif; }
+.jpres-aviso button{ flex:0 0 auto; min-height:36px; padding:0 12px; border-radius:10px; cursor:pointer; border:1px solid rgba(238,90,18,.55); background:rgba(238,90,18,.14); color:#FFB088; font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+.jpres-aviso button.x{ min-width:36px; padding:0; border-color:rgba(150,178,240,.3); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.1rem; letter-spacing:0; }
+.jpres-lista{ margin-top:14px; padding-top:12px; border-top:1px solid rgba(150,178,240,.18); }
+.jpres-t b{ display:block; color:#8FE6FA; font:700 .66rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpres-t small{ display:block; margin:2px 0 8px; color:#9FB0D8; font-size:.74rem; }
+.jpres-f{ display:flex; align-items:center; gap:10px; padding:8px 10px; margin-bottom:6px; border-radius:10px; border:1px solid rgba(150,178,240,.18); background:rgba(8,14,36,.45); }
+.jpres-f > div{ flex:1 1 auto; min-width:0; }
+.jpres-f b{ display:block; color:#EEF3FF; font:600 .8rem/1.3 Inter,system-ui,sans-serif; }
+.jpres-f small{ display:block; color:#9FB0D8; font:400 .72rem/1.3 Inter,system-ui,sans-serif; }
+.jpres-f button{ flex:0 0 auto; min-height:34px; padding:0 12px; border-radius:9px; cursor:pointer; border:1px solid rgba(92,225,255,.4); background:rgba(92,225,255,.08); color:#8FE6FA; font:700 .6rem/1 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+.jpres-v{ margin:0; color:#9FB0D8; font-size:.78rem; }
 </style>
 <script>
 /* =========================================================
@@ -101382,5 +101527,127 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
     window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Vista rápida del día en la app del alumno', run: function(){ abrir(); } }]; });
   }
   window.JPVR = { abrir: abrir, cerrar: cerrar, modo: modo, montar: montar };
+})();
+</script>
+<!-- Builder · v58: respaldo antes de fusionar (IndexedDB coachjp_respaldos) -->
+<script>
+/* =========================================================
+   v58 · RESPALDO ANTES DE FUSIONAR (Builder) — IndexedDB «coachjp_respaldos» › store «fusiones» (clave aprobada por el coach)
+   Antes de cada «Fusionar» (y de «Reemplazar lo local») se guarda una foto de lo que tiene ESTE equipo: alumnos, biblioteca, planes, sedes y borrados.
+     · No cuenta para los ~5 MB de localStorage y sobrevive a cerrar la app en el celular.
+     · Se guardan los últimos 5; restaurar uno guarda antes una foto del estado actual (también se puede deshacer).
+     · Si en la fusión hubo planes editados en los dos lados, la versión de la nube que NO se aplicó queda anexada al respaldo (conflictos).
+   No toca localStorage ni ninguna clave existente. API: window.JPRes = { guardar, listar, anexar, restaurar, abrir }.
+   Registro: { id: ms, motivo: 'fusion' | 'reemplazo' | 'antes-de-restaurar', equipo: 'celular' | 'pc', resumen, datos: {...}, conflictos?: { athId: planDeLaNube } }
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPRes) return;
+  var DB = 'coachjp_respaldos', ST = 'fusiones', MAX = 5, D = document;
+  function S_(){ try{ return window.eval('S'); }catch(e){ return null; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function aviso(t, k){ try{ if(typeof window.toast === 'function') window.toast(t, k); }catch(e){} }
+  function clon(x){ return x == null ? x : JSON.parse(JSON.stringify(x)); }
+  function abrirDB(){
+    return new Promise(function(res, rej){
+      if(!window.indexedDB) return rej(new Error('Este navegador no tiene IndexedDB'));
+      var q = indexedDB.open(DB, 1);
+      q.onupgradeneeded = function(){ var db = q.result; if(!db.objectStoreNames.contains(ST)) db.createObjectStore(ST, { keyPath: 'id' }); };
+      q.onsuccess = function(){ res(q.result); };
+      q.onerror = function(){ rej(q.error || new Error('No se pudo abrir los respaldos')); };
+    });
+  }
+  function tx(modo, fn){
+    return abrirDB().then(function(db){
+      return new Promise(function(res, rej){
+        var t = db.transaction(ST, modo), out = fn(t.objectStore(ST));
+        t.oncomplete = function(){ db.close(); res(out && 'result' in out ? out.result : out); };
+        t.onerror = t.onabort = function(){ db.close(); rej(t.error || new Error('No se pudo escribir el respaldo')); };
+      });
+    });
+  }
+  function equipo(){ return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') ? 'celular' : 'pc'; }
+  function foto(){
+    var S = S_() || {};
+    return { athletes: clon(S.athletes || []), exercises: clon(S.exercises || []), plans: clon(S.plans || {}), sedes: clon(S.sedes || []),
+      borrados: clon(S.borrados || {}), planesBorrados: clon(S.planesBorrados || {}), activeId: S.activeId || null };
+  }
+  function resumen(d){ return (d.athletes || []).length + ' alumnos · ' + Object.keys(d.plans || {}).length + ' planes'; }
+  function listar(){
+    return tx('readonly', function(st){ return st.getAll(); }).then(function(all){
+      return (all || []).map(function(r){ return { id: r.id, motivo: r.motivo, equipo: r.equipo, resumen: r.resumen, conflictos: r.conflictos ? Object.keys(r.conflictos).length : 0 }; })
+        .sort(function(a, b){ return b.id - a.id; });
+    });
+  }
+  function podar(){
+    return listar().then(function(l){ var viejos = l.slice(MAX); if(!viejos.length) return; return tx('readwrite', function(st){ viejos.forEach(function(r){ st.delete(r.id); }); }); });
+  }
+  function guardar(motivo){
+    var d = foto(), reg = { id: Date.now(), motivo: motivo || 'fusion', equipo: equipo(), resumen: resumen(d), datos: d };
+    return tx('readwrite', function(st){ st.put(reg); }).then(podar).then(function(){ return reg.id; });
+  }
+  function leer(id){ return tx('readonly', function(st){ return st.get(id); }); }
+  function anexar(id, extra){
+    return tx('readwrite', function(st){ var g = st.get(id); g.onsuccess = function(){ var r = g.result; if(r){ Object.keys(extra || {}).forEach(function(k){ r[k] = extra[k]; }); st.put(r); } }; });
+  }
+  function repintarTodo(){ ['renderAthletes', 'renderLibrary', 'renderBuilder', 'renderSedes', 'renderHome', 'renderAgenda', 'renderMetricas'].forEach(function(f){ if(typeof window[f] === 'function'){ try{ window[f](); }catch(e){} } }); }
+  /* restaurar: primero una foto del estado actual (por si fue un error), después se vuelve a lo respaldado; al guardar, lo restaurado queda como edición de ESTE equipo */
+  function restaurar(id){
+    return leer(id).then(function(r){
+      if(!r || !r.datos) throw new Error('No encontré ese respaldo');
+      return guardar('antes-de-restaurar').then(function(){
+        var S = S_(), d = r.datos; if(!S) throw new Error('El Builder no está listo');
+        window.__jpBorradoOk = true;      /* vuelta atrás deliberada */
+        S.athletes = clon(d.athletes || []); S.exercises = clon(d.exercises || []); S.plans = clon(d.plans || {}); S.sedes = clon(d.sedes || []);
+        S.borrados = clon(d.borrados || {}); S.planesBorrados = clon(d.planesBorrados || {}); if(d.activeId) S.activeId = d.activeId;
+        try{ if(typeof window.save === 'function') window.save(); }catch(e){}
+        repintarTodo();
+        return r;
+      });
+    });
+  }
+  /* ---------- UI: aviso con «Deshacer» después de fusionar y lista en la configuración de la nube ---------- */
+  function cuando(id){ var d = new Date(id); return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }
+  var MOT = { fusion: 'Antes de fusionar', reemplazo: 'Antes de reemplazar con la nube', 'antes-de-restaurar': 'Antes de restaurar un respaldo' };
+  function avisoFusion(id, conflictos){
+    var v = D.getElementById('jpResAviso'); if(v) v.remove();
+    v = D.createElement('div'); v.id = 'jpResAviso'; v.className = 'jpres-aviso'; v.setAttribute('role', 'status');
+    v.innerHTML = '<div><b>Fusión aplicada · respaldo guardado</b><small>' + (conflictos ? conflictos + (conflictos === 1 ? ' plan editado en los dos lados: quedó tu versión de este equipo y la de la nube, en el respaldo.' : ' planes editados en los dos lados: quedaron tus versiones de este equipo y las de la nube, en el respaldo.') : 'Si algo no quedó como esperabas, podés volver atrás.') + '</small></div>' +
+      '<button type="button" data-jpres="deshacer" data-id="' + id + '">Deshacer</button><button type="button" class="x" data-jpres="cerrar-aviso" aria-label="Cerrar">&times;</button>';
+    D.body.appendChild(v);
+    setTimeout(function(){ var a = D.getElementById('jpResAviso'); if(a && a === v) a.remove(); }, 30000);
+  }
+  function pintarLista(cont){
+    if(!cont) return;
+    listar().then(function(l){
+      cont.innerHTML = '<div class="jpres-t"><b>Respaldos antes de fusionar</b><small>Los últimos ' + MAX + ', guardados en este equipo (no ocupan la memoria de 5 MB).</small></div>' +
+        (l.length ? l.map(function(r){ return '<div class="jpres-f"><div><b>' + esc(MOT[r.motivo] || r.motivo) + ' · ' + esc(cuando(r.id)) + '</b><small>' + esc(r.resumen) + ' · ' + esc(r.equipo) + (r.conflictos ? ' · ' + r.conflictos + ' en conflicto' : '') + '</small></div>' +
+          '<button type="button" data-jpres="restaurar" data-id="' + r.id + '">Restaurar</button></div>'; }).join('') : '<p class="jpres-v">Todavía no hay respaldos: se crean solos antes de cada fusión.</p>');
+    }, function(e){ cont.innerHTML = '<p class="jpres-v">No se pudieron leer los respaldos: ' + esc(e && e.message || e) + '</p>'; });
+  }
+  function montarLista(){
+    var mb = D.querySelector('#mCloud .modal-b'); if(!mb) return null;
+    var c = D.getElementById('jpResLista'); if(!c){ c = D.createElement('div'); c.id = 'jpResLista'; c.className = 'jpres-lista'; mb.appendChild(c); }
+    pintarLista(c); return c;
+  }
+  function abrir(){ try{ if(typeof window.openModal === 'function') window.openModal('mCloud'); }catch(e){} return montarLista(); }
+  function confirmarRestaurar(id){
+    if(!confirm('¿Volver a como estaba este equipo en ese momento? Antes se guarda un respaldo de lo que hay ahora, así que también se puede deshacer.')) return;
+    restaurar(id).then(function(){ aviso('Respaldo restaurado · lo de antes quedó guardado por si querés volver'); var a = D.getElementById('jpResAviso'); if(a) a.remove(); montarLista(); },
+      function(e){ aviso('No se pudo restaurar: ' + (e && e.message || e), 'err'); });
+  }
+  D.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('[data-jpres]'); if(!b) return;
+    var k = b.getAttribute('data-jpres'), id = parseInt(b.getAttribute('data-id'), 10);
+    if(k === 'cerrar-aviso'){ var a = D.getElementById('jpResAviso'); if(a) a.remove(); return; }
+    if(k === 'deshacer' || k === 'restaurar'){ e.preventDefault(); confirmarRestaurar(id); }
+  });
+  /* la lista se refresca cada vez que se abre la configuración de la nube */
+  (function(){
+    var m = D.getElementById('mCloud'); if(!m || !window.MutationObserver) return;
+    new MutationObserver(function(){ if(m.classList.contains('on')) montarLista(); }).observe(m, { attributes: true, attributeFilter: ['class'] });
+  })();
+  if(window.JPP && typeof window.JPP.sumarComandos === 'function') window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Respaldos antes de fusionar (restaurar)', run: abrir }]; });
+  window.JPRes = { guardar: guardar, listar: listar, anexar: anexar, restaurar: restaurar, abrir: abrir, avisoFusion: avisoFusion, leer: leer };
 })();
 </script>
