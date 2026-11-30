@@ -2293,6 +2293,7 @@ function load(){
   try{ jpOrdenarAlumnos(); }catch(eO){}
   S.borrados = jpNormBorrados(S.borrados);
   jpSembrarHuellas(true);      /* lo leído es la base: solo lo que cambie desde acá recibe sello de tiempo */
+  setTimeout(() => { try{ jpMoverRescateAIDB(); }catch(eM){} }, 3000);      /* v59 · copias de rescate a IndexedDB */
 }
 /* ESCRITURA TRANSACCIONAL DEL ESTADO (Paso 1 · seguridad de datos)
    - un solo punto de escritura para save(), guardarAhora(), el guardado blindado y el volcado de salida;
@@ -2547,12 +2548,55 @@ function jpVideosDe(lista){
   (lista || []).forEach(e => { if(e && e.id && (e.videoId || e.video)) v[e.id] = [e.video || '', e.videoId || '', e.es || '']; });
   return v;
 }
+/* v59 · COPIAS DE RESCATE EN INDEXEDDB (coachjp_respaldos › rescate, registros 'v1' = la más reciente y 'v0' = la anterior; aprobado por el coach).
+   No ocupan los ~5 MB de localStorage, así que siempre llevan los planes. Después de escribirlas se liberan las copias viejas de localStorage.
+   Si IndexedDB no está o falla (modo privado, cupo), se sigue usando localStorage como antes (jpSnapshotRescateLS). */
+const JP_IDB = 'coachjp_respaldos', JP_IDB_V = 2;
+function jpIdbAbrir(){
+  return new Promise((res, rej) => {
+    if(!window.indexedDB) return rej(new Error('Este navegador no tiene IndexedDB'));
+    const q = indexedDB.open(JP_IDB, JP_IDB_V);
+    q.onupgradeneeded = () => { const db = q.result; ['fusiones', 'rescate'].forEach(st => { if(!db.objectStoreNames.contains(st)) db.createObjectStore(st, { keyPath: 'id' }); }); };
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error || new Error('IndexedDB no disponible'));
+    q.onblocked = () => rej(new Error('IndexedDB bloqueado por otra pestaña'));
+  });
+}
+function jpIdbRescate(modo, fn){
+  return jpIdbAbrir().then(db => new Promise((res, rej) => {
+    const t = db.transaction('rescate', modo), out = fn(t.objectStore('rescate'));
+    t.oncomplete = () => { db.close(); res(out && typeof out === 'object' && 'result' in out ? out.result : out); };
+    t.onerror = t.onabort = () => { db.close(); rej(t.error || new Error('No se pudo escribir la copia de rescate')); };
+  }));
+}
+window.jpIdbRescate = jpIdbRescate;
+/* rota v1 → v0 con la misma regla de siempre (la anterior se conserva si tenía al menos los mismos alumnos o si pasó una semana) y escribe la nueva v1 */
+function jpRescateIDBGuardar(obj){
+  return jpIdbRescate('readwrite', st => {
+    const g1 = st.get('v1'), g0 = st.get('v0');
+    g0.onsuccess = () => {
+      const p1 = g1.result, p0 = g0.result;
+      if(p1 && ((p1.n || 0) >= ((p0 && p0.n) || 0) || obj.t - ((p0 && p0.t) || 0) > 7 * 86400000)){ p1.id = 'v0'; st.put(p1); }
+      st.put(Object.assign({}, obj, { id: 'v1' }));
+    };
+  });
+}
 function jpSnapshotRescate(){
   const n = S.athletes.length; if(!n) return;
   const sig = n + '|' + JSON.stringify(S.athletes).length + '|' + (S.exercises || []).filter(e => e.videoId || e.video).length;
   const ahora = Date.now();
   if(sig === _ultSnapSig || (n === _ultSnapN && ahora - _ultSnapT < 300000)) return;      /* tope: una copia cada 5 minutos como maximo y solo si algo cambio (un alumno nuevo o borrado copia al instante) */
   _ultSnapT = ahora; _ultSnapSig = sig; _ultSnapN = n;
+  if(window.indexedDB && !window.__jpRescateLS){
+    const obj = JSON.parse(JSON.stringify({ t: ahora, origen: location.origin, n: n, activeId: S.activeId, ath: S.athletes, vid: jpVideosDe(S.exercises), plansKey: PLANS_KEY, plans: S.plans }));
+    jpRescateIDBGuardar(obj).then(() => { try{ localStorage.removeItem(RESCATE_K1); localStorage.removeItem(RESCATE_K0); }catch(e){} },
+      e => { console.warn('[Almacenamiento] copia de rescate en IndexedDB falló, sigue en localStorage', e); window.__jpRescateLS = true; _ultSnapSig = ''; jpSnapshotRescateLS(ahora, n); });
+    return;
+  }
+  jpSnapshotRescateLS(ahora, n);
+}
+/* la copia de rescate en localStorage, como antes de v59: solo si IndexedDB no está o falló */
+function jpSnapshotRescateLS(ahora, n){
   let prev = null; try{ prev = localStorage.getItem(RESCATE_K1); }catch(e){}
   const armar = conPlanes => JSON.stringify({ t: ahora, origen: location.origin, n: n, activeId: S.activeId, ath: S.athletes, vid: jpVideosDe(S.exercises), plansKey: PLANS_KEY, plans: conPlanes ? S.plans : undefined });
   let txt = armar(true);
@@ -2570,7 +2614,7 @@ function jpSnapshotRescate(){
   }
 }
 function jpTrasEscritura(){
-  if(S.athletes.length === 0 && window.__jpBorradoOk){ try{ localStorage.removeItem(RESCATE_K1); localStorage.removeItem(RESCATE_K0); localStorage.setItem('coachjp_vacio_ok', '1'); }catch(e){} }      /* vacio deliberado: no se avisa ni se resucita */
+  if(S.athletes.length === 0 && window.__jpBorradoOk){ try{ localStorage.removeItem(RESCATE_K1); localStorage.removeItem(RESCATE_K0); localStorage.setItem('coachjp_vacio_ok', '1'); }catch(e){} try{ if(window.indexedDB) jpIdbRescate('readwrite', st => { st.delete('v1'); st.delete('v0'); }).catch(() => {}); }catch(eI){} }      /* vacio deliberado: no se avisa ni se resucita */
   else if(S.athletes.length > 0){ try{ localStorage.removeItem('coachjp_vacio_ok'); }catch(e){} jpSnapshotRescate(); }
   window.__jpBorradoOk = false;
 }
@@ -2631,7 +2675,7 @@ function jpRescateAlmacen(forzar){
     let huella = false; try{ huella = !!(localStorage.getItem(LIB_KEY) || localStorage.getItem(PLANS_KEY)) && !localStorage.getItem('coachjp_vacio_ok'); }catch(e){}
     if(!huella) return res;
     try{ console.warn('[Almacenamiento] 0 alumnos y no encontré ninguna copia en este navegador (origen ' + location.origin + '). Si antes veías tus alumnos, probablemente abriste la app desde otra dirección: usá la de siempre, el botón Backup / Datos > Restaurar, o la Nube Multi-dispositivo.'); }catch(e){}
-    if(huella && !window.__jpAvisoSinCopia){
+    const mostrarAviso = () => { if(huella && !window.__jpAvisoSinCopia){
       window.__jpAvisoSinCopia = true;
       setTimeout(() => {
         try{
@@ -2644,9 +2688,42 @@ function jpRescateAlmacen(forzar){
           } else toast('⚠️ 0 alumnos y sin copias en este navegador: restaurá un backup desde Backup / Datos', 'warn');
         }catch(e){}
       }, 2500);
-    }
+    } };
+    /* v59 · antes de avisar, la copia de rescate en IndexedDB */
+    jpRescateDesdeIDB().then(r => { if(!r || !r.alumnos) mostrarAviso(); }, mostrarAviso);
     return res;
   }
+  return jpAplicarRescate(cands, res);
+}
+/* v59 · rescate desde IndexedDB (asincrónico): misma regla que el de localStorage, solo con 0 alumnos y sin pisar nada */
+function jpRescateDesdeIDB(){
+  if(!window.indexedDB || S.athletes.length > 0) return Promise.resolve(null);
+  return jpIdbRescate('readonly', st => st.getAll()).then(all => {
+    if(S.athletes.length > 0) return null;
+    const cands = (all || []).filter(o => o && Array.isArray(o.ath) && o.ath.length).map(o => ({ fuente: 'IndexedDB · rescate ' + o.id, ath: o.ath, plans: o.plans, activeId: o.activeId, ex: null, vid: o.vid || null, t: o.t || 0 }));
+    if(!cands.length) return null;
+    const r = jpAplicarRescate(cands, { alumnos: 0, videos: 0, planes: 0, fuente: '' });
+    ['renderAthletes', 'renderHome', 'renderBuilder'].forEach(fn => { try{ if(typeof window[fn] === 'function') window[fn](); }catch(e){} });
+    return r;
+  }).catch(() => null);
+}
+window.jpRescateDesdeIDB = jpRescateDesdeIDB;
+/* v59 · una sola vez: las copias de rescate que todavía están en localStorage pasan a IndexedDB y se liberan (si IndexedDB ya tiene una más nueva, se conserva esa) */
+function jpMoverRescateAIDB(){
+  if(!window.indexedDB || (window.JP_SANDBOX && !window.JP_SANDBOX_OK)) return Promise.resolve(false);
+  let v1 = null, v0 = null; try{ v1 = localStorage.getItem(RESCATE_K1); v0 = localStorage.getItem(RESCATE_K0); }catch(e){}
+  if(!v1 && !v0) return Promise.resolve(false);
+  let o1 = null, o0 = null; try{ o1 = v1 ? JSON.parse(v1) : null; }catch(e){} try{ o0 = v0 ? JSON.parse(v0) : null; }catch(e){}
+  return jpIdbRescate('readwrite', st => {
+    const g1 = st.get('v1'), g0 = st.get('v0');
+    g0.onsuccess = () => {
+      if(o1 && (!g1.result || (+g1.result.t || 0) < (+o1.t || 0))) st.put(Object.assign({}, o1, { id: 'v1' }));
+      if(o0 && (!g0.result || (+g0.result.t || 0) < (+o0.t || 0))) st.put(Object.assign({}, o0, { id: 'v0' }));
+    };
+  }).then(() => { try{ localStorage.removeItem(RESCATE_K1); localStorage.removeItem(RESCATE_K0); }catch(e){} return true; }, () => false);
+}
+window.jpMoverRescateAIDB = jpMoverRescateAIDB;
+function jpAplicarRescate(cands, res){
   cands.forEach(c0 => { c0.ath = c0.ath.filter(a => a && a.id && !jpMuerto('ath', a)); });
   cands.sort((a, b) => (b.ath.length - a.ath.length) || (b.t - a.t));
   const c = cands[0];
@@ -8140,7 +8217,8 @@ function partesComplexSB(linea){
 }
 function detectarEjerciciosSports(texto, opts){
   let lineas = String(texto || '').split('\n').map(function(l){ return l.trim(); }).filter(Boolean);
-  if(opts && opts.warmup) lineas = lineas.filter(function(l){ return (RX_WARM_EJ.test(l) || RX_REPS_LINEA.test(l)) && !RX_WARM_CTX.test(l); });
+  /* v59 · en la entrada en calor también cuenta el formato de la Pizarra «nombre» + «2x15» en la línea siguiente (antes solo con viñeta o dosis en la misma línea: el nombre se perdía y su video no llegaba a la app) */
+  if(opts && opts.warmup) lineas = lineas.filter(function(l, i, arr){ return (RX_WARM_EJ.test(l) || RX_REPS_LINEA.test(l) || (!lineaSoloDosisSB(l) && lineaSoloDosisSB(arr[i + 1] || ''))) && !RX_WARM_CTX.test(l); });
   const vistos = {}, out = [];
   /* tras una etiqueta de metadatos ("[OBJETIVO FISIOLÓGICO]", "TIPS:"...) el texto que
      sigue es objetivo/tips, no ejercicios -- hasta la próxima etiqueta de categoría o

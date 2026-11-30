@@ -18,8 +18,8 @@
   function abrirDB(){
     return new Promise(function(res, rej){
       if(!window.indexedDB) return rej(new Error('Este navegador no tiene IndexedDB'));
-      var q = indexedDB.open(DB, 1);
-      q.onupgradeneeded = function(){ var db = q.result; if(!db.objectStoreNames.contains(ST)) db.createObjectStore(ST, { keyPath: 'id' }); };
+      var q = indexedDB.open(DB, 2);      /* v59: versión 2 = 'fusiones' + 'rescate' (copias de rescate, index.src.html) */
+      q.onupgradeneeded = function(){ var db = q.result; ['fusiones', 'rescate'].forEach(function(n){ if(!db.objectStoreNames.contains(n)) db.createObjectStore(n, { keyPath: 'id' }); }); };
       q.onsuccess = function(){ res(q.result); };
       q.onerror = function(){ rej(q.error || new Error('No se pudo abrir los respaldos')); };
     });

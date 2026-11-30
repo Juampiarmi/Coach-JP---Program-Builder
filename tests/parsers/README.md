@@ -46,6 +46,7 @@ Tabla de casos + runner que prueban **el código real de `index.html`** (se carg
 | `cases-v54.js` | Escalera en un solo renglón centrado (desde v55: «20 - 18 - 16 - 14 - 12 REPS», sin casillas ni cuadro), el número que sigue marcado y la pareja con la misma escalera como biset enlazado con las reps de cada ronda en el registro. |
 | `cases-v57.js` | Alternativas de Cambiar sin repetidos (nombre, palabras de contenido, casi iguales) y por equivalencia; ajustes del coach `S.altAjustes` (Fijar / Ocultar / Restablecer, panel «Reemplazos personalizados», «no sugerir nunca») también en lo compilado para el alumno (pasada `medirV57`). |
 | `cases-v58.js` | Rondas, descanso y cierre en vidrio táctico; triset enlazado; respaldo antes de fusionar en IndexedDB `coachjp_respaldos` (últimos 5, restaurar, «Deshacer»), fusión que no pisa planes editados en este equipo y desglose de memoria de solo lectura (pasada `medirV58`). |
+| `cases-v59.js` | Descanso en píldora compacta, activación con sus videos y botón visible, entrada en calor que compila sus videos y copias de rescate en IndexedDB con localStorage de respaldo (pasada `medirV59`). |
 | `cases-builder-hud.js` | Builder HUD: test de humo del Builder en sandbox (iframe 1440 × 900) y claridad visual |
 | `runner.html` | Los adaptadores y la pantalla |
 
