@@ -393,6 +393,53 @@
     if(!s){ var l = q('.block-label', bl); s = l ? l.textContent.trim() : 'Bloque'; }
     return s;
   }
+  /* v64 · COMPLETAR BLOQUE SIN SALTO: al plegarse el bloque la página se acortaba de golpe y la vista caía sobre otro bloque cualquiera.
+     Ahora, en el mismo instante, la línea «completado» se ubica donde estaba el botón (desplazamiento instantáneo: la página tiene scroll suave),
+     y después el desplazamiento suave de siempre lleva al bloque siguiente. Solo mueve la vista: no toca datos. */
+  function jpAnclarTrasCompletar(bl, yAntes){
+    try{
+      var ancla = q(':scope > .jp-done-line', bl) || bl, dy = ancla.getBoundingClientRect().top - yAntes;
+      if(Math.abs(dy) > 1) window.scrollTo({ top: Math.max(0, window.scrollY + dy), behavior: 'instant' });
+    }catch(e){}
+  }
+  window.jpAnclarTrasCompletar = jpAnclarTrasCompletar;
+  /* v64 · NUMERACIÓN DE BLOQUES: cada bloque del día lleva su posición «01 / 07» (los que se ven: en ESTÁNDAR · 60 MIN no cuentan los opcionales ocultos) */
+  function jpNumerarBloques(){
+    var dias = document.querySelectorAll('#mainContent .blocks-stack');
+    Array.prototype.forEach.call(dias, function(stack){
+      var bls = Array.prototype.filter.call(stack.children, function(b){ return b.classList && b.classList.contains('block'); });
+      var vis = bls.filter(function(b){ return getComputedStyle(b).display !== 'none'; }), tot = vis.length;
+      bls.forEach(function(b){
+        var n = vis.indexOf(b), tag = q(':scope > .jp-blk-pos', b);
+        if(n < 0 || tot < 2){ if(tag) tag.remove(); return; }
+        var txt = (n + 1 < 10 ? '0' : '') + (n + 1) + ' / ' + (tot < 10 ? '0' : '') + tot, lb = 'Bloque ' + (n + 1) + ' de ' + tot;
+        if(!tag){ tag = document.createElement('span'); tag.className = 'jp-blk-pos'; b.appendChild(tag); }
+        if(tag.textContent !== txt) tag.textContent = txt;
+        if(tag.getAttribute('aria-label') !== lb) tag.setAttribute('aria-label', lb);
+      });
+    });
+  }
+  window.jpNumerarBloques = jpNumerarBloques;
+  /* v64 · CRITERIO DEL DÍA LEGIBLE: un punto muy largo se parte en sus oraciones (mismo texto, sin perder nada) y el rótulo («Foco de hoy:») va arriba */
+  function jpCriterioLegible(){
+    Array.prototype.forEach.call(document.querySelectorAll('.jp-criterio .cr-b li:not([data-crp])'), function(li){
+      li.setAttribute('data-crp', '1');
+      var hijos = Array.prototype.slice.call(li.childNodes), rot = null, txt = '';
+      for(var i = 0; i < hijos.length; i++){
+        var h = hijos[i];
+        if(h.nodeType === 3){ txt += h.nodeValue; continue; }
+        if(h.nodeType === 1 && h.tagName === 'B' && i === 0){ rot = h; continue; }
+        return;      /* otra estructura: se deja como está */
+      }
+      var partes = txt.trim().replace(/([.!?])\s+(?=[A-ZÁÉÍÓÚÑ¿¡])/g, '$1\n').split('\n').filter(function(x){ return x.trim(); });
+      if(partes.length < 2 && txt.length < 200) return;
+      li.classList.add('cr-li-partido');
+      hijos.forEach(function(h){ if(h !== rot) li.removeChild(h); });
+      if(rot) rot.classList.add('cr-rot');
+      partes.forEach(function(p){ var s = document.createElement('span'); s.className = 'cr-p'; s.textContent = p.trim(); li.appendChild(s); });
+    });
+  }
+  window.jpCriterioLegible = jpCriterioLegible;
   function armarBloques(){
     var bls = document.querySelectorAll('#mainContent .blocks-stack > .block');
     for(var i = 0; i < bls.length; i++){
@@ -463,6 +510,7 @@
       e.preventDefault(); e.stopPropagation();
       var bl = btn.closest('.block'), cb = bl && q('.block-done-cb', bl); if(!cb) return;
       var id = bl.getAttribute('data-block-id') || '';
+      var yBoton = btn.getBoundingClientRect().top, completa = !cb.checked;      /* v64: ancla visual (dónde tocó el alumno) */
       if(!cb.checked){
         cb.click(); delete reabiertos[claveRe(id)];
         bl.classList.add('block-done', 'collapsed');
@@ -471,6 +519,7 @@
         cb.click(); bl.classList.remove('block-done', 'collapsed');
       }
       armarBloques();
+      if(completa) jpAnclarTrasCompletar(bl, yBoton);
       if(btn.classList.contains('jp-done-foot') && cb.checked){
         /* abre el bloque siguiente y lleva la vista hacia él */
         var sig = bl.nextElementSibling;
@@ -627,9 +676,10 @@
     mostrarConfirmDia(bls.length - pend, bls.length, function(){ window.__jpForzarDia = true; b.click(); });
   }, true);
   var tickB = 0;
-  function progB(){ if(!tickB) tickB = setTimeout(function(){ tickB = 0; try{ armarBloques(); marcarActivas(); }catch(e){ console.warn('bloques', e); } }, 150); }
+  function progB(){ if(!tickB) tickB = setTimeout(function(){ tickB = 0; try{ armarBloques(); marcarActivas(); }catch(e){ console.warn('bloques', e); } try{ jpNumerarBloques(); jpCriterioLegible(); }catch(e2){ console.warn('orden de bloques', e2); } }, 150); }
+  document.addEventListener('click', function(e){ if(e.target && e.target.closest && e.target.closest('#jpVer, .mode-pill')) setTimeout(progB, 60); }, true);      /* v64: ESTÁNDAR / EXTENDIDA cambia cuántos bloques se ven */
   function montarB(){
-    armarBloques();
+    armarBloques(); try{ jpNumerarBloques(); jpCriterioLegible(); }catch(e0){}
     var mc = document.getElementById('mainContent');
     if(mc) new MutationObserver(progB).observe(mc, { childList: true, subtree: true });
   }

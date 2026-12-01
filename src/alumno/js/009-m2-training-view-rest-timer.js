@@ -2033,7 +2033,7 @@
     var w = fab.offsetWidth || 46, h = fab.offsetHeight || 46, vw = window.innerWidth, vh = window.innerHeight;
     if(!fab.offsetParent && !w){ dock.classList.remove('jp-fab-aparte'); return; }
     var zona = { l: vw - 14 - w - 10, t: vh - 18 - h - 10, rr: vw, b: vh }, choca = false;      /* v63: el botón queda a 14 / 18 px del borde (121-v63) y deja 10 px de aire */
-    Array.prototype.some.call(document.querySelectorAll('.jp-tb-rt, .jp-tb-t, #jpCerrarDiaBtn, #storyCtaBtn, .jp-tbs-ok, .jp-cambio-btn, .jp-ux-vid, .jp-rest-go, .jp-tb-abrir, .jp-done-btn, .jp-block-details[open] .jp-details-content > *, .jp-criterio[open] li, .jp-ex-tips[open] .jp-ex-tip, .jp-tip-det[open] > .jp-tip-tx'), function(el){
+    Array.prototype.some.call(document.querySelectorAll('.jp-tb-rt, .jp-tb-t, #jpCerrarDiaBtn, #storyCtaBtn, .jp-tbs-ok, .jp-cambio-btn, .jp-ux-vid, .jp-rest-go, .jp-tb-abrir, .jp-done-btn, .site-footer .jp-build, .site-footer .jp-firma, .jp-block-details[open] .jp-details-content > *, .jp-criterio[open] li, .jp-ex-tips[open] .jp-ex-tip, .jp-tip-det[open] > .jp-tip-tx'), function(el){
       var q = el.getBoundingClientRect();
       if(q.width && q.right > zona.l && q.left < zona.rr && q.bottom > zona.t && q.top < zona.b){ choca = true; return true; }
       return false;

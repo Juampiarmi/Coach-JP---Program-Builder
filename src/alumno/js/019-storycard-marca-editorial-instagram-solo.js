@@ -226,8 +226,16 @@
       if(wv + wKg <= MW || base <= 120) break;
       base -= 8;
     } while(true);
-    fuente(g, 700, base); g.fillStyle = '#FFFFFF'; g.fillText(vTxt, X, yH + base * .86);
-    var wVal = g.measureText(vTxt).width;
+    /* v64: sin cargas todavía, en lugar del «—» gigante (se veía como una barrita blanca suelta) va un indicador vacío en vidrio */
+    if(vol > 0){ fuente(g, 700, base); g.fillStyle = '#FFFFFF'; g.fillText(vTxt, X, yH + base * .86); }
+    else {
+      var hV = Math.round(base * .56), yV = Math.round(yH + base * .86 - hV + 4);
+      g.fillStyle = 'rgba(255,255,255,.04)'; rr(g, X, yV, MW, hV, 18); g.fill();
+      g.strokeStyle = 'rgba(92,225,255,.3)'; g.lineWidth = 2; rr(g, X, yV, MW, hV, 18); g.stroke();
+      g.textAlign = 'center'; g.fillStyle = 'rgba(255,255,255,.55)'; fuente(g, 600, 30, MONO); g.fillText('SIN CARGAS REGISTRADAS TODAVÍA', X + MW / 2, yV + hV / 2 + 10); g.textAlign = 'left';
+    }
+    fuente(g, 700, base);
+    var wVal = vol > 0 ? g.measureText(vTxt).width : 0;
     if(vol > 0){ fuente(g, 700, Math.round(base * .42)); g.fillStyle = OR; g.fillText(' KG', X + wVal, yH + base * .86); }
     var fase = String(d.semanaNom || '').split(' (')[0].toUpperCase();
     var yS = yH + base * .86 + 62;
@@ -249,7 +257,7 @@
     cols.forEach(function(k, i){
       var cx = X + cw * i + (i ? 34 : 0);
       var mw = cw - (i ? 44 : 34);
-      g.textAlign = 'left'; g.fillStyle = (i === 0) ? OR : '#FFFFFF';
+      g.textAlign = 'left'; g.fillStyle = k.v === '—' ? 'rgba(255,255,255,.35)' : ((i === 0) ? OR : '#FFFFFF');      /* v64: sin dato, guion tenue */
       var px = ajustar(g, k.v, mw, 84, 44, 700); g.fillText(k.v, cx, yS + 70);
       g.fillStyle = 'rgba(255,255,255,.5)'; fuente(g, 500, 22, MONO); g.fillText(k.l, cx, yS + 112);
       if(i){ g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(X + cw * i, yS + 8, 2, 120); }

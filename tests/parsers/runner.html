@@ -92,6 +92,7 @@
 <script src="cases-v61.js"></script>
 <script src="cases-v62.js"></script>
 <script src="cases-v63.js"></script>
+<script src="cases-v64.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3619,6 +3620,68 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'ordenDorado'){
+      /* v64: posición del bloque «01 / 03», completar sin salto (ancla instantánea), dorado fino en pautas, filas de pautas parejas,
+         Criterio del día en oraciones sin perder texto, pie con aire, Story sin la barrita blanca cuando no hay cargas y botones en vidrio. Nada se guarda. */
+      var cajas64 = [], o = {}, oro = /245, 197, 24/;
+      var alfa64 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : (/transparent/.test(c) ? 0 : 1); };
+      var pon64 = function(html, donde){ var e = poner(html, donde); cajas64.push(e); return e; };
+      var scroll0 = w.scrollTo, ctxP = w.CanvasRenderingContext2D && w.CanvasRenderingContext2D.prototype, ft0 = ctxP && ctxP.fillText, esc0 = w.JP_STORY_ESCALA;
+      try{
+        /* 1 · numeración: cuenta solo los bloques que se ven y no se duplica */
+        var pila = pon64('<div class="blocks-stack"><div class="block"><div class="block-body">a</div></div><div class="block block-optional" style="display:none"><div class="block-body">b</div></div><div class="block"><div class="block-body">c</div></div><div class="block"><div class="block-body">d</div></div></div>');
+        w.jpNumerarBloques(); w.jpNumerarBloques();
+        var bl64 = pila.querySelectorAll(':scope > .block'), tags = pila.querySelectorAll('.jp-blk-pos');
+        o.numeraBloques = tags.length === 3 && bl64[0].querySelector(':scope > .jp-blk-pos').textContent === '01 / 03' && bl64[3].querySelector(':scope > .jp-blk-pos').textContent === '03 / 03' &&
+          !bl64[1].querySelector('.jp-blk-pos') && bl64[3].querySelector('.jp-blk-pos').getAttribute('aria-label') === 'Bloque 3 de 3';
+        var tg = bl64[0].querySelector('.jp-blk-pos');
+        o.numeroDoradoFino = oro.test(cs(tg).borderTopColor) && parseFloat(cs(tg).borderTopWidth) <= 1.2 && cs(tg).position === 'absolute' && /\[/.test(cs(tg, '::before').content);
+        /* 2 · completar sin salto: la línea «completado» se lleva al lugar del botón con un desplazamiento instantáneo */
+        var llamadas = []; w.scrollTo = function(x){ llamadas.push(x); };
+        var bA = pon64('<div class="block"><div class="jp-done-line">ok</div><div class="block-body">x</div></div>');
+        var yL = bA.querySelector('.jp-done-line').getBoundingClientRect().top;
+        w.jpAnclarTrasCompletar(bA, yL - 120);
+        o.completarSinSalto = llamadas.length === 1 && llamadas[0].behavior === 'instant' && Math.abs(llamadas[0].top - Math.max(0, w.scrollY + 120)) <= 1;
+        w.scrollTo = scroll0;
+        o.flotanteRespetaElPie = /\.site-footer \.jp-build/.test(String(w.jpFabRevisar));
+        /* 3 · pautas: dorado fino en el botón; filas por ejercicio con su propio vidrio (CUIDADO igual que las otras) */
+        var bd64 = pon64('<div class="wod-board jp-sb-board"><div class="jp-ex-tips-b"><div class="jp-ex-tip su jp-tip-pleg"><details class="jp-tip-det" open><summary class="jp-tip-sum"><b>SET-UP</b></summary><div class="jp-tip-tx">a</div></details></div><div class="jp-ex-tip cu jp-tip-pleg"><details class="jp-tip-det" open><summary class="jp-tip-sum"><b>CUIDADO</b></summary><div class="jp-tip-tx">b</div></details></div></div><details class="jp-block-details"><summary class="jp-summary-btn"><span>PAUTAS</span></summary><div class="jp-details-content"><div class="jp-sb-pauta"><div class="jp-sb-pauta-lb jp-lb-tips">ESTRATEGIA</div></div></div></details></div>');
+        var dets = bd64.querySelectorAll('.jp-ex-tip > details.jp-tip-det'), txs = bd64.querySelectorAll('.jp-ex-tip .jp-tip-tx');
+        o.pautasParejas = dets.length === 2 && [].every.call(dets, function(x){ return alfa64(cs(x).backgroundColor) > .2 && parseFloat(cs(x).borderTopWidth) > .5; }) &&
+          cs(dets[0]).backgroundColor === cs(dets[1]).backgroundColor && cs(txs[0]).color === cs(txs[1]).color && cs(txs[1]).color === 'rgb(226, 232, 246)' && cs(txs[1]).opacity === '1';
+        o.doradoEnPautas = oro.test(cs(bd64.querySelector('summary.jp-summary-btn')).borderTopColor) && alfa64(cs(bd64.querySelector('summary.jp-summary-btn')).borderTopColor) <= .4;
+        /* 4 · criterio en oraciones, sin perder texto */
+        var TXT = 'Día madre del bloque: el hip thrust pesado manda. Después, el rumano con déficit estira. Todo con apoyo estable.';
+        var cr64 = pon64('<details class="jp-criterio jp-criterio-dia" open><summary>Criterio</summary><div class="cr-b"><ul><li><b>Foco de hoy:</b> ' + TXT + '</li><li>Ordené los bloques.</li></ul></div></details>');
+        w.jpCriterioLegible(); w.jpCriterioLegible();
+        var li64 = cr64.querySelectorAll('li'), ps = li64[0].querySelectorAll('.cr-p');
+        o.criterioEnOraciones = ps.length === 3 && [].map.call(ps, function(x){ return x.textContent; }).join(' ') === TXT && cs(li64[0].querySelector('.cr-rot')).display === 'block' && li64[1].textContent === 'Ordené los bloques.';
+        var pie = d.querySelector('.site-footer');
+        o.pieConAire = !pie || (parseFloat(cs(pie).marginBottom) >= 96 && parseFloat(cs(pie).borderTopLeftRadius) === 14);
+        /* 5 · Story sin cargas: indicador vacío en vez del «—» gigante; con cargas, el valor real */
+        var textos = [];
+        if(ctxP && w.CoachStory){
+          ctxP.fillText = function(t){ textos.push({ t: String(t), f: this.font }); return ft0.apply(this, arguments); };
+          w.JP_STORY_ESCALA = 1; w.__storyFotoImg = null; w.__storyFotoCache = null;
+          var D0 = { atleta: 'Prueba Vacía', diaCorto: 'Día 1', semanaN: 1, tituloSesion: 'Push', vol: 0, series: 0, reps: 0, ejDetalle: [], grupos: [] };
+          w.CoachStory.abrir(JSON.parse(JSON.stringify(D0)));
+          var vacio = textos.slice(); textos = [];
+          w.CoachStory.abrir(JSON.parse(JSON.stringify(Object.assign({}, D0, { vol: 1250, series: 10, reps: 80 }))));
+          var lleno = textos.slice();
+          var grande = function(x){ var m = /(\d+)px/.exec(x.f); return m && parseInt(m[1], 10) >= 100; };
+          o.storySinBarritaBlanca = vacio.some(function(x){ return x.t === 'SIN CARGAS REGISTRADAS TODAVÍA'; }) && !vacio.some(function(x){ return x.t === '—' && grande(x); }) &&
+            lleno.some(function(x){ return /1\.?250/.test(x.t) && grande(x); }) && !lleno.some(function(x){ return x.t === 'SIN CARGAS REGISTRADAS TODAVÍA'; });
+          var dl = d.getElementById('storyDl'), fb = d.getElementById('storyFotoBtn'), acc = d.querySelector('.story-actions');
+          o.storyBotonesEnVidrio = !!dl && !!fb && parseFloat(cs(acc).rowGap || cs(acc).gap) >= 12 && !/rgb\(255, 122, 58\)/.test(cs(dl).backgroundImage) && /rgba\(238, 90, 18, 0\.[0-3]/.test(cs(dl).backgroundImage) &&
+            /92, 225, 255/.test(cs(fb).borderTopColor) && dl.getBoundingClientRect().height >= 44 && fb.getBoundingClientRect().height >= 44;
+          try{ w.CoachStory.cerrar(); }catch(eC){}
+        }
+        return o;
+      } finally {
+        w.scrollTo = scroll0; if(ctxP) ctxP.fillText = ft0; w.JP_STORY_ESCALA = esc0; w.__storyFotoImg = null; w.__storyFotoCache = null;
+        cajas64.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); });
+      }
     }
     if(c.caso === 'marcaBlancoNaranja'){
       /* v63: rondas pendientes en vidrio neutro y angulares con cargas legibles; cifras en blanco + naranja de marca (sin dorado); miniatura encuadrada al centro;
