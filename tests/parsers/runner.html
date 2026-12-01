@@ -91,6 +91,7 @@
 <script src="cases-v60.js"></script>
 <script src="cases-v61.js"></script>
 <script src="cases-v62.js"></script>
+<script src="cases-v63.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3619,6 +3620,36 @@
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
     }
+    if(c.caso === 'marcaBlancoNaranja'){
+      /* v63: rondas pendientes en vidrio neutro y angulares con cargas legibles; cifras en blanco + naranja de marca (sin dorado); miniatura encuadrada al centro;
+         caja del nombre con el texto centrado; botón flotante con más margen y que se aparta también de «Cambiar», el video y el descanso. Lo sembrado se deshace. */
+      var cajas63 = [], id63 = 'tv63' + Date.now(), st63 = w.eval('state'), loads63 = JSON.stringify(st63.loads || {}), o = {};
+      var alfa63 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : 1; };
+      var arma63 = function(blk){ var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas63.push(caja); w.jpPizarraSports(caja.querySelector('.block'), blk, 0, 'dia1'); return caja; };
+      try{
+        var BIS = { id: id63 + 'b', title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x8 | RIR 2', 'A2. Aperturas en banco plano', '3x15 | RIR 1', 'Rest 90s'], objective: '', tips: '' };
+        st63.loads['0|dia1|' + id63 + 'b|b0s0|1'] = { kg: '37.5', reps: '8', done: true }; st63.loads['0|dia1|' + id63 + 'b|b0s1|1'] = { kg: '15', reps: '15', done: true };
+        var B = arma63(BIS), pend = B.querySelector('.jp-tb-rt:not(.on):not(.nx)'), hecha = B.querySelector('.jp-tb-rt.on'), sgP = pend && pend.querySelector('.jp-tb-sg'), vH = hecha && hecha.querySelector('.jp-tb-v:not(.jp-tb-sg)');
+        o.pendienteNeutra = !!pend && cs(pend).borderTopStyle === 'solid' && !/92, 225, 255|238, 90, 18/.test(cs(pend).borderTopColor) && alfa63(cs(pend).borderTopColor) <= .25 && parseFloat(cs(pend).borderTopLeftRadius) <= 6;
+        o.cargasPendientesLegibles = !!sgP && alfa63(cs(sgP).color) >= .55 && alfa63(cs(sgP).color) < .8 && cs(sgP).fontStyle === 'normal' && !!vH && cs(vH).color === 'rgb(255, 255, 255)';
+        var F = arma63({ id: id63 + 'f', title: 'Fuerza principal', category: 'strength', modalidad: 'fuerza', items: ['Hip thrust con barra (Barbell Hip Thrust)', '4x6-8 | RIR 1', 'Rest 150s'], objective: '', tips: '' });
+        var vr = F.querySelector('.jp-db-vol b.jp-vr'), vn = F.querySelector('.jp-db-vol b.jp-vn'), idE = F.querySelector('.jp-sb-ex-id');
+        var E = arma63({ id: id63 + 'e', title: 'Fuerza – Escalera', category: 'strength', modalidad: 'fuerza', items: ['Sentadilla goblet', '5x20-18-16-14-12 | RIR 2', 'Rest 90s'], objective: '', tips: '' }), escB = E.querySelector('.jp-esc .jp-esc-s b');
+        o.cifrasBlancoNaranja = !!vr && cs(vr).color === 'rgb(238, 90, 18)' && !!vn && cs(vn).color === 'rgb(255, 255, 255)' && !!idE && cs(idE).color === 'rgb(255, 255, 255)' && /238, 90, 18/.test(cs(idE).borderTopColor) &&
+          (!escB || cs(escB).color === 'rgb(238, 90, 18)');
+        var nm = F.querySelector('.jp-sb-ex-nombre'), en = nm && nm.querySelector('.jp-nom-en');
+        o.cajaNombreCentrada = !!nm && cs(nm).display === 'flex' && cs(nm).justifyContent === 'center' && Math.abs(parseFloat(cs(nm).paddingTop) - parseFloat(cs(nm).paddingBottom)) < .5 && (!en || cs(en).display === 'block');
+        var vb = d.createElement('button'); vb.type = 'button'; vb.className = 'jp-ux-vid'; vb.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; F.querySelector('.jp-sb-ex-head').appendChild(vb);
+        var th = vb.querySelector('.jp-ux-vth');
+        o.miniaturaEncuadrada = /175%/.test(cs(th).backgroundSize) && /blur/.test(cs(th).filter);
+        var dock = d.getElementById('hdDock'), fab = d.getElementById('hddFab'), mc = d.getElementById('mainContent');
+        o.flotanteConMargen = !dock || (parseFloat(cs(dock).bottom) >= 18 && !!mc && parseFloat(cs(mc).paddingBottom) >= 112 && /255, 255, 255/.test(cs(fab).color) && !/255, 194, 75/.test(cs(fab).borderTopColor) &&
+          /\.jp-cambio-btn, \.jp-ux-vid, \.jp-rest-go/.test(String(w.jpFabRevisar)));
+        var mb = d.getElementById('jpMiniBar'), jd = mb && mb.querySelector('.jmb-d');
+        o.barraSinDorado = !jd || cs(jd).color === 'rgb(238, 90, 18)';
+        return o;
+      } finally { cajas63.forEach(function(x){ x.remove(); }); st63.loads = JSON.parse(loads63); }
+    }
     if(c.caso === 'respirable'){
       /* v62: fondo azul noche (no casi negro), fichas y rondas livianas en vidrio, hoja de carga sin «sugerido» repetido y con botones en vidrio,
          DROP-SET suave y FINALIZAR DÍA en vidrio con tinte naranja. Las cargas sembradas se deshacen al final. */
@@ -3641,7 +3672,7 @@
         var B62 = arma62({ id: id62 + 'b', title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x10 | RIR 2', 'A2. Aperturas en banco plano', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: '' });
         var rts = B62.querySelectorAll('.jp-tb-rt'), rnx = B62.querySelector('.jp-tb-rt.nx');
         o.rondasLivianas = rts.length === 3 && [].every.call(rts, function(x){ return parseFloat(cs(x).minHeight) <= 50 && cs(x).alignItems === 'center'; }) && !!rnx && soloInset(cs(rnx).boxShadow) && /92, 225, 255/.test(cs(rnx).borderTopColor) &&
-          cs(B62.querySelector('.jp-tb-rt:not(.on):not(.nx)')).borderTopStyle === 'dashed';
+          !/92, 225, 255|238, 90, 18/.test(cs(B62.querySelector('.jp-tb-rt:not(.on):not(.nx)')).borderTopColor);      /* v63: pendiente en vidrio neutro */
         var cq = F62.querySelector('.jp-qc'); T62.abrir([{ qk: cq.getAttribute('data-qk'), qi: parseInt(cq.getAttribute('data-qi'), 10), j: 2 }], 'Press de banca', '01 · serie 2', 'serie 2');
         var sh62 = d.getElementById('jpTbSheet'), ok62 = sh62.querySelector('.jp-tbs-ok'), okr62 = sh62.querySelector('.jp-tbs-okr'), uni62 = sh62.querySelector('.jp-tbs-uni button.on');
         o.hojaSinRuido = [].every.call(sh62.querySelectorAll('.jp-tbs-stp small i'), function(x){ return cs(x).display === 'none'; }) && !!sh62.querySelector('.jp-tbs-ley') && cs(sh62.querySelector('.jp-tbs-ley')).display !== 'none';
@@ -3764,7 +3795,7 @@
         var hecha = B.querySelector('.jp-tb-rt.on'), sig = B.querySelector('.jp-tb-rt.nx'), letra = B.querySelector('.jp-tb-est b');
         var cH = hecha && cs(hecha), cL = letra && cs(letra);
         o.rondaHechaEnVidrio = !!hecha && /HECHA/i.test(hecha.textContent) && alfa(cH.backgroundColor) < .5 && !/255, 122, 58\)/.test(cH.backgroundImage) && /inset/.test(cH.boxShadow) && /238, 90, 18|255, 138, 76/.test(cH.borderTopColor);
-        o.estadosDistintos = !!sig && /EN CURSO/i.test(sig.textContent) && /92, 225, 255/.test(cs(sig).borderTopColor) && cs(B.querySelector('.jp-tb-rt:not(.on):not(.nx)')).borderTopStyle === 'dashed';
+        o.estadosDistintos = !!sig && /EN CURSO/i.test(sig.textContent) && /92, 225, 255/.test(cs(sig).borderTopColor) && (function(p){ var c = cs(p).borderTopColor; return !/92, 225, 255|238, 90, 18/.test(c); })(B.querySelector('.jp-tb-rt:not(.on):not(.nx)'));      /* v63: pendiente en vidrio neutro */
         o.letrasEnContorno = !!letra && alfa(cL.backgroundColor) < .3 && /238, 90, 18/.test(cL.borderTopColor);
         var rg = B.querySelector('.jp-rest-go'), done = B.querySelector('.jp-done-btn');
         o.descansoFino = !!rg && Math.round(rg.getBoundingClientRect().height) <= 46 && parseFloat(cs(rg).borderTopWidth) <= 1.2 && /92, 225, 255/.test(cs(rg).borderTopColor) && rg.getBoundingClientRect().width < B.querySelector('.jp-sb-board').getBoundingClientRect().width * .85;      /* v59: píldora compacta */

@@ -19829,8 +19829,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     /* la zona se calcula desde su esquina fija (no desde su posición actual, que cambia al correrse) para que no titile */
     var w = fab.offsetWidth || 46, h = fab.offsetHeight || 46, vw = window.innerWidth, vh = window.innerHeight;
     if(!fab.offsetParent && !w){ dock.classList.remove('jp-fab-aparte'); return; }
-    var zona = { l: vw - 12 - w - 8, t: vh - 12 - h - 8, rr: vw, b: vh }, choca = false;
-    Array.prototype.some.call(document.querySelectorAll('.jp-tb-rt, .jp-tb-t, #jpCerrarDiaBtn, #storyCtaBtn, .jp-tbs-ok, .jp-block-details[open] .jp-details-content > *, .jp-criterio[open] li, .jp-ex-tips[open] .jp-ex-tip, .jp-tip-det[open] > .jp-tip-tx'), function(el){
+    var zona = { l: vw - 14 - w - 10, t: vh - 18 - h - 10, rr: vw, b: vh }, choca = false;      /* v63: el botón queda a 14 / 18 px del borde (121-v63) y deja 10 px de aire */
+    Array.prototype.some.call(document.querySelectorAll('.jp-tb-rt, .jp-tb-t, #jpCerrarDiaBtn, #storyCtaBtn, .jp-tbs-ok, .jp-cambio-btn, .jp-ux-vid, .jp-rest-go, .jp-tb-abrir, .jp-done-btn, .jp-block-details[open] .jp-details-content > *, .jp-criterio[open] li, .jp-ex-tips[open] .jp-ex-tip, .jp-tip-det[open] > .jp-tip-tx'), function(el){
       var q = el.getBoundingClientRect();
       if(q.width && q.right > zona.l && q.left < zona.rr && q.bottom > zona.t && q.top < zona.b){ choca = true; return true; }
       return false;
@@ -52746,6 +52746,52 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpCer
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpCerrarDiaBtn.jp-close-cta:not(.done):active{ transform:scale(.985); border-color:#FF8A4C !important; }
 html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) #storyCtaBtn{ box-shadow:inset 0 1px 0 rgba(255,255,255,.04) !important; }
 html body:not(#_):not(#__):not(#___):not(#____):not(.cf-disc) .jp-resumen-ses{ box-shadow:inset 0 1px 0 rgba(170,195,255,.06) !important; }
+/* =========================================================
+   v63 · PLACA DE MARCA (app del alumno) — solo presentación, va al final de la cascada. No toca lo logrado en v58–v62 salvo estos puntos:
+   1 · rondas del biset / triset: la pendiente en vidrio neutro (sin el punteado), cargas pendientes un poco más legibles, esquinas más angulares
+   2 · cifras y títulos destacados en blanco + naranja Coach JP (#EE5A12) en lugar de amarillo / dorado (el escudo dorado queda como insignia)
+   3 · miniaturas sin texto del video a la vista (la imagen se encuadra al centro), caja del nombre con aire parejo, botón flotante con más margen
+   Las métricas (KG TONELAJE · BLOQUES · RPE OBJETIVO) no se tocan. No toca planes ni claves guardadas.
+========================================================= */
+
+/* ---------- 1 · rondas ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-tb-rt{ border-radius:5px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-tb-rt:not(.on):not(.nx){
+  border:1px solid rgba(170,188,232,.2) !important; background:rgba(255,255,255,.025) !important; box-shadow:inset 0 1px 0 rgba(255,255,255,.04) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-tb-rt .jp-tb-est{ border-radius:4px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-tb-rt .jp-tb-est b{ border-radius:3px !important; }
+/* cargas / reps todavía no hechas: más legibles, sin competir con las hechas (blancas y en negrita) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-tb-rt .jp-tb-sg{ color:rgba(205,216,242,.64) !important; font-style:normal !important; font-weight:500 !important; }
+
+/* ---------- 2 · cifras en blanco + naranja de marca ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-board .jp-db-vol b.jp-vr{ color:#EE5A12 !important; text-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-esc .jp-esc-s b{ color:#EE5A12 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-ex-head > .jp-sb-ex-id{
+  color:#FFFFFF !important; background:rgba(238,90,18,.14) !important; border:1px solid rgba(238,90,18,.55) !important; border-radius:4px !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #jpMiniBar .jmb-d{ color:#EE5A12 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #jpMiniBar .jmb-timer{ color:#FFE3D3 !important; border-color:rgba(238,90,18,.38) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #jpMiniBar .jmb-timer *{ color:#FFE3D3 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #jpMiniBar .jmb-timer svg{ stroke:#EE5A12 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #hdDock .hdd-fab{ color:#FFFFFF !important; border-color:rgba(238,90,18,.6) !important; background:rgba(12,20,44,.82) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #hdDock .hdd-fab svg, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #hdDock .hdd-fab svg *{ color:#FFFFFF !important; stroke:#FFFFFF !important; }
+
+/* ---------- 3 · miniaturas, caja del nombre y botón flotante ---------- */
+/* la miniatura de YouTube suele traer títulos en los bordes: se encuadra al centro (el ejercicio) y se atenúa */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) .jp-ux-vid > .jp-ux-vth{ background-size:175% auto !important; background-position:center 45% !important; filter:saturate(.7) brightness(.6) contrast(1.05) blur(.4px) !important; }
+/* caja del nombre: texto centrado en alto, con el mismo aire arriba y abajo; el nombre en inglés en su propio renglón */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-ex-head > .jp-sb-ex-nombre,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-subex-head > .jp-sb-subex-tit{
+  display:flex !important; flex-direction:column !important; justify-content:center !important; gap:3px; padding:9px 12px 9px 12px !important; box-sizing:border-box;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-ex-head > .jp-sb-ex-nombre .jp-nom-en,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-subex-head > .jp-sb-subex-tit .jp-nom-en{ display:block !important; margin:0 !important; line-height:1.25 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-ex-head > .jp-sb-ex-id,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-subex-head > .jp-sb-letra{ align-self:center !important; }
+/* el botón flotante se despega del borde inferior y la página deja aire para que nada quede debajo */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #hdDock{ right:14px !important; bottom:calc(18px + env(safe-area-inset-bottom)) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #mainContent{ padding-bottom:calc(112px + env(safe-area-inset-bottom)) !important; }
 </style>
 
 </body>
