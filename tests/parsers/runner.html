@@ -93,6 +93,7 @@
 <script src="cases-v62.js"></script>
 <script src="cases-v63.js"></script>
 <script src="cases-v64.js"></script>
+<script src="cases-v65.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3620,6 +3621,61 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'cierreFlujo'){
+      /* v65: placa de la Activación a la vista, bordes del biset simplificados y panel de cierre: marcar el día NO abre WhatsApp,
+         el panel no tiene emojis, el RPE elegido viaja en el reporte y al enviar queda «REPORTE ENVIADO». Todo lo tocado se restaura. */
+      var cajas65 = [], o = {}, st65 = w.eval('state'), snap65 = JSON.stringify(st65), KR = 'coachjp_checkout_rpe_v1', rpe0 = w.localStorage.getItem(KR);
+      var PC65 = w.eval('PROGRAM_CONFIG'), dia65 = null, blq65 = null;
+      var abiertos = [], open0 = w.open, sp0 = w.saveProgress, ob0 = w.CoachOutbox && w.CoachOutbox.encolar, env0 = w.__jpReporteEnviado;
+      var alfa65 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : 1; };
+      var EMO65 = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u;
+      try{
+        /* 1 · Activación: deja ver su placa (el redondeo lo sostiene su acordeón) y aire antes del primer bloque */
+        var pila = poner('<div class="blocks-stack"><div class="block cat-warmup"><div class="block-body"><details class="jp-warm-acc"><summary>ACTIVACIÓN</summary></details></div></div><div class="block cat-strength"><div class="block-body">x</div></div></div>'); cajas65.push(pila);
+        w.jpNumerarBloques();
+        var wb = pila.querySelector('.block.cat-warmup'), acc = wb.querySelector('.jp-warm-acc');
+        o.activacionSinRecorte = !!wb.querySelector(':scope > .jp-blk-pos') && cs(wb).overflow === 'visible' && parseFloat(cs(wb).marginBottom) >= 32 && cs(acc).overflow === 'hidden' && parseFloat(cs(acc).borderTopLeftRadius) >= 15;
+        /* 2 · biset: borde exterior desvanecido y un solo contenedor separado de la barra */
+        var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas65.push(cb);
+        w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv65b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x10 | RIR 2', 'A2. Aperturas en banco plano', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: '' }, 0, 'dia1');
+        var blk = cb.querySelector('.block'), bis = cb.querySelector('.jp-sb-biset'), brk = bis && bis.querySelector('.jp-sb-bracket');
+        o.bisetBordesLimpios = !!bis && cs(blk).borderTopColor === 'rgba(0, 0, 0, 0)' && parseFloat(cs(blk).borderTopWidth) > .5 && (cs(blk).backgroundImage.match(/128, 158, 240/g) || []).length >= 2 &&
+          parseFloat(cs(bis).marginLeft) >= 8 && alfa65(cs(bis).borderTopColor) <= .3 && /238, 90, 18/.test(cs(bis).borderTopColor) && !!brk && brk.getBoundingClientRect().left - bis.getBoundingClientRect().left >= 16;
+        /* 3 · cierre: marcar el día lleva al panel sin abrir WhatsApp */
+        w.open = function(u){ abiertos.push(String(u)); return null; }; w.saveProgress = function(){};
+        if(w.CoachOutbox) w.CoachOutbox.encolar = function(x){ return x; };
+        w.__jpReporteEnviado = {};
+        dia65 = (PC65.days || []).filter(function(x){ return x.id === st65.currentDay; })[0]; blq65 = dia65 ? dia65.blocks : null;      /* el alumno del runner no tiene bloques: se pone uno solo durante la prueba */
+        if(dia65) dia65.blocks = [{ id: 'tv65d', title: 'Fuerza principal', category: 'strength', items: ['Press de banca plano con barra', '3x8 | RIR 2', 'Rest 90s'], objective: '', tips: '' }];
+        w.renderMain();
+        var dc = d.getElementById('dayCompleteBtn');
+        if(dc && !dc.classList.contains('done')){ w.__jpForzarDia = true; dc.click(); }
+        try{ w.CoachAviso.cerrar(); }catch(eA){}
+        var panel = d.getElementById('jpSesionCierre');
+        o.finalizarNoAbreWhatsApp = !!panel && abiertos.length === 0;
+        o.panelSinEmojis = !!panel && !EMO65.test(panel.textContent) && panel.querySelectorAll('.sc-paso').length === 3 && !!panel.querySelector('#scEstado') &&
+          alfa65(cs(panel.querySelector('#scShare')).backgroundColor) < 1 && !/rgb\(255, 194, 75\)|rgb\(238, 90, 18\)\)/.test(cs(panel.querySelector('#scShare')).backgroundImage) &&
+          panel.querySelector('#scShare').getBoundingClientRect().height >= 44 && cs(panel.querySelector('.sc-stats')).gridTemplateColumns.split(' ').length === 2;
+        if(panel){
+          panel.querySelector('[data-scrpe="8"]').click();
+          var ta = panel.querySelector('#scNotes'); ta.value = 'Prueba v65'; ta.dispatchEvent(new w.Event('input', { bubbles: true }));
+          panel.querySelector('#scShare').click();
+          var txt = abiertos.length ? decodeURIComponent(abiertos[abiertos.length - 1].split('text=')[1] || '') : '';
+          o.reporteConRpeYNota = /RPE de la sesi[oó]n: 8\/10/.test(txt) && /Prueba v65/.test(txt);
+          o.quedaEnviado = panel.classList.contains('sc-enviado') && /REPORTE ENVIADO/.test(panel.querySelector('#scEstado').textContent) && /REENVIAR/.test(panel.querySelector('#scShare').textContent) &&
+            /91, 240, 181/.test(cs(panel.querySelector('#scEstado')).borderLeftColor);
+        }
+        return o;
+      } finally {
+        w.open = open0; w.saveProgress = sp0; if(w.CoachOutbox && ob0) w.CoachOutbox.encolar = ob0; w.__jpReporteEnviado = env0; w.__jpForzarDia = false;
+        try{ w.CoachAviso.cerrar(); }catch(eA2){}
+        if(rpe0 == null) w.localStorage.removeItem(KR); else w.localStorage.setItem(KR, rpe0);
+        if(dia65) dia65.blocks = blq65;
+        var vuelta = JSON.parse(snap65); Object.keys(st65).forEach(function(k){ delete st65[k]; }); Object.assign(st65, vuelta);
+        try{ w.renderMain(); }catch(eR){}
+        cajas65.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); });
+      }
     }
     if(c.caso === 'ordenDorado'){
       /* v64: posición del bloque «01 / 03», completar sin salto (ancla instantánea), dorado fino en pautas, filas de pautas parejas,

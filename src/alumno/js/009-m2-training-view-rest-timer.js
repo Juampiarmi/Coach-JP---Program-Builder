@@ -2061,7 +2061,8 @@
     e.preventDefault();
     var dc = document.getElementById('dayCompleteBtn'), wa = document.getElementById('jpWaReportBtn');
     if(dc && !dc.classList.contains('done')) dc.click();      /* completa el dia (con su aviso de bloques pendientes) y abre el reporte */
-    else if(wa) wa.click();                                    /* dia ya concluido: solo reenvia el reporte */
+    else { var sc0 = document.getElementById('jpSesionCierre');      /* v65: dia ya concluido: al panel de cierre (RPE, comentarios y envío) */
+      if(sc0){ try{ sc0.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e0){} } else if(wa) wa.click(); }
   });
   function esMetcon(block, weekIdx){
     /* además del título/categoría estáticos, se testea la etiqueta YA
@@ -5875,6 +5876,7 @@
   var KCR = 'coachjp_checkout_rpe_v1';
   function checkoutRpeLeer(){ try{ return JSON.parse(localStorage.getItem(KCR) || '{}') || {}; }catch(e){ return {}; } }
   function checkoutRpeGuardar(o){ try{ localStorage.setItem(KCR, JSON.stringify(o)); }catch(e){} }
+  window.checkoutRpeLeer = checkoutRpeLeer;      /* v65: el reporte de WhatsApp (085) y la Story (019) lo buscan global: sin esto el RPE salía «sin informar» */
   function resumenDatos(weekIdx, day){
     let vol = 0, series = 0, reps = 0, maxKg = 0;
     const pref = weekIdx + '|' + day.id + '|';
@@ -6082,9 +6084,15 @@
          '<div class="sc-stat"><div class="v">' + d.reps + '</div><div class="k">repeticiones</div></div>' +
          '<div class="sc-stat"><div class="v">' + ids.length + '</div><div class="k">bloques</div></div>');
     const SP = window.COACH_DISCIPLINA === 'sports';
+    /* v65 · el envío por WhatsApp queda reflejado al volver (solo en memoria de esta sesión de la app: no se guarda ninguna clave nueva) */
+    window.__jpReporteEnviado = window.__jpReporteEnviado || {};
+    const hhmmSC = function(t){ try{ return new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }catch(e){ return ''; } };
+    const estadoSC = function(ts){ return ts ? 'REPORTE ENVIADO POR WHATSAPP · ' + hhmmSC(ts) + ' · TU SESIÓN QUEDÓ GUARDADA' : 'Marcá tu RPE y dejá un comentario: después enviá el reporte a tu coach.'; };
+    const shareTxtSC = function(ts){ return ts ? 'REENVIAR REPORTE POR WHATSAPP' : (SP ? 'ENVIAR REPORTE POR WHATSAPP' : 'ENVIAR RESUMEN DE SESIÓN AL COACH'); };
+    const enviadoSC = window.__jpReporteEnviado[nkey] || 0;
     const html =
-      '<div class="summary-card">' +
-        '<div class="sc-h"><span class="sc-ic">🏁</span><h3>Sesión completa — ' + day.short + '</h3></div>' +
+      '<div class="summary-card' + (enviadoSC ? ' sc-enviado' : '') + '" id="jpSesionCierre">' +
+        '<div class="sc-h"><span class="sc-ic" aria-hidden="true"></span><h3>Sesión completa — ' + day.short + '</h3></div>' +
         '<div class="sc-stats">' +
           statsHtml +
           /* valor de una sola cifra a propósito: el odómetro de animarResumen()
@@ -6092,7 +6100,7 @@
              CADA .sc-stat .v de la tarjeta salvo data-no-odo -- un formato "3/16"
              se leería como 316 y el odómetro reescribiría el texto final a "316" */
         '</div>' +
-        (prs.length ? '<div class="sc-prs">' + prs.map(p => '<span>🔥 PR en ' + p + '</span>').join('') + '</div>' : '') +
+        (prs.length ? '<div class="sc-prs">' + prs.map(p => '<span>PR · ' + p + '</span>').join('') + '</div>' : '') +
         (!esCF && jpCierreToca(weekIdx, day) ? (function(){ try{ return jpCierreHtml(); }catch(eCm){ return ''; } })() : '') +      /* v52: cierre del mesociclo */
         '<div class="sc-body">' +
           /* directiva de implementación (2026-09) -- checkout de RIR/RPE
@@ -6104,20 +6112,21 @@
              viaja a Coach JP como evento 'checkout_rpe' (mismo circuito de
              CoachOutbox que readiness_sueno/readiness_molestia) para que el
              coach no tenga que cargarlo de memoria en su Checkout de sesión. */
-          '<label>' + (SP ? 'ESFUERZO PERCIBIDO · RPE' : '💪 Esfuerzo percibido de la sesión (RIR/RPE 1–10)') + '</label>' +
+          '<label><span class="sc-paso">1</span>' + (SP ? 'ESFUERZO PERCIBIDO · RPE' : 'Esfuerzo percibido de la sesión (RIR/RPE 1–10)') + '</label>' +
           '<div class="sc-rpe-row" id="scRpeRow">' +
             Array.from({ length: SP ? 5 : 10 }, (_, i) => {
               const n = i + (SP ? 6 : 1), on = checkoutRpeLeer()[nkey] === n;
               return '<button type="button" class="sc-rpe-chip' + (on ? ' on' : '') + '" data-scrpe="' + n + '">' + (SP ? 'RPE ' + n : n) + '</button>';
             }).join('') +
-            '<span class="sc-rpe-ok" id="scRpeOk">' + (checkoutRpeLeer()[nkey] ? '✅ Enviado a tu coach' : '') + '</span>' +
+            '<span class="sc-rpe-ok" id="scRpeOk">' + (checkoutRpeLeer()[nkey] ? 'RPE enviado a tu coach' : '') + '</span>' +
           '</div>' +
-          '<label>' + (SP ? 'NOTAS O COMENTARIOS PARA EL COACH' : '📝 Notas generales de la sesión') + '</label>' +
+          '<label><span class="sc-paso">2</span>' + (SP ? 'NOTAS O COMENTARIOS PARA EL COACH' : 'Notas generales de la sesión') + '</label>' +
           '<textarea id="scNotes" placeholder="' + (SP ? 'Cómo te sentiste, qué costó, qué salió mejor que la semana pasada…' : '¿Cómo te sentiste? ¿Qué costó, qué salió mejor que la semana pasada?') + '">' +
             ((state.notes && state.notes[nkey]) || '') + '</textarea>' +
+          '<div class="sc-estado" id="scEstado" role="status">' + estadoSC(enviadoSC) + '</div>' +
           '<div class="sc-actions">' +
-            '<button class="sc-save" id="scSave" type="button">💾 Guardar y sincronizar</button>' +
-            '<button class="sc-share" id="scShare" type="button">' + (SP ? 'FINALIZAR D\u00cdA Y ENVIAR REPORTE' : 'ENVIAR RESUMEN DE SESI\u00d3N AL COACH') + '</button>' +
+            '<button class="sc-share" id="scShare" type="button"><span class="sc-paso">3</span><span class="sc-share-tx">' + shareTxtSC(enviadoSC) + '</span></button>' +
+            '<button class="sc-save" id="scSave" type="button">GUARDAR Y SINCRONIZAR</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -6140,7 +6149,7 @@
         });
       }
       const okEl = document.getElementById('scRpeOk');
-      if(okEl) okEl.textContent = '✅ Enviado a tu coach';
+      if(okEl) okEl.textContent = 'RPE enviado a tu coach';
       if(window.CoachVibra) CoachVibra.toque();
     });
     const ta = document.getElementById('scNotes');
@@ -6168,12 +6177,23 @@
          (localStorage + IndexedDB, ver saveProgress arriba) sea cual sea el
          estado de la red — solo el texto cambia según haya o no conexión,
          reusando la misma señal que ya pinta el .off-pill */
-      sv.textContent = navigator.onLine ? '✅ Guardado y a salvo' : '✅ Guardado en el teléfono';
-      setTimeout(function(){ sv.textContent = '💾 Guardar y sincronizar'; }, 2200);
+      sv.textContent = navigator.onLine ? 'GUARDADO Y A SALVO' : 'GUARDADO EN EL TELÉFONO'; sv.classList.add('ok');
+      setTimeout(function(){ sv.textContent = 'GUARDAR Y SINCRONIZAR'; sv.classList.remove('ok'); }, 2200);
     });
     const sh = document.getElementById('scShare');
+    /* v65 · al enviar: se guarda todo, el panel queda en «REPORTE ENVIADO» y recién ahí se abre WhatsApp; al volver a la app el estado sigue a la vista */
+    function marcarEnviadoSC(){
+      window.__jpReporteEnviado[nkey] = Date.now();
+      const card = document.getElementById('jpSesionCierre'); if(card) card.classList.add('sc-enviado');
+      const es = document.getElementById('scEstado'); if(es) es.textContent = estadoSC(window.__jpReporteEnviado[nkey]);
+      const tx = sh && sh.querySelector('.sc-share-tx'); if(tx) tx.textContent = shareTxtSC(window.__jpReporteEnviado[nkey]);
+      const cd = document.getElementById('jpCerrarDiaBtn');
+      if(cd) Array.prototype.forEach.call(cd.childNodes, function(n){ if(n.nodeType === 3 && /ENVIAR REPORTE/.test(n.nodeValue) && /CONCLUIDO/.test(n.nodeValue)) n.nodeValue = 'DÍA CONCLUIDO · REPORTE ENVIADO'; });
+    }
     if(sh) sh.addEventListener('click', function(){
       enviarNotaCoach();
+      try{ saveProgress(); }catch(eS){}
+      marcarEnviadoSC();
       if(typeof window.jpEnviarReporteSesion === 'function'){ window.jpEnviarReporteSesion(); return; }
       /* directiva maestra ("Reporte táctico de sesión a WhatsApp") --
          reescribe el mensaje al formato EXACTO pedido: encabezado con

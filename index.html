@@ -16587,8 +16587,8 @@ function renderMain(){
     '<span class="dcc-ic">✓</span>' +
     '<span class="dcc-tx">' + (dayDone?'DÍA COMPLETO':'MARCAR DÍA COMPLETO') + '</span>' +
     '</button>';
-  html += '<button type="button" class="jp-wa-report" id="jpWaReportBtn">&#128242; ENVIAR REPORTE AL COACH POR WHATSAPP</button>' +
-    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? '\\u2714 D\\u00cdA CONCLUIDO \\u00b7 ENVIAR REPORTE' : 'FINALIZAR D\\u00cdA Y ENVIAR REPORTE') + '</button>';
+  html += '<button type="button" class="jp-wa-report" id="jpWaReportBtn">ENVIAR REPORTE AL COACH POR WHATSAPP</button>' +
+    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? ((window.__jpReporteEnviado || {})[weekIdx + '|' + day.id + '|__sesion'] ? 'DÍA CONCLUIDO · REPORTE ENVIADO' : 'DÍA CONCLUIDO · ENVIAR REPORTE') : 'FINALIZAR D\\u00cdA Y ENVIAR REPORTE') + '</button>';
   html += '</div>';
   mainEl.innerHTML = html;
   wireBlockInteractions(day, weekIdx, blocks);
@@ -16849,11 +16849,19 @@ function wireBlockInteractions(day, weekIdx, blocks){
          no al desmarcar), con concordancia de género vía generoTxt() */
       if(pasaACompleto && window.CoachAviso && typeof window.CoachAviso.mostrar === 'function'){
         const quedaste = (typeof generoTxt === 'function') ? generoTxt('listo', 'lista') : 'listo';
-        window.CoachAviso.mostrar('ok', '🎉', '¡Sesión completada, felicitaciones!',
-          'Quedaste ' + quedaste + ' para lo que viene. Buen entrenamiento.', 5000);
+        window.CoachAviso.mostrar('ok', '✓', '¡Sesión completada!',
+          'Quedaste ' + quedaste + '. Marcá tu RPE, dejá un comentario y enviá el reporte desde el cierre.', 5000);
       }
       /* reporte completo de la sesion al coach: se abre WhatsApp con el mensaje armado (el alumno solo lo envia) */
-      if(pasaACompleto && typeof window.CoachReporteSesionWA === 'function'){ try{ window.CoachReporteSesionWA(); }catch(e){ console.warn('reporte WA', e); } }
+      /* v65: ya no se abre WhatsApp en el mismo toque (el alumno no llegaba a cargar RPE ni comentarios): la vista baja al panel de cierre
+         y el reporte se envía desde ahí. Si el panel no está (otra disciplina), se mantiene el envío directo de siempre. */
+      if(pasaACompleto){
+        setTimeout(function(){
+          var sc = document.getElementById('jpSesionCierre');
+          if(sc){ try{ sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){} }
+          else if(typeof window.CoachReporteSesionWA === 'function'){ try{ window.CoachReporteSesionWA(); }catch(e){ console.warn('reporte WA', e); } }
+        }, 180);
+      }
     });
   }
 }
@@ -19858,7 +19866,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     e.preventDefault();
     var dc = document.getElementById('dayCompleteBtn'), wa = document.getElementById('jpWaReportBtn');
     if(dc && !dc.classList.contains('done')) dc.click();      /* completa el dia (con su aviso de bloques pendientes) y abre el reporte */
-    else if(wa) wa.click();                                    /* dia ya concluido: solo reenvia el reporte */
+    else { var sc0 = document.getElementById('jpSesionCierre');      /* v65: dia ya concluido: al panel de cierre (RPE, comentarios y envío) */
+      if(sc0){ try{ sc0.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e0){} } else if(wa) wa.click(); }
   });
   function esMetcon(block, weekIdx){
     /* además del título/categoría estáticos, se testea la etiqueta YA
@@ -23672,6 +23681,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
   var KCR = 'coachjp_checkout_rpe_v1';
   function checkoutRpeLeer(){ try{ return JSON.parse(localStorage.getItem(KCR) || '{}') || {}; }catch(e){ return {}; } }
   function checkoutRpeGuardar(o){ try{ localStorage.setItem(KCR, JSON.stringify(o)); }catch(e){} }
+  window.checkoutRpeLeer = checkoutRpeLeer;      /* v65: el reporte de WhatsApp (085) y la Story (019) lo buscan global: sin esto el RPE salía «sin informar» */
   function resumenDatos(weekIdx, day){
     let vol = 0, series = 0, reps = 0, maxKg = 0;
     const pref = weekIdx + '|' + day.id + '|';
@@ -23879,9 +23889,15 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
          '<div class="sc-stat"><div class="v">' + d.reps + '</div><div class="k">repeticiones</div></div>' +
          '<div class="sc-stat"><div class="v">' + ids.length + '</div><div class="k">bloques</div></div>');
     const SP = window.COACH_DISCIPLINA === 'sports';
+    /* v65 · el envío por WhatsApp queda reflejado al volver (solo en memoria de esta sesión de la app: no se guarda ninguna clave nueva) */
+    window.__jpReporteEnviado = window.__jpReporteEnviado || {};
+    const hhmmSC = function(t){ try{ return new Date(t).toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }catch(e){ return ''; } };
+    const estadoSC = function(ts){ return ts ? 'REPORTE ENVIADO POR WHATSAPP · ' + hhmmSC(ts) + ' · TU SESIÓN QUEDÓ GUARDADA' : 'Marcá tu RPE y dejá un comentario: después enviá el reporte a tu coach.'; };
+    const shareTxtSC = function(ts){ return ts ? 'REENVIAR REPORTE POR WHATSAPP' : (SP ? 'ENVIAR REPORTE POR WHATSAPP' : 'ENVIAR RESUMEN DE SESIÓN AL COACH'); };
+    const enviadoSC = window.__jpReporteEnviado[nkey] || 0;
     const html =
-      '<div class="summary-card">' +
-        '<div class="sc-h"><span class="sc-ic">🏁</span><h3>Sesión completa — ' + day.short + '</h3></div>' +
+      '<div class="summary-card' + (enviadoSC ? ' sc-enviado' : '') + '" id="jpSesionCierre">' +
+        '<div class="sc-h"><span class="sc-ic" aria-hidden="true"></span><h3>Sesión completa — ' + day.short + '</h3></div>' +
         '<div class="sc-stats">' +
           statsHtml +
           /* valor de una sola cifra a propósito: el odómetro de animarResumen()
@@ -23889,7 +23905,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
              CADA .sc-stat .v de la tarjeta salvo data-no-odo -- un formato "3/16"
              se leería como 316 y el odómetro reescribiría el texto final a "316" */
         '</div>' +
-        (prs.length ? '<div class="sc-prs">' + prs.map(p => '<span>🔥 PR en ' + p + '</span>').join('') + '</div>' : '') +
+        (prs.length ? '<div class="sc-prs">' + prs.map(p => '<span>PR · ' + p + '</span>').join('') + '</div>' : '') +
         (!esCF && jpCierreToca(weekIdx, day) ? (function(){ try{ return jpCierreHtml(); }catch(eCm){ return ''; } })() : '') +      /* v52: cierre del mesociclo */
         '<div class="sc-body">' +
           /* directiva de implementación (2026-09) -- checkout de RIR/RPE
@@ -23901,20 +23917,21 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
              viaja a Coach JP como evento 'checkout_rpe' (mismo circuito de
              CoachOutbox que readiness_sueno/readiness_molestia) para que el
              coach no tenga que cargarlo de memoria en su Checkout de sesión. */
-          '<label>' + (SP ? 'ESFUERZO PERCIBIDO · RPE' : '💪 Esfuerzo percibido de la sesión (RIR/RPE 1–10)') + '</label>' +
+          '<label><span class="sc-paso">1</span>' + (SP ? 'ESFUERZO PERCIBIDO · RPE' : 'Esfuerzo percibido de la sesión (RIR/RPE 1–10)') + '</label>' +
           '<div class="sc-rpe-row" id="scRpeRow">' +
             Array.from({ length: SP ? 5 : 10 }, (_, i) => {
               const n = i + (SP ? 6 : 1), on = checkoutRpeLeer()[nkey] === n;
               return '<button type="button" class="sc-rpe-chip' + (on ? ' on' : '') + '" data-scrpe="' + n + '">' + (SP ? 'RPE ' + n : n) + '</button>';
             }).join('') +
-            '<span class="sc-rpe-ok" id="scRpeOk">' + (checkoutRpeLeer()[nkey] ? '✅ Enviado a tu coach' : '') + '</span>' +
+            '<span class="sc-rpe-ok" id="scRpeOk">' + (checkoutRpeLeer()[nkey] ? 'RPE enviado a tu coach' : '') + '</span>' +
           '</div>' +
-          '<label>' + (SP ? 'NOTAS O COMENTARIOS PARA EL COACH' : '📝 Notas generales de la sesión') + '</label>' +
+          '<label><span class="sc-paso">2</span>' + (SP ? 'NOTAS O COMENTARIOS PARA EL COACH' : 'Notas generales de la sesión') + '</label>' +
           '<textarea id="scNotes" placeholder="' + (SP ? 'Cómo te sentiste, qué costó, qué salió mejor que la semana pasada…' : '¿Cómo te sentiste? ¿Qué costó, qué salió mejor que la semana pasada?') + '">' +
             ((state.notes && state.notes[nkey]) || '') + '</textarea>' +
+          '<div class="sc-estado" id="scEstado" role="status">' + estadoSC(enviadoSC) + '</div>' +
           '<div class="sc-actions">' +
-            '<button class="sc-save" id="scSave" type="button">💾 Guardar y sincronizar</button>' +
-            '<button class="sc-share" id="scShare" type="button">' + (SP ? 'FINALIZAR D\\u00cdA Y ENVIAR REPORTE' : 'ENVIAR RESUMEN DE SESI\\u00d3N AL COACH') + '</button>' +
+            '<button class="sc-share" id="scShare" type="button"><span class="sc-paso">3</span><span class="sc-share-tx">' + shareTxtSC(enviadoSC) + '</span></button>' +
+            '<button class="sc-save" id="scSave" type="button">GUARDAR Y SINCRONIZAR</button>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -23937,7 +23954,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
         });
       }
       const okEl = document.getElementById('scRpeOk');
-      if(okEl) okEl.textContent = '✅ Enviado a tu coach';
+      if(okEl) okEl.textContent = 'RPE enviado a tu coach';
       if(window.CoachVibra) CoachVibra.toque();
     });
     const ta = document.getElementById('scNotes');
@@ -23965,12 +23982,23 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
          (localStorage + IndexedDB, ver saveProgress arriba) sea cual sea el
          estado de la red — solo el texto cambia según haya o no conexión,
          reusando la misma señal que ya pinta el .off-pill */
-      sv.textContent = navigator.onLine ? '✅ Guardado y a salvo' : '✅ Guardado en el teléfono';
-      setTimeout(function(){ sv.textContent = '💾 Guardar y sincronizar'; }, 2200);
+      sv.textContent = navigator.onLine ? 'GUARDADO Y A SALVO' : 'GUARDADO EN EL TELÉFONO'; sv.classList.add('ok');
+      setTimeout(function(){ sv.textContent = 'GUARDAR Y SINCRONIZAR'; sv.classList.remove('ok'); }, 2200);
     });
     const sh = document.getElementById('scShare');
+    /* v65 · al enviar: se guarda todo, el panel queda en «REPORTE ENVIADO» y recién ahí se abre WhatsApp; al volver a la app el estado sigue a la vista */
+    function marcarEnviadoSC(){
+      window.__jpReporteEnviado[nkey] = Date.now();
+      const card = document.getElementById('jpSesionCierre'); if(card) card.classList.add('sc-enviado');
+      const es = document.getElementById('scEstado'); if(es) es.textContent = estadoSC(window.__jpReporteEnviado[nkey]);
+      const tx = sh && sh.querySelector('.sc-share-tx'); if(tx) tx.textContent = shareTxtSC(window.__jpReporteEnviado[nkey]);
+      const cd = document.getElementById('jpCerrarDiaBtn');
+      if(cd) Array.prototype.forEach.call(cd.childNodes, function(n){ if(n.nodeType === 3 && /ENVIAR REPORTE/.test(n.nodeValue) && /CONCLUIDO/.test(n.nodeValue)) n.nodeValue = 'DÍA CONCLUIDO · REPORTE ENVIADO'; });
+    }
     if(sh) sh.addEventListener('click', function(){
       enviarNotaCoach();
+      try{ saveProgress(); }catch(eS){}
+      marcarEnviadoSC();
       if(typeof window.jpEnviarReporteSesion === 'function'){ window.jpEnviarReporteSesion(); return; }
       /* directiva maestra ("Reporte táctico de sesión a WhatsApp") --
          reescribe el mensaje al formato EXACTO pedido: encabezado con
@@ -52914,6 +52942,95 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____) .story-actions #stor
 }
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____) .story-actions #storyDl *,
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____) .story-actions #storyFotoBtn *{ color:inherit !important; }
+/* =========================================================
+   v65 · CIERRE DE SESIÓN, ACTIVACIÓN Y BORDES DEL BISET (app del alumno) — solo presentación, va al final de la cascada.
+   1 · la placa «[ 01 / 08 ]» de la Activación ya no queda mordida: el bloque de Activación deja ver su placa (el redondeo lo sostienen
+       su cuerpo y su acordeón, que siguen recortados) y hay más aire entre ACTIVACIÓN y el primer bloque
+   2 · bloques con biset / triset: borde exterior desvanecido hacia abajo y un solo contenedor interno, más separado de la barra del biset
+   3 · panel SESIÓN COMPLETA en vidrio, sin emojis: pasos 1 · RPE, 2 · comentarios, 3 · enviar; estado del envío; botones en vidrio
+   Las métricas de arriba (KG TONELAJE · BLOQUES · RPE OBJETIVO) no se tocan. No toca planes ni claves guardadas.
+========================================================= */
+
+/* ---------- 1 · Activación con su placa a la vista ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .blocks-stack > .block.cat-warmup:has(> .jp-blk-pos){ overflow:visible !important; margin-top:14px !important; margin-bottom:34px !important; }
+
+/* ---------- 2 · bordes del biset ---------- */
+/* borde exterior desvanecido: el filete se ve arriba y se apaga hacia abajo (mismo ancho y radio, solo cambia cómo se pinta) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .blocks-stack > .block:has(.jp-sb-biset){
+  border-color:transparent !important;
+  background:linear-gradient(180deg,var(--tb-s1),var(--tb-s2)) padding-box,
+             linear-gradient(180deg,rgba(128,158,240,.3),rgba(128,158,240,.1) 22%,rgba(128,158,240,.03) 70%,rgba(128,158,240,0)) border-box !important;
+}
+/* un solo contenedor interno: el recuadro del biset se separa del borde del bloque y su filete se suaviza; la barra vertical queda con aire */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) .jp-sb-board .jp-sb-biset{
+  margin-left:8px !important; margin-right:8px !important; padding-left:16px !important;
+  border-color:rgba(238,90,18,.28) !important; box-shadow:inset 0 1px 0 rgba(255,196,160,.1) !important;
+}
+
+/* ---------- 3 · panel SESIÓN COMPLETA ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre.summary-card{
+  background:linear-gradient(180deg,rgba(20,34,74,.92),rgba(11,20,46,.95)) !important; border:1px solid rgba(128,158,240,.22) !important; border-radius:16px !important;
+  box-shadow:inset 0 1px 0 rgba(170,195,255,.08), 0 18px 34px -22px rgba(2,6,18,.95) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-h{ border-bottom:1px solid rgba(128,158,240,.16) !important; gap:10px !important; align-items:center !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-h .sc-ic{
+  display:inline-block !important; flex:0 0 22px; width:22px !important; height:22px !important; font-size:0 !important; background:#5CE1FF !important; border:0 !important;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.4' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M7.6 12.4l3 3 5.8-6.4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.4' fill='none' stroke='%23000' stroke-width='1.4'/%3E%3Cpath d='M7.6 12.4l3 3 5.8-6.4' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-h h3{ color:#FFFFFF !important; letter-spacing:.08em !important; }
+/* cuatro métricas en una grilla pareja de 2 × 2 */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-stats{ grid-template-columns:repeat(2,minmax(0,1fr)) !important; gap:8px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-stat{ background:rgba(8,14,32,.45) !important; border:1px solid rgba(128,158,240,.16) !important; border-radius:10px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-prs span{ background:rgba(238,90,18,.1) !important; border:1px solid rgba(238,90,18,.45) !important; color:#FFD2B8 !important; }
+/* pasos: número en un anillo dorado fino */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-body > label{ display:flex !important; align-items:center; gap:8px; color:#C9D6F5 !important; letter-spacing:.14em !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-paso{
+  display:inline-grid; place-items:center; flex:0 0 20px; width:20px; height:20px; border-radius:50%; border:1px solid rgba(245,197,24,.55);
+  font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:0; color:#E9C46A;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-rpe-chip{
+  min-height:44px !important; border-radius:10px !important; border:1px solid rgba(128,158,240,.28) !important; background:rgba(8,14,32,.45) !important; color:#DCE6FA !important; box-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-rpe-chip.on{
+  background:rgba(238,90,18,.16) !important; border-color:rgba(255,138,76,.7) !important; color:#FFFFFF !important; box-shadow:inset 0 -2px 0 rgba(238,90,18,.85) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-rpe-ok{ color:#8FE6FA !important; font:600 .66rem/1.3 'Chakra Petch',sans-serif !important; letter-spacing:.12em !important; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre textarea#scNotes{
+  background:rgba(8,14,32,.5) !important; border:1px solid rgba(128,158,240,.22) !important; border-radius:12px !important; color:#E6ECFA !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre textarea#scNotes:focus{ border-color:rgba(92,225,255,.6) !important; outline:none !important; }
+/* estado del envío: pendiente (cian tenue) → enviado (verde menta, en mayúsculas) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-estado{
+  margin:12px 0 10px; padding:8px 12px; border-radius:8px; border-left:2px solid rgba(92,225,255,.5); background:rgba(92,225,255,.05);
+  color:#9FB0D8; font:400 .76rem/1.45 Inter,system-ui,sans-serif;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre.sc-enviado .sc-estado{
+  border-left-color:rgba(91,240,181,.7); background:rgba(91,240,181,.07); color:#BFF5DF; font:600 .66rem/1.45 'Chakra Petch',sans-serif; letter-spacing:.12em;
+}
+/* botones: enviar primero (vidrio naranja), Story (vidrio cian), guardar (vidrio neutro); nada macizo */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-actions{ display:flex !important; flex-direction:column !important; gap:10px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scShare{ order:1; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scStory{ order:2; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scSave{ order:3; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre .sc-actions > button{ min-height:50px !important; border-radius:14px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scShare{
+  display:flex !important; align-items:center; justify-content:center; gap:10px;
+  background-color:rgba(10,16,36,.6) !important; background-image:linear-gradient(180deg,rgba(238,90,18,.24),rgba(238,90,18,.08)) !important;
+  border:1px solid rgba(255,138,76,.55) !important; color:#FFE3D3 !important; text-shadow:none !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.05), inset 0 -2px 0 rgba(238,90,18,.85) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scShare::before{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre.sc-enviado #scShare{
+  background-image:none !important; background-color:rgba(8,14,32,.45) !important; border-color:rgba(128,158,240,.3) !important; color:#C9D6F5 !important; box-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scStory{ background:rgba(92,225,255,.06) !important; border:1px solid rgba(92,225,255,.45) !important; color:#CFF6FF !important; box-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scSave{ background:rgba(8,14,32,.4) !important; border:1px solid rgba(128,158,240,.28) !important; color:#C9D6F5 !important; box-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(.cf-disc) #jpSesionCierre #scSave.ok{ border-color:rgba(91,240,181,.6) !important; color:#BFF5DF !important; }
+/* aviso «¡Sesión completada!»: el botón en vidrio (antes naranja macizo) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #jpToast .tb .pri{
+  background:linear-gradient(180deg,rgba(238,90,18,.26),rgba(238,90,18,.1)) !important; border:1px solid rgba(255,138,76,.6) !important; color:#FFFFFF !important; box-shadow:inset 0 -2px 0 rgba(238,90,18,.85) !important;
+}
 </style>
 
 </body>
