@@ -88,6 +88,7 @@
 <script src="cases-v57.js"></script>
 <script src="cases-v58.js"></script>
 <script src="cases-v59.js"></script>
+<script src="cases-v60.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3615,6 +3616,26 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'estacionesConsecutivas'){
+      /* v60: entre estaciones seguidas de Fuerza va «BLOQUES CONSECUTIVOS · PASÁ AL SIGUIENTE»; no en la activación ni dentro de un biset; la píldora de descanso sigue igual */
+      var cajas60 = [], id60 = 'tv60' + Date.now();
+      var arma60 = function(blk){ var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas60.push(caja); var b = caja.querySelector('.block'); w.jpPizarraSports(b, blk, 0, 'dia1'); return caja; };
+      try{
+        var o = {}, F = arma60({ id: id60 + 'f', title: 'Fuerza principal', category: 'strength', modalidad: 'fuerza', items: ['Hip thrust con barra', '4x8-10 | RIR 1', 'Peso muerto rumano con déficit', '4x8-10 | RIR 1', 'Rest 150s', 'Sentadilla búlgara', '3x10 | RIR 2', 'Rest 90s'], objective: '', tips: '' });
+        var bd = F.querySelector('[data-sportsboard]'), hijos = [].slice.call(bd.children), sigs = hijos.filter(function(x){ return x.classList.contains('jp-sb-sig'); });
+        o.conectorEntreEstaciones = sigs.length === 2 && sigs.every(function(x){ var a = x.previousElementSibling, b = x.nextElementSibling; return a && b && a.classList.contains('jp-sb-ex') && b.classList.contains('jp-sb-ex'); });
+        o.textoConsecutivas = sigs.length > 0 && /BLOQUES CONSECUTIVOS/.test(sigs[0].textContent) && /PAS[AÁ] AL SIGUIENTE/.test(sigs[0].textContent) && !/[\u{1F300}-\u{1FAFF}☀-➿]/u.test(sigs[0].textContent) && sigs[0].getAttribute('role') === 'note';
+        var sp = sigs[0] && sigs[0].querySelector('.jp-sb-sig-t'), cS = sp && cs(sp), rS = sp && sp.getBoundingClientRect(), rB = bd.getBoundingClientRect();
+        o.conectorSobrio = !!sp && /92, 225, 255/.test(cS.borderTopColor) && parseFloat(cS.borderTopWidth) <= 1.2 && rS.height <= 30 && rS.right <= rB.right + 1 && rS.left >= rB.left - 1 && Math.abs((rS.left + rS.right) / 2 - (rB.left + rB.right) / 2) <= 6;
+        o.sinDuplicarAlRepintar = w.jpConectarEstacionesSB(F) === 0 && bd.querySelectorAll(':scope > .jp-sb-sig').length === 2;
+        var rg = bd.querySelector('.jp-rest-go'), rr = rg && rg.getBoundingClientRect();
+        o.descansoSigueEnPildora = !!rg && rr.height >= 44 && rr.width < rB.width * .85 && !rg.closest('.jp-sb-sig');
+        var Wc = arma60({ id: id60 + 'w', title: 'Entrada en calor · Activación', category: 'warmup', modalidad: 'calentamiento', items: ['Puente de glúteo con banda', '2x15', 'Clamshell con banda', '2x12', 'Rest 30s'], objective: '', tips: '' });
+        var Bi = arma60({ id: id60 + 'b', title: 'Biset · Glúteo', category: 'strength', modalidad: 'fuerza', items: ['A1. Hip thrust con barra', '3x10 | RIR 1', 'A2. Patada de glúteo en polea', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: '' });
+        o.noEnActivacionNiBiset = !Wc.querySelector('.jp-sb-sig') && !Bi.querySelector('.jp-sb-biset .jp-sb-sig') && !Bi.querySelector('.jp-sb-sig');
+        return o;
+      } finally { cajas60.forEach(function(x){ x.remove(); }); }
     }
     if(c.caso === 'descansoActivacion'){
       /* píldora de descanso compacta y centrada; botón de activación visible (naranja, cian al completar); video de la activación junto a su ejercicio */

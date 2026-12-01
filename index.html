@@ -11075,6 +11075,8 @@ window.addEventListener('beforeinstallprompt', function(e){ e.preventDefault(); 
    Para migrar otro texto: reemplazar el string del código por jpT('app.<zona>.<nombre>'), agregar la clave acá (es) y en en.app.js. */
 JP_I18N.add('es', {
   'app.card.tag': 'BIOMECÁNICA APLICADA',
+  'app.card.sig.a': 'BLOQUES CONSECUTIVOS',
+  'app.card.sig.b': 'PASÁ AL SIGUIENTE',
   'app.card.tips': 'PAUTAS TÉCNICAS & TIPS DEL BLOQUE',
   'app.card.tips.lb': 'ESTRATEGIA BIOMECÁNICA & TIPS',
   'app.card.obj.t': 'OBJETIVO FISIOLÓGICO',
@@ -11118,6 +11120,8 @@ JP_I18N.add('es', {
 /* English dictionary · fixed texts of the athlete app (first batch: block card labels). Same keys as es.app.js; missing keys fall back to Spanish. */
 JP_I18N.add('en', {
   'app.card.tag': 'APPLIED BIOMECHANICS',
+  'app.card.sig.a': 'CONSECUTIVE BLOCKS',
+  'app.card.sig.b': 'MOVE TO THE NEXT ONE',
   'app.card.tips': 'TECHNIQUE & BLOCK TIPS',
   'app.card.tips.lb': 'BIOMECHANICAL STRATEGY & TIPS',
   'app.card.obj.t': 'PHYSIOLOGICAL GOAL',
@@ -22583,6 +22587,23 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
      nunca debe quedar duplicado/colgando al inicio del nombre. */
   /* directiva ("Badge de categoría"): el tag superior de la card muestra la categoría real del
      bloque ([ SPORTS · 🎯 FUERZA ], [ SPORTS · 💪 HIPERTROFIA ]...), nunca "BLOQUE" genérico */
+  /* v60 · estaciones consecutivas de Fuerza / Hipertrofia: entre dos estaciones seguidas del mismo bloque (01 → 02) va un conector sobrio
+     «BLOQUES CONSECUTIVOS · PASÁ AL SIGUIENTE», para que no se lean como tarjetas sueltas. Solo agrega el conector: no cambia el orden,
+     las cargas ni el descanso (que sigue en su píldora dentro de cada estación). Los bisets ya tienen su propio enlace (.jp-sb-biset). */
+  function jpConectarEstacionesSB(root){
+    var board = root && root.querySelector ? root.querySelector('[data-sportsboard]') : null; if(!board) return 0;
+    var n = 0;
+    Array.prototype.slice.call(board.querySelectorAll(':scope > .jp-sb-ex')).forEach(function(ex){
+      var sig = ex.nextElementSibling;
+      if(!sig || !sig.classList.contains('jp-sb-ex')) return;
+      var d = document.createElement('div'); d.className = 'jp-sb-sig'; d.setAttribute('role', 'note');
+      d.setAttribute('aria-label', jpT('app.card.sig.a') + ': ' + jpT('app.card.sig.b'));
+      d.innerHTML = '<span class="jp-sb-sig-ln" aria-hidden="true"></span><span class="jp-sb-sig-t"><b>' + escSB(jpT('app.card.sig.a')) + '</b><i aria-hidden="true">·</i><em>' + escSB(jpT('app.card.sig.b')) + '</em><span class="jp-sb-sig-ch" aria-hidden="true"></span></span><span class="jp-sb-sig-ln" aria-hidden="true"></span>';
+      board.insertBefore(d, sig); n++;
+    });
+    return n;
+  }
+  window.jpConectarEstacionesSB = jpConectarEstacionesSB;
   function tagCategoriaSB(block, esCalent){
     var m = block.modalidad || '';
     if(esCalent || m === 'calentamiento') return 'ACTIVACI&Oacute;N';
@@ -23171,6 +23192,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     body.insertAdjacentHTML('afterbegin', htmlFinal);
     try{ jpQrAcomodar(body); }catch(eQr){ console.warn('registro 1 toque', eQr); }
     try{ jpCajasTarjetaSB(body, objetivoHtml); }catch(eCj){ console.warn('cajas de la tarjeta', eCj); }
+    if(!esCalentamiento && (block.modalidad === 'fuerza' || block.modalidad === 'hipertrofia')){ try{ jpConectarEstacionesSB(body); }catch(eSg){ console.warn('estaciones consecutivas', eSg); } }
     body.querySelectorAll('.ex-row, .wu-phase, .coach-note').forEach(function(el){
       if(!el.closest('[data-sportsboard]')) el.style.display = 'none';
     });
@@ -52466,6 +52488,38 @@ html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-acc > summary .jp-warm-
 html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-acc.jp-ux-wu-ok > summary{ border-color:rgba(92,225,255,.55) !important; background:linear-gradient(180deg, rgba(92,225,255,.1), rgba(92,225,255,.03)) !important; box-shadow:inset 3px 0 0 #5CE1FF !important; }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-acc.jp-ux-wu-ok > summary .jp-warm-lb, html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-acc.jp-ux-wu-ok > summary .jp-warm-chev{ color:#8FE6FA !important; }
 html body:not(#_):not(#__):not(#___):not(#____) .jp-warm-acc.jp-ux-wu-ok > summary .jp-ux-wu-prog{ border-color:rgba(92,225,255,.45) !important; background:rgba(92,225,255,.08) !important; color:#8FE6FA !important; }
+/* =========================================================
+   v60 · ESTACIONES CONSECUTIVAS DE FUERZA (app del alumno)
+   Entre dos estaciones seguidas de un bloque de Fuerza / Hipertrofia (01 → 02) va un conector sobrio en vidrio oscuro:
+   «BLOQUES CONSECUTIVOS · PASÁ AL SIGUIENTE» con una flecha hacia abajo dibujada con CSS (sin emojis).
+   Lo arma jpConectarEstacionesSB (009). No toca la píldora de descanso de cada estación ni el registro de cargas.
+========================================================= */
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig{
+  display:flex !important; align-items:center; gap:8px; margin:4px 2px !important; padding:0 !important; min-height:26px;
+  background:none !important; border:0 !important; box-shadow:none !important; pointer-events:none;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-ln{
+  flex:1 1 0; min-width:8px; height:1px; background:linear-gradient(90deg, rgba(92,225,255,0), rgba(92,225,255,.45));
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-ln:last-child{
+  background:linear-gradient(90deg, rgba(92,225,255,.45), rgba(92,225,255,0));
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-t{
+  flex:0 1 auto; display:inline-flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:3px 7px;
+  padding:5px 12px; border-radius:999px; border:1px solid rgba(92,225,255,.32);
+  background:rgba(8,14,32,.62); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04);
+  font:600 .6rem/1.15 var(--r4-f, 'Chakra Petch'), 'Chakra Petch', sans-serif; letter-spacing:.12em; text-transform:uppercase; text-align:center;
+}
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-t b{ font-weight:700; color:#5CE1FF; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-t i{ font-style:normal; color:rgba(92,225,255,.55); }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-t em{ font-style:normal; font-weight:600; color:#E6ECFF; }
+html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-ch{
+  display:inline-block; width:6px; height:6px; margin:0 0 3px 2px; border-right:1.5px solid #5CE1FF; border-bottom:1.5px solid #5CE1FF; transform:rotate(45deg);
+}
+@media (max-width:420px){
+  html body:not(#_):not(#__):not(#___):not(#____) .jp-sb-board > .jp-sb-sig .jp-sb-sig-t{ padding:5px 10px; letter-spacing:.09em; font-size:.58rem; }
+}
 </style>
 
 </body>

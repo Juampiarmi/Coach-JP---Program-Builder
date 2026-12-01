@@ -4790,6 +4790,23 @@
      nunca debe quedar duplicado/colgando al inicio del nombre. */
   /* directiva ("Badge de categoría"): el tag superior de la card muestra la categoría real del
      bloque ([ SPORTS · 🎯 FUERZA ], [ SPORTS · 💪 HIPERTROFIA ]...), nunca "BLOQUE" genérico */
+  /* v60 · estaciones consecutivas de Fuerza / Hipertrofia: entre dos estaciones seguidas del mismo bloque (01 → 02) va un conector sobrio
+     «BLOQUES CONSECUTIVOS · PASÁ AL SIGUIENTE», para que no se lean como tarjetas sueltas. Solo agrega el conector: no cambia el orden,
+     las cargas ni el descanso (que sigue en su píldora dentro de cada estación). Los bisets ya tienen su propio enlace (.jp-sb-biset). */
+  function jpConectarEstacionesSB(root){
+    var board = root && root.querySelector ? root.querySelector('[data-sportsboard]') : null; if(!board) return 0;
+    var n = 0;
+    Array.prototype.slice.call(board.querySelectorAll(':scope > .jp-sb-ex')).forEach(function(ex){
+      var sig = ex.nextElementSibling;
+      if(!sig || !sig.classList.contains('jp-sb-ex')) return;
+      var d = document.createElement('div'); d.className = 'jp-sb-sig'; d.setAttribute('role', 'note');
+      d.setAttribute('aria-label', jpT('app.card.sig.a') + ': ' + jpT('app.card.sig.b'));
+      d.innerHTML = '<span class="jp-sb-sig-ln" aria-hidden="true"></span><span class="jp-sb-sig-t"><b>' + escSB(jpT('app.card.sig.a')) + '</b><i aria-hidden="true">·</i><em>' + escSB(jpT('app.card.sig.b')) + '</em><span class="jp-sb-sig-ch" aria-hidden="true"></span></span><span class="jp-sb-sig-ln" aria-hidden="true"></span>';
+      board.insertBefore(d, sig); n++;
+    });
+    return n;
+  }
+  window.jpConectarEstacionesSB = jpConectarEstacionesSB;
   function tagCategoriaSB(block, esCalent){
     var m = block.modalidad || '';
     if(esCalent || m === 'calentamiento') return 'ACTIVACI&Oacute;N';
@@ -5378,6 +5395,7 @@
     body.insertAdjacentHTML('afterbegin', htmlFinal);
     try{ jpQrAcomodar(body); }catch(eQr){ console.warn('registro 1 toque', eQr); }
     try{ jpCajasTarjetaSB(body, objetivoHtml); }catch(eCj){ console.warn('cajas de la tarjeta', eCj); }
+    if(!esCalentamiento && (block.modalidad === 'fuerza' || block.modalidad === 'hipertrofia')){ try{ jpConectarEstacionesSB(body); }catch(eSg){ console.warn('estaciones consecutivas', eSg); } }
     body.querySelectorAll('.ex-row, .wu-phase, .coach-note').forEach(function(el){
       if(!el.closest('[data-sportsboard]')) el.style.display = 'none';
     });
