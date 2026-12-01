@@ -89,6 +89,7 @@
 <script src="cases-v58.js"></script>
 <script src="cases-v59.js"></script>
 <script src="cases-v60.js"></script>
+<script src="cases-v61.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3616,6 +3617,60 @@
     if(c.caso === 'hojaV44'){
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
+    }
+    if(c.caso === 'refinadoHud'){
+      /* v61: header con aire y filete cian, barra fija con título en dos renglones y TIMER en vidrio, selector activo en vidrio (sin relleno sólido),
+         métricas parejas, descanso fino (44 px), nombres largos sin palabras partidas, SIN PAUSA / pautas / videos en vidrio fino */
+      var cajas61 = [], id61 = 'tv61' + Date.now(), PC61 = w.eval('PROGRAM_CONFIG'), alt61 = PC61.alternativas, o = {};
+      var arma61 = function(blk){ var caja = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas61.push(caja); w.jpPizarraSports(caja.querySelector('.block'), blk, 0, 'dia1'); return caja; };
+      var alfa61 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : 1; };
+      var partidas61 = function(el){ var out = [], tn = [], it = d.createTreeWalker(el, 4); while(it.nextNode()) tn.push(it.currentNode);
+        tn.forEach(function(t){ var re = /\S+/g, m; while((m = re.exec(t.data))){ var rg = d.createRange(); rg.setStart(t, m.index); rg.setEnd(t, m.index + m[0].length);
+          var ys = {}; [].forEach.call(rg.getClientRects(), function(x){ if(x.width > 0) ys[Math.round(x.top)] = 1; }); if(Object.keys(ys).length > 1) out.push(m[0]); } }); return out; };
+      try{
+        /* 1 · header y barra fija */
+        var top61 = d.querySelector('.hd-compact .hdc-top'), fila61 = d.querySelector('.hd-compact .hdc-days-row'), pill61 = d.querySelector('.hdc-chip-row .jp-status-pill');
+        o.headerConAire = !!top61 && parseFloat(cs(top61).paddingTop) >= 12 && parseFloat(cs(top61).paddingBottom) >= 12 && !!fila61 && parseFloat(cs(fila61).borderTopWidth) === 0 && /92, 225, 255/.test(cs(fila61).backgroundImage) &&
+          !!pill61 && parseFloat(cs(pill61).borderTopWidth) === 0 && cs(pill61).backgroundImage === 'none';
+        var mb61 = d.getElementById('jpMiniBar'), mbNuevo = false;
+        if(!mb61){ mb61 = poner('<div id="jpMiniBar"><span class="jmb-d">D1</span><span class="jmb-sep">|</span><span class="jmb-t">Cadera y glúteo · Hip thrust pesado</span><button type="button" class="jmb-timer">TIMER</button></div>', d.body); mbNuevo = true; }
+        var jt61 = mb61.querySelector('.jmb-t'), tm61 = mb61.querySelector('.jmb-timer');
+        o.tituloSinCorteFeo = cs(jt61).whiteSpace === 'normal' && String(cs(jt61).webkitLineClamp) === '2' && cs(jt61).textOverflow !== 'ellipsis';
+        o.timerVidrioFino = parseFloat(cs(tm61).borderTopLeftRadius) >= 16 && alfa61(cs(tm61).borderTopColor) <= .4 && alfa61(cs(tm61).backgroundColor) <= .6 && !/0px 0px [1-9]/.test(cs(tm61).boxShadow) &&
+          (function(){ var a = cs(tm61, '::after'); return a.content !== 'none' && parseFloat(a.top) <= -6 && parseFloat(a.bottom) <= -6; })();
+        if(mbNuevo) mb61.remove();
+        /* 2 · selector de versión y métricas */
+        var ver61 = d.getElementById('jpVer') || (function(){ var x = poner('<div id="jpVer" class="jp-ver"><div class="jp-ver-seg"><button type="button" class="jp-ver-b">ESTÁNDAR · 60 MIN</button><button type="button" class="jp-ver-b on">EXTENDIDA · 90 MIN</button></div><p class="jp-ver-h">Sesión completa.</p><p class="jp-ver-est">Tiempos estimados.</p></div>'); cajas61.push(x); return x; })();
+        var bOn = ver61.querySelector('.jp-ver-b.on'), bOff = ver61.querySelector('.jp-ver-b:not(.on)');
+        o.versionActivaEnVidrio = !!bOn && !/rgb\(242, 106, 27\)/.test(cs(bOn).backgroundImage) && /rgba\(242, 106, 27, 0\.[0-3]/.test(cs(bOn).backgroundImage) && alfa61(cs(bOn).backgroundColor) < 1 &&
+          /0px -2px 0px 0px inset/.test(cs(bOn).boxShadow) && cs(bOn).color === 'rgb(255, 255, 255)' && !!bOff && cs(bOff).backgroundImage === 'none' && bOn.getBoundingClientRect().height >= 44;
+        var vh61 = ver61.querySelector('.jp-ver-h'), ve61 = ver61.querySelector('.jp-ver-est');
+        o.textosConJerarquia = parseFloat(cs(vh61).marginTop) >= 10 && parseFloat(cs(ve61).fontSize) < parseFloat(cs(vh61).fontSize) && parseFloat(cs(vh61).lineHeight) / parseFloat(cs(vh61).fontSize) >= 1.4;
+        var hud61 = poner('<div class="jp-brief-hud"><span><b>0</b><small>KG TONELAJE</small></span><span><b>7</b><small>BLOQUES</small></span><span><b>9</b><small>RPE OBJETIVO</small><em class="jp-rir-hint">esfuerzo del 1 al 10</em></span></div>');
+        cajas61.push(hud61); var bs61 = hud61.querySelectorAll(':scope > span > b'), ss61 = hud61.querySelectorAll(':scope > span');
+        o.metricasParejas = Math.abs(bs61[0].getBoundingClientRect().top - bs61[2].getBoundingClientRect().top) <= 1 && Math.abs(ss61[0].getBoundingClientRect().height - ss61[2].getBoundingClientRect().height) <= 1 && cs(hud61.querySelector('.jp-rir-hint')).fontStyle === 'normal';
+        /* 3 · descanso */
+        if(PC61) PC61.alternativas = Object.assign({}, alt61 || {}, { 'Press inclinado con mancuernas': [{ es: 'Press inclinado en máquina', en: 'Incline Machine Press', v: '' }], 'Hip thrust con barra': [{ es: 'Hip thrust en máquina', en: 'Machine Hip Thrust', v: '' }] });
+        var F61 = arma61({ id: id61 + 'f', title: 'Fuerza principal', category: 'strength', modalidad: 'fuerza', items: ['Hip thrust con barra', '4x8-10 | RIR 1', 'Rest 150s'], objective: '', tips: 'Pausa arriba.' });
+        var rg61 = F61.querySelector('.jp-rest-go'), ic61 = rg61.querySelector('.jp-rest-ic'), t61 = rg61.querySelector('.jp-rest-t');
+        o.descansoMasFino = rg61.getBoundingClientRect().height >= 44 && parseFloat(cs(rg61).minHeight) >= 44 && /92, 225, 255/.test(cs(rg61).borderTopColor) && alfa61(cs(rg61).borderTopColor) <= .3 &&
+          cs(rg61).boxShadow.split(/,(?![^(]*\))/).every(function(x){ return /inset/.test(x) || x.trim() === 'none'; }) && !!ic61 && ic61.getBoundingClientRect().width <= 24 && /stroke-width='1\.3'/.test(cs(ic61).webkitMaskImage || cs(ic61).maskImage) &&
+          !!t61 && alfa61(cs(t61).borderLeftColor) <= .2;
+        /* 4 · nombres largos, píldora SIN PAUSA, ícono de pautas y miniaturas */
+        var B61 = arma61({ id: id61 + 'b', title: 'Biset · Pecho', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas en banco inclinado con mancuernas', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: 'Escápulas atrás.' });
+        var hd61 = B61.querySelector('.jp-sb-subex-head'), tit61 = hd61.querySelector('.jp-sb-subex-tit'), cb61 = hd61.querySelector('.jp-cambio-btn');
+        var vb61 = d.createElement('button'); vb61.type = 'button'; vb61.className = 'jp-ux-vid'; vb61.setAttribute('data-yt', 'abcdefghijk'); vb61.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; hd61.appendChild(vb61);
+        var rv61 = vb61.getBoundingClientRect(), rc61 = cb61 ? cb61.getBoundingClientRect() : null;
+        o.nombreGanaAncho = !!cb61 && cs(hd61).display === 'grid' && rc61.top >= rv61.bottom - 1 && Math.abs((rc61.left + rc61.right) / 2 - (rv61.left + rv61.right) / 2) <= 2 && tit61.getBoundingClientRect().right <= rv61.left - 6 && /Cambiar/.test(cb61.textContent) && cs(cb61.querySelector('span')).display === 'none';
+        o.sinPalabrasPartidas = [].every.call(B61.querySelectorAll('.jp-sb-subex-tit'), function(t){ return partidas61(t).length === 0 && cs(t).hyphens === 'manual'; }) && partidas61(F61.querySelector('.jp-sb-ex-nombre')).length === 0;
+        var tp61 = B61.querySelector('.jp-sb-trans-pill'), ti61 = tp61 && tp61.querySelector('i');
+        o.sinPausaVidrioFino = !!tp61 && /blur/.test(cs(tp61).backdropFilter || cs(tp61).webkitBackdropFilter) && alfa61(cs(tp61).borderTopColor) <= .55 && cs(tp61).color === 'rgb(255, 138, 76)' && !!ti61 && parseFloat(cs(ti61).fontSize) === 0 && parseFloat(cs(ti61).borderRightWidth) > .5;
+        var pic61 = B61.querySelector('.jp-block-details > summary.jp-summary-btn .jp-pauta-ic');
+        o.iconoPautasFino = !!pic61 && parseFloat(cs(pic61).strokeWidth) <= 1.6 && /50%|999/.test(cs(pic61).borderTopLeftRadius) && parseFloat(cs(pic61).borderTopWidth) > .5;
+        var th61 = vb61.querySelector('.jp-ux-vth'), vp61 = vb61.querySelector('.jp-ux-vp');
+        o.miniaturaSobria = /brightness/.test(cs(th61).filter) && cs(th61, '::after').content !== 'none' && Math.round(vp61.getBoundingClientRect().width) === 20 && /50%/.test(cs(vp61).borderTopLeftRadius) && cs(vp61).textShadow === 'none' && alfa61(cs(vb61).borderTopColor) <= .35;
+        return o;
+      } finally { cajas61.forEach(function(x){ x.remove(); }); if(PC61) PC61.alternativas = alt61; }
     }
     if(c.caso === 'estacionesConsecutivas'){
       /* v60: entre estaciones seguidas de Fuerza va «BLOQUES CONSECUTIVOS · PASÁ AL SIGUIENTE»; no en la activación ni dentro de un biset; la píldora de descanso sigue igual */
