@@ -11,12 +11,28 @@ export type GeminiModel = (typeof GEMINI_MODELS)[number]['id'];
 export const DEFAULT_GEMINI_MODEL: GeminiModel = 'gemini-2.5-flash';
 
 /**
+ * Modelos para generar fondos.
+ * - Gemini Flash Image: funciona con la API Key de Gemini (AI Studio / Gemini API en GCP). Recomendado.
+ * - Imagen 3 / 4: en @google/genai, generateImages solo funciona contra Vertex AI, así que requieren una
+ *   API key de Vertex AI (modo express). Con una key de Gemini devuelven error de permisos.
+ */
+export const IMAGE_MODELS = [
+  { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image', api: 'gemini', hint: 'Funciona con tu API Key de Gemini. Fotos realistas en 9:16, 4:5 y 1:1. Recomendado.' },
+  { id: 'imagen-3.0-generate-002', name: 'Imagen 3 (Vertex AI)', api: 'imagen', hint: 'Solo con una API key de Vertex AI (modo express). Bloquea personas automáticamente.' },
+  { id: 'imagen-4.0-generate-001', name: 'Imagen 4 (Vertex AI)', api: 'imagen', hint: 'Solo con una API key de Vertex AI (modo express). Más detalle y mejor luz.' },
+] as const;
+
+export type ImageModel = (typeof IMAGE_MODELS)[number]['id'];
+export const DEFAULT_IMAGE_MODEL: ImageModel = 'gemini-2.5-flash-image';
+
+/**
  * Configuración de IA (Google Gemini). Se guarda aparte de los proyectos, con clave propia en
  * localStorage, para que la API key nunca viaje en los respaldos JSON.
  */
 interface AiSettings {
   geminiKey: string;
   geminiModel: GeminiModel;
+  imageModel: ImageModel;
   /** Usar IA por defecto en el Módulo B cuando hay key. */
   enabled: boolean;
   set: (p: Partial<Omit<AiSettings, 'set'>>) => void;
@@ -38,6 +54,7 @@ export const useAi = create<AiSettings>()(
     (set) => ({
       geminiKey: '',
       geminiModel: DEFAULT_GEMINI_MODEL,
+      imageModel: DEFAULT_IMAGE_MODEL,
       enabled: true,
       set: (p) => set(p),
     }),
@@ -48,7 +65,8 @@ export const useAi = create<AiSettings>()(
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AiSettings>;
         const model = GEMINI_MODELS.some((m) => m.id === p.geminiModel) ? p.geminiModel! : DEFAULT_GEMINI_MODEL;
-        return { ...current, ...p, geminiModel: model };
+        const img = IMAGE_MODELS.some((m) => m.id === p.imageModel) ? p.imageModel! : DEFAULT_IMAGE_MODEL;
+        return { ...current, ...p, geminiModel: model, imageModel: img };
       },
     },
   ),
@@ -56,3 +74,32 @@ export const useAi = create<AiSettings>()(
 
 /** ¿Hay una key cargada? */
 export const aiReady = (s: Pick<AiSettings, 'geminiKey'>) => s.geminiKey.trim().length > 0;
+
+/* ───────── modal de Configuración global (se abre solo si falta la key) ───────── */
+
+interface AiUi {
+  open: boolean;
+  /** Mensaje amigable arriba del modal (ej. "Pegá tu key para usar el Estudio Mágico"). */
+  notice: string | null;
+  show: (notice?: string | null) => void;
+  close: () => void;
+}
+
+export const useAiUi = create<AiUi>()((set) => ({
+  open: false,
+  notice: null,
+  show: (notice = null) => set({ open: true, notice }),
+  close: () => set({ open: false, notice: null }),
+}));
+
+/**
+ * Llamar antes de cualquier función de IA. Si no hay key, abre Configuración con un mensaje
+ * que explica dónde pegarla y devuelve false (la acción no sigue, no hay error).
+ */
+export function ensureKey(feature = 'esta función') {
+  if (aiReady(useAi.getState())) return true;
+  useAiUi
+    .getState()
+    .show(`Para usar ${feature} necesitás tu API Key de Google Gemini. Pegala en el campo de abajo (la sacás gratis en Google AI Studio) y volvé a intentar.`);
+  return false;
+}

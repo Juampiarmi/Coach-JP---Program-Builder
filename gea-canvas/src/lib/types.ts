@@ -18,7 +18,7 @@ export const FORMATS: Record<FormatKey, FormatSpec> = {
   feed11: { key: 'feed11', label: 'Feed cuadrado', short: 'Feed 1:1', w: 1080, h: 1080, ratio: '1:1' },
 };
 
-export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu';
+export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade';
 
 /** Fila de una placa informativa (modalidad de estadía o ítem de la carta). */
 export interface InfoItem {
@@ -45,6 +45,8 @@ export interface StickerProps {
   font?: TextFont;
   /** Placas informativas (turnos / carta): filas. */
   items?: InfoItem[];
+  /** Sombra de lectura (auto-contraste): tamaño en px y opacidad del centro. */
+  shade?: { w: number; h: number; alpha: number };
 }
 
 export interface Layer {

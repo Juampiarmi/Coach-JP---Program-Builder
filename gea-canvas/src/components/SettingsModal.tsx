@@ -3,10 +3,19 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ExternalLink, KeyRound, Loader2, ShieldAlert, X } from 'lucide-react';
 import { pingGemini } from '@/lib/ai/copyAI';
-import { aiReady, GEMINI_MODELS, useAi, type GeminiModel } from '@/lib/ai/settings';
+import { aiReady, GEMINI_MODELS, IMAGE_MODELS, useAi, useAiUi, type GeminiModel, type ImageModel } from '@/lib/ai/settings';
 import { Btn, Field, Segmented, inputCls } from './ui';
 
-export function SettingsModal({ onClose }: { onClose: () => void }) {
+/** Modal global de Configuración: se monta una vez en el estudio y lo abre useAiUi().show(). */
+export function SettingsModal() {
+  const open = useAiUi((s) => s.open);
+  if (!open) return null;
+  return <SettingsDialog />;
+}
+
+function SettingsDialog() {
+  const notice = useAiUi((s) => s.notice);
+  const onClose = useAiUi((s) => s.close);
   const ai = useAi();
   const [show, setShow] = useState(false);
   const [test, setTest] = useState<{ state: 'idle' | 'busy' | 'ok' | 'err'; msg?: string }>({ state: 'idle' });
@@ -33,6 +42,11 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           </button>
         </div>
 
+        {notice && (
+          <div className="mb-4 rounded-xl bg-neon/10 p-3 text-[12.5px] leading-snug text-white ring-1 ring-neon/50">
+            <b className="text-neon">Falta un paso:</b> {notice}
+          </div>
+        )}
         <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
           <KeyRound className="h-4 w-4 text-neon" /> Copys con IA · Google Gemini
         </h3>
@@ -45,6 +59,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             <div className="flex gap-1">
               <input
                 type={show ? 'text' : 'password'}
+                autoFocus={!!notice}
                 autoComplete="off"
                 spellCheck={false}
                 className={`${inputCls} font-mono text-xs`}
@@ -79,6 +94,21 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               options={GEMINI_MODELS.map((m) => ({ value: m.id, label: m.name, title: m.hint }))}
             />
             <span className="mt-1 block text-[11px] text-white/45">{model.hint}</span>
+          </Field>
+
+          <Field label="Modelo para fondos (imágenes)">
+            <select
+              className={inputCls}
+              value={ai.imageModel}
+              onChange={(e) => ai.set({ imageModel: e.target.value as ImageModel })}
+            >
+              {IMAGE_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} · {m.id}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-[11px] text-white/45">{IMAGE_MODELS.find((m) => m.id === ai.imageModel)?.hint}</span>
           </Field>
 
           <label className="flex items-center gap-2 text-[12px] text-white/75">

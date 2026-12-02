@@ -21,6 +21,7 @@ import { FORMATS, type Layer, type StickerStyle, type TextFont } from '@/lib/typ
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn, Field, Section, Segmented, Slider, inputCls } from './ui';
 import { ItemsEditor } from './ItemsEditor';
+import { ContrastButton, VaryPhrase } from './AiAssist';
 
 const STYLE_LABEL: Record<StickerStyle, string> = { neon: 'Neón', glass: 'Vidrio', paper: 'Papel', solid: 'Sólido' };
 
@@ -115,7 +116,7 @@ export function Inspector() {
               >
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ACCENTS[x.props.accent].hex }} />
                 <span className="w-20 shrink-0 text-[10px] uppercase tracking-wider text-white/45">{kindSpec(x.props.kind).name}</span>
-                <span className={`truncate ${x.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>{x.props.text || x.props.sub || 'GEA'}</span>
+                <span className={`truncate ${x.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>{x.props.kind === 'shade' ? `auto-contraste ${Math.round((x.props.shade?.alpha ?? 0) * 100)}%` : x.props.text || x.props.sub || 'GEA'}</span>
                 <span className="ml-auto flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <button title={x.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => updateLayer(x.id, { hidden: !x.hidden })} className="text-white/40 hover:text-white">
                     {x.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -150,6 +151,7 @@ function LayerEditor({
 }) {
   const spec = kindSpec(l.props.kind);
   const p = l.props;
+  if (p.kind === 'shade') return <ShadeEditor l={l} onProps={onProps} checkpoint={checkpoint} del={actions.del} />;
   return (
     <>
       <Section
@@ -167,10 +169,11 @@ function LayerEditor({
       >
         <div className="space-y-3">
           {p.kind !== 'logo' && (
-            <Field label="Frase">
+            <Field label={p.kind === 'rates' || p.kind === 'menu' ? 'Título' : 'Frase'}>
               <textarea rows={3} className={`${inputCls} resize-y`} value={p.text} onChange={(e) => onProps({ text: e.target.value })} />
             </Field>
           )}
+          {p.kind !== 'logo' && <VaryPhrase key={l.id} l={l} onPick={(text) => onProps({ text })} />}
           {spec.fields.sub !== undefined && (
             <Field label={spec.fields.sub}>
               <input className={inputCls} value={p.sub ?? ''} onChange={(e) => onProps({ sub: e.target.value })} />
@@ -274,6 +277,11 @@ function LayerEditor({
         </div>
       </Section>
 
+      <Section title="Legibilidad">
+        <ContrastButton ids={[l.id]} />
+        <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">Mide la luz de la foto detrás del sticker y le pone debajo una sombra suave con la intensidad justa.</p>
+      </Section>
+
       <Section title="Sticker recortado">
         <Btn
           variant="outline"
@@ -285,5 +293,27 @@ function LayerEditor({
         <p className="mt-2 text-[10px] leading-snug text-white/40">Alta resolución (3×) con canal alfa, listo para usar como sticker en Stories o en otra app.</p>
       </Section>
     </>
+  );
+}
+
+/** Sombra de lectura: solo intensidad y tamaño (se crea con "Ajustar contraste para lectura"). */
+function ShadeEditor({ l, onProps, checkpoint, del }: { l: Layer; onProps: (p: Partial<Layer['props']>) => void; checkpoint: () => void; del: () => void }) {
+  const sh = l.props.shade ?? { w: 900, h: 600, alpha: 0.55 };
+  return (
+    <Section
+      title="Sombra de lectura"
+      right={
+        <Btn className="!px-2 !py-1" variant="danger" title="Quitar" onClick={del}>
+          <Trash2 className="h-3.5 w-3.5" />
+        </Btn>
+      }
+    >
+      <div className="space-y-3">
+        <Slider label="Intensidad" value={sh.alpha} min={0.1} max={0.95} onStart={checkpoint} onChange={(alpha) => onProps({ shade: { ...sh, alpha } })} format={(v) => `${Math.round(v * 100)}%`} />
+        <Slider label="Ancho" value={sh.w} min={200} max={2400} step={10} onStart={checkpoint} onChange={(w) => onProps({ shade: { ...sh, w } })} format={(v) => `${Math.round(v)} px`} />
+        <Slider label="Alto" value={sh.h} min={150} max={2400} step={10} onStart={checkpoint} onChange={(h) => onProps({ shade: { ...sh, h } })} format={(v) => `${Math.round(v)} px`} />
+        <p className="text-[10.5px] leading-snug text-white/40">Degradado oscuro de borde suave que va debajo del sticker. No se ve como recuadro en la pieza final.</p>
+      </div>
+    </Section>
   );
 }

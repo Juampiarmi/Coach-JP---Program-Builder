@@ -37,6 +37,8 @@ export interface KindSpec {
   defaults: Omit<StickerProps, 'kind' | 'text'> & { text: string };
   /** Rotación sugerida al insertar. */
   rotation?: number;
+  /** No aparece en la grilla de formatos (capas técnicas, como la sombra de lectura). */
+  hidden?: boolean;
   scale?: number;
   /** Etiquetas de los campos secundarios en el inspector. */
   fields: { sub?: string; meta?: string; items?: { title: string; label: string; detail: string; price: string; max: number } };
@@ -183,6 +185,17 @@ export const KINDS: KindSpec[] = [
       sub: 'Promo destacada (vacío = sin promo)',
       items: { title: 'Ítems de la carta', label: 'Nombre', detail: 'Descripción', price: 'Precio (opcional)', max: 8 },
     },
+  },
+  {
+    kind: 'shade',
+    name: 'Sombra de lectura',
+    hint: 'Degradado oscuro suave detrás de un sticker para que el texto se lea sobre fotos claras.',
+    styles: ['solid'],
+    defaults: { text: '', accent: 'white', style: 'solid', shade: { w: 900, h: 600, alpha: 0.55 } },
+    rotation: 0,
+    scale: 1,
+    hidden: true,
+    fields: {},
   },
 ];
 

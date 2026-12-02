@@ -1,8 +1,8 @@
 'use client';
 import { useMemo, useState } from 'react';
-import { AlertTriangle, Clapperboard, Download, Grid3x3, Images, Loader2, Redo2, Settings, Smartphone, Undo2 } from 'lucide-react';
+import { AlertTriangle, Zap, Clapperboard, Download, Grid3x3, Images, Loader2, Redo2, Settings, Smartphone, Undo2 } from 'lucide-react';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
-import { SettingsModal } from './SettingsModal';
+import { useAiUi } from '@/lib/ai/settings';
 import { GeaLogo } from '@/brand/GeaLogo';
 import { exportPage, exportVideo, slug, videoMime } from '@/lib/canvas/export';
 import type { MediaEl } from '@/lib/canvas/render';
@@ -12,7 +12,7 @@ import { FORMATS, type FormatKey } from '@/lib/types';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn } from './ui';
 
-export function TopBar({ media }: { media: MediaEl | null }) {
+export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress: () => void }) {
   const project = useCurrent();
   const page = usePage();
   const pageIndex = useStudio((s) => s.pageIndex);
@@ -27,7 +27,7 @@ export function TopBar({ media }: { media: MediaEl | null }) {
   const igUi = useStudio((s) => s.igUi);
   const toggleIgUi = useStudio((s) => s.toggleIgUi);
   const [busy, setBusy] = useState<string | null>(null);
-  const [settings, setSettings] = useState(false);
+  const showSettings = useAiUi((s) => s.show);
 
   const conflicts = useMemo(() => findConflicts(page, project.format), [page, project.format]);
   const fixAll = () =>
@@ -88,7 +88,7 @@ export function TopBar({ media }: { media: MediaEl | null }) {
   const isVideo = media instanceof HTMLVideoElement && page.span === 1 && !!videoMime();
 
   return (
-    <header className="flex h-14 shrink-0 items-center gap-2 border-b border-line bg-night/90 px-3 backdrop-blur md:gap-3 md:px-4">
+    <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-night/90 px-3 backdrop-blur md:gap-3 md:px-4">
       <div className="flex items-center gap-2.5">
         <GeaLogo className="h-5 w-auto text-white" />
         <span className="hidden font-display text-[9px] font-bold uppercase tracking-[0.3em] text-neon lg:inline">Content Canvas</span>
@@ -102,20 +102,20 @@ export function TopBar({ media }: { media: MediaEl | null }) {
       <select
         value={project.format}
         onChange={(e) => setFormat(e.target.value as FormatKey)}
-        className="rounded-lg bg-white/[0.05] px-2 py-1.5 text-xs font-semibold text-white ring-1 ring-white/10 focus:outline-none"
+        className="min-w-0 rounded-lg bg-white/[0.05] px-1.5 py-1.5 text-xs font-semibold text-white ring-1 ring-white/10 focus:outline-none sm:px-2"
         aria-label="Formato"
       >
         {(Object.keys(FORMATS) as FormatKey[]).map((f) => (
           <option key={f} value={f} className="bg-ink">
-            {FORMATS[f].short} · {FORMATS[f].w}×{FORMATS[f].h}
+            {FORMATS[f].short}
           </option>
         ))}
       </select>
-      <div className="ml-auto flex items-center gap-1.5">
+      <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
         <Btn className="!px-2" onClick={undo} disabled={!canUndo} title="Deshacer (Ctrl+Z)">
           <Undo2 className="h-4 w-4" />
         </Btn>
-        <Btn className="!px-2" onClick={redo} disabled={!canRedo} title="Rehacer (Ctrl+Shift+Z)">
+        <Btn className="hidden !px-2 sm:inline-flex" onClick={redo} disabled={!canRedo} title="Rehacer (Ctrl+Shift+Z)">
           <Redo2 className="h-4 w-4" />
         </Btn>
         {conflicts.size > 0 && (
@@ -125,13 +125,16 @@ export function TopBar({ media }: { media: MediaEl | null }) {
             <span className="sm:hidden">{conflicts.size}</span>
           </Btn>
         )}
+        <Btn onClick={onExpress} className="hidden !text-neon lg:inline-flex" title="Historia Express: 3 pasos para una historia">
+          <Zap className="h-4 w-4" /> Express
+        </Btn>
         <Btn className={`!px-2 ${igUi ? '!text-neon' : ''}`} onClick={toggleIgUi} title="Simular la interfaz de Instagram">
           <Smartphone className="h-4 w-4" />
         </Btn>
-        <Btn className={`!px-2 ${guides ? '!text-neon' : ''}`} onClick={toggleGuides} title="Zonas seguras">
+        <Btn className={`hidden !px-2 sm:inline-flex ${guides ? '!text-neon' : ''}`} onClick={toggleGuides} title="Zonas seguras">
           <Grid3x3 className="h-4 w-4" />
         </Btn>
-        <Btn className="!px-2" onClick={() => setSettings(true)} title="Configuración (IA)">
+        <Btn className="!px-2" onClick={() => showSettings()} title="Configuración (IA)">
           <Settings className="h-4 w-4" />
         </Btn>
         {isVideo && (
@@ -151,7 +154,6 @@ export function TopBar({ media }: { media: MediaEl | null }) {
           <span>PNG</span>
         </Btn>
       </div>
-      {settings && <SettingsModal onClose={() => setSettings(false)} />}
     </header>
   );
 }

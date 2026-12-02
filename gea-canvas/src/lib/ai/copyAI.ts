@@ -16,6 +16,8 @@ export interface AiCopyRequest {
   occasion?: OccasionId;
   /** Ganchos ya usados (para no repetir en la grilla semanal). */
   avoid?: string[];
+  /** Consigna puntual escrita por la usuaria (ej. "Hoy llueve en Tucumán…"). */
+  brief?: string;
 }
 
 /**
@@ -67,7 +69,7 @@ const FORMAT_NAME: Record<AiCopyRequest['format'], string> = {
 };
 
 /** Instrucción de sistema: marca, voz, reglas y ejemplos del banco de copys. */
-function systemInstruction() {
+export function systemInstruction() {
   const example = (pillar: PillarKey) => {
     const o = OBJECTIVES.find((x) => x.pillar === pillar)!;
     return `- Pilar ${PILLARS[pillar].name} · objetivo "${o.name}"\n  Gancho: ${HOOKS[pillar].sugerente[0]}\n  Cuerpo: ${o.bodies[0]}\n  CTA: ${CTAS.complice[0]}`;
@@ -106,6 +108,7 @@ function userPrompt(r: AiCopyRequest) {
     `Tono: ${TONES[r.tone].name} — ${TONES[r.tone].desc}`,
     obj ? `Objetivo: ${obj.name}.` : 'Objetivo: elegilo vos dentro del pilar.',
     occ && occ.id !== 'none' ? `Ocasión / guiño de calendario: ${occ.name}.` : '',
+    r.brief?.trim() ? `Consigna puntual (prioridad): ${r.brief.trim()}` : '',
     r.avoid?.length ? `No repitas estos ganchos ya usados esta semana: ${r.avoid.map((h) => `"${h}"`).join('; ')}.` : '',
   ]
     .filter(Boolean)
@@ -133,13 +136,14 @@ function toPiece(o: Out, r: AiCopyRequest): CopyPiece {
   };
 }
 
-async function client(apiKey: string) {
+export async function client(apiKey = useAi.getState().geminiKey, opts: { vertexai?: boolean } = {}) {
   const { GoogleGenAI } = await import('@google/genai');
-  return new GoogleGenAI({ apiKey });
+  // vertexai + apiKey = modo express de Vertex AI (lo necesita Imagen); por defecto, Gemini API
+  return new GoogleGenAI({ apiKey: apiKey.trim(), ...(opts.vertexai ? { vertexai: true } : {}) });
 }
 
 /** Traduce los errores de la API de Gemini a un mensaje listo para mostrar. */
-async function friendly(e: unknown, model: string): Promise<Error> {
+export async function friendly(e: unknown, model: string): Promise<Error> {
   const { ApiError } = await import('@google/genai');
   if (e instanceof ApiError) {
     const msg = e.message ?? '';

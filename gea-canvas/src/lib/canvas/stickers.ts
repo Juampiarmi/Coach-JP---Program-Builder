@@ -905,7 +905,32 @@ const menu: Layout = (ctx, p) => {
   };
 };
 
-export const LAYOUTS: Record<StickerProps['kind'], Layout> = { stamp, ticket, sash, tag, pill, vip, tab, logo, text, rates, menu };
+/* ───────────────────────── 11 · SOMBRA DE LECTURA (auto-contraste) ───────────────────────── */
+const shade: Layout = (_ctx, p) => {
+  const { w: W, h: H, alpha } = p.shade ?? { w: 900, h: 600, alpha: 0.55 };
+  return {
+    w: W,
+    h: H,
+    draw(ctx) {
+      // elipse de borde muy suave: oscurece detrás del texto sin que se note un recuadro
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(W / 2, H / 2);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(8,8,10,${alpha})`);
+      g.addColorStop(0.45, `rgba(8,8,10,${alpha * 0.82})`);
+      g.addColorStop(0.75, `rgba(8,8,10,${alpha * 0.4})`);
+      g.addColorStop(1, 'rgba(8,8,10,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    },
+  };
+};
+
+export const LAYOUTS: Record<StickerProps['kind'], Layout> = { stamp, ticket, sash, tag, pill, vip, tab, logo, text, rates, menu, shade };
 
 /* ───────────────────────── render + caché ───────────────────────── */
 export interface Rendered {
@@ -920,6 +945,8 @@ const cache = new Map<string, Rendered>();
 let measureCtx: CanvasRenderingContext2D | null = null;
 
 export function renderSticker(p: StickerProps, k = 2): Rendered {
+  // la sombra de lectura es un degradado: a 1/4 de resolución se ve igual y pesa 64 veces menos
+  if (p.kind === 'shade') k = Math.min(k, 0.25);
   const key = `${k}|${JSON.stringify(p)}`;
   const hit = cache.get(key);
   if (hit) return hit;
