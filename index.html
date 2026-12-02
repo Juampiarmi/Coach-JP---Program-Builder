@@ -60982,65 +60982,103 @@ body{overflow-x:hidden}
   };
 
   /* ============ E. FICHA IMPRESIBLE ============ */
-  function filasBloque(b){
+  /* v67 · FICHA RESUMIDA: solo lo necesario para entrenar (bloque, ejercicio, series / rondas, reps, RIR o carga y descanso), una fila por
+     ejercicio con sus columnas llenas (antes un bloque de Pizarra salía como una sola fila con todos los renglones pegados y las columnas vacías)
+     y sin los párrafos de tips (SET-UP, EJECUCIÓN, CUIDADO, TRANSICIÓN, PROGRESIÓN). Usa la semana activa del alumno. Solo lee el plan. */
+  const segFicha = n => { n = parseInt(n, 10) || 0; if(!n) return ''; if(n < 60) return n + ' s'; const m = Math.floor(n / 60), r = n % 60; return m + ' min' + (r ? ' ' + r + ' s' : ''); };
+  /* la cantidad de una estación sin series («20 m con una carga que te permita…») queda en su número y unidad */
+  const cantFicha = t => { t = String(t || '').trim(); if(t.length <= 24) return t; const m = t.match(/^(.*?\d[^,]*?)(?:\s+(?:con|a|al|en|para|hasta)\s|,)/i); return m ? m[1].trim() : t; };
+  /* título del bloque sin los minutos ni la lista de ejercicios que ya están en las filas («Hipertrofia – Biset Remo… + Elevaciones…» → «Hipertrofia · Biset») */
+  function tituloFicha(t, filas){
+    t = String(t || '').replace(/\s*\(\s*\d+\s*min\s*\)\s*$/i, '').trim();
+    const m = t.match(/^(.*?)\s+[–—-]\s+(.+)$/) || t.match(/^(.*?)\s+·\s+(.+)$/);
+    if(!m) return t;
+    const cola = m[2].toLowerCase(), nombres = (filas || []).map(x => String(x.ej || '').toLowerCase().slice(0, 12)).filter(x => x.length >= 5);
+    const repite = /\s\+\s|,\s| y /.test(cola) || nombres.some(n => cola.indexOf(n) >= 0);
+    if(!repite) return t;
+    const tipo = m[2].match(/\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set|circuito|for time|amrap|emom)\b/i);
+    return m[1].trim() + (tipo ? ' · ' + tipo[0] : '');
+  }
+  const lineasFicha = (b, wk) => (wk > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length) ? b.weekItems[wk] : (b.items || []);
+  /* filas: { ej, tag, series, reps, rir, rest } · nota: { biset, rondas } */
+  function filasBloque(b, wk){
     const nom = id => { const e = getEx(id); return e ? e.es : '—'; };
-    if(b.tipo === 'list')    return [[ (b.items||[]).join(' · ') || '—', '', '', '' ]];
-    if(b.tipo === 'block')   return [[ nom(b.exId), (b.hasApprox ? b.approxSets + ' aprox. + ' : '') + b.efSets + ' × ' + b.reps, b.tempo || '—', (b.restSeconds||0) + 's' ]];
-    if(b.tipo === 'superset')return (b.ejercicios||[]).map((e,i) => [ String.fromCharCode(65+i) + ') ' + nom(e.exId), b.efSets + ' rondas × ' + e.reps, e.tempo || '—', (b.restSeconds||0) + 's' ]);
-    if(b.tipo === 'finisher')return (b.fin||[]).map(e => [ nom(e.exId), (b.roundsByWeek||[])[0] || '2 rondas', e.repsRange || '15-20', 'sin pausa' ]);
-    if(b.tipo === 'hyrox')   return (b.movements||[]).map(m => [ m.nombre || m.name || '—', m.detalle || m.detail || '', '', '' ]);
-    return [];
+    const fila = (ej, series, reps, rir, rest, tag) => ({ ej: ej || '—', tag: tag || '', series: series || '—', reps: reps || '—', rir: rir || '—', rest: rest || '—' });
+    if(b.tipo === 'list'){
+      const F = window.JPFS && window.JPFS.bloque ? window.JPFS.bloque(lineasFicha(b, wk)) : null;
+      if(!F || !F.ejercicios.length) return { filas: (b.items || []).length ? [fila((b.items || []).join(' · '))] : [] };
+      const ej = F.ejercicios, bis = ej.filter(e => /^[A-Z]\d/.test(e.tag)).length >= 2 || /\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set)\b/i.test(b.titulo || '');
+      let restBloque = F.rest;
+      if(bis && !restBloque && ej[ej.length - 1].dosis.rest){ restBloque = ej[ej.length - 1].dosis.rest; ej[ej.length - 1].dosis.rest = 0; }
+      const rondas = F.rondas ? F.rondas.split(' · ')[0] : '';
+      return { biset: bis, rondas: rondas, filas: ej.map((e, i) => {
+        const d = e.dosis, ultimo = i === ej.length - 1;
+        const rest = d.rest ? segFicha(d.rest) : (ultimo && restBloque ? segFicha(restBloque) + (bis || rondas ? ' al cerrar la ronda' : '') : (bis ? 'sin pausa' : ''));
+        return fila(e.nombre, d.series ? String(d.series) : rondas, d.series ? d.reps + (d.lado ? ' por lado' : '') : cantFicha(e.cantidad), [d.rirCorto, d.carga].filter(Boolean).join(' · '), rest, e.tag);
+      }) };
+    }
+    if(b.tipo === 'block')   return { filas: [fila(nom(b.exId), (b.hasApprox ? b.approxSets + ' aprox. + ' : '') + b.efSets, b.reps, '', segFicha(b.restSeconds))] };
+    if(b.tipo === 'superset')return { biset: true, filas: (b.ejercicios || []).map((e, i, a) => fila(nom(e.exId), b.efSets + ' rondas', e.reps, '', i === a.length - 1 ? segFicha(b.restSeconds) + ' al cerrar la ronda' : 'sin pausa', String.fromCharCode(65 + i) + (i + 1))) };
+    if(b.tipo === 'finisher')return { filas: (b.fin || []).map(e => fila(nom(e.exId), (b.roundsByWeek || [])[wk] || (b.roundsByWeek || [])[0] || '2 rondas', e.repsRange || '15-20', '', 'sin pausa')) };
+    if(b.tipo === 'hyrox')   return { filas: (b.movements || []).map(m => fila(m.nombre || m.name || '—', '', m.detalle || m.detail || '', '', '')) };
+    return { filas: [] };
   }
   function fichaHTML(ath){
     const p = plan(ath.id); const ag = p.agenda || {};
     const W = p.meso || defaultWeeks();
     const sede = (G().sedeDe ? G().sedeDe(ath.sede) : null);
-    const dias = p.dias.map(d =>
-      '<section class="d"><h2>' + esc(d.short) + ' — ' + esc(d.title || d.label) + '</h2>' +
-      (d.focusText ? '<p class="foc">' + esc(d.focusText) + '</p>' : '') +
-      '<table><thead><tr><th style="width:44%">Ejercicio</th><th>Series × Reps</th><th>Tempo</th><th>Descanso</th></tr></thead><tbody>' +
-      (d.bloques||[]).map(b =>
-        '<tr class="bh"><td colspan="4">' + esc((b.icon||'') + ' ' + b.titulo) + (b.subtitulo ? ' — <i>' + esc(b.subtitulo) + '</i>' : '') + '</td></tr>' +
-        filasBloque(b).map(f => '<tr>' + f.map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>').join('') +
-        (b.tips ? '<tr class="nt"><td colspan="4">📝 ' + esc(b.tips) + '</td></tr>' : '')
-      ).join('') +
-      '</tbody></table>' +
-      ((d.cooldown||[]).length ? '<p class="cd"><b>Vuelta a la calma:</b> ' + esc(d.cooldown.join(' · ')) + '</p>' : '') +
-      '</section>').join('');
+    const wk = Math.max(0, Math.min(3, (parseInt(ag.semana, 10) || 1) - 1)), sem = W[wk] || W[0] || {};
+    const limpiar = t => String(t || '').replace(/^[\s\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}️]+/u, '').trim();
+    const dias = (p.dias || []).map(d => {
+      let n = 0;
+      const cuerpos = (d.bloques || []).map(b => {
+        const r = filasBloque(b, wk); if(!r.filas.length) return '';
+        n++;
+        const sub = r.biset ? 'los ejercicios con letra van seguidos' : (r.rondas ? r.rondas : '');
+        return '<tbody class="b"><tr class="bh"><td colspan="5"><span class="n">' + n + '</span>' + esc(tituloFicha(limpiar(b.titulo), r.filas) || 'Bloque ' + n) + (b.optional ? ' <small>(opcional)</small>' : '') + (sub ? ' <small>· ' + esc(sub) + '</small>' : '') + '</td></tr>' +
+          r.filas.map(f => '<tr><td class="ej">' + (f.tag ? '<span class="tag">' + esc(f.tag) + '</span>' : '') + esc(f.ej) + '</td><td class="nm">' + esc(f.series) + '</td><td class="nm">' + esc(f.reps) + '</td><td class="nm">' + esc(f.rir) + '</td><td class="nm">' + esc(f.rest) + '</td></tr>').join('') +
+          '</tbody>';
+      }).join('');
+      if(!cuerpos) return '';
+      return '<section class="d"><h2>' + esc(d.short) + (d.title || d.label ? ' · ' + esc(d.title || d.label) : '') + '</h2>' +
+        '<table><colgroup><col class="c1"><col class="c2"><col class="c3"><col class="c4"><col class="c5"></colgroup>' +
+        '<thead><tr><th>Ejercicio</th><th>Series / Rondas</th><th>Reps</th><th>RIR / Carga</th><th>Descanso</th></tr></thead>' + cuerpos + '</table>' +
+        ((d.cooldown || []).length ? '<p class="cd"><b>Vuelta a la calma:</b> ' + esc(d.cooldown.join(' · ')) + '</p>' : '') +
+        '</section>';
+    }).join('');
 
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Plan — ' + esc(fullName(ath)) + '</title><style>' +
-      '@page{size:A4;margin:14mm}' +
-      'body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:11.5px;line-height:1.45;margin:0}' +
-      'header{border-bottom:3px solid #A8442C;padding-bottom:10px;margin-bottom:14px;display:flex;align-items:flex-end;gap:14px}' +
-      'header h1{font-size:22px;margin:0;letter-spacing:.5px;text-transform:uppercase}' +
-      'header .m{margin-left:auto;text-align:right;font-size:10.5px;color:#555}' +
-      '.chips{margin:0 0 14px;font-size:10.5px;color:#333}' +
-      '.chips span{display:inline-block;border:1px solid #bbb;border-radius:10px;padding:2px 8px;margin:0 5px 5px 0}' +
-      'section.d{page-break-inside:avoid;margin-bottom:16px}' +
-      'section.d h2{font-size:14px;background:#111;color:#fff;padding:5px 9px;margin:0 0 6px;text-transform:uppercase;letter-spacing:.4px}' +
-      '.foc{margin:0 0 6px;font-style:italic;color:#444}' +
-      'table{width:100%;border-collapse:collapse}' +
-      'th{background:#eee;text-align:left;padding:4px 7px;border:1px solid #ccc;font-size:10px;text-transform:uppercase}' +
-      'td{padding:4px 7px;border:1px solid #ddd;vertical-align:top}' +
-      'tr.bh td{background:#f6f0d8;font-weight:bold;border-top:2px solid #A8442C}' +
-      'tr.nt td{background:#fafafa;color:#444;font-size:10.5px}' +
-      '.cd{margin:6px 0 0;font-size:10.5px;color:#444}' +
-      'footer{margin-top:16px;border-top:1px solid #ccc;padding-top:7px;font-size:9.5px;color:#666;text-align:center}' +
-      '@media print{.noprint{display:none}}' +
+      '@page{size:A4;margin:12mm}' +
+      'body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:13px;line-height:1.45;margin:0;padding:16px;background:#fff}' +
+      'header{border-bottom:3px solid #111;padding-bottom:10px;margin-bottom:12px;display:flex;align-items:flex-end;gap:14px}' +
+      'header h1{font-size:24px;margin:0;letter-spacing:.02em;text-transform:uppercase;line-height:1.1}' +
+      'header .s{font-size:12.5px;color:#333;margin-top:4px}' +
+      'header .m{margin-left:auto;text-align:right;font-size:11px;color:#444}' +
+      '.sem{margin:0 0 18px;font-size:13px}.sem b{display:inline-block;background:#111;color:#fff;padding:2px 9px;border-radius:4px;margin-right:6px}' +
+      'section.d{margin:0 0 26px}' +
+      'section.d h2{font-size:16px;background:#111;color:#fff;padding:8px 12px;margin:0 0 4px;text-transform:uppercase;letter-spacing:.04em;border-left:6px solid #EE5A12;break-after:avoid;page-break-after:avoid}' +
+      'table{width:100%;border-collapse:collapse;table-layout:fixed}' +
+      'col.c1{width:38%}col.c2{width:14%}col.c3{width:17%}col.c4{width:16%}col.c5{width:15%}' +
+      'thead th{text-align:left;padding:7px 8px 5px;border-bottom:2px solid #111;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#333}' +
+      'tbody.b{break-inside:avoid;page-break-inside:avoid}' +
+      'tr.bh td{padding:14px 8px 6px;border-bottom:1.5px solid #EE5A12;font-weight:bold;font-size:13.5px;text-transform:uppercase;letter-spacing:.02em}' +
+      'tr.bh .n{display:inline-block;min-width:21px;height:21px;line-height:21px;margin-right:8px;border-radius:50%;background:#EE5A12;color:#fff;text-align:center;font-size:11.5px}' +
+      'tr.bh small{font-weight:normal;text-transform:none;letter-spacing:0;color:#444;font-size:11.5px}' +
+      'td{padding:7px 8px;border-bottom:1px solid #d6d6d6;vertical-align:top;overflow-wrap:anywhere}' +
+      'td.ej{font-weight:bold}td.nm{font-variant-numeric:tabular-nums}' +
+      '.tag{display:inline-block;margin-right:6px;padding:0 4px;border:1.5px solid #111;border-radius:4px;font-size:11px;line-height:16px}' +
+      '.cd{margin:8px 0 0;font-size:12px;color:#333}' +
+      'footer{margin-top:18px;border-top:1px solid #bbb;padding-top:8px;font-size:10.5px;color:#555;text-align:center}' +
+      '.noprint{text-align:center;margin-top:14px}.noprint button{min-height:44px;padding:0 20px;font-size:14px;font-weight:bold;border:2px solid #111;border-radius:8px;background:#fff;cursor:pointer}' +
+      '@media print{.noprint{display:none}body{padding:0}}' +
       '</style></head><body>' +
       '<header><div><h1>' + esc(fullName(ath)) + '</h1>' +
-        '<div style="font-size:11px;color:#444">Plan de entrenamiento · ' + esc(ath.freq) + ' días por semana · ' + esc(ath.nivel || 'Intermedio') + '</div></div>' +
-        '<div class="m"><b>COACH JP</b><br>Steel Vault Training<br>' + new Date().toLocaleDateString('es-AR') + '</div></header>' +
-      '<div class="chips">' +
-        (ath.foco ? '<span><b>Foco:</b> ' + esc(ath.foco) + '</span>' : '') +
-        (sede && sede.id ? '<span><b>Sede:</b> ' + esc(sede.lb) + '</span>' : '') +
-        (ag.start ? '<span><b>Inicio:</b> ' + esc(ag.start.split('-').reverse().join('/')) + '</span>' : '') +
-        '<span><b>Semana activa:</b> ' + esc((W[(ag.semana||1)-1] || W[0]).name + ' · ' + (W[(ag.semana||1)-1] || W[0]).phase) + '</span>' +
-        ((ath.prohibidos||[]).length ? '<span><b>⛔ Vetados:</b> ' + esc(ath.prohibidos.join(', ')) + '</span>' : '') +
-        ((ath.tags||[]).length ? '<span><b>🦴 Reglas:</b> ' + esc(ath.tags.join(', ')) + '</span>' : '') +
-      '</div>' + dias +
-      '<footer>Generado por Coach JP — Steel Vault Console · Los tempos se leen excéntrica / pausa abajo / concéntrica / pausa arriba.<br><b>' + esc(firmaCoach(plan(ath.id).meta).nombre) + '</b> — ' + esc(firmaCoach(plan(ath.id).meta).rol) + '</footer>' +
-      '<div class="noprint" style="text-align:center;margin-top:14px"><button onclick="window.print()" style="padding:9px 18px;font-size:13px;cursor:pointer">🖨️ Imprimir / Guardar PDF</button></div>' +
+        '<div class="s">Plan de entrenamiento · ' + esc(ath.freq) + ' días por semana · ' + esc(ath.nivel || 'Intermedio') + (sede && sede.id ? ' · ' + esc(sede.lb) : '') + '</div></div>' +
+        '<div class="m"><b>COACH JP</b><br>High Performance System<br>' + new Date().toLocaleDateString('es-AR') + '</div></header>' +
+      '<p class="sem"><b>' + esc(sem.name || ('Semana ' + (wk + 1))) + '</b>' + esc([sem.phase, sem.rpe].filter(Boolean).join(' · ')) + '</p>' +
+      (dias || '<p>Este plan todavía no tiene bloques con contenido.</p>') +
+      '<footer>Coach JP · Los descansos «al cerrar la ronda» van después del último ejercicio del bloque.<br><b>' + esc(firmaCoach(p.meta).nombre) + '</b></footer>' +
+      '<div class="noprint"><button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>' +
       '</body></html>';
   }
   function imprimirFicha(){
@@ -102494,13 +102532,13 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
   }
   /* «4x8-10 | Tempo 3010 | RIR 2 | 80 kg | Rest 90s» → { series, reps, ladder, lado, tempo, rir, carga, rest, extra } */
   function dosis(t){
-    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', carga: '', rest: 0, extra: [] };
+    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', rirCorto: '', carga: '', rest: 0, extra: [] };
     String(t || '').split('|').forEach(function(p0){
       var p = p0.trim(); if(!p) return;
       var m;
       if(!out.series && (m = p.match(RX_DOSIS))){ out.series = parseInt(m[1], 10); out.reps = m[2].replace(/\s+/g, ''); var resto = p.replace(m[0], '').replace(RX_LADO, '').trim(); if(resto) out.extra.push(resto); return; }
       if((m = p.match(/^tempo\s*([0-9xX]{3,4})/i))){ out.tempo = m[1].toUpperCase(); return; }
-      if((m = p.match(/^RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i))){ out.rir = rirTxt(+m[1], m[2] != null ? +m[2] : +m[1]); return; }
+      if((m = p.match(/^RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i))){ out.rir = rirTxt(+m[1], m[2] != null ? +m[2] : +m[1]); out.rirCorto = 'RIR ' + m[1] + (m[2] != null ? '-' + m[2] : ''); return; }
       if((m = p.match(/^(?:rest|descanso|pausa)\s*:?\s*(\d+)\s*(?:s|seg|segundos?)?\b/i))){ out.rest = parseInt(m[1], 10); return; }
       if((m = p.match(/^@?\s*(\d+(?:[.,]\d+)?)\s*(kg|lbs?|%)/i))){ out.carga = m[1].replace('.', ',') + ' ' + m[2].toLowerCase().replace('lb', 'lbs').replace('lbss', 'lbs'); return; }
       if(!RX_LADO.test(p) || p.replace(RX_LADO, '').trim()) out.extra.push(p.replace(RX_LADO, '').trim());
@@ -102518,7 +102556,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
       if(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?/i.test(t)){ (cur ? cur.notas : b.notas).push(t.replace(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?\s*/i, '')); return; }
       if(/^\s*\d+\s*(?:x|×)\s*\d/.test(t) || /^\s*(?:tempo|RIR)\b/i.test(t)){
         if(cur && !cur.dosis.series && !cur.cantidad) cur.dosis = dosis(t);
-        else if(cur){ var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir) cur.dosis.rir = d2.rir; }
+        else if(cur){ var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir){ cur.dosis.rir = d2.rir; cur.dosis.rirCorto = d2.rirCorto; } }
         else b.notas.push(t);
         return;
       }
@@ -102625,10 +102663,9 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
               if(b.calentamiento && !e.dosis.series) return '<div class="w"><b>' + esc(e.nombre) + '</b>' + (e.cantidad ? '<span>' + esc(e.cantidad) + '</span>' : '') + '</div>';
               return '<div class="e">' + (e.tag ? '<span class="tg">' + esc(e.tag) + '</span>' : '') + '<div class="ec"><b>' + esc(e.nombre) + '</b>' +
                 (dz ? '<p class="dz">' + esc(dz) + '</p>' : '') + (det ? '<p class="dt">' + esc(det) + '</p>' : '') +
-                e.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('') + cajas(e.dosis.series) + '</div></div>';
+                cajas(e.dosis.series) + '</div></div>';      /* v67: en el PDF solo lo necesario para entrenar (las notas quedan en la app y en el texto de WhatsApp) */
             }).join('') +
-            (b.rest ? '<p class="rs">' + (b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + esc(seg(b.rest)) + '</p>' : '') +
-            b.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('') + '</div>';
+            (b.rest ? '<p class="rs">' + (b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + esc(seg(b.rest)) + '</p>' : '') + '</div>';
         }).join('') + '</section>';
     }).join('');
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plan — ' + esc(x.alumno || 'Alumno') + ' — Semana ' + x.semana + '</title><style>' +

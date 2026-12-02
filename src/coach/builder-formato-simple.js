@@ -37,13 +37,13 @@
   }
   /* «4x8-10 | Tempo 3010 | RIR 2 | 80 kg | Rest 90s» → { series, reps, ladder, lado, tempo, rir, carga, rest, extra } */
   function dosis(t){
-    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', carga: '', rest: 0, extra: [] };
+    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', rirCorto: '', carga: '', rest: 0, extra: [] };
     String(t || '').split('|').forEach(function(p0){
       var p = p0.trim(); if(!p) return;
       var m;
       if(!out.series && (m = p.match(RX_DOSIS))){ out.series = parseInt(m[1], 10); out.reps = m[2].replace(/\s+/g, ''); var resto = p.replace(m[0], '').replace(RX_LADO, '').trim(); if(resto) out.extra.push(resto); return; }
       if((m = p.match(/^tempo\s*([0-9xX]{3,4})/i))){ out.tempo = m[1].toUpperCase(); return; }
-      if((m = p.match(/^RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i))){ out.rir = rirTxt(+m[1], m[2] != null ? +m[2] : +m[1]); return; }
+      if((m = p.match(/^RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i))){ out.rir = rirTxt(+m[1], m[2] != null ? +m[2] : +m[1]); out.rirCorto = 'RIR ' + m[1] + (m[2] != null ? '-' + m[2] : ''); return; }
       if((m = p.match(/^(?:rest|descanso|pausa)\s*:?\s*(\d+)\s*(?:s|seg|segundos?)?\b/i))){ out.rest = parseInt(m[1], 10); return; }
       if((m = p.match(/^@?\s*(\d+(?:[.,]\d+)?)\s*(kg|lbs?|%)/i))){ out.carga = m[1].replace('.', ',') + ' ' + m[2].toLowerCase().replace('lb', 'lbs').replace('lbss', 'lbs'); return; }
       if(!RX_LADO.test(p) || p.replace(RX_LADO, '').trim()) out.extra.push(p.replace(RX_LADO, '').trim());
@@ -61,7 +61,7 @@
       if(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?/i.test(t)){ (cur ? cur.notas : b.notas).push(t.replace(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?\s*/i, '')); return; }
       if(/^\s*\d+\s*(?:x|×)\s*\d/.test(t) || /^\s*(?:tempo|RIR)\b/i.test(t)){
         if(cur && !cur.dosis.series && !cur.cantidad) cur.dosis = dosis(t);
-        else if(cur){ var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir) cur.dosis.rir = d2.rir; }
+        else if(cur){ var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir){ cur.dosis.rir = d2.rir; cur.dosis.rirCorto = d2.rirCorto; } }
         else b.notas.push(t);
         return;
       }
@@ -168,10 +168,9 @@
               if(b.calentamiento && !e.dosis.series) return '<div class="w"><b>' + esc(e.nombre) + '</b>' + (e.cantidad ? '<span>' + esc(e.cantidad) + '</span>' : '') + '</div>';
               return '<div class="e">' + (e.tag ? '<span class="tg">' + esc(e.tag) + '</span>' : '') + '<div class="ec"><b>' + esc(e.nombre) + '</b>' +
                 (dz ? '<p class="dz">' + esc(dz) + '</p>' : '') + (det ? '<p class="dt">' + esc(det) + '</p>' : '') +
-                e.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('') + cajas(e.dosis.series) + '</div></div>';
+                cajas(e.dosis.series) + '</div></div>';      /* v67: en el PDF solo lo necesario para entrenar (las notas quedan en la app y en el texto de WhatsApp) */
             }).join('') +
-            (b.rest ? '<p class="rs">' + (b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + esc(seg(b.rest)) + '</p>' : '') +
-            b.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('') + '</div>';
+            (b.rest ? '<p class="rs">' + (b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + esc(seg(b.rest)) + '</p>' : '') + '</div>';
         }).join('') + '</section>';
     }).join('');
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plan — ' + esc(x.alumno || 'Alumno') + ' — Semana ' + x.semana + '</title><style>' +
