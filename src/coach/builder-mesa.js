@@ -105,6 +105,7 @@
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-alt" title="Las alternativas de Cambiar que fijaste u ocultaste, por ejercicio">Reemplazos personalizados</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vrd" title="Cómo se ve el día que estás editando en la app del alumno, sin exportar (BLOQUE / DÍA)">Ver el día en la app del alumno</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-fs" title="PDF de letra grande y texto para WhatsApp, por día y bloque: para alumnos que prefieren algo directo en el gimnasio">Formato simple (PDF / WhatsApp)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vol" title="Series semanales por grupo muscular de la semana que estás editando, frente al rango recomendado según género y nivel">Volumen semanal por músculo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-cump" title="Sesiones hechas vs planificadas, RPE reportado vs objetivo, cargas y PRs (solo lectura)">Cumplimiento del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
@@ -431,6 +432,7 @@
       else if(k === 'p-selver'){ selectorVersion(); }
       else if(k === 'p-alt'){ menuCopiar(false); if(window.JPQ && window.JPQ.abrirAjustes) window.JPQ.abrirAjustes(); }
       else if(k === 'p-vrd'){ menuCopiar(false); if(window.JPVR) window.JPVR.abrir(); }
+      else if(k === 'p-fs'){ menuCopiar(false); if(window.JPFS) window.JPFS.abrir(); }
       else if(k === 'vol' || k === 'p-vol'){ menuCopiar(false); if(window.JPVol) window.JPVol.abrir(); }
       else if(k === 'p-cump'){ menuCopiar(false); var pa = planActivo(), Sx = null; try{ Sx = window.eval('S'); }catch(eS){} if(window.JPC) window.JPC.abrir(Sx && Sx.activeId); }
       else if(k === 'vista') vistaAlumno();

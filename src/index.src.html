@@ -7865,8 +7865,12 @@ function ondularLineaSportsBase(linea, wk){
     /* Semana 4 (Descarga): -1 serie por ejercicio (piso de 1), reps intactas.
        Se reemplaza sólo el número de series en su posición original --
        nunca se toca el resto de la línea (reps, tempo, nombre). */
-    const nuevoSets = Math.max(1, parseInt(m[1], 10) - 1);
-    out = out.slice(0, m.index) + String(nuevoSets) + out.slice(m.index + m[1].length);
+    const viejosSets = parseInt(m[1], 10), nuevoSets = Math.max(1, viejosSets - 1);
+    /* v66 · escalera o pirámide («5x20-18-16-14-12», «4x12-10-8-8»): un escalón por serie, así que la serie que se quita se lleva su último escalón */
+    const resto = out.slice(m.index), esc = resto.match(/^(\d+)(\s*(?:x|×)\s*)(\d+(?:\s*[-–]\s*\d+){2,})/i);
+    const pasos = esc ? esc[3].split(/\s*[-–]\s*/) : null;
+    if(pasos && pasos.length === viejosSets && nuevoSets < viejosSets) out = out.slice(0, m.index) + nuevoSets + esc[2] + pasos.slice(0, nuevoSets).join('-') + resto.slice(esc[0].length);
+    else out = out.slice(0, m.index) + String(nuevoSets) + out.slice(m.index + m[1].length);
   }
   return aplicarRirSports(out, rirLabel);
 }
@@ -7913,6 +7917,102 @@ function ondularLineaEstructurada(linea, wk){
   }
   return ondularLineaSports(linea, wk).replace(/\bRIR 2-1\b/g, 'RIR 1-2').replace(/\bRIR 1-0\b/g, 'RIR 0-1');
 }
+/* v66 · PROYECCIÓN COHERENTE CON EL PLAN
+   · la entrada en calor y la vuelta a la calma no se ondulan (no llevan RIR ni descarga de series: antes recibían «| RIR 2-1» si traían «2x15»)
+   · posturales y de salud articular (face pull, deltoides posterior, rotadores, Y-T-W, core): nunca por debajo de RIR 1 (misma regla que las plantillas del Banco)
+   · la metadata de cada semana queda exacta: fail solo en el pico y deload solo en la descarga (antes podía quedar un «fail» viejo en otra semana) */
+const JP_RX_POSTURAL = /face\s*pull|tir[oó]n a la cara|deltoides posterior|p[aá]jaros?|vuelos posteriores|aperturas inversas|reverse\s*fly|rear\s*delt|rotaci[oó]n (?:externa|interna)|rotador|band pull|y-t-w|\bytw\b|pallof|plancha|dead\s*bug|bird\s*dog|hollow|rueda abdominal/i;
+function jpBloqueSinOndular(b){
+  return !b || b.modalidad === 'calentamiento' || /^(?:warmup|warm-up|cooldown|cool-down|movilidad|mobility)$/i.test(String(b.category || '')) ||
+    /\b(?:entrada en calor|vuelta a la calma|cool[\s-]?down|body maintenance)\b/i.test(String(b.titulo || b.title || ''));
+}
+function jpRirPosturalMin1(linea){
+  return String(linea || '').replace(/\bRIR\s*0\s*-\s*1\b|\bRIR\s*1\s*-\s*0\b|\bRIR\s*0\b(?!\s*-)/gi, 'RIR 1');
+}
+/* RIR de S2 / S3 a partir del de S1: S2 un escalón menos (sin fallo: piso RIR 1), S3 dos escalones (pico: RIR 1-0 como mucho). Con S1 «RIR 3-2» da lo mismo que antes (2-1 y 1-0). */
+function jpRirSemana(lo, hi, wk){
+  if(lo > hi){ const x = lo; lo = hi; hi = x; }
+  if(wk === 1){ const l = Math.max(lo - 1, 1); return [l, Math.max(hi - 1, l)]; }
+  if(wk === 2){ const l = Math.max(lo - 2, 0); return [l, Math.max(hi - 2, 1, l)]; }
+  return [lo, hi];
+}
+function jpRirTexto(par){ return 'RIR ' + (par[0] === par[1] ? par[0] : par[1] + '-' + par[0]); }
+function jpOndularBloque(items, wk, estructurado){
+  let nombre = '';
+  return items.map(function(linea){
+    const t = String(linea || '');
+    if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+    let out = estructurado ? ondularLineaEstructurada(t, wk) : ondularLineaSports(t, wk);
+    const r1 = t.match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
+    if(!estructurado && r1 && (wk === 1 || wk === 2) && /\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i.test(out)){
+      out = out.replace(/\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i, '| ' + jpRirTexto(jpRirSemana(+r1[1], r1[2] != null ? +r1[2] : +r1[1], wk)));
+    }
+    return (wk !== 3 && JP_RX_POSTURAL.test(nombre + ' ' + t)) ? jpRirPosturalMin1(out) : out;
+  });
+}
+/* metadata de S2 / S3 desde la de S1 (mismo criterio que las líneas); sin RIR en S1 se usan los valores fijos de siempre */
+function jpMetaOndulada(p){
+  const s1 = p && Array.isArray(p.meso) && p.meso[0] ? String(p.meso[0].rpe || '') : '';
+  const m = s1.match(/RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
+  if(!m) return META_ONDULACION_SEMANA;
+  const a = +m[1], b = m[2] != null ? +m[2] : +m[1], out = {};
+  [1, 2].forEach(function(wk){
+    const r = jpRirSemana(Math.min(a, b), Math.max(a, b), wk), rpeLo = 10 - r[1], rpeHi = 10 - r[0];
+    out[wk] = { rpe: 'RPE ' + (rpeLo === rpeHi ? rpeLo : rpeLo + '-' + rpeHi) + ' (' + jpRirTexto(r) + ')', fail: r[0] === 0 && wk === 2 };
+  });
+  out[3] = META_ONDULACION_SEMANA[3];
+  return out;
+}
+window.jpMetaOndulada = jpMetaOndulada;
+window.jpOndularBloque = jpOndularBloque;
+/* revisión de coherencia de un plan proyectado (solo lectura): devuelve los desajustes entre semanas, bloques y la metadata del mesociclo */
+function jpMesoCoherencia(p){
+  const out = { semanas: Array.isArray(p && p.meso) ? p.meso.length : 0, bloques: 0, problemas: [] };
+  if(!p) return out;
+  const setsDe = function(l){ const m = String(l || '').match(RX_DOSIS_SPORTS); return m ? parseInt(m[1], 10) : null; };
+  const rirLo = function(l){ const m = String(l || '').match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i); return m ? Math.min(+m[1], m[2] != null ? +m[2] : +m[1]) : null; };
+  (p.dias || []).forEach(function(d, di){
+    (d.bloques || []).forEach(function(b, bi){
+      if(!b || b.tipo !== 'list' || !b.sportsPizarra || !Array.isArray(b.items) || !b.items.length || jpBloqueSinOndular(b)) return;
+      const wi = Array.isArray(b.weekItems) ? b.weekItems : [];
+      const proyectado = [1, 2, 3].some(function(k){ return Array.isArray(wi[k]) && wi[k].length; });
+      if(!proyectado) return;
+      out.bloques++;
+      const donde = (d.short || ('DÍA ' + (di + 1))) + ' · ' + (b.titulo || b.title || ('bloque ' + (bi + 1)));
+      const semanas = [b.items].concat([1, 2, 3].map(function(k){ return wi[k]; }));
+      semanas.forEach(function(ls, k){
+        if(!Array.isArray(ls) || !ls.length){ out.problemas.push({ tipo: 'semana', donde: donde, semana: k + 1, detalle: 'S' + (k + 1) + ' sin proyectar' }); return; }
+        let nombre = '';
+        ls.forEach(function(l, li){
+          const t = String(l || '');
+          if(!/\d\s*(?:x|×)\s*\d/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+          const esc = t.match(/(\d+)\s*(?:x|×)\s*(\d+(?:\s*[-–]\s*\d+){2,})/i);
+          if(esc && esc[2].split(/\s*[-–]\s*/).length !== parseInt(esc[1], 10)) out.problemas.push({ tipo: 'escalera', donde: donde, semana: k + 1, detalle: t });
+          if(k > 0 && k < 3 && JP_RX_POSTURAL.test(nombre + ' ' + t) && rirLo(t) === 0) out.problemas.push({ tipo: 'postural', donde: donde, semana: k + 1, detalle: t });
+          if(k === 3 && b.items.length === ls.length){
+            const s1 = setsDe(b.items[li]), s4 = setsDe(t);
+            if(s1 != null && s4 != null && s4 > Math.max(1, s1 - 1)) out.problemas.push({ tipo: 'descarga', donde: donde, semana: 4, detalle: t });
+          }
+        });
+      });
+    });
+  });
+  if(Array.isArray(p.meso) && p.meso.length === 4){
+    p.meso.forEach(function(w, k){
+      if(!w) return;
+      if(!!w.deload !== (k === 3)) out.problemas.push({ tipo: 'meso', donde: 'mesociclo', semana: k + 1, detalle: 'deload ' + (w.deload ? 'en una semana que no es la descarga' : 'faltante en la descarga') });
+      if(w.fail && k !== 2) out.problemas.push({ tipo: 'meso', donde: 'mesociclo', semana: k + 1, detalle: 'fallo técnico fuera del pico' });
+    });
+  }
+  return out;
+}
+window.jpMesoCoherencia = jpMesoCoherencia;
+/* v66 · la progresión del mesociclo en una línea, desde lo que dice cada semana del plan (S1 RPE 7-8 (RIR 3-2) → … → S4 descarga RPE 6-7 (RIR 3-4)) */
+function jpResumenMeso(p){
+  const m = (p && Array.isArray(p.meso)) ? p.meso : [];
+  return m.map(function(w, k){ return 'S' + (k + 1) + (w && w.deload ? ' descarga ' : ' ') + String((w && w.rpe) || '').trim(); }).join(' → ');
+}
+window.jpResumenMeso = jpResumenMeso;
 /* opts: { dias: [indices de dia a proyectar], estructurado: true, silencioso: true }; devuelve la cantidad de bloques proyectados */
 function ondularMesocicloAutomatico(opts){
   const p = plan(S.activeId); if(!p){ if(!(opts && opts.silencioso)) toast('Seleccioná un alumno/a', 'err'); return 0; }
@@ -7920,28 +8020,29 @@ function ondularMesocicloAutomatico(opts){
   let bloquesTocados = 0, diasTocados = 0;
   dias.forEach(function(d, di){
     if(opts && opts.dias && opts.dias.indexOf(di) < 0) return;
-    const bloques = (d.bloques || []).filter(function(b){ return b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length; });
+    const bloques = (d.bloques || []).filter(function(b){ return b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length && !jpBloqueSinOndular(b); });
     if(!bloques.length) return;
     diasTocados++;
     bloques.forEach(function(b){
       if(!Array.isArray(b.weekItems)) b.weekItems = [];
       [1, 2, 3].forEach(function(wk){
-        b.weekItems[wk] = b.items.map(function(linea){ return (opts && opts.estructurado) ? ondularLineaEstructurada(linea, wk) : ondularLineaSports(linea, wk); });
+        b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado));
       });
       bloquesTocados++;
     });
   });
   if(!bloquesTocados){ if(!(opts && opts.silencioso)) toast('No hay bloques de Pizarra con contenido en Semana 1 en ningún día', 'err'); return 0; }
+  if(Array.isArray(p.meso) && p.meso[0]) p.meso[0].fail = false;      /* v66: S1 nunca es al fallo */
   /* metadata de semana (badge RPE/deload/fail que lee el resto de la app
      vía WEEKS_META, ver defaultWeeks()) -- se fuerza en las 4 semanas del
      mesociclo activo, nunca sólo en la memoria de un plan nuevo. */
   if(Array.isArray(p.meso)){
+    const META_P = jpMetaOndulada(p);      /* v66: desde la S1 del plan */
     [1, 2, 3].forEach(function(wk){
-      const w = p.meso[wk]; const meta = META_ONDULACION_SEMANA[wk];
+      const w = p.meso[wk]; const meta = META_P[wk];
       if(!w || !meta) return;
       w.rpe = meta.rpe;
-      if(meta.fail) w.fail = true;
-      if(meta.deload) w.deload = true;
+      w.fail = !!meta.fail; w.deload = !!meta.deload;      /* v66: exacto (antes un «fail» o «deload» viejo podía quedar en otra semana) */
     });
     if(opts && opts.estructurado){
       META_ESTRUCTURADA.forEach(function(m, wk){
@@ -36681,7 +36782,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
       if(lg) lg.innerHTML = '<div class="alert good" style="padding:10px 12px"><span class="ic">✅</span><div><b>' + esc(pl.nombre) + ' asignada a ' + esc(fullName(ath)) + ' · ' + rs.tpl.f + ' días</b>' +
         '<div style="margin-top:3px">🎬 Los videos de la biblioteca se vinculan solos a cada bloque.</div>' +
         (rs.cargas ? '<div style="margin-top:3px">🏋️ ' + rs.cargas + ' carga(s) en kilos calculada(s) desde los 1RM de la ficha.</div>' : (rs.marcas ? '' : '<div style="margin-top:3px">ℹ️ Sin marcas / 1RM cargados en la ficha: las series quedan sin kilos hasta que se carguen.</div>')) +
-        '<div style="margin-top:3px">📈 ' + (rs.proy ? 'S2, S3 y S4 proyectadas (' + (rs.tpl.niv === 'avanzado' ? 'sobrecarga + descarga en S4' : 'ondulación RIR 2-3 → 0-1 + descarga') + ').' : 'La proyección de S2-S4 se hace desde el Builder.') + '</div>' +
+        '<div style="margin-top:3px">📈 ' + (rs.proy ? 'S2, S3 y S4 proyectadas: ' + esc(jpResumenMeso(plan(ath.id))) + '.' : 'La proyección de S2-S4 se hace desde el Builder.') + '</div>' +
         (rs.antes && rs.antes !== rs.tpl.f ? '<div style="margin-top:3px">📅 La frecuencia pasó de ' + rs.antes + ' a ' + rs.tpl.f + ' días.</div>' : '') +
         (rs.conflictos && rs.conflictos.length ? '<div style="margin-top:3px">⚠️ ' + rs.conflictos.length + ' ejercicio(s) chocan con las lesiones o restricciones de la ficha: ' + esc(rs.conflictos.slice(0, 4).join(' · ')) + (rs.conflictos.length > 4 ? ' y ' + (rs.conflictos.length - 4) + ' más' : '') + '. Reemplazalos desde el Builder con 🔄 Cambiar ejercicio.</div>' : '') +
         '<div style="margin-top:5px">↩️ Ctrl+Z deshace la asignación completa.</div></div></div>';
@@ -45295,6 +45396,7 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
         }
         else if(post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo + (lo < 2 ? 1 : 0)); }
         if(wk === 1 && !post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo); }      /* v45 · S2: un escalón antes del pico, sin fallo (RIR 0-1 → 1, RIR 0 → 1) */
+        if(wk === 2 && !post && lo === hi && lo >= (av ? 1 : 2)){ lo = lo - 1; }      /* v66 · S3: un RIR menos de margen (intermedio RIR 2 → 1-2, élite RIR 1 → 0-1), como dice su RPE; antes repetía S2 */
         return [lo, hi];
       });
     });
@@ -52967,4 +53069,11 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 <!-- Builder · v58: respaldo antes de fusionar (IndexedDB coachjp_respaldos) -->
 <script>
 @@include coach/builder-respaldos.js@@
+</script>
+<!-- Builder · v66: formato simple para el alumno (PDF grande y texto para WhatsApp; solo lee el plan) -->
+<style id="jpBuilderV66">
+@@include coach/estilos/builder-v66.css@@
+</style>
+<script>
+@@include coach/builder-formato-simple.js@@
 </script>

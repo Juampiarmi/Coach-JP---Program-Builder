@@ -7865,8 +7865,12 @@ function ondularLineaSportsBase(linea, wk){
     /* Semana 4 (Descarga): -1 serie por ejercicio (piso de 1), reps intactas.
        Se reemplaza sólo el número de series en su posición original --
        nunca se toca el resto de la línea (reps, tempo, nombre). */
-    const nuevoSets = Math.max(1, parseInt(m[1], 10) - 1);
-    out = out.slice(0, m.index) + String(nuevoSets) + out.slice(m.index + m[1].length);
+    const viejosSets = parseInt(m[1], 10), nuevoSets = Math.max(1, viejosSets - 1);
+    /* v66 · escalera o pirámide («5x20-18-16-14-12», «4x12-10-8-8»): un escalón por serie, así que la serie que se quita se lleva su último escalón */
+    const resto = out.slice(m.index), esc = resto.match(/^(\d+)(\s*(?:x|×)\s*)(\d+(?:\s*[-–]\s*\d+){2,})/i);
+    const pasos = esc ? esc[3].split(/\s*[-–]\s*/) : null;
+    if(pasos && pasos.length === viejosSets && nuevoSets < viejosSets) out = out.slice(0, m.index) + nuevoSets + esc[2] + pasos.slice(0, nuevoSets).join('-') + resto.slice(esc[0].length);
+    else out = out.slice(0, m.index) + String(nuevoSets) + out.slice(m.index + m[1].length);
   }
   return aplicarRirSports(out, rirLabel);
 }
@@ -7913,6 +7917,102 @@ function ondularLineaEstructurada(linea, wk){
   }
   return ondularLineaSports(linea, wk).replace(/\bRIR 2-1\b/g, 'RIR 1-2').replace(/\bRIR 1-0\b/g, 'RIR 0-1');
 }
+/* v66 · PROYECCIÓN COHERENTE CON EL PLAN
+   · la entrada en calor y la vuelta a la calma no se ondulan (no llevan RIR ni descarga de series: antes recibían «| RIR 2-1» si traían «2x15»)
+   · posturales y de salud articular (face pull, deltoides posterior, rotadores, Y-T-W, core): nunca por debajo de RIR 1 (misma regla que las plantillas del Banco)
+   · la metadata de cada semana queda exacta: fail solo en el pico y deload solo en la descarga (antes podía quedar un «fail» viejo en otra semana) */
+const JP_RX_POSTURAL = /face\s*pull|tir[oó]n a la cara|deltoides posterior|p[aá]jaros?|vuelos posteriores|aperturas inversas|reverse\s*fly|rear\s*delt|rotaci[oó]n (?:externa|interna)|rotador|band pull|y-t-w|\bytw\b|pallof|plancha|dead\s*bug|bird\s*dog|hollow|rueda abdominal/i;
+function jpBloqueSinOndular(b){
+  return !b || b.modalidad === 'calentamiento' || /^(?:warmup|warm-up|cooldown|cool-down|movilidad|mobility)$/i.test(String(b.category || '')) ||
+    /\b(?:entrada en calor|vuelta a la calma|cool[\s-]?down|body maintenance)\b/i.test(String(b.titulo || b.title || ''));
+}
+function jpRirPosturalMin1(linea){
+  return String(linea || '').replace(/\bRIR\s*0\s*-\s*1\b|\bRIR\s*1\s*-\s*0\b|\bRIR\s*0\b(?!\s*-)/gi, 'RIR 1');
+}
+/* RIR de S2 / S3 a partir del de S1: S2 un escalón menos (sin fallo: piso RIR 1), S3 dos escalones (pico: RIR 1-0 como mucho). Con S1 «RIR 3-2» da lo mismo que antes (2-1 y 1-0). */
+function jpRirSemana(lo, hi, wk){
+  if(lo > hi){ const x = lo; lo = hi; hi = x; }
+  if(wk === 1){ const l = Math.max(lo - 1, 1); return [l, Math.max(hi - 1, l)]; }
+  if(wk === 2){ const l = Math.max(lo - 2, 0); return [l, Math.max(hi - 2, 1, l)]; }
+  return [lo, hi];
+}
+function jpRirTexto(par){ return 'RIR ' + (par[0] === par[1] ? par[0] : par[1] + '-' + par[0]); }
+function jpOndularBloque(items, wk, estructurado){
+  let nombre = '';
+  return items.map(function(linea){
+    const t = String(linea || '');
+    if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+    let out = estructurado ? ondularLineaEstructurada(t, wk) : ondularLineaSports(t, wk);
+    const r1 = t.match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
+    if(!estructurado && r1 && (wk === 1 || wk === 2) && /\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i.test(out)){
+      out = out.replace(/\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i, '| ' + jpRirTexto(jpRirSemana(+r1[1], r1[2] != null ? +r1[2] : +r1[1], wk)));
+    }
+    return (wk !== 3 && JP_RX_POSTURAL.test(nombre + ' ' + t)) ? jpRirPosturalMin1(out) : out;
+  });
+}
+/* metadata de S2 / S3 desde la de S1 (mismo criterio que las líneas); sin RIR en S1 se usan los valores fijos de siempre */
+function jpMetaOndulada(p){
+  const s1 = p && Array.isArray(p.meso) && p.meso[0] ? String(p.meso[0].rpe || '') : '';
+  const m = s1.match(/RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
+  if(!m) return META_ONDULACION_SEMANA;
+  const a = +m[1], b = m[2] != null ? +m[2] : +m[1], out = {};
+  [1, 2].forEach(function(wk){
+    const r = jpRirSemana(Math.min(a, b), Math.max(a, b), wk), rpeLo = 10 - r[1], rpeHi = 10 - r[0];
+    out[wk] = { rpe: 'RPE ' + (rpeLo === rpeHi ? rpeLo : rpeLo + '-' + rpeHi) + ' (' + jpRirTexto(r) + ')', fail: r[0] === 0 && wk === 2 };
+  });
+  out[3] = META_ONDULACION_SEMANA[3];
+  return out;
+}
+window.jpMetaOndulada = jpMetaOndulada;
+window.jpOndularBloque = jpOndularBloque;
+/* revisión de coherencia de un plan proyectado (solo lectura): devuelve los desajustes entre semanas, bloques y la metadata del mesociclo */
+function jpMesoCoherencia(p){
+  const out = { semanas: Array.isArray(p && p.meso) ? p.meso.length : 0, bloques: 0, problemas: [] };
+  if(!p) return out;
+  const setsDe = function(l){ const m = String(l || '').match(RX_DOSIS_SPORTS); return m ? parseInt(m[1], 10) : null; };
+  const rirLo = function(l){ const m = String(l || '').match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i); return m ? Math.min(+m[1], m[2] != null ? +m[2] : +m[1]) : null; };
+  (p.dias || []).forEach(function(d, di){
+    (d.bloques || []).forEach(function(b, bi){
+      if(!b || b.tipo !== 'list' || !b.sportsPizarra || !Array.isArray(b.items) || !b.items.length || jpBloqueSinOndular(b)) return;
+      const wi = Array.isArray(b.weekItems) ? b.weekItems : [];
+      const proyectado = [1, 2, 3].some(function(k){ return Array.isArray(wi[k]) && wi[k].length; });
+      if(!proyectado) return;
+      out.bloques++;
+      const donde = (d.short || ('DÍA ' + (di + 1))) + ' · ' + (b.titulo || b.title || ('bloque ' + (bi + 1)));
+      const semanas = [b.items].concat([1, 2, 3].map(function(k){ return wi[k]; }));
+      semanas.forEach(function(ls, k){
+        if(!Array.isArray(ls) || !ls.length){ out.problemas.push({ tipo: 'semana', donde: donde, semana: k + 1, detalle: 'S' + (k + 1) + ' sin proyectar' }); return; }
+        let nombre = '';
+        ls.forEach(function(l, li){
+          const t = String(l || '');
+          if(!/\d\s*(?:x|×)\s*\d/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+          const esc = t.match(/(\d+)\s*(?:x|×)\s*(\d+(?:\s*[-–]\s*\d+){2,})/i);
+          if(esc && esc[2].split(/\s*[-–]\s*/).length !== parseInt(esc[1], 10)) out.problemas.push({ tipo: 'escalera', donde: donde, semana: k + 1, detalle: t });
+          if(k > 0 && k < 3 && JP_RX_POSTURAL.test(nombre + ' ' + t) && rirLo(t) === 0) out.problemas.push({ tipo: 'postural', donde: donde, semana: k + 1, detalle: t });
+          if(k === 3 && b.items.length === ls.length){
+            const s1 = setsDe(b.items[li]), s4 = setsDe(t);
+            if(s1 != null && s4 != null && s4 > Math.max(1, s1 - 1)) out.problemas.push({ tipo: 'descarga', donde: donde, semana: 4, detalle: t });
+          }
+        });
+      });
+    });
+  });
+  if(Array.isArray(p.meso) && p.meso.length === 4){
+    p.meso.forEach(function(w, k){
+      if(!w) return;
+      if(!!w.deload !== (k === 3)) out.problemas.push({ tipo: 'meso', donde: 'mesociclo', semana: k + 1, detalle: 'deload ' + (w.deload ? 'en una semana que no es la descarga' : 'faltante en la descarga') });
+      if(w.fail && k !== 2) out.problemas.push({ tipo: 'meso', donde: 'mesociclo', semana: k + 1, detalle: 'fallo técnico fuera del pico' });
+    });
+  }
+  return out;
+}
+window.jpMesoCoherencia = jpMesoCoherencia;
+/* v66 · la progresión del mesociclo en una línea, desde lo que dice cada semana del plan (S1 RPE 7-8 (RIR 3-2) → … → S4 descarga RPE 6-7 (RIR 3-4)) */
+function jpResumenMeso(p){
+  const m = (p && Array.isArray(p.meso)) ? p.meso : [];
+  return m.map(function(w, k){ return 'S' + (k + 1) + (w && w.deload ? ' descarga ' : ' ') + String((w && w.rpe) || '').trim(); }).join(' → ');
+}
+window.jpResumenMeso = jpResumenMeso;
 /* opts: { dias: [indices de dia a proyectar], estructurado: true, silencioso: true }; devuelve la cantidad de bloques proyectados */
 function ondularMesocicloAutomatico(opts){
   const p = plan(S.activeId); if(!p){ if(!(opts && opts.silencioso)) toast('Seleccioná un alumno/a', 'err'); return 0; }
@@ -7920,28 +8020,29 @@ function ondularMesocicloAutomatico(opts){
   let bloquesTocados = 0, diasTocados = 0;
   dias.forEach(function(d, di){
     if(opts && opts.dias && opts.dias.indexOf(di) < 0) return;
-    const bloques = (d.bloques || []).filter(function(b){ return b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length; });
+    const bloques = (d.bloques || []).filter(function(b){ return b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length && !jpBloqueSinOndular(b); });
     if(!bloques.length) return;
     diasTocados++;
     bloques.forEach(function(b){
       if(!Array.isArray(b.weekItems)) b.weekItems = [];
       [1, 2, 3].forEach(function(wk){
-        b.weekItems[wk] = b.items.map(function(linea){ return (opts && opts.estructurado) ? ondularLineaEstructurada(linea, wk) : ondularLineaSports(linea, wk); });
+        b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado));
       });
       bloquesTocados++;
     });
   });
   if(!bloquesTocados){ if(!(opts && opts.silencioso)) toast('No hay bloques de Pizarra con contenido en Semana 1 en ningún día', 'err'); return 0; }
+  if(Array.isArray(p.meso) && p.meso[0]) p.meso[0].fail = false;      /* v66: S1 nunca es al fallo */
   /* metadata de semana (badge RPE/deload/fail que lee el resto de la app
      vía WEEKS_META, ver defaultWeeks()) -- se fuerza en las 4 semanas del
      mesociclo activo, nunca sólo en la memoria de un plan nuevo. */
   if(Array.isArray(p.meso)){
+    const META_P = jpMetaOndulada(p);      /* v66: desde la S1 del plan */
     [1, 2, 3].forEach(function(wk){
-      const w = p.meso[wk]; const meta = META_ONDULACION_SEMANA[wk];
+      const w = p.meso[wk]; const meta = META_P[wk];
       if(!w || !meta) return;
       w.rpe = meta.rpe;
-      if(meta.fail) w.fail = true;
-      if(meta.deload) w.deload = true;
+      w.fail = !!meta.fail; w.deload = !!meta.deload;      /* v66: exacto (antes un «fail» o «deload» viejo podía quedar en otra semana) */
     });
     if(opts && opts.estructurado){
       META_ESTRUCTURADA.forEach(function(m, wk){
@@ -78729,7 +78830,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
       if(lg) lg.innerHTML = '<div class="alert good" style="padding:10px 12px"><span class="ic">✅</span><div><b>' + esc(pl.nombre) + ' asignada a ' + esc(fullName(ath)) + ' · ' + rs.tpl.f + ' días</b>' +
         '<div style="margin-top:3px">🎬 Los videos de la biblioteca se vinculan solos a cada bloque.</div>' +
         (rs.cargas ? '<div style="margin-top:3px">🏋️ ' + rs.cargas + ' carga(s) en kilos calculada(s) desde los 1RM de la ficha.</div>' : (rs.marcas ? '' : '<div style="margin-top:3px">ℹ️ Sin marcas / 1RM cargados en la ficha: las series quedan sin kilos hasta que se carguen.</div>')) +
-        '<div style="margin-top:3px">📈 ' + (rs.proy ? 'S2, S3 y S4 proyectadas (' + (rs.tpl.niv === 'avanzado' ? 'sobrecarga + descarga en S4' : 'ondulación RIR 2-3 → 0-1 + descarga') + ').' : 'La proyección de S2-S4 se hace desde el Builder.') + '</div>' +
+        '<div style="margin-top:3px">📈 ' + (rs.proy ? 'S2, S3 y S4 proyectadas: ' + esc(jpResumenMeso(plan(ath.id))) + '.' : 'La proyección de S2-S4 se hace desde el Builder.') + '</div>' +
         (rs.antes && rs.antes !== rs.tpl.f ? '<div style="margin-top:3px">📅 La frecuencia pasó de ' + rs.antes + ' a ' + rs.tpl.f + ' días.</div>' : '') +
         (rs.conflictos && rs.conflictos.length ? '<div style="margin-top:3px">⚠️ ' + rs.conflictos.length + ' ejercicio(s) chocan con las lesiones o restricciones de la ficha: ' + esc(rs.conflictos.slice(0, 4).join(' · ')) + (rs.conflictos.length > 4 ? ' y ' + (rs.conflictos.length - 4) + ' más' : '') + '. Reemplazalos desde el Builder con 🔄 Cambiar ejercicio.</div>' : '') +
         '<div style="margin-top:5px">↩️ Ctrl+Z deshace la asignación completa.</div></div></div>';
@@ -90062,6 +90163,7 @@ JP_I18N.add('en', {
         }
         else if(post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo + (lo < 2 ? 1 : 0)); }
         if(wk === 1 && !post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo); }      /* v45 · S2: un escalón antes del pico, sin fallo (RIR 0-1 → 1, RIR 0 → 1) */
+        if(wk === 2 && !post && lo === hi && lo >= (av ? 1 : 2)){ lo = lo - 1; }      /* v66 · S3: un RIR menos de margen (intermedio RIR 2 → 1-2, élite RIR 1 → 0-1), como dice su RPE; antes repetía S2 */
         return [lo, hi];
       });
     });
@@ -99584,6 +99686,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
           '<button type="button" role="menuitem" data-jpm="p-rev" title="Revisa días vacíos, estaciones incompatibles, descansos, RPE, videos y tips">Revisar el plan antes de cerrarlo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-alt" title="Las alternativas de Cambiar que fijaste u ocultaste, por ejercicio">Reemplazos personalizados</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vrd" title="Cómo se ve el día que estás editando en la app del alumno, sin exportar (BLOQUE / DÍA)">Ver el día en la app del alumno</button>' +
+          '<button type="button" role="menuitem" data-jpm="p-fs" title="PDF de letra grande y texto para WhatsApp, por día y bloque: para alumnos que prefieren algo directo en el gimnasio">Formato simple (PDF / WhatsApp)</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vol" title="Series semanales por grupo muscular de la semana que estás editando, frente al rango recomendado según género y nivel">Volumen semanal por músculo</button>' +
           '<button type="button" role="menuitem" data-jpm="p-cump" title="Sesiones hechas vs planificadas, RPE reportado vs objetivo, cargas y PRs (solo lectura)">Cumplimiento del alumno</button>' +
           '<button type="button" role="menuitem" data-jpm="p-vers" title="Las últimas versiones de este plan en esta sesión: volvé a cualquiera con un toque">Versiones de esta sesión</button>' +
@@ -99910,6 +100013,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
       else if(k === 'p-selver'){ selectorVersion(); }
       else if(k === 'p-alt'){ menuCopiar(false); if(window.JPQ && window.JPQ.abrirAjustes) window.JPQ.abrirAjustes(); }
       else if(k === 'p-vrd'){ menuCopiar(false); if(window.JPVR) window.JPVR.abrir(); }
+      else if(k === 'p-fs'){ menuCopiar(false); if(window.JPFS) window.JPFS.abrir(); }
       else if(k === 'vol' || k === 'p-vol'){ menuCopiar(false); if(window.JPVol) window.JPVol.abrir(); }
       else if(k === 'p-cump'){ menuCopiar(false); var pa = planActivo(), Sx = null; try{ Sx = window.eval('S'); }catch(eS){} if(window.JPC) window.JPC.abrir(Sx && Sx.activeId); }
       else if(k === 'vista') vistaAlumno();
@@ -102309,5 +102413,319 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
   })();
   if(window.JPP && typeof window.JPP.sumarComandos === 'function') window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Respaldos antes de fusionar (restaurar)', run: abrir }]; });
   window.JPRes = { guardar: guardar, listar: listar, anexar: anexar, restaurar: restaurar, abrir: abrir, avisoFusion: avisoFusion, leer: leer };
+})();
+</script>
+<!-- Builder · v66: formato simple para el alumno (PDF grande y texto para WhatsApp; solo lee el plan) -->
+<style id="jpBuilderV66">
+/* v66 · formato simple para el alumno (builder-formato-simple.js): panel HUD con semana, días, PDF, copiar y WhatsApp.
+   Vidrio oscuro + grilla, Chakra Petch, cian para información y naranja para la acción principal. Escritorio: panel lateral; celular: pantalla completa. */
+.jpfs{ position:fixed; inset:0; z-index:10070; visibility:hidden; }
+.jpfs.on{ visibility:visible; }
+.jpfs-bg{ position:absolute; inset:0; background:rgba(4,8,20,.62); -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px); opacity:0; transition:opacity .2s ease; }
+.jpfs.on .jpfs-bg{ opacity:1; }
+.jpfs-p{
+  position:absolute; top:0; right:0; bottom:0; width:min(480px, 100%); display:flex; flex-direction:column; gap:12px; box-sizing:border-box; padding:0 14px 14px; overflow:auto;
+  color:#EEF3FF; font-family:Inter,system-ui,sans-serif; border-left:1px solid rgba(150,178,240,.3); box-shadow:-24px 0 60px -24px rgba(0,0,0,.9);
+  background:linear-gradient(rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(90deg, rgba(150,178,240,.045) 1px, transparent 1px) 0 0 / 18px 18px, linear-gradient(180deg, rgba(28,43,86,.97), rgba(12,20,46,.99));
+  transform:translateX(100%); transition:transform .22s ease;
+}
+.jpfs.on .jpfs-p{ transform:none; }
+.jpfs-h{ position:sticky; top:0; z-index:1; display:flex; align-items:center; gap:10px; margin:0 -14px; padding:12px 12px 10px 14px; border-bottom:1px solid rgba(150,178,240,.18); background:rgba(22,35,72,.96); }
+.jpfs-tt{ flex:1 1 auto; min-width:0; }
+.jpfs-tt small{ display:block; color:#5CE1FF; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpfs-tt b{ display:block; margin-top:2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#FFFFFF; font:700 .98rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.03em; }
+.jpfs-x{ flex:0 0 44px; width:44px; height:44px; border-radius:10px; border:1px solid rgba(150,178,240,.34); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.3rem; line-height:1; cursor:pointer; }
+.jpfs-ay{ margin:0; color:#B9C6E4; font-size:.8rem; line-height:1.45; }
+.jpfs-sel{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+.jpfs-sel label{ display:flex; flex-direction:column; gap:5px; color:#8FE6FA; font:700 .6rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+.jpfs-sel select{ min-height:44px; padding:0 10px; border-radius:10px; border:1px solid rgba(150,178,240,.3); background:rgba(8,14,32,.6); color:#EEF3FF; font:600 .86rem/1.2 Inter,system-ui,sans-serif; letter-spacing:0; text-transform:none; }
+.jpfs-acc{ display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+.jpfs-acc button{
+  min-height:48px; padding:0 8px; border-radius:12px; cursor:pointer; border:1px solid rgba(92,225,255,.45); background:rgba(92,225,255,.07); color:#CFF6FF;
+  font:700 .66rem/1.25 'Chakra Petch',sans-serif; letter-spacing:.1em; text-transform:uppercase;
+}
+.jpfs-acc .jpfs-pdf{ border-color:rgba(255,138,76,.6); color:#FFFFFF; background:linear-gradient(180deg,rgba(238,90,18,.26),rgba(238,90,18,.1)); box-shadow:inset 0 -2px 0 rgba(238,90,18,.85); }
+.jpfs-acc button:active{ transform:scale(.98); }
+.jpfs-vl{ color:#8FE6FA; font:700 .6rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+.jpfs-pre{ flex:1 1 auto; min-height:220px; margin:0; padding:12px; border-radius:12px; border:1px solid rgba(150,178,240,.22); background:rgba(8,14,32,.55); color:#E6ECFA; font:400 .8rem/1.5 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+@media (max-width:640px){
+  .jpfs-p{ width:100%; border-left:0; }
+  .jpfs-acc{ grid-template-columns:1fr; }
+}
+@media (prefers-reduced-motion: reduce){ .jpfs-p, .jpfs-bg{ transition:none; } }
+</style>
+<script>
+/* =========================================================
+   v66 · FORMATO SIMPLE PARA EL ALUMNO (Builder) — PDF grande y texto para WhatsApp
+   Para alumnos que prefieren algo directo en el gimnasio (perfil +40, o quien se pierde con menús y desplegables):
+     · PDF: letra grande y alto contraste, ordenado por día y bloque, con casilleros para tildar cada serie a mano
+     · WhatsApp: texto claro por día, bloque y ejercicio (series, repeticiones, carga, descanso y esfuerzo), sin emojis, listo para copiar
+   Solo LEE el plan (las mismas líneas que ve la app del alumno para la semana elegida): no guarda nada, no toca claves ni el formato de los planes.
+   API: window.JPFS = { texto(plan, atleta, opts), html(plan, atleta, opts), bloque(lineas), abrir() }   opts: { semana: 0-3, dia: índice o -1 = todos }
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPFS) return;
+  var D = document;
+  function S_(){ try{ return window.eval('S'); }catch(e){ return null; } }
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function aviso(t, k){ try{ if(typeof window.toast === 'function') window.toast(t, k); }catch(e){} }
+
+  /* ---------- lectura de las líneas de un bloque (mismo texto que escribe el coach en la Pizarra) ---------- */
+  var RX_DOSIS = /(\d+)\s*(?:x|×)\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)*)/i;
+  var RX_LADO = /\b(?:por lado|c\/lado|cada lado|por pierna|por brazo|cada pierna|cada brazo)\b/i;
+  function seg(n){ n = parseInt(n, 10) || 0; if(!n) return ''; if(n < 60) return n + ' s'; var m = Math.floor(n / 60), r = n % 60; return m + ' min' + (r ? ' ' + r + ' s' : ''); }
+  function limpiarNombre(t){
+    var s = String(t || '').replace(/^\s*[-–—•*]\s*/, '').replace(/\s*[:–—-]\s*$/, '').trim();
+    var m = s.match(/^(.*?)\s*\(([^()]*)\)\s*$/);      /* el nombre en inglés entre paréntesis sobra en el papel */
+    if(m && /[A-Za-z]/.test(m[2]) && !/\d/.test(m[2]) && m[1].trim()) s = m[1].trim();
+    return s;
+  }
+  function repsTxt(r, lado){
+    var ps = String(r).split(/\s*[-–]\s*/).filter(Boolean), u = lado ? ' por lado' : '';
+    if(ps.length >= 3) return ps.slice(0, -1).join(', ') + ' y ' + ps[ps.length - 1] + ' repeticiones' + u;
+    if(ps.length === 2) return ps[0] + ' a ' + ps[1] + ' repeticiones' + u;
+    return ps[0] + ' repeticiones' + u;
+  }
+  function rirTxt(lo, hi){
+    if(lo > hi){ var x = lo; lo = hi; hi = x; }
+    if(hi === 0) return 'Hasta el fallo técnico';
+    return 'Dejá ' + (lo === hi ? lo : lo + ' a ' + hi) + (hi === 1 ? ' repetición' : ' repeticiones') + ' en reserva';
+  }
+  /* «4x8-10 | Tempo 3010 | RIR 2 | 80 kg | Rest 90s» → { series, reps, ladder, lado, tempo, rir, carga, rest, extra } */
+  function dosis(t){
+    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', carga: '', rest: 0, extra: [] };
+    String(t || '').split('|').forEach(function(p0){
+      var p = p0.trim(); if(!p) return;
+      var m;
+      if(!out.series && (m = p.match(RX_DOSIS))){ out.series = parseInt(m[1], 10); out.reps = m[2].replace(/\s+/g, ''); var resto = p.replace(m[0], '').replace(RX_LADO, '').trim(); if(resto) out.extra.push(resto); return; }
+      if((m = p.match(/^tempo\s*([0-9xX]{3,4})/i))){ out.tempo = m[1].toUpperCase(); return; }
+      if((m = p.match(/^RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i))){ out.rir = rirTxt(+m[1], m[2] != null ? +m[2] : +m[1]); return; }
+      if((m = p.match(/^(?:rest|descanso|pausa)\s*:?\s*(\d+)\s*(?:s|seg|segundos?)?\b/i))){ out.rest = parseInt(m[1], 10); return; }
+      if((m = p.match(/^@?\s*(\d+(?:[.,]\d+)?)\s*(kg|lbs?|%)/i))){ out.carga = m[1].replace('.', ',') + ' ' + m[2].toLowerCase().replace('lb', 'lbs').replace('lbss', 'lbs'); return; }
+      if(!RX_LADO.test(p) || p.replace(RX_LADO, '').trim()) out.extra.push(p.replace(RX_LADO, '').trim());
+    });
+    out.extra = out.extra.filter(Boolean);
+    return out;
+  }
+  /* un bloque → { ejercicios: [{ tag, nombre, dosis, cantidad, notas }], rondas, rest, notas } */
+  function bloque(lineas){
+    var b = { ejercicios: [], rondas: '', rest: 0, notas: [] }, cur = null;
+    (lineas || []).forEach(function(l0){
+      var t = String(l0 == null ? '' : l0).trim(), m; if(!t) return;
+      if((m = t.match(/^(?:rest|descanso)\b\s*:?\s*(\d+)\s*(?:s|seg|segundos?)?\b/i))){ if(cur && !cur.dosis.rest) cur.dosis.rest = parseInt(m[1], 10); else b.rest = parseInt(m[1], 10); return; }
+      if((m = t.match(/^(\d+)\s*rondas?\b\s*:?\s*(.*)$/i))){ b.rondas = m[1] + ' rondas' + (m[2] ? ' · ' + m[2] : ''); return; }
+      if(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?/i.test(t)){ (cur ? cur.notas : b.notas).push(t.replace(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?\s*/i, '')); return; }
+      if(/^\s*\d+\s*(?:x|×)\s*\d/.test(t) || /^\s*(?:tempo|RIR)\b/i.test(t)){
+        if(cur && !cur.dosis.series && !cur.cantidad) cur.dosis = dosis(t);
+        else if(cur){ var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir) cur.dosis.rir = d2.rir; }
+        else b.notas.push(t);
+        return;
+      }
+      /* renglón de ejercicio: «A1. Nombre», «Nombre: 3x10 | RIR 1», «- Nombre x 15 por lado» */
+      var tag = '', nombre = t, dz = null, cantidad = '';
+      if((m = nombre.match(/^([A-Za-z]\d{1,2})\s*[.)\-:]\s*(.+)$/))){ tag = m[1].toUpperCase(); nombre = m[2]; }
+      var md = nombre.match(/^(.*?)(?::\s*|\s+)(\d+\s*(?:x|×)\s*\d.*)$/i);
+      if(md && md[1].trim()){ nombre = md[1]; dz = dosis(md[2]); }
+      else if((m = nombre.match(/^(.*?)\s+(?:x|×)\s*(\d+.*)$/i)) && m[1].trim()){ nombre = m[1]; cantidad = m[2].trim(); }
+      cur = { tag: tag, nombre: limpiarNombre(nombre), dosis: dz || dosis(''), cantidad: cantidad, notas: [] };
+      b.ejercicios.push(cur);
+    });
+    return b;
+  }
+
+  /* ---------- datos del plan para una semana ---------- */
+  function lineasSemana(bl, wk){
+    var wi = bl && bl.weekItems;
+    if(wk > 0 && wi && Array.isArray(wi[wk]) && wi[wk].length) return wi[wk];
+    return Array.isArray(bl && bl.items) ? bl.items : [];
+  }
+  function tituloBloque(bl, n){
+    var t = String(bl.titulo || bl.title || '').trim();
+    if(!t){ var mod = { fuerza: 'Fuerza', hipertrofia: 'Hipertrofia', calentamiento: 'Entrada en calor', core: 'Core', accesorio: 'Accesorios', metcon: 'Cardio' }; t = mod[bl.modalidad] || ('Bloque ' + n); }
+    return t.replace(/\s*\(\s*\d+\s*min\s*\)\s*$/i, '');
+  }
+  function esBiset(bl, b){ return b.ejercicios.filter(function(e){ return /^[A-Z]\d/.test(e.tag); }).length >= 2 || /\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set)\b/i.test(bl.titulo || bl.title || ''); }
+  function datos(p, ath, opts){
+    opts = opts || {};
+    var wk = Math.max(0, Math.min(3, parseInt(opts.semana, 10) || 0)), soloDia = (opts.dia == null || opts.dia < 0) ? -1 : parseInt(opts.dia, 10);
+    var w = (p && Array.isArray(p.meso) && p.meso[wk]) || {};
+    var dias = [];
+    ((p && p.dias) || []).forEach(function(d, di){
+      if(soloDia >= 0 && di !== soloDia) return;
+      var bloques = [];
+      (d.bloques || []).forEach(function(bl){
+        var ls = lineasSemana(bl, wk); if(!ls.length) return;
+        var b = bloque(ls); if(!b.ejercicios.length && !b.notas.length) return;
+        b.titulo = tituloBloque(bl, bloques.length + 1); b.biset = esBiset(bl, b); b.opcional = !!bl.optional; b.calentamiento = bl.modalidad === 'calentamiento';
+        if(b.biset && !b.rest){ var ult = b.ejercicios[b.ejercicios.length - 1]; if(ult && ult.dosis.rest){ b.rest = ult.dosis.rest; ult.dosis.rest = 0; } }      /* en el biset el descanso es al cerrar la ronda */
+        bloques.push(b);
+      });
+      if(bloques.length) dias.push({ n: di + 1, corto: d.short || ('DÍA ' + (di + 1)), titulo: d.title || d.label || '', bloques: bloques });
+    });
+    var nombre = ath ? ((ath.nombre || '') + ' ' + (ath.apellido || '')).trim() : '';
+    var firma = ''; try{ firma = (typeof window.firmaCoach === 'function') ? (window.firmaCoach(p && p.meta) || {}).nombre || '' : ''; }catch(e){}
+    return { alumno: nombre, semana: wk + 1, fase: String(w.phase || '').trim(), rpe: String(w.rpe || '').trim(), descarga: !!w.deload, dias: dias, firma: firma };
+  }
+  function lineaDosis(e){
+    var d = e.dosis, ps = [];
+    if(d.series) ps.push(d.series + (d.series === 1 ? ' serie' : ' series') + (d.reps ? (String(d.reps).split(/\s*[-–]\s*/).length >= 3 ? ': ' : ' de ') + repsTxt(d.reps, d.lado) : ''));
+    else if(e.cantidad) ps.push(e.cantidad);
+    if(d.carga) ps.push('carga ' + d.carga);
+    return ps.join(' · ');
+  }
+  function lineaDetalle(e){
+    var d = e.dosis, ps = [];
+    if(d.rest) ps.push('Descanso ' + seg(d.rest));
+    if(d.tempo) ps.push('Tempo ' + d.tempo + (/^\d/.test(d.tempo) ? ' (bajá en ' + d.tempo.charAt(0) + ' s)' : ''));
+    if(d.rir) ps.push(d.rir);
+    return ps.concat(d.extra).join(' · ');
+  }
+
+  /* ---------- texto para WhatsApp (negritas y cursivas de WhatsApp, sin emojis) ---------- */
+  function texto(p, ath, opts){
+    var x = datos(p, ath, opts), L = [];
+    L.push('*PLAN DE ENTRENAMIENTO · COACH JP*');
+    L.push((x.alumno ? x.alumno + ' · ' : '') + 'Semana ' + x.semana + (x.fase ? ' · ' + x.fase : ''));
+    if(x.rpe) L.push('Esfuerzo de la semana: ' + x.rpe + (x.descarga ? ' (semana de descarga)' : ''));
+    x.dias.forEach(function(d){
+      L.push(''); L.push('*' + d.corto.toUpperCase() + (d.titulo ? ' · ' + d.titulo.toUpperCase() : '') + '*');
+      d.bloques.forEach(function(b, bi){
+        L.push(''); L.push('*' + (bi + 1) + '. ' + b.titulo + '*' + (b.opcional ? ' _(opcional)_' : ''));
+        if(b.biset) L.push('_Los ejercicios con letra (A1, A2…) van seguidos, sin descanso entre ellos._');
+        if(b.rondas) L.push(b.rondas);
+        b.ejercicios.forEach(function(e){
+          var dz = lineaDosis(e), det = lineaDetalle(e);
+          if(b.calentamiento && !e.dosis.series){ L.push('- ' + e.nombre + (e.cantidad ? ': ' + e.cantidad : '')); return; }
+          L.push((e.tag ? e.tag + '. ' : '• ') + e.nombre);
+          if(dz) L.push('   ' + dz);
+          if(det) L.push('   ' + det);
+          e.notas.forEach(function(n){ L.push('   _' + n + '_'); });
+        });
+        if(b.rest) L.push((b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + seg(b.rest));
+        b.notas.forEach(function(n){ L.push('_' + n + '_'); });
+      });
+    });
+    L.push(''); L.push('Cualquier duda, escribime.' + (x.firma ? ' — ' + x.firma : ''));
+    return L.join('\n');
+  }
+
+  /* ---------- PDF (HTML imprimible: letra grande, alto contraste, casilleros por serie) ---------- */
+  function html(p, ath, opts){
+    var x = datos(p, ath, opts), fecha = new Date().toLocaleDateString('es-AR', { day: '2-digit', month: 'long', year: 'numeric' });
+    var cajas = function(n){ n = Math.min(Math.max(parseInt(n, 10) || 0, 0), 10); var s = ''; for(var i = 0; i < n; i++) s += '<i></i>'; return n ? '<div class="cj"><span>Series</span>' + s + '</div>' : ''; };
+    var dias = x.dias.map(function(d, di){
+      return '<section class="d' + (di ? ' nv' : '') + '"><h2>' + esc(d.corto) + (d.titulo ? ' · ' + esc(d.titulo) : '') + '</h2>' +
+        d.bloques.map(function(b, bi){
+          return '<div class="b"><h3><em>' + (bi + 1) + '</em>' + esc(b.titulo) + (b.opcional ? ' <small>(opcional)</small>' : '') + '</h3>' +
+            (b.biset ? '<p class="bi">Los ejercicios con letra (A1, A2…) van seguidos, sin descanso entre ellos.</p>' : '') +
+            (b.rondas ? '<p class="bi">' + esc(b.rondas) + '</p>' : '') +
+            b.ejercicios.map(function(e){
+              var dz = lineaDosis(e), det = lineaDetalle(e);
+              if(b.calentamiento && !e.dosis.series) return '<div class="w"><b>' + esc(e.nombre) + '</b>' + (e.cantidad ? '<span>' + esc(e.cantidad) + '</span>' : '') + '</div>';
+              return '<div class="e">' + (e.tag ? '<span class="tg">' + esc(e.tag) + '</span>' : '') + '<div class="ec"><b>' + esc(e.nombre) + '</b>' +
+                (dz ? '<p class="dz">' + esc(dz) + '</p>' : '') + (det ? '<p class="dt">' + esc(det) + '</p>' : '') +
+                e.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('') + cajas(e.dosis.series) + '</div></div>';
+            }).join('') +
+            (b.rest ? '<p class="rs">' + (b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + esc(seg(b.rest)) + '</p>' : '') +
+            b.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('') + '</div>';
+        }).join('') + '</section>';
+    }).join('');
+    return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plan — ' + esc(x.alumno || 'Alumno') + ' — Semana ' + x.semana + '</title><style>' +
+      '@page{size:A4;margin:14mm}' +
+      'body{margin:0;padding:18px;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:16px;line-height:1.45}' +
+      'header{display:flex;align-items:flex-end;gap:14px;border-bottom:4px solid #000;padding-bottom:10px;margin-bottom:14px}' +
+      'header h1{margin:0;font-size:28px;line-height:1.1;text-transform:uppercase;letter-spacing:.02em}' +
+      'header .m{margin-left:auto;text-align:right;font-size:13px;color:#222}' +
+      '.sm{margin:0 0 16px;font-size:17px}.sm b{background:#000;color:#fff;padding:2px 8px;border-radius:4px}' +
+      'section.d h2{margin:0 0 12px;padding:8px 12px;background:#000;color:#fff;font-size:22px;text-transform:uppercase;letter-spacing:.03em}' +
+      'section.nv{break-before:page;page-break-before:always}' +
+      '.b{margin:0 0 16px;border:2px solid #000;border-radius:8px;padding:10px 12px;break-inside:avoid;page-break-inside:avoid}' +
+      '.b h3{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:20px;text-transform:uppercase;border-bottom:2px solid #EE5A12;padding-bottom:6px}' +
+      '.b h3 em{font-style:normal;display:inline-grid;place-items:center;min-width:30px;height:30px;border-radius:50%;background:#EE5A12;color:#fff;font-size:16px}' +
+      '.b h3 small{font-size:14px;text-transform:none;color:#333}' +
+      '.bi{margin:0 0 8px;font-size:15px;font-weight:bold}' +
+      '.e{display:flex;gap:10px;padding:8px 0;border-top:1px solid #999}.e:first-of-type{border-top:0}' +
+      '.tg{flex:0 0 auto;display:inline-grid;place-items:center;min-width:38px;height:30px;border:2px solid #000;border-radius:6px;font-weight:bold;font-size:16px}' +
+      '.ec{flex:1 1 auto}.ec b{display:block;font-size:19px;line-height:1.25}' +
+      '.dz{margin:4px 0 0;font-size:18px;font-weight:bold}.dt{margin:3px 0 0;font-size:15px;color:#111}.nt{margin:3px 0 0;font-size:14px;font-style:italic;color:#222}' +
+      '.cj{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;text-transform:uppercase;letter-spacing:.04em}.cj i{display:inline-block;width:24px;height:24px;border:2px solid #000;border-radius:4px}' +
+      '.w{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid #bbb;font-size:17px}.w:first-of-type{border-top:0}.w span{font-weight:bold;white-space:nowrap}' +
+      '.rs{margin:8px 0 0;font-size:16px;font-weight:bold}' +
+      'footer{margin-top:18px;border-top:2px solid #000;padding-top:8px;font-size:13px;text-align:center}' +
+      '.noprint{text-align:center;margin:16px 0}.noprint button{min-height:48px;padding:0 22px;font-size:16px;font-weight:bold;border:2px solid #000;border-radius:8px;background:#fff;cursor:pointer}' +
+      '@media print{.noprint{display:none}body{padding:0}}' +
+      '</style></head><body>' +
+      '<header><div><h1>' + esc(x.alumno || 'Plan de entrenamiento') + '</h1><div style="font-size:15px;margin-top:4px">Plan de entrenamiento · Semana ' + x.semana + (x.fase ? ' · ' + esc(x.fase) : '') + '</div></div>' +
+        '<div class="m"><b>COACH JP</b><br>High Performance System<br>' + esc(fecha) + '</div></header>' +
+      (x.rpe ? '<p class="sm">Esfuerzo de la semana: <b>' + esc(x.rpe) + '</b>' + (x.descarga ? ' · semana de descarga' : '') + '</p>' : '') +
+      (dias || '<p>Este plan todavía no tiene bloques con contenido.</p>') +
+      '<footer>Tildá un casillero por cada serie que termines. Cualquier duda, consultá a tu coach.' + (x.firma ? '<br><b>' + esc(x.firma) + '</b>' : '') + '</footer>' +
+      '<div class="noprint"><button type="button" onclick="window.print()">Imprimir o guardar en PDF</button></div>' +
+      '</body></html>';
+  }
+
+  /* ---------- panel en el Builder ---------- */
+  function activo(){
+    var S = S_(); if(!S) return null;
+    var ath = (S.athletes || []).filter(function(a){ return a && a.id === S.activeId; })[0] || null;
+    var p = null; try{ p = ath && typeof window.plan === 'function' ? window.plan(ath.id) : null; }catch(e){}
+    return ath && p ? { ath: ath, plan: p, S: S } : null;
+  }
+  var st = { semana: 0, dia: -1 };
+  function opciones(){ return { semana: st.semana, dia: st.dia }; }
+  function pintar(){
+    var ov = D.getElementById('jpFsOv'), a = activo(); if(!ov || !a) return;
+    var dias = (a.plan.dias || []).map(function(d, i){ return '<option value="' + i + '"' + (st.dia === i ? ' selected' : '') + '>' + esc((d.short || ('DÍA ' + (i + 1))) + (d.title ? ' · ' + d.title : '')) + '</option>'; }).join('');
+    ov.querySelector('.jpfs-sel').innerHTML =
+      '<label>Semana<select data-jpfs="semana">' + [0, 1, 2, 3].map(function(k){ var w = (a.plan.meso || [])[k] || {}; return '<option value="' + k + '"' + (st.semana === k ? ' selected' : '') + '>S' + (k + 1) + (w.phase ? ' · ' + esc(w.phase) : '') + '</option>'; }).join('') + '</select></label>' +
+      '<label>Días<select data-jpfs="dia"><option value="-1"' + (st.dia < 0 ? ' selected' : '') + '>Todos los días</option>' + dias + '</select></label>';
+    ov.querySelector('.jpfs-pre').textContent = texto(a.plan, a.ath, opciones());
+    ov.querySelector('.jpfs-tt b').textContent = ((a.ath.nombre || '') + ' ' + (a.ath.apellido || '')).trim();
+  }
+  function abrir(){
+    var a = activo(); if(!a){ aviso('Elegí un alumno/a con plan para generar el formato simple', 'err'); return null; }
+    var ov = D.getElementById('jpFsOv');
+    if(!ov){
+      ov = D.createElement('div'); ov.id = 'jpFsOv'; ov.className = 'jpfs'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Formato simple para el alumno');
+      ov.innerHTML = '<div class="jpfs-bg" data-jpfs="cerrar"></div><div class="jpfs-p">' +
+        '<div class="jpfs-h"><div class="jpfs-tt"><small>Formato simple · PDF y WhatsApp</small><b></b></div><button type="button" class="jpfs-x" data-jpfs="cerrar" aria-label="Cerrar">&times;</button></div>' +
+        '<p class="jpfs-ay">Para alumnos que prefieren algo directo en el gimnasio: letra grande, por día y bloque, sin menús. Lee el plan tal cual está: no cambia nada.</p>' +
+        '<div class="jpfs-sel"></div>' +
+        '<div class="jpfs-acc"><button type="button" class="jpfs-pdf" data-jpfs="pdf">Generar PDF</button><button type="button" data-jpfs="copiar">Copiar para WhatsApp</button><button type="button" data-jpfs="wa">Abrir WhatsApp</button></div>' +
+        '<div class="jpfs-vl">Vista previa del mensaje</div><pre class="jpfs-pre" tabindex="0"></pre></div>';
+      D.body.appendChild(ov);
+    }
+    pintar(); ov.classList.add('on');
+    return ov;
+  }
+  function cerrar(){ var ov = D.getElementById('jpFsOv'); if(ov) ov.classList.remove('on'); }
+  function pdf(){
+    var a = activo(); if(!a) return;
+    var w = window.open('', '_blank'); if(!w){ aviso('El navegador bloqueó la ventana: permití las ventanas emergentes para generar el PDF', 'err'); return; }
+    w.document.open(); w.document.write(html(a.plan, a.ath, opciones())); w.document.close();
+    setTimeout(function(){ try{ w.focus(); w.print(); }catch(e){} }, 450);
+    aviso('PDF listo: imprimilo o elegí «Guardar como PDF»');
+  }
+  function copiar(){
+    var a = activo(); if(!a) return;
+    var t = texto(a.plan, a.ath, opciones()), ok = function(){ aviso('Mensaje copiado: pegalo en el chat del alumno'); }, ko = function(){ aviso('No se pudo copiar: seleccioná el texto de la vista previa', 'err'); };
+    try{ if(typeof window.copiarTexto === 'function'){ window.copiarTexto(t).then(function(r){ r ? ok() : ko(); }, ko); return; } }catch(e){}
+    try{ navigator.clipboard.writeText(t).then(ok, ko); }catch(e2){ ko(); }
+  }
+  function wa(){ var a = activo(); if(!a) return; window.open('https://wa.me/?text=' + encodeURIComponent(texto(a.plan, a.ath, opciones())), '_blank', 'noopener'); }
+  D.addEventListener('click', function(e){
+    var b = e.target && e.target.closest && e.target.closest('#jpFsOv [data-jpfs]'); if(!b || b.tagName === 'SELECT') return;
+    var k = b.getAttribute('data-jpfs');
+    if(k === 'cerrar') cerrar(); else if(k === 'pdf') pdf(); else if(k === 'copiar') copiar(); else if(k === 'wa') wa();
+  });
+  D.addEventListener('change', function(e){
+    var s = e.target && e.target.closest && e.target.closest('#jpFsOv select[data-jpfs]'); if(!s) return;
+    if(s.getAttribute('data-jpfs') === 'semana') st.semana = parseInt(s.value, 10) || 0; else st.dia = parseInt(s.value, 10);
+    pintar();
+  });
+  D.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ var ov = D.getElementById('jpFsOv'); if(ov && ov.classList.contains('on')) cerrar(); } });
+  if(window.JPP && typeof window.JPP.sumarComandos === 'function') window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Formato simple para el alumno (PDF / WhatsApp)', run: abrir }]; });
+  window.JPFS = { texto: texto, html: html, bloque: bloque, datos: datos, abrir: abrir, cerrar: cerrar };
 })();
 </script>
