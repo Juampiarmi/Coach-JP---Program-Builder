@@ -37,14 +37,22 @@
   try{ if(real) for(var i = 0; i < real.length; i++){ var k = real.key(i); if(k != null && !OMITIR.test(k)) datos[k] = real.getItem(k); } }catch(e){}
   var api = {
     getItem: function(k){ k = String(k); return (k in datos) ? datos[k] : null; },
-    setItem: function(k, v){ datos[String(k)] = String(v); },
+    setItem: function(k, v){
+      k = String(k); v = String(v);
+      var lim = +window.__jpSandboxCupo || 0;      /* v69 · solo pruebas: simula el tope de localStorage (caracteres) para ejercitar el «memoria llena» */
+      if(lim > 0){
+        var tot = k.length + v.length; for(var x in datos) if(x !== k) tot += x.length + datos[x].length;
+        if(tot > lim){ var er; try{ er = new DOMException('cupo de prueba excedido', 'QuotaExceededError'); }catch(e0){ er = new Error('QuotaExceededError: cupo de prueba'); er.name = 'QuotaExceededError'; } throw er; }
+      }
+      datos[k] = v;
+    },
     removeItem: function(k){ delete datos[String(k)]; },
     clear: function(){ datos = Object.create(null); },
     key: function(i){ var ks = Object.keys(datos); return (i >= 0 && i < ks.length) ? ks[i] : null; }
   };
   var mem = (typeof Proxy === 'function') ? new Proxy({}, {
     get: function(t, p){ if(p === 'length') return Object.keys(datos).length; if(p === '__jpSandbox') return true; if(Object.prototype.hasOwnProperty.call(api, p)) return api[p]; return (typeof p === 'string' && p in datos) ? datos[p] : undefined; },
-    set: function(t, p, v){ datos[String(p)] = String(v); return true; },
+    set: function(t, p, v){ api.setItem(p, v); return true; },
     deleteProperty: function(t, p){ delete datos[String(p)]; return true; },
     has: function(t, p){ return (p in datos) || Object.prototype.hasOwnProperty.call(api, p); },
     ownKeys: function(){ return Object.keys(datos); },
@@ -2596,11 +2604,16 @@ function jpSnapshotRescate(){
   jpSnapshotRescateLS(ahora, n);
 }
 /* la copia de rescate en localStorage, como antes de v59: solo si IndexedDB no está o falló */
+const JP_RESCATE_LS_TOPE = 2000000;
 function jpSnapshotRescateLS(ahora, n){
   let prev = null; try{ prev = localStorage.getItem(RESCATE_K1); }catch(e){}
   const armar = conPlanes => JSON.stringify({ t: ahora, origen: location.origin, n: n, activeId: S.activeId, ath: S.athletes, vid: jpVideosDe(S.exercises), plansKey: PLANS_KEY, plans: conPlanes ? S.plans : undefined });
   let txt = armar(true);
-  if(txt.length > 900000) txt = armar(false);      /* los planes se incluyen solo si la copia entera es chica: no puede competir por cupo con el guardado real */
+  /* v69 · tampoco si con ellos el sitio pasaría de ~2 M de caracteres (Safari da ~2,5 M): la copia de rescate no puede quitarle lugar a la próxima asignación.
+     Los planes siguen en su clave real; solo esta copia auxiliar sale más liviana */
+  let usado = 0;
+  try{ for(let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if(k === RESCATE_K1 || k === RESCATE_K0) continue; usado += k.length + (localStorage.getItem(k) || '').length; } }catch(e){}
+  if(txt.length > 900000 || usado + txt.length > JP_RESCATE_LS_TOPE) txt = armar(false);      /* los planes se incluyen solo si la copia entera es chica: no puede competir por cupo con el guardado real */
   try{
     if(prev){
       let n0 = 0, t0 = 0; try{ const p0 = JSON.parse(localStorage.getItem(RESCATE_K0) || 'null'); if(p0){ n0 = p0.n || 0; t0 = p0.t || 0; } }catch(e){}
@@ -2759,6 +2772,64 @@ function jpLiberarSeguro(){
   try{ const v0 = localStorage.getItem(RESCATE_K0); if(v0 != null){ liberado += v0.length * 2; localStorage.removeItem(RESCATE_K0); } }catch(e){}
   return liberado;
 }
+/* v69 · ASIGNACIÓN SEGURA. Asignar un plan escribe de una ~80-90 KB (los tips de cada bloque viajan enteros en el plan). Antes, si no entraban en el cupo, el plan
+   nuevo quedaba SOLO en la memoria de la pestaña (lo guardado seguía siendo el anterior) y el guardado diferido avisaba «memoria llena» después: lo que se veía y lo
+   guardado no coincidían y al cerrar la pestaña se perdía. Ahora la asignación se guarda en el acto; si no entra se libera lo que seguro sobra (jpLiberarSeguro) y se
+   reintenta UNA vez; si igual no entra se vuelve EXACTAMENTE al plan, la ficha y los sellos de antes, se guarda eso y se explica qué ocupa la memoria.
+   No borra, no migra ni cambia el formato de nada guardado. */
+function jpGuardarYa(){
+  let rr = jpPersistirEstado();
+  if(!rr.ok && rr.cuota && jpLiberarSeguro() > 0) rr = jpPersistirEstado();
+  return rr;
+}
+function jpAsignarSeguro(ath, etiqueta, mutar, deshacerExtra){
+  const id = ath && ath.id;
+  if(typeof mutar !== 'function') return null;
+  if(!id || !S.plans) return mutar();
+  const tenia = Object.prototype.hasOwnProperty.call(S.plans, id);
+  const planAntes = tenia ? JSON.stringify(S.plans[id]) : null, athAntes = JSON.stringify(ath), activoAntes = S.activeId;
+  const hPlan = _jpHuella.plan.get(id), hAth = _jpHuella.ath.get(id);
+  const res = mutar();
+  if(res === null || res === undefined || res === false) return res;      /* el coach canceló o no había nada que asignar */
+  let rr;
+  try{ rr = jpGuardarYa(); }catch(e){ rr = { ok: false, error: e, cuota: /quota|exceed|full/i.test(String(e && (e.name + ' ' + e.message))) }; }
+  if(rr && rr.ok) return res;
+  let peso = 0; try{ peso = JSON.stringify(S.plans[id] || {}).length; }catch(e){}
+  /* vuelta atrás: plan, ficha, sellos de cambio y alumno activo, como estaban */
+  if(tenia) S.plans[id] = JSON.parse(planAntes); else delete S.plans[id];
+  const a0 = JSON.parse(athAntes);
+  Object.keys(ath).forEach(k => { if(!(k in a0)) delete ath[k]; });
+  Object.assign(ath, a0);
+  if(hPlan === undefined) _jpHuella.plan.delete(id); else _jpHuella.plan.set(id, hPlan);
+  if(hAth === undefined) _jpHuella.ath.delete(id); else _jpHuella.ath.set(id, hAth);
+  S.activeId = activoAntes;
+  try{ if(typeof deshacerExtra === 'function') deshacerExtra(); }catch(e){}
+  try{ jpPersistirEstado(); }catch(e){}
+  try{ if(typeof renderAthletes === 'function') renderAthletes(); }catch(e){}
+  try{ if(typeof renderBuilder === 'function') renderBuilder(); }catch(e){}
+  jpAvisoSinEspacio({ ath: ath, etiqueta: etiqueta, peso: peso, cuota: !!(rr && rr.cuota) });
+  return null;
+}
+function jpPesoLegible(b){ return b >= 1048576 ? (b / 1048576).toFixed(2).replace('.', ',') + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+function jpAvisoSinEspacio(o){
+  o = o || {};
+  let top = [];
+  try{ if(window.JPMem && typeof JPMem.mayores === 'function') top = JPMem.mayores(4); }catch(e){}
+  const nom = (o.ath && typeof fullName === 'function') ? fullName(o.ath) : 'el alumno';
+  const titulo = o.cuota ? 'No se asignó el plan: la memoria del navegador está llena' : 'No se asignó el plan: no se pudo guardar';
+  const cuerpo = '<p><b>' + esc(o.etiqueta || 'La asignación') + '</b> no se aplicó a <b>' + esc(nom) + '</b>. Su plan y su ficha siguen <b>exactamente como estaban</b>: no se perdió nada ni quedó nada guardado a medias.</p>' +
+    (o.cuota ? '<p>El plan nuevo necesita ~' + jpPesoLegible(o.peso || 0) + ' y no entra en los ~5 MB que el navegador le da a esta dirección (los comparte con las otras apps del mismo sitio).</p>' : '') +
+    (top.length ? '<p class="jpas-top">Lo que más ocupa: ' + top.map(c => esc(c.nombre) + ' <b>' + jpPesoLegible(c.b) + '</b>').join(' · ') + '</p>' : '') +
+    '<p>Abrí <b>Ver qué ocupa la memoria</b>, liberá las copias auxiliares y volvé a asignar.</p>';
+  const acciones = [
+    { lb: 'Ver qué ocupa la memoria', tipo: 'go', fn: function(){ if(window.JPMem && typeof JPMem.abrir === 'function') JPMem.abrir(); } },
+    { lb: 'Bajar backup', cierra: false, fn: function(){ if(typeof window.jpBackupAhora === 'function' && window.jpBackupAhora('antes-de-asignar')){ try{ toast('Backup descargado'); }catch(e){} } } },
+    { lb: 'Entendido' }
+  ];
+  try{ if(typeof window.jpAlarma === 'function') window.jpAlarma(titulo, cuerpo, acciones); else toast(titulo, 'err'); }catch(e){}
+  return { titulo: titulo };
+}
+window.jpAsignarSeguro = jpAsignarSeguro; window.jpGuardarYa = jpGuardarYa; window.jpAvisoSinEspacio = jpAvisoSinEspacio;
 /* cupo REAL de localStorage en este navegador (se mide escribiendo una clave temporal que se borra siempre) */
 let _cupoChars = 0;
 function jpMedirCupo(){
@@ -60999,40 +61070,11 @@ body{overflow-x:hidden}
     const tipo = m[2].match(/\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set|circuito|for time|amrap|emom)\b/i);
     return m[1].trim() + (tipo ? ' · ' + tipo[0] : '');
   }
-  /* v68 · VIDEO DE CADA EJERCICIO: los mismos que compila la app del alumno (biblioteca + videos vinculados a mano en el bloque).
-     Se resuelven sobre una COPIA del bloque: el resolvedor puede reanclar vínculos huérfanos y el PDF nunca modifica el plan. */
-  function jpVideosBloquePDF(b, wk){
-    if(!b || typeof resolverVideosBloqueSports !== 'function' || !b.sportsPizarra) return [];
-    let copia = null; try{ copia = JSON.parse(JSON.stringify(b)); }catch(e){ return []; }
-    const out = [];
-    try{
-      (resolverVideosBloqueSports(copia, wk || 0) || []).forEach(function(d){
-        const ex = d && d.ex, id = ex ? (ex.videoId || (typeof ytId === 'function' ? ytId(ex.video) : '')) : '';
-        if(id) out.push({ nombre: String(d.nombre || ''), es: String((ex && ex.es) || ''), ytid: id });
-      });
-    }catch(e){}
-    return out;
-  }
-  function jpVideoDeEjercicio(nombre, vids){
-    const nz = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^[a-z]\d{1,2}[.)\-:]\s*/, '').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim();
-    const n = nz(nombre); if(!n || !(vids || []).length) return '';
-    let mejor = '', pts = 0;
-    vids.forEach(function(v){
-      [v.nombre, v.es].forEach(function(c){
-        const k = nz(c); if(!k) return;
-        const p = (k === n || k.indexOf(n) === 0 || n.indexOf(k) === 0) ? 1 : (typeof simNombreVidSB === 'function' ? simNombreVidSB(n, k) : 0);
-        if(p > pts){ pts = p; mejor = v.ytid; }
-      });
-    });
-    return pts >= 0.6 ? mejor : '';
-  }
-  window.jpVideosBloquePDF = jpVideosBloquePDF; window.jpVideoDeEjercicio = jpVideoDeEjercicio;
   const lineasFicha = (b, wk) => (wk > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length) ? b.weekItems[wk] : (b.items || []);
   /* filas: { ej, tag, series, reps, rir, rest } · nota: { biset, rondas } */
   function filasBloque(b, wk){
     const nom = id => { const e = getEx(id); return e ? e.es : '—'; };
-    const vidEx = id => { const e = getEx(id); return e ? (e.videoId || (typeof ytId === 'function' ? ytId(e.video) : '')) : ''; };
-    const fila = (ej, series, reps, rir, rest, tag, yt) => ({ ej: ej || '—', tag: tag || '', series: series || '', reps: reps || '', rir: rir || '', rest: rest || '', yt: yt || '' });
+    const fila = (ej, series, reps, rir, rest, tag) => ({ ej: ej || '—', tag: tag || '', series: series || '', reps: reps || '', rir: rir || '', rest: rest || '' });
     if(b.tipo === 'list'){
       const F = window.JPFS && window.JPFS.bloque ? window.JPFS.bloque(lineasFicha(b, wk)) : null;
       if(!F || !F.ejercicios.length) return { filas: (b.items || []).length ? [fila((b.items || []).join(' · '))] : [] };
@@ -61040,16 +61082,15 @@ body{overflow-x:hidden}
       let restBloque = F.rest;
       if(bis && !restBloque && ej[ej.length - 1].dosis.rest){ restBloque = ej[ej.length - 1].dosis.rest; ej[ej.length - 1].dosis.rest = 0; }
       const rondas = F.rondas ? F.rondas.split(' · ')[0] : '';
-      const vids = jpVideosBloquePDF(b, wk);
       return { biset: bis, rondas: rondas, filas: ej.map((e, i) => {
         const d = e.dosis, ultimo = i === ej.length - 1;
         const rest = d.rest ? segFicha(d.rest) : (ultimo && restBloque ? segFicha(restBloque) + (bis || rondas ? ' al cerrar la ronda' : '') : (bis ? 'sin pausa' : ''));
-        return fila(e.nombre, d.series ? String(d.series) : rondas, d.series ? d.reps + (d.lado ? ' por lado' : '') : cantFicha(e.cantidad), [d.rirCorto, d.carga].filter(Boolean).join(' · '), rest, e.tag, jpVideoDeEjercicio(e.nombre, vids));
+        return fila(e.nombre, d.series ? String(d.series) : rondas, d.series ? d.reps + (d.lado ? ' por lado' : '') : cantFicha(e.cantidad), [d.rirCorto, d.carga].filter(Boolean).join(' · '), rest, e.tag);
       }) };
     }
-    if(b.tipo === 'block')   return { filas: [fila(nom(b.exId), (b.hasApprox ? b.approxSets + ' aprox. + ' : '') + b.efSets, b.reps, '', segFicha(b.restSeconds), '', vidEx(b.exId))] };
-    if(b.tipo === 'superset')return { biset: true, filas: (b.ejercicios || []).map((e, i, a) => fila(nom(e.exId), b.efSets + ' rondas', e.reps, '', i === a.length - 1 ? segFicha(b.restSeconds) + ' al cerrar la ronda' : 'sin pausa', String.fromCharCode(65 + i) + (i + 1), vidEx(e.exId))) };
-    if(b.tipo === 'finisher')return { filas: (b.fin || []).map(e => fila(nom(e.exId), (b.roundsByWeek || [])[wk] || (b.roundsByWeek || [])[0] || '2 rondas', e.repsRange || '15-20', '', 'sin pausa', '', vidEx(e.exId))) };
+    if(b.tipo === 'block')   return { filas: [fila(nom(b.exId), (b.hasApprox ? b.approxSets + ' aprox. + ' : '') + b.efSets, b.reps, '', segFicha(b.restSeconds))] };
+    if(b.tipo === 'superset')return { biset: true, filas: (b.ejercicios || []).map((e, i, a) => fila(nom(e.exId), b.efSets + ' rondas', e.reps, '', i === a.length - 1 ? segFicha(b.restSeconds) + ' al cerrar la ronda' : 'sin pausa', String.fromCharCode(65 + i) + (i + 1))) };
+    if(b.tipo === 'finisher')return { filas: (b.fin || []).map(e => fila(nom(e.exId), (b.roundsByWeek || [])[wk] || (b.roundsByWeek || [])[0] || '2 rondas', e.repsRange || '15-20', '', 'sin pausa')) };
     if(b.tipo === 'hyrox')   return { filas: (b.movements || []).map(m => fila(m.nombre || m.name || '—', '', m.detalle || m.detail || '', '', '')) };
     return { filas: [] };
   }
@@ -61060,6 +61101,15 @@ body{overflow-x:hidden}
     return [sr, f.rir, rest].filter(Boolean).join(' · ');
   }
   window.jpFichaLineaMovil = lineaMovil;
+  /* v69 · bloque de entrada en calor / activación / movilidad (sus filas suelen traer solo reps: se aclara arriba que va seguido) */
+  const esCalorFicha = b => !!b && (/^(?:calentamiento|movilidad|activacion|activación)$/i.test(b.modalidad || '') || /^(?:warmup|warm-up|calentamiento|movilidad)$/i.test(b.category || '') ||
+    /entrada en calor|calentamiento|activaci[oó]n|movilidad|warm.?up/i.test(b.titulo || ''));
+  /* descanso: «1 min 15 s» y debajo «al cerrar la ronda», cada parte sin cortar */
+  function restFicha(t){
+    const m = String(t || '').match(/^(.*?)\s+(al cerrar la ronda)$/);
+    return m ? '<span class="t">' + esc(m[1]) + '</span> <span class="cr">' + esc(m[2]) + '</span>' : '<span class="t">' + esc(t) + '</span>';
+  }
+  window.jpFichaEsCalor = esCalorFicha; window.jpFichaRest = restFicha;
   function fichaHTML(ath){
     const p = plan(ath.id); const ag = p.agenda || {};
     const W = p.meso || defaultWeeks();
@@ -61071,12 +61121,12 @@ body{overflow-x:hidden}
       const cuerpos = (d.bloques || []).map(b => {
         const r = filasBloque(b, wk); if(!r.filas.length) return '';
         n++;
-        const sub = r.biset ? 'los ejercicios con letra van seguidos' : (r.rondas ? r.rondas : '');
-        return '<tbody class="b"><tr class="bh"><td colspan="5"><span class="n">' + n + '</span>' + esc(tituloFicha(limpiar(b.titulo), r.filas) || 'Bloque ' + n) + (b.optional ? ' <small>(opcional)</small>' : '') + (sub ? ' <small>· ' + esc(sub) + '</small>' : '') + '</td></tr>' +
+        const calor = esCalorFicha(b);
+        const sub = r.biset ? 'los ejercicios con letra van seguidos' : (r.rondas ? r.rondas : (calor && r.filas.every(x => !x.series && !x.rest) ? 'seguido, sin pausa' : ''));
+        return '<tbody class="b' + (calor ? ' ec' : '') + '"><tr class="bh"><td colspan="5"><span class="n">' + n + '</span><span class="bt">' + esc(tituloFicha(limpiar(b.titulo), r.filas) || 'Bloque ' + n) + '</span>' + (b.optional ? ' <small>(opcional)</small>' : '') + (sub ? ' <small>· ' + esc(sub) + '</small>' : '') + '</td></tr>' +
           r.filas.map(f => '<tr><td class="ej">' + (f.tag ? '<span class="tag">' + esc(f.tag) + '</span>' : '') + '<span class="nom">' + esc(f.ej) + '</span>' +
-            (f.yt ? ' <a class="yt" href="https://youtu.be/' + esc(f.yt) + '" target="_blank" rel="noopener" data-u="youtu.be/' + esc(f.yt) + '">Ver video</a>' : '') +
             (lineaMovil(f) ? '<div class="mv">' + esc(lineaMovil(f)) + '</div>' : '') + '</td>' +
-            '<td class="nm">' + esc(f.series) + '</td><td class="nm">' + esc(f.reps) + '</td><td class="nm">' + esc(f.rir) + '</td><td class="nm">' + esc(f.rest) + '</td></tr>').join('') +
+            '<td class="nm">' + esc(f.series) + '</td><td class="nm">' + esc(f.reps) + '</td><td class="nm">' + esc(f.rir) + '</td><td class="nm rs">' + (f.rest ? restFicha(f.rest) : '') + '</td></tr>').join('') +
           '</tbody>';
       }).join('');
       if(!cuerpos) return '';
@@ -61088,7 +61138,7 @@ body{overflow-x:hidden}
     }).join('');
 
     return '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Plan — ' + esc(fullName(ath)) + '</title><style>' +
-      '@page{size:A4;margin:12mm}' +
+      '@page{size:A4;margin:14mm 12mm 12mm}' +
       'body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:13.5px;line-height:1.4;margin:0;padding:14px;background:#fff}' +
       'header{border-bottom:3px solid #111;padding-bottom:10px;margin-bottom:12px;display:flex;align-items:flex-end;gap:14px}' +
       'header h1{font-size:24px;margin:0;letter-spacing:.02em;text-transform:uppercase;line-height:1.1}' +
@@ -61097,27 +61147,31 @@ body{overflow-x:hidden}
       '.sem{margin:0 0 14px;font-size:13px}.sem b{display:inline-block;background:#111;color:#fff;padding:2px 9px;border-radius:4px;margin-right:6px}' +
       'section.d{margin:0 0 18px}' +
       'section.d h2{font-size:16px;background:#111;color:#fff;padding:7px 11px;margin:0 0 2px;text-transform:uppercase;letter-spacing:.04em;border-left:6px solid #EE5A12;break-after:avoid;page-break-after:avoid}' +
-      'table{width:100%;border-collapse:collapse;table-layout:fixed}' +
-      'col.c1{width:44%}col.c2{width:11%}col.c3{width:16%}col.c4{width:14%}col.c5{width:15%}' +
-      'thead th{text-align:left;padding:6px 6px 4px;border-bottom:2px solid #111;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:#333}' +
-      'tbody.b{break-inside:avoid;page-break-inside:avoid}' +
-      'tr.bh td{padding:10px 6px 4px;border-bottom:1.5px solid #EE5A12;font-weight:bold;font-size:13.5px;text-transform:uppercase;letter-spacing:.02em}' +
+      /* v69 · bordes separados (con «collapse» Chrome recorta arriba el encabezado que repite en cada página) y encabezado como grupo que se repite entero */
+      'table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}' +
+      'col.c1{width:42%}col.c2{width:10%}col.c3{width:15%}col.c4{width:13%}col.c5{width:20%}' +
+      'thead{display:table-header-group}' +
+      'thead th{text-align:left;vertical-align:bottom;padding:8px 6px 5px;line-height:1.25;border-bottom:2px solid #111;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#333;background:#fff;overflow-wrap:normal;word-break:keep-all}' +
+      'tbody.b{break-inside:avoid;page-break-inside:avoid}tr{break-inside:avoid;page-break-inside:avoid}' +
+      'tr.bh td{padding:10px 6px 4px;border-bottom:1.5px solid #EE5A12;font-weight:bold;font-size:13.5px;text-transform:uppercase;letter-spacing:.02em;text-wrap:balance}' +
+      'tr.bh .bt{text-wrap:balance}tr.bh small{white-space:nowrap}' +
       'tr.bh .n{display:inline-block;min-width:21px;height:21px;line-height:21px;margin-right:8px;border-radius:50%;background:#EE5A12;color:#fff;text-align:center;font-size:11.5px}' +
       'tr.bh small{font-weight:normal;text-transform:none;letter-spacing:0;color:#444;font-size:11.5px}' +
-      'td{padding:5px 6px;border-bottom:1px solid #dcdcdc;vertical-align:top;overflow-wrap:anywhere}' +
+      'td{padding:5px 6px;border-bottom:1px solid #dcdcdc;vertical-align:top;overflow-wrap:break-word;text-wrap:pretty}' +
       'td.ej{font-weight:bold;font-size:14px}td.nm{font-variant-numeric:tabular-nums}' +
-      'a.yt{font-weight:normal;font-size:11.5px;color:#B8430E;text-decoration:underline;white-space:nowrap}' +
+      'td.rs .t{white-space:nowrap}td.rs .cr{display:block;white-space:nowrap;font-size:11px;color:#444;line-height:1.25}' +
+      'tbody.ec td.ej{font-weight:600;font-size:13.5px}tbody.ec td.nm{color:#222}' +
       '.mv{display:none}' +
       '.tag{display:inline-block;margin-right:6px;padding:0 4px;border:1.5px solid #111;border-radius:4px;font-size:11px;line-height:16px}' +
       '.cd{margin:8px 0 0;font-size:12px;color:#333}' +
       'footer{margin-top:18px;border-top:1px solid #bbb;padding-top:8px;font-size:10.5px;color:#555;text-align:center}' +
       '.noprint{text-align:center;margin-top:14px}.noprint button{min-height:44px;padding:0 20px;font-size:14px;font-weight:bold;border:2px solid #111;border-radius:8px;background:#fff;cursor:pointer}' +
-      '@media print{.noprint{display:none}body{padding:0}a.yt{color:#111;text-decoration:none}a.yt::after{content:" · " attr(data-u);font-size:10.5px;color:#444}}' +
+      '@media print{.noprint{display:none}body{padding:0}section.d h2{margin-top:0}footer{margin-top:10px;break-before:avoid;page-break-before:avoid;break-inside:avoid}}' +
       /* celular: una columna por ejercicio (nombre grande y debajo «series × reps · RIR · descanso»), sin la grilla de 5 columnas */
       '@media screen and (max-width:640px){body{padding:10px;font-size:15px}header{gap:8px}header h1{font-size:20px}header .m{font-size:10.5px}' +
         'section.d h2{font-size:15.5px;padding:7px 10px}thead{display:none}table,tbody,tr{display:block;width:100%}' +
         'tr.bh td{display:block;padding:10px 2px 3px;font-size:14px}td.nm{display:none}td.ej{display:block;padding:7px 2px;font-size:16px}' +
-        '.mv{display:block;margin-top:2px;font-weight:600;font-size:15px;color:#222}a.yt{font-size:13px}}' +
+        '.mv{display:block;margin-top:2px;font-weight:600;font-size:15px;color:#222}tbody.ec td.ej{font-size:15px}}' +
       '</style></head><body>' +
       '<header><div><h1>' + esc(fullName(ath)) + '</h1>' +
         '<div class="s">Plan de entrenamiento · ' + esc(ath.freq) + ' días por semana · ' + esc(ath.nivel || 'Intermedio') + (sede && sede.id ? ' · ' + esc(sede.lb) : '') + '</div></div>' +
@@ -65751,17 +65805,20 @@ body.man-mode .gs-fab{right:318px}
     const r = banco().find(x => x.id === asigId); if(!r) return;
     const ath = getAth($('#asigAth').value); if(!ath) return;
     if(!(r.dias || []).length){ toast('Esa plantilla está vacía', 'warn'); return; }
+    if(!jpProtegerPlan(plan(ath.id), null, 'Asignar «' + r.nombre + '»')) return;
+    const usosAntes = r.usos;
+    let cambios = [], dias = [], cfNota = '', resStd = null;
+    /* v69 · se guarda en el acto; si no entra en la memoria, todo vuelve a como estaba (ver jpAsignarSeguro) */
+    const ok = jpAsignarSeguro(ath, 'Asignar «' + r.nombre + '»', function(){
     const p = plan(ath.id);
-    if(!jpProtegerPlan(p, null, 'Asignar «' + r.nombre + '»')) return;
     if(r.std || r.cfMes || r.sbSys){ ath.freq = (r.dias || []).length; }
     const need = (r.std || r.cfMes || r.sbSys) ? r.dias.length : Math.max(3, Math.min(6, parseInt(ath.freq, 10) || 4));
-    const dias = clone(r.dias).slice(0, need);
+    dias = clone(r.dias).slice(0, need);
     while(dias.length < need){
       const base = clone(r.dias[dias.length % r.dias.length]);
       dias.push(base);
     }
     /* ids nuevos para no pisar nada y chequeo de seguridad */
-    const cambios = [];
     dias.forEach((d, i) => {
       d.id = 'dia' + (i+1); if(!(r.sbSys && d.short && !/^D[IÍ]As*d+$/i.test(d.short))) d.short = 'DÍA ' + (i+1);
       (d.bloques || []).forEach(b => {
@@ -65782,15 +65839,17 @@ body.man-mode .gs-fab{right:318px}
     });
     p.dias = dias;
     /* Mes de CrossFit: re-id de los bloques de las 4 semanas, plan CrossFit y nivel del alumno/a (ver módulo del Mes 1) */
-    const cfNota = (r.cfMes && window.CoachCFMes) ? window.CoachCFMes.alAsignar(r, p, ath) : '';
+    cfNota = (r.cfMes && window.CoachCFMes) ? window.CoachCFMes.alAsignar(r, p, ath) : '';
     if($('#asigMeso').checked && (r.meso || []).length){
       p.meso = clone(r.meso);
       p.meta = Object.assign(p.meta || {}, clone(r.meta || {}));
     }
     r.usos = (r.usos || 0) + 1;
     jpActivarAlumno(ath.id);
-    let resStd = null;
     if((r.std || r.sbSys) && window.CoachBaseJP){ resStd = window.CoachBaseJP.posAsignar(r.niv, ath); }
+    return true;
+    }, function(){ if(usosAntes === undefined) delete r.usos; else r.usos = usosAntes; });
+    if(!ok){ $('#asigLog').innerHTML = '<div class="alert warn" style="padding:10px 12px"><div><b>No se asignó: la memoria del navegador no tiene lugar.</b> El plan de ' + esc(fullName(ath)) + ' sigue como estaba.</div></div>'; renderBanco(); return; }
     save();
     if(window.CoachTools && window.CoachTools.inyectarCargas){ try{ window.CoachTools.inyectarCargas(true); }catch(e){} }
     renderAthletes(); renderBanco();
@@ -77199,7 +77258,8 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
             '<p>Lo que cargaste desde el último guardado correcto <b>no está en el disco</b>. ' +
             'No cierres esta pestaña todavía.</p>' +
             '<p>Bajá el backup ahora: ese archivo tiene todo tu sistema y se puede restaurar desde ' +
-            '<b>Backup / Datos</b>. Después liberá espacio borrando alumnos viejos o datos de otros sitios.</p>',
+            '<b>Backup / Datos</b>. Después liberá espacio borrando alumnos viejos o datos de otros sitios.</p>' +
+            (function(){ try{ var t = (lleno && window.JPMem && JPMem.mayores) ? JPMem.mayores(4) : []; return t.length ? '<p class="jpas-top">Lo que más ocupa: ' + t.map(function(c){ return esc(c.nombre) + ' <b>' + jpPesoLegible(c.b) + '</b>'; }).join(' · ') + '</p>' : ''; }catch(eT){ return ''; } })(),
             [ { lb:'⬇ Bajar backup de emergencia', tipo:'go', cierra:false,
                 fn:function(){ if(bajarBackup('EMERGENCIA')) { try{ toast('Backup descargado ✔'); }catch(x){} } } },
               { lb:'🧹 Optimizar almacenamiento', cierra:false, fn:function(){ if(window.jpAlmacen) window.jpAlmacen.abrir(); } },
@@ -78931,8 +78991,11 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function')
       CoachUndo.vigilar('Plantilla base: ' + pl.nombre);
 
+    var ampliado = 0, total = 0, notas = [], vinculados = 0, sinVideo = [];
+    /* v69 · se guarda en el acto; si no entra en la memoria, todo vuelve a como estaba (ver jpAsignarSeguro) */
+    var ok = jpAsignarSeguro(ath, 'Plantilla «' + pl.nombre + '»', function(){
+    p = plan(ath.id);
     /* si el alumno tiene menos días que la plantilla, se amplía la frecuencia */
-    var ampliado = 0;
     if((parseInt(ath.freq, 10) || 4) < pl.sesiones.length){
       ath.freq = String(pl.sesiones.length);
       ampliado = pl.sesiones.length;
@@ -78943,7 +79006,6 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
       ndI.id = 'dia' + kI; p.dias.push(ndI);
     }
 
-    var total = 0, notas = [], vinculados = 0, sinVideo = [];
     pl.sesiones.forEach(function(s, i){
       var d = p.dias[i];
       /* conMet=false: las plantillas auditadas no llevan acondicionamiento
@@ -78965,6 +79027,9 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     });
 
     if(p.meta && pl.meso) p.meta.mesoName = pl.meso;
+    return true;
+    });
+    if(!ok){ if(lg) lg.innerHTML = '<div class="alert warn" style="padding:10px 12px"><div><b>No se asignó: la memoria del navegador no tiene lugar.</b> El plan de ' + esc(fullName(ath)) + ' sigue como estaba.</div></div>'; return; }
     save();
     if(typeof renderBuilder === 'function') renderBuilder();
 
@@ -90300,7 +90365,9 @@ JP_I18N.add('en', {
     var p = plan(ath.id), conBloques = (p.dias || []).filter(function(d){ return (d.bloques || []).length; }).length;
     if(conBloques && !opt.sinConfirmar && !confirm('Se van a reemplazar los bloques de ' + fullName(ath) + ' por la plantilla «' + t.nombre + '» (' + t.f + ' días).\n\nSus marcas, su historial y la sincronización no se tocan, y podés deshacerlo con Ctrl+Z.\n\n¿Continuar?')) return null;
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Plantilla base: ' + t.nombre);
-    var antes = parseInt(ath.freq, 10) || 0;
+    var antes = parseInt(ath.freq, 10) || 0, res = null;
+    /* v69 · se guarda en el acto; si no entra en la memoria, todo vuelve a como estaba (ver jpAsignarSeguro) */
+    var ok = (typeof jpAsignarSeguro === 'function' ? jpAsignarSeguro : function(a, e, fn){ return fn(); })(ath, 'Plantilla «' + t.nombre + '»', function(){
     ath.freq = t.f;
     if(!ath.genero) ath.genero = t.g === 'f' ? 'F' : 'M';
     p = plan(ath.id);
@@ -90308,7 +90375,10 @@ JP_I18N.add('en', {
     p.dias = regEd ? JSON.parse(JSON.stringify(regEd.dias)) : PB.construirDias(t);      /* si el coach editó la plantilla en el Banco, se asigna su versión */
     p.meta = Object.assign(p.meta || {}, PB.metaDe(t));
     if(typeof defaultWeeks === 'function'){ p.meso = defaultWeeks(); }
-    var res = posAsignar(t.niv, ath);
+    res = posAsignar(t.niv, ath);
+    return true;
+    });
+    if(!ok) return null;
     save(); try{ renderBuilder(); }catch(e){}
     return { tpl: t, antes: antes, cargas: res.cargas, proy: res.proy, conflictos: res.conflictos, marcas: (ath.marcas || []).length };
   }
@@ -100937,7 +101007,10 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
          - restos de las vistas previas de la app del alumno en ESTE navegador (coachjp_<alumno>_progress_v1…): lo que quedó al probarla acá;
            el progreso real de cada alumno vive en su teléfono y en la nube.
    Además, sin borrar nada guardado, libera memoria de la sesión: la vista previa (app entera compilada, ~3-4 MB) se descarta al cerrarla.
-   API: window.JPMem = { analizar, liberar, abrir }.
+   v69 · el cupo de ~5 MB es de la DIRECCIÓN (origen), no del Builder: la app de Nutrición publicada en el mismo sitio (claves «coachjp-…» con guion) lo comparte.
+   Esas claves se muestran aparte («Otras apps del mismo sitio»), protegidas: se administran desde esa app. También se cuentan, solo para informar, los planes
+   guardados de alumnos que ya no están en la lista. JPMem.mayores(n) = las n claves más pesadas (lo usa el aviso de «memoria llena» al asignar).
+   API: window.JPMem = { analizar, desglose, mayores, liberar, abrir }.
 ========================================================= */
 (function(){
   'use strict';
@@ -100945,6 +101018,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
   var D = document, LIMITE = 5 * 1024 * 1024;
   var K_RESC0 = 'coachjp_rescate_v0', K_RESC1 = 'coachjp_rescate_v1', K_AUD = 'coachjp_audit_backup_v1', K_AUD_AL = 'coachjp_audit_backup_v1_alumnos';
   var RX_PREVIA = /^coachjp_[a-z0-9-]+_progress_v1(?:$|_)/;
+  var RX_OTRA_APP = /^coachjp-/;      /* v69 · app de Nutrición (zustand persist: coachjp-hps-builder, coachjp-food-db, coachjp-cloud, coachjp-athlete…) */
   var PROTEGIDAS = ['coachjp_lib_v1', 'coachjp_plans_sports_v1', 'coachjp_plans_crossfit_v1', 'coachjp_console_v2', K_RESC1, 'coachjp_presets_v1', 'coachjp_cloud_v1',
     'coachjp_ai_cfg_v2', 'coachjp_ai_cfg_v2_bk', 'coachjp_pr_hub_v1', 'coachjp_athlete_outbox_v1', 'coachjp_avisos_pendientes_v1', 'coachjp_protocolos_v1'];
   function bytes(k, v){ try{ return new Blob([String(k) + String(v == null ? '' : v)]).size; }catch(e){ return (String(k).length + String(v || '').length); } }
@@ -100966,6 +101040,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
       resc0: { id: 'resc0', lb: 'Planes duplicados en la copia de rescate anterior', d: 'Se le quitan los planes y conserva alumnos y videos: los planes siguen en su clave real y en la copia más reciente.', b: 0, n: 0, prot: false, sel: true },
       reparacion: { id: 'reparacion', lb: 'Copias para deshacer «Reparar plantillas» / «Alinear alumnos»', d: 'Solo sirven para deshacer esa acción puntual.', b: 0, n: 0, prot: false, sel: false, dias: 0 },
       previas: { id: 'previas', lb: 'Restos de vistas previas de la app del alumno', d: 'Lo que quedó al probar la app del alumno en ESTE navegador. El progreso real de cada alumno vive en su teléfono y en la nube.', b: 0, n: 0, prot: false, sel: false },
+      apps: { id: 'apps', lb: 'Otras apps del mismo sitio (Nutrición)', d: 'Comparten los ~5 MB de esta dirección. Se administran desde esa app: acá no se tocan.', b: 0, n: 0, prot: true },
       otros: { id: 'otros', lb: 'Ajustes, presets, IA, PRs y avisos', d: 'Configuración y buzones. Protegido.', b: 0, n: 0, prot: true }
     };
     todo.forEach(function(x){
@@ -100984,10 +101059,11 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
         return;
       }
       if(RX_PREVIA.test(x.k) && PROTEGIDAS.indexOf(x.k) < 0){ cat.previas.b += b; cat.previas.n++; return; }
+      if(RX_OTRA_APP.test(x.k)){ cat.apps.b += b; cat.apps.n++; return; }
       cat.otros.b += b; cat.otros.n++;
     });
     if(cat.reparacion.n && cat.reparacion.dias >= 7) cat.reparacion.sel = true;      /* más de una semana: ya no se va a deshacer */
-    var lista = ['datos', 'rescate', 'resc0', 'reparacion', 'previas', 'otros'].map(function(k){ return cat[k]; });
+    var lista = ['datos', 'rescate', 'resc0', 'reparacion', 'previas', 'apps', 'otros'].map(function(k){ return cat[k]; });
     return { total: total, limite: LIMITE, pct: Math.min(100, Math.round(total / LIMITE * 1000) / 10), cats: lista,
       liberable: lista.filter(function(c){ return !c.prot; }).reduce(function(s, c){ return s + c.b; }, 0) };
   }
@@ -100996,7 +101072,10 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
      Cada clave con su peso, qué hay dentro de los planes (texto de tips, copias por semana, los planes más pesados) y si la copia de rescate repite los planes. */
   var NOMBRES = { 'coachjp_lib_v1': 'Alumnos y biblioteca de ejercicios', 'coachjp_plans_sports_v1': 'Planes (Sports & Bodybuilding)', 'coachjp_plans_crossfit_v1': 'Planes (CrossFit & Hyrox)',
     'coachjp_console_v2': 'Copia histórica (formato viejo, ya migrado)', 'coachjp_rescate_v1': 'Copia de rescate más reciente', 'coachjp_rescate_v0': 'Copia de rescate anterior',
-    'coachjp_presets_v1': 'Presets del coach', 'coachjp_pr_hub_v1': 'Buzón de PRs y reportes', 'coachjp_audit_backup_v1': 'Copia para deshacer «Reparar plantillas»', 'coachjp_athlete_outbox_v1': 'Avisos pendientes de la app del alumno' };
+    'coachjp_presets_v1': 'Presets del coach', 'coachjp_pr_hub_v1': 'Buzón de PRs y reportes', 'coachjp_audit_backup_v1': 'Copia para deshacer «Reparar plantillas»', 'coachjp_athlete_outbox_v1': 'Avisos pendientes de la app del alumno',
+    'coachjp_audit_backup_v1_alumnos': 'Copia para deshacer «Alinear alumnos»',
+    'coachjp-food-db': 'Nutrición · base de alimentos', 'coachjp-hps-builder': 'Nutrición · planes', 'coachjp-cloud': 'Nutrición · nube', 'coachjp-athlete': 'Nutrición · perfil' };
+  function nombreDe(k){ return NOMBRES[k] || (RX_PREVIA.test(k) ? 'Vista previa de la app del alumno' : (RX_OTRA_APP.test(k) ? 'Nutrición · ' + k.replace(RX_OTRA_APP, '') : k)); }
   function json(v){ try{ return JSON.parse(v); }catch(e){ return null; } }
   function desglose(){
     var todo = leerTodo(), total = 0, claves = todo.map(function(x){ var b = bytes(x.k, x.v); total += b; return { k: x.k, b: b, v: x.v }; }).sort(function(a, b){ return b.b - a.b; });
@@ -101004,19 +101083,25 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
     claves.forEach(function(x){ if(x.k !== 'coachjp_lib_v1') return; var o = json(x.v); if(!o) return;
       (o.athletes || []).forEach(function(a){ if(a && a.id) nombresAth[a.id] = ((a.nombre || '') + ' ' + (a.apellido || '')).trim(); });
       lib.ath = bytes('', JSON.stringify(o.athletes || [])); lib.ex = bytes('', JSON.stringify(o.exercises || [])); });
-    var pl = { total: 0, tips: 0, semanas: 0, n: 0, top: [] };
+    var pl = { total: 0, tips: 0, semanas: 0, n: 0, top: [], huerfanos: 0, huerfanosB: 0 }, hayLib = claves.some(function(x){ return x.k === 'coachjp_lib_v1'; });
     claves.forEach(function(x){ if(!/^coachjp_plans_/.test(x.k)) return; var o = json(x.v); if(!o || !o.plans) return;
       Object.keys(o.plans).forEach(function(id){
         var p = o.plans[id] || {}, b = bytes('', JSON.stringify(p)), t = 0, w = 0; pl.n++; pl.total += b;
         (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(bl){ t += bytes('', JSON.stringify(bl && bl.tips || '')); }); if(Array.isArray(d.bloquesPorSemana)) w += bytes('', JSON.stringify(d.bloquesPorSemana)); });
         pl.tips += t; pl.semanas += w; pl.top.push({ id: id, nombre: nombresAth[id] || 'Alumno sin nombre', b: b });
+        if(hayLib && !nombresAth[id]){ pl.huerfanos++; pl.huerfanosB += b; }      /* v69 · plan de un alumno que ya no está en la lista: solo se informa */
       }); });
     pl.top.sort(function(a, b){ return b.b - a.b; }); pl.top = pl.top.slice(0, 5);
     var resc = claves.filter(function(x){ return x.k === K_RESC1; })[0], rescPlanes = 0;
     if(resc){ var or = json(resc.v); if(or && or.plans) rescPlanes = bytes('', JSON.stringify(or.plans)); }
     var hist = claves.filter(function(x){ return x.k === 'coachjp_console_v2'; })[0];
-    return { total: total, claves: claves.slice(0, 8).map(function(x){ return { k: x.k, nombre: NOMBRES[x.k] || (RX_PREVIA.test(x.k) ? 'Vista previa de la app del alumno' : x.k), b: x.b, pct: total ? Math.round(x.b / total * 100) : 0 }; }),
-      planes: pl, lib: lib, rescatePlanes: rescPlanes, historica: hist ? hist.b : 0 };
+    var apps = claves.filter(function(x){ return RX_OTRA_APP.test(x.k); }).reduce(function(s, x){ return s + x.b; }, 0);
+    return { total: total, claves: claves.slice(0, 8).map(function(x){ return { k: x.k, nombre: nombreDe(x.k), b: x.b, pct: total ? Math.round(x.b / total * 100) : 0 }; }),
+      planes: pl, lib: lib, rescatePlanes: rescPlanes, historica: hist ? hist.b : 0, otrasApps: apps };
+  }
+  /* las n claves más pesadas, con nombre legible (solo lectura) */
+  function mayores(n){
+    return leerTodo().map(function(x){ return { k: x.k, nombre: nombreDe(x.k), b: bytes(x.k, x.v) }; }).sort(function(a, b){ return b.b - a.b; }).slice(0, n || 4);
   }
   function desgloseHtml(){
     var d = desglose(), pct = function(b){ return d.total ? Math.round(b / d.total * 100) + ' %' : ''; }, h = '<div class="jpmem-des"><h4>¿Qué ocupa más?</h4><div class="jpmem-top">';
@@ -101029,6 +101114,8 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
         '<li>Los más pesados: ' + d.planes.top.map(function(t){ return esc(t.nombre) + ' (' + kb(t.b) + ')'; }).join(' · ') + '.</li></ul>';
     }
     var sug = [];
+    if(d.otrasApps > 300 * 1024) sug.push('La app de Nutrición publicada en la misma dirección ocupa <b>' + kb(d.otrasApps) + '</b> (' + pct(d.otrasApps) + ') del mismo cupo de ~5 MB. Se libera desde esa app (por ejemplo, su base de alimentos): acá no se toca.');
+    if(d.planes.huerfanos) sug.push('Hay <b>' + d.planes.huerfanos + '</b> plan(es) guardado(s) de alumnos que ya no están en la lista (<b>' + kb(d.planes.huerfanosB) + '</b>). No se borran solos: pueden servir para recuperar a ese alumno.');
     if(d.rescatePlanes > 100 * 1024) sug.push('La copia de rescate repite los planes (<b>' + kb(d.rescatePlanes) + '</b>, ' + pct(d.rescatePlanes) + '). Pasar las copias de seguridad a la base del navegador (IndexedDB, sin el tope de 5 MB) liberaría ese espacio: necesita tu OK.');
     if(d.historica > 50 * 1024) sug.push('La copia histórica del formato viejo ocupa <b>' + kb(d.historica) + '</b> (' + pct(d.historica) + '). Ya está migrada a las claves de hoy, pero se conserva intacta por seguridad: liberarla necesita tu OK.');
     if(d.planes.tips > 200 * 1024) sug.push('Guardar cada tip una sola vez (y que los planes lo referencien) liberaría hasta <b>' + kb(d.planes.tips) + '</b>, pero cambia el formato de los planes: necesita tu OK.');
@@ -101110,7 +101197,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jps-v{ margin:10px 2px; color:v
   if(window.JPP && typeof window.JPP.sumarComandos === 'function'){
     window.JPP.sumarComandos(function(){ return [{ g: 'Acción', t: 'Memoria local: ver qué ocupa y liberar espacio', run: abrir }]; });
   }
-  window.JPMem = { desglose: desglose, analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
+  window.JPMem = { desglose: desglose, mayores: mayores, analizar: analizar, liberar: liberar, abrir: abrir, cerrar: cerrar };
 })();
 </script>
 <!-- Builder · versiones de esta sesión (v46): fotos del plan SOLO en memoria (sin claves nuevas), volver con confirmación -->
