@@ -98,6 +98,7 @@
 <script src="cases-v67.js"></script>
 <script src="cases-v68.js"></script>
 <script src="cases-v69.js"></script>
+<script src="cases-v70.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3867,6 +3868,51 @@
       if(!HOJA44) throw new Error('la pasada de la hoja no corrió');
       return HOJA44;
     }
+    if(c.caso === 'bloqueLimpio'){
+      /* v70: placa «06 / 07» dentro del encabezado del bloque, biset con menos líneas y nombre + video + Cambiar como un grupo. Solo presentación: nada se guarda */
+      var cajas70 = [], o = {}, PC70 = w.eval('PROGRAM_CONFIG'), alt70 = PC70.alternativas, NAR = 'rgb(238, 90, 18)';
+      var alfa70 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : (/transparent/.test(c) ? 0 : 1); };
+      var dentro = function(a, b){ var r = a.getBoundingClientRect(), h = b.getBoundingClientRect(); return r.width > 0 && r.top >= h.top - .5 && r.bottom <= h.bottom + .5 && r.left >= h.left - .5 && r.right <= h.right + .5; };
+      try{
+        /* 1 · placa integrada: Activación, Pizarra, completado y (sin encabezado) como antes */
+        var pila = poner('<div class="blocks-stack">' +
+          '<div class="block cat-warmup"><div class="block-body"><details class="jp-warm-acc"><summary><span class="jp-warm-lb">ACTIVACIÓN · 4 EJERCICIOS</span><span class="jp-ux-wu-prog">0/4</span><span class="jp-warm-chev">▼</span></summary></details></div></div>' +
+          '<div class="block cat-strength"><div class="block-body"><div class="wod-board jp-sb-board"><div class="jp-sb-tag jp-tag-row"><span class="jp-tag-lb">[ BIOMECÁNICA APLICADA · HIPERTROFIA ]</span><span class="jp-chev">▲</span></div></div></div></div>' +
+          '<div class="block cat-strength block-done collapsed"><div class="jp-done-line"><span class="jp-dl-ck">✓</span><span class="jp-dl-t">Fuerza principal</span><span class="jp-dl-re">Reabrir</span></div><div class="block-body" style="display:none"><div class="wod-board jp-sb-board"><div class="jp-sb-tag jp-tag-row"><span class="jp-tag-lb">[ FUERZA ]</span><span class="jp-chev">▲</span></div></div></div></div>' +
+          '<div class="block"><div class="block-body">x</div></div></div>'); cajas70.push(pila);
+        w.jpNumerarBloques(); w.jpNumerarBloques();
+        var bl = pila.querySelectorAll(':scope > .block'), tags = pila.querySelectorAll('.jp-blk-pos');
+        var sum = bl[0].querySelector('summary'), row = bl[1].querySelector('.jp-tag-row'), dl = bl[2].querySelector('.jp-done-line');
+        var t0 = sum.querySelector('.jp-blk-pos'), t1 = row.querySelector('.jp-blk-pos'), t2 = dl.querySelector('.jp-blk-pos'), t3 = bl[3].querySelector(':scope > .jp-blk-pos');
+        o.placaEnElEncabezado = tags.length === 4 && !!t0 && !!t1 && !!t2 && !!t3 && t0.nextElementSibling === sum.querySelector('.jp-ux-wu-prog') && t1.nextElementSibling === row.querySelector('.jp-chev') &&
+          t2.nextElementSibling === dl.querySelector('.jp-dl-re') && [t0, t1, t2].every(function(t){ return t.classList.contains('jp-blk-pos-in') && cs(t).position === 'static'; }) &&
+          dentro(t0, sum) && dentro(t1, row) && dentro(t2, dl) && t1.textContent === '02 / 04' && t2.textContent === '03 / 04' && /245, 197, 24/.test(cs(t1).borderTopColor) && /\[/.test(cs(t1, '::before').content);
+        o.sinEncabezadoComoAntes = !!t3 && !t3.classList.contains('jp-blk-pos-in') && cs(t3).position === 'absolute' && t3.textContent === '04 / 04';
+        o.filaActivacionEntera = [sum.querySelector('.jp-ux-wu-prog'), sum.querySelector('.jp-warm-chev'), t0].every(function(x){ return dentro(x, sum); });
+        /* al reabrir el bloque la placa pasa del renglón «completado» a la fila del rótulo, sin duplicarse */
+        bl[2].classList.remove('block-done', 'collapsed'); bl[2].querySelector('.block-body').style.display = '';
+        w.jpNumerarBloques();
+        o.sigueAlEncabezadoVisible = bl[2].querySelectorAll('.jp-blk-pos').length === 1 && bl[2].querySelector('.jp-tag-row > .jp-blk-pos') !== null;
+        /* 2 · biset con menos líneas · 3 · nombre, video y Cambiar en grupo */
+        if(PC70) PC70.alternativas = Object.assign({}, alt70 || {}, { 'Plancha frontal': [{ es: 'Plancha sobre rodillas', en: 'Knee Plank', v: '' }], 'Crunch inverso': [{ es: 'Elevación de rodillas', en: 'Knee Raise', v: '' }] });
+        var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas70.push(cb);
+        w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv70b' + Date.now(), title: 'Core – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Plancha frontal', '3x30 seg | RIR 2', 'A2. Crunch inverso', '3x12-20 | RIR 2', 'Rest 60s'], objective: '', tips: '' }, 0, 'dia1');
+        var bis = cb.querySelector('.jp-sb-biset'), brk = bis && bis.querySelector('.jp-sb-bracket'), le = bis ? bis.querySelectorAll('.jp-sb-letra') : [], tits = bis ? bis.querySelectorAll('.jp-sb-subex-tit') : [];
+        var dbs = bis ? bis.querySelectorAll('.jp-sb-subex-resumen .jp-dose-bar') : [], tr = bis && bis.querySelector('.jp-sb-trans'), reg = bis && bis.querySelector(':scope > .jp-sb-biset-reg'), pill = bis && bis.querySelector('.jp-sb-trans-pill');
+        o.bisetMenosLineas = !!bis && /238, 90, 18/.test(cs(bis).borderTopColor) && alfa70(cs(bis).borderTopColor) <= .2 && !!brk && cs(brk).borderLeftColor === NAR && parseFloat(cs(brk).borderLeftWidth) <= 2.5 &&
+          le.length === 2 && [].every.call(le, function(x){ return cs(x).borderTopColor === NAR && Math.abs(parseFloat(cs(x).borderLeftWidth) - parseFloat(cs(x).borderTopWidth)) < .3; }) &&
+          tits.length === 2 && [].every.call(tits, function(x){ return !/238, 90, 18/.test(cs(x).borderLeftColor) && parseFloat(cs(x).borderLeftWidth) <= 1.2; }) &&
+          dbs.length >= 2 && [].every.call(dbs, function(x){ return alfa70(cs(x).borderTopColor) === 0; }) && !!tr && cs(tr, '::before').display === 'none' && cs(tr, '::after').display === 'none' &&
+          !!pill && !/0px 0px 0px 3px/.test(cs(pill).boxShadow) && (!reg || !/238, 90, 18/.test(cs(reg).borderTopColor));
+        var hd = bis.querySelector('.jp-sb-subex-head'), tit = hd.querySelector('.jp-sb-subex-tit'), cam = hd.querySelector('.jp-cambio-btn'), le0 = hd.querySelector('.jp-sb-letra');
+        var vb = d.createElement('button'); vb.type = 'button'; vb.className = 'jp-ux-vid'; vb.setAttribute('data-yt', 'abcdefghijk'); vb.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; hd.appendChild(vb);
+        var rv = vb.getBoundingClientRect(), rc = cam ? cam.getBoundingClientRect() : null, rt = tit.getBoundingClientRect(), rl = le0.getBoundingClientRect();
+        o.grupoAlineado = !!cam && Math.round(rv.width) === 44 && Math.round(rv.height) === 44 && Math.round(rc.width) === 44 && Math.round(rc.height) === 44 && rc.top >= rv.bottom - 1 && rc.top - rv.bottom <= 8 &&
+          Math.abs(rc.left - rv.left) <= 1 && Math.abs(rt.top - rv.top) <= 1.5 && Math.abs(rt.bottom - rc.bottom) <= 1.5 && rt.right <= rv.left - 6 && Math.abs((rl.top + rl.bottom) / 2 - (rt.top + rt.bottom) / 2) <= 2 &&
+          parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
+        return o;
+      } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
+    }
     if(c.caso === 'cierreFlujo'){
       /* v65: placa de la Activación a la vista, bordes del biset simplificados y panel de cierre: marcar el día NO abre WhatsApp,
          el panel no tiene emojis, el RPE elegido viaja en el reporte y al enviar queda «REPORTE ENVIADO». Todo lo tocado se restaura. */
@@ -3880,7 +3926,8 @@
         var pila = poner('<div class="blocks-stack"><div class="block cat-warmup"><div class="block-body"><details class="jp-warm-acc"><summary>ACTIVACIÓN</summary></details></div></div><div class="block cat-strength"><div class="block-body">x</div></div></div>'); cajas65.push(pila);
         w.jpNumerarBloques();
         var wb = pila.querySelector('.block.cat-warmup'), acc = wb.querySelector('.jp-warm-acc');
-        o.activacionSinRecorte = !!wb.querySelector(':scope > .jp-blk-pos') && cs(wb).overflow === 'visible' && parseFloat(cs(wb).marginBottom) >= 32 && cs(acc).overflow === 'hidden' && parseFloat(cs(acc).borderTopLeftRadius) >= 15;
+        var tg65 = acc.querySelector(':scope > summary > .jp-blk-pos.jp-blk-pos-in');      /* v70: la placa va dentro de la fila ACTIVACIÓN (antes asomaba por fuera del bloque) */
+        o.activacionSinRecorte = !!tg65 && cs(tg65).position === 'static' && parseFloat(cs(wb).marginBottom) >= 32 && cs(acc).overflow === 'hidden' && parseFloat(cs(acc).borderTopLeftRadius) >= 15;
         /* 2 · biset: borde exterior desvanecido y un solo contenedor separado de la barra */
         var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas65.push(cb);
         w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv65b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x10 | RIR 2', 'A2. Aperturas en banco plano', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: '' }, 0, 'dia1');

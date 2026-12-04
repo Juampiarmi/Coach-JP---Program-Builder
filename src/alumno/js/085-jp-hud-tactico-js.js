@@ -403,6 +403,20 @@
     }catch(e){}
   }
   window.jpAnclarTrasCompletar = jpAnclarTrasCompletar;
+  /* v70 · la placa «01 / 07» va DENTRO del encabezado visible del bloque (antes flotaba montada sobre el filete superior):
+     bloque completado → su renglón «✓ … Reabrir»; Activación → su fila ACTIVACIÓN · N EJERCICIOS; Pizarra → la fila del rótulo, antes del chevron.
+     Sin encabezado visible queda como antes (placa sobre el borde). Solo mueve la placa: no toca el bloque ni lo guardado. */
+  function jpHostPosBloque(b){
+    var ve = function(e){ return !!e && e.getClientRects().length > 0; };
+    var dl = q(':scope > .jp-done-line', b);
+    if(ve(dl)) return { el: dl, antes: q(':scope > .jp-dl-re', dl) };
+    var sum = q('.jp-warm-acc > summary', b);
+    if(ve(sum)) return { el: sum, antes: q(':scope > .jp-ux-wu-prog', sum) || q(':scope > .jp-warm-chev', sum) };
+    var row = q('.jp-tag-row', b);
+    if(ve(row) && row.closest('.block') === b) return { el: row, antes: q(':scope > .jp-chev', row) || q(':scope > .jp-tag-act', row) };
+    return null;
+  }
+  window.jpHostPosBloque = jpHostPosBloque;
   /* v64 · NUMERACIÓN DE BLOQUES: cada bloque del día lleva su posición «01 / 07» (los que se ven: en ESTÁNDAR · 60 MIN no cuentan los opcionales ocultos) */
   function jpNumerarBloques(){
     var dias = document.querySelectorAll('#mainContent .blocks-stack');
@@ -410,12 +424,20 @@
       var bls = Array.prototype.filter.call(stack.children, function(b){ return b.classList && b.classList.contains('block'); });
       var vis = bls.filter(function(b){ return getComputedStyle(b).display !== 'none'; }), tot = vis.length;
       bls.forEach(function(b){
-        var n = vis.indexOf(b), tag = q(':scope > .jp-blk-pos', b);
+        var n = vis.indexOf(b), tag = q('.jp-blk-pos', b);
         if(n < 0 || tot < 2){ if(tag) tag.remove(); return; }
         var txt = (n + 1 < 10 ? '0' : '') + (n + 1) + ' / ' + (tot < 10 ? '0' : '') + tot, lb = 'Bloque ' + (n + 1) + ' de ' + tot;
         if(!tag){ tag = document.createElement('span'); tag.className = 'jp-blk-pos'; b.appendChild(tag); }
         if(tag.textContent !== txt) tag.textContent = txt;
         if(tag.getAttribute('aria-label') !== lb) tag.setAttribute('aria-label', lb);
+        var h = jpHostPosBloque(b);
+        if(h){
+          if(tag.parentNode !== h.el || (h.antes ? tag.nextSibling !== h.antes : h.el.lastChild !== tag)) h.el.insertBefore(tag, h.antes || null);
+          if(!tag.classList.contains('jp-blk-pos-in')) tag.classList.add('jp-blk-pos-in');
+        } else {
+          if(tag.parentNode !== b) b.appendChild(tag);
+          if(tag.classList.contains('jp-blk-pos-in')) tag.classList.remove('jp-blk-pos-in');
+        }
       });
     });
   }
