@@ -41,7 +41,7 @@ export interface KindSpec {
   hidden?: boolean;
   scale?: number;
   /** Etiquetas de los campos secundarios en el inspector. */
-  fields: { sub?: string; meta?: string; items?: { title: string; label: string; detail: string; price: string; max: number } };
+  fields: { sub?: string; meta?: string; items?: { title: string; label: string; detail: string; price?: string; max: number; icons?: boolean } };
 }
 
 export const KINDS: KindSpec[] = [
@@ -184,6 +184,32 @@ export const KINDS: KindSpec[] = [
       meta: 'Encabezado',
       sub: 'Promo destacada (vacío = sin promo)',
       items: { title: 'Ítems de la carta', label: 'Nombre', detail: 'Descripción', price: 'Precio (opcional)', max: 8 },
+    },
+  },
+  {
+    kind: 'features',
+    name: 'Placa de beneficios',
+    hint: 'Lista o grilla con íconos minimalistas: qué incluye la estadía, discreción, medios de pago.',
+    styles: ['glass', 'neon', 'solid', 'paper'],
+    defaults: {
+      text: 'Qué incluye tu estadía',
+      meta: 'HOTEL GEA · 24 HS',
+      accent: 'pink',
+      style: 'glass',
+      variant: 'list',
+      items: [
+        { label: 'Suite climatizada', detail: 'Frío o calor a tu gusto', icon: 'snow' },
+        { label: 'Higiene impecable', detail: 'Sábanas y toallas recién lavadas', icon: 'sparkle' },
+        { label: 'Carta de tragos 24 hs', detail: 'A la habitación', icon: 'drink' },
+        { label: 'Cochera privada', detail: 'Ingreso discreto', icon: 'car' },
+      ],
+    },
+    rotation: 0,
+    scale: 0.95,
+    fields: {
+      meta: 'Encabezado',
+      sub: 'Chips al pie (separados por ·)',
+      items: { title: 'Beneficios', label: 'Beneficio', detail: 'Detalle (solo en lista)', max: 7, icons: true },
     },
   },
   {

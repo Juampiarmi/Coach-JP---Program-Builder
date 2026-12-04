@@ -11,15 +11,16 @@ export type GeminiModel = (typeof GEMINI_MODELS)[number]['id'];
 export const DEFAULT_GEMINI_MODEL: GeminiModel = 'gemini-2.5-flash';
 
 /**
- * Modelos para generar fondos.
- * - Gemini Flash Image: funciona con la API Key de Gemini (AI Studio / Gemini API en GCP). Recomendado.
- * - Imagen 3 / 4: en @google/genai, generateImages solo funciona contra Vertex AI, así que requieren una
- *   API key de Vertex AI (modo express). Con una key de Gemini devuelven error de permisos.
+ * Modelos para generar fondos, todos con la API Key de Gemini.
+ * - Gemini 2.5 Flash Image: generateContent con salida de imagen (SDK @google/genai). Recomendado.
+ * - Imagen 4 / Imagen 3: endpoint REST `:predict` de la Gemini API (el SDK 3.x solo expone Imagen para Vertex AI).
+ *   Suelen requerir un proyecto con facturación.
+ * Si el elegido no está habilitado en la cuenta, se prueban los otros automáticamente.
  */
 export const IMAGE_MODELS = [
-  { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image', api: 'gemini', hint: 'Funciona con tu API Key de Gemini. Fotos realistas en 9:16, 4:5 y 1:1. Recomendado.' },
-  { id: 'imagen-3.0-generate-002', name: 'Imagen 3 (Vertex AI)', api: 'imagen', hint: 'Solo con una API key de Vertex AI (modo express). Bloquea personas automáticamente.' },
-  { id: 'imagen-4.0-generate-001', name: 'Imagen 4 (Vertex AI)', api: 'imagen', hint: 'Solo con una API key de Vertex AI (modo express). Más detalle y mejor luz.' },
+  { id: 'gemini-2.5-flash-image', name: 'Gemini 2.5 Flash Image', api: 'gemini', hint: 'Recomendado. Fotos realistas en 9:16, 4:5 y 1:1.' },
+  { id: 'imagen-4.0-generate-001', name: 'Imagen 4', api: 'imagen', hint: 'Más detalle y mejor luz. Requiere facturación activa; bloquea personas.' },
+  { id: 'imagen-3.0-generate-002', name: 'Imagen 3', api: 'imagen', hint: 'Requiere facturación activa; bloquea personas. Puede no estar disponible en todas las cuentas.' },
 ] as const;
 
 export type ImageModel = (typeof IMAGE_MODELS)[number]['id'];

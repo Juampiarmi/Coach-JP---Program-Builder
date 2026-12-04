@@ -18,6 +18,7 @@ import { deliver } from '@/lib/share';
 import type { Layer, StickerKind, StickerProps } from '@/lib/types';
 import { FORMATS } from '@/lib/types';
 import { usePage, useStudio } from '@/store/studio';
+import { ErrorNote } from './ErrorNote';
 
 const STAMPS = PHRASES.filter((p) => p.kinds.includes('stamp')).slice(0, 8);
 const STEP_NAMES = ['Foto o idea IA', 'Elegir sello', 'Descargar PNG'];
@@ -53,7 +54,7 @@ export function ExpressFlow({ onClose }: { onClose: () => void }) {
   const assets = useStudio((s) => s.assets);
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
   const [idea, setIdea] = useState('');
   const [showGallery, setShowGallery] = useState(false);
   const [phrase, setPhrase] = useState(STAMPS[0]?.text ?? 'Nadie pregunta, todos imaginan');
@@ -128,7 +129,7 @@ export function ExpressFlow({ onClose }: { onClose: () => void }) {
       await aiBackgroundOnCurrentPage(idea);
       setStep(1);
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(e);
     } finally {
       setBusy(null);
     }
@@ -245,7 +246,11 @@ export function ExpressFlow({ onClose }: { onClose: () => void }) {
                   {busy === 'ia' ? <Loader2 className="h-5 w-5 animate-spin" /> : <Sparkles className="h-5 w-5" />}
                   {busy === 'ia' ? 'Creando la foto…' : 'Generar foto'}
                 </button>
-                {err && <p className="mt-2 text-[12px] leading-snug text-red-200">{err}</p>}
+                {!!err && (
+                  <div className="mt-2">
+                    <ErrorNote error={err} compact />
+                  </div>
+                )}
               </div>
 
               <button onClick={() => setStep(1)} className="w-full py-2 text-center text-[12px] text-white/45">

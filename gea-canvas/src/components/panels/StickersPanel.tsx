@@ -12,7 +12,7 @@ import { StickerThumb } from '../StickerThumb';
 import { Section } from '../ui';
 
 /** Formatos que no usan frases de la biblioteca. */
-const NO_PHRASES: StickerKind[] = ['logo', 'rates', 'menu', 'shade'];
+const NO_PHRASES: StickerKind[] = ['logo', 'rates', 'menu', 'shade', 'features'];
 
 export function StickersPanel({ ready }: { ready: boolean }) {
   const addLayer = useStudio((s) => s.addLayer);

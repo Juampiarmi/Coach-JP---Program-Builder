@@ -4,6 +4,7 @@ import { CalendarRange, Check, ClipboardCopy, Dices, FileArchive, Loader2, PenLi
 import { PILLARS } from '@/data/library';
 import { generateCopyAI } from '@/lib/ai/copyAI';
 import { aiReady, ensureKey, useAi, useAiUi } from '@/lib/ai/settings';
+import { describe } from '@/lib/ai/errors';
 import { download, thumbnail } from '@/lib/canvas/export';
 import { loadMediaElement } from '@/lib/media';
 import { OCCASIONS, TONES, type OccasionId } from '@/lib/copy/bank';
@@ -65,7 +66,7 @@ export function CopyPanel() {
       setPiece(await generateCopyAI({ pillar, tone, format, objectiveId: objectiveId === 'auto' ? undefined : objectiveId, occasion }));
     } catch (e) {
       setPiece(bankPiece(s));
-      setNotice(`${(e as Error).message} Usé el banco de copys de GEA.`);
+      setNotice(`${describe(e)} Usé el banco de copys de GEA.`);
     } finally {
       setBusy(null);
     }
@@ -81,7 +82,7 @@ export function CopyPanel() {
       setPiece(await generateCopyAI({ pillar, tone, format, objectiveId: objectiveId === 'auto' ? undefined : objectiveId, occasion, brief }));
       setTimeout(() => document.getElementById('pieza-generada')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (e) {
-      setNotice((e as Error).message);
+      setNotice(describe(e));
     } finally {
       setBusy(null);
     }
@@ -121,7 +122,7 @@ export function CopyPanel() {
           p = await generateCopyAI({ pillar: slot.pillar, tone, format: slot.format, avoid: items.map((x) => x.piece.hook) });
         } catch (e) {
           failed++;
-          if (failed === 1) setNotice(`${(e as Error).message} Los días que fallaron usan el banco de copys.`);
+          if (failed === 1) setNotice(`${describe(e)} Los días que fallaron usan el banco de copys.`);
         }
       }
       items.push({ day: DAYS[i], date: addDays(weekStart, i), pillar: slot.pillar, format: slot.format, piece: p });

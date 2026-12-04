@@ -5,6 +5,7 @@ import { fixContrast } from '@/lib/ai/actions';
 import { varyPhrase, type Variant } from '@/lib/ai/compose';
 import { ensureKey } from '@/lib/ai/settings';
 import type { Layer } from '@/lib/types';
+import { ErrorNote } from './ErrorNote';
 
 const TONE_LABEL: Record<Variant['tono'], string> = { seductora: 'Más seductora', discreta: 'Más discreta', picante: 'Más picante' };
 
@@ -12,7 +13,7 @@ const TONE_LABEL: Record<Variant['tono'], string> = { seductora: 'Más seductora
 export function VaryPhrase({ l, onPick }: { l: Layer; onPick: (text: string) => void }) {
   const [busy, setBusy] = useState(false);
   const [opts, setOpts] = useState<Variant[] | null>(null);
-  const [err, setErr] = useState<string | null>(null);
+  const [err, setErr] = useState<unknown>(null);
 
   const run = async () => {
     if (!l.props.text.trim()) return setErr('Escribí primero una frase para variar.');
@@ -22,7 +23,7 @@ export function VaryPhrase({ l, onPick }: { l: Layer; onPick: (text: string) => 
     try {
       setOpts(await varyPhrase(l.props.text, l.props.kind));
     } catch (e) {
-      setErr((e as Error).message);
+      setErr(e);
     } finally {
       setBusy(false);
     }
@@ -38,7 +39,11 @@ export function VaryPhrase({ l, onPick }: { l: Layer; onPick: (text: string) => 
         {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5 text-neon" />}
         {busy ? 'Buscando alternativas…' : opts ? '✨ Otras 3 alternativas' : '✨ Variar frase con IA'}
       </button>
-      {err && <p className="mt-1.5 text-[11px] leading-snug text-red-200">{err}</p>}
+      {!!err && (
+        <div className="mt-1.5">
+          <ErrorNote error={err} compact />
+        </div>
+      )}
       {opts && (
         <ul className="mt-2 space-y-1.5">
           {opts.map((v, i) => (

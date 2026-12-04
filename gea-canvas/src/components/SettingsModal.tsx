@@ -2,7 +2,9 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ExternalLink, KeyRound, Loader2, ShieldAlert, X } from 'lucide-react';
-import { pingGemini } from '@/lib/ai/copyAI';
+import { diagnoseKey, type DiagStep } from '@/lib/ai/copyAI';
+import { cleanKey, looksLikeGeminiKey } from '@/lib/ai/errors';
+import { ErrorNote } from './ErrorNote';
 import { aiReady, GEMINI_MODELS, IMAGE_MODELS, useAi, useAiUi, type GeminiModel, type ImageModel } from '@/lib/ai/settings';
 import { Btn, Field, Segmented, inputCls } from './ui';
 
@@ -18,16 +20,18 @@ function SettingsDialog() {
   const onClose = useAiUi((s) => s.close);
   const ai = useAi();
   const [show, setShow] = useState(false);
-  const [test, setTest] = useState<{ state: 'idle' | 'busy' | 'ok' | 'err'; msg?: string }>({ state: 'idle' });
+  const [test, setTest] = useState<{ state: 'idle' | 'busy' | 'done'; steps?: DiagStep[] }>({ state: 'idle' });
 
+  // diagnóstico paso a paso con pedidos reales a Google; nunca bloquea la app si algo falla
   const run = async () => {
     setTest({ state: 'busy' });
     try {
-      setTest({ state: 'ok', msg: await pingGemini(ai.geminiKey, ai.geminiModel) });
+      setTest({ state: 'done', steps: await diagnoseKey(ai.geminiKey, ai.geminiModel, ai.imageModel) });
     } catch (e) {
-      setTest({ state: 'err', msg: (e as Error).message });
+      setTest({ state: 'done', steps: [{ label: 'Conexión', ok: false, detail: (e as Error).message }] });
     }
   };
+  const allOk = test.steps?.every((s) => s.ok !== false);
 
   const model = GEMINI_MODELS.find((m) => m.id === ai.geminiModel) ?? GEMINI_MODELS[0];
 
@@ -66,7 +70,8 @@ function SettingsDialog() {
                 placeholder="AIza…"
                 value={ai.geminiKey}
                 onChange={(e) => {
-                  ai.set({ geminiKey: e.target.value });
+                  // sin espacios, saltos de línea ni comillas pegadas por accidente
+                  ai.set({ geminiKey: cleanKey(e.target.value) });
                   setTest({ state: 'idle' });
                 }}
               />
@@ -132,12 +137,41 @@ function SettingsDialog() {
               </Btn>
             )}
           </div>
-          {test.state === 'ok' && (
-            <p className="rounded-lg bg-emerald-500/10 p-2.5 text-[12px] text-emerald-200 ring-1 ring-emerald-400/30">
-              Conexión correcta: la key es válida y {test.msg} está disponible.
+          {ai.geminiKey && !looksLikeGeminiKey(ai.geminiKey) && (
+            <p className="text-[11px] leading-snug text-amber-200/90">
+              Ojo: las keys de la Gemini API empiezan con “AIza” y tienen 39 caracteres (esta tiene {ai.geminiKey.length}).
             </p>
           )}
-          {test.state === 'err' && <p className="rounded-lg bg-red-500/10 p-2.5 text-[12px] text-red-200 ring-1 ring-red-400/30">{test.msg}</p>}
+          {test.state === 'done' && test.steps && (
+            <div className={`space-y-2 rounded-xl p-3 ring-1 ${allOk ? 'bg-emerald-500/10 ring-emerald-400/30' : 'bg-white/[0.03] ring-white/10'}`}>
+              <div className={`text-[12px] font-semibold ${allOk ? 'text-emerald-200' : 'text-white'}`}>
+                {allOk ? 'Todo en orden: la key funciona con texto e imágenes.' : 'Diagnóstico de la key'}
+              </div>
+              {test.steps.map((st, i, all) => {
+                // si el motivo es el mismo que el del paso anterior, no se repite el recuadro
+                const same = !!st.error && all.slice(0, i).some((x) => x.error?.technical === st.error?.technical);
+                return (
+                <div key={st.label}>
+                  <div className="flex items-start gap-2 text-[12px]">
+                    <span className={st.ok ? 'text-emerald-300' : st.ok === false ? 'text-red-300' : 'text-white/40'}>{st.ok ? '✓' : st.ok === false ? '✗' : '·'}</span>
+                    <span className="text-white/85">
+                      <b>{st.label}:</b> {st.ok || !st.error ? st.detail : ''}
+                    </span>
+                  </div>
+                  {st.error && !same && (
+                    <div className="ml-5 mt-1">
+                      <ErrorNote error={st.error} compact />
+                    </div>
+                  )}
+                  {same && <div className="ml-5 text-[11px] text-white/45">Mismo motivo que arriba.</div>}
+                </div>
+                );
+              })}
+              <p className="text-[10.5px] text-white/40">
+                Origen de esta app: <code className="text-white/60">{typeof window !== 'undefined' ? window.location.origin : ''}</code> (agregalo si la key tiene restricción de sitios web).
+              </p>
+            </div>
+          )}
 
           <div className="flex gap-2 rounded-lg bg-white/[0.03] p-3 text-[11px] leading-snug text-white/50 ring-1 ring-white/5">
             <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />

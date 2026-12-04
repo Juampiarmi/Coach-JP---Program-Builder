@@ -11,7 +11,7 @@ import { generateBackground } from './imageAI';
 
 /** Genera la foto, la guarda en la Galería GEA y devuelve su mediaId. */
 export async function createAiBackground(scene: string, format: FormatKey) {
-  const blob = await generateBackground(scene, format);
+  const { blob, fallbackNote } = await generateBackground(scene, format);
   const mediaId = await saveMedia(blob);
   const name = `IA · ${scene.trim().slice(0, 42)}${scene.trim().length > 42 ? '…' : ''}`;
   useStudio.getState().addAsset({
@@ -23,15 +23,16 @@ export async function createAiBackground(scene: string, format: FormatKey) {
     thumb: await makeThumb(blob, 'image'),
     createdAt: Date.now(),
   });
-  return { mediaId, name };
+  return { mediaId, name, fallbackNote };
 }
 
 /** "Generar fondo con IA": crea la foto y la pone de fondo en la página abierta. */
 export async function aiBackgroundOnCurrentPage(scene: string) {
   const st = useStudio.getState();
-  const { mediaId, name } = await createAiBackground(scene, st.current().format);
+  const { mediaId, name, fallbackNote } = await createAiBackground(scene, st.current().format);
   // filtro suave: la foto ya trae la estética, solo se unifica el tono con la marca
   st.setBackground({ kind: 'image', mediaId, mediaName: name, zoom: 1, offsetX: 0, offsetY: 0, filter: 'magenta', intensity: 0.25 });
+  return { fallbackNote };
 }
 
 export type ComposeStep = 'plan' | 'foto' | 'armado' | 'listo';
@@ -45,12 +46,12 @@ export async function magicCompose(idea: string, onStep?: (s: ComposeStep) => vo
   onStep?.('plan');
   const { plan, copy } = await planPiece(idea, format);
   onStep?.('foto');
-  let bg: { mediaId: string; name: string } | null = null;
-  let photoError: string | null = null;
+  let bg: { mediaId: string; name: string; fallbackNote?: string } | null = null;
+  let photoError: unknown = null;
   try {
     bg = await createAiBackground(plan.escenaFoto, format);
   } catch (e) {
-    photoError = (e as Error).message;
+    photoError = e;
   }
   onStep?.('armado');
   const page = newPage();
@@ -72,7 +73,7 @@ export async function magicCompose(idea: string, onStep?: (s: ComposeStep) => vo
   st.addProjects([p]);
   st.openProject(p.id);
   onStep?.('listo');
-  return { copy, plan, photoError };
+  return { copy, plan, photoError, fallbackNote: bg?.fallbackNote };
 }
 
 /** "Ajustar contraste para lectura" en la página abierta (todos los stickers o los indicados). */

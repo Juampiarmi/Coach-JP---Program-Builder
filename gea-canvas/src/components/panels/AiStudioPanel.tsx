@@ -8,6 +8,8 @@ import type { CopyPiece } from '@/lib/types';
 import { FORMATS } from '@/lib/types';
 import { useCurrent, useStudio } from '@/store/studio';
 import { Section, Segmented } from '../ui';
+import { ErrorNote } from '../ErrorNote';
+import { describe } from '@/lib/ai/errors';
 
 type Mode = 'fondo' | 'pieza';
 
@@ -27,7 +29,7 @@ export function AiStudioPanel() {
   const [text, setText] = useState('');
   const [quick, setQuick] = useState<QuickPrompt | null>(null);
   const [busy, setBusy] = useState<ComposeStep | 'fondo' | 'contraste' | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
   const [result, setResult] = useState<{ copy?: CopyPiece; note?: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -49,17 +51,19 @@ export function AiStudioPanel() {
     try {
       if (mode === 'fondo') {
         setBusy('fondo');
-        await aiBackgroundOnCurrentPage(text);
-        setResult({ note: 'Fondo listo en la pizarra y guardado en la Galería GEA.' });
+        const r = await aiBackgroundOnCurrentPage(text);
+        setResult({ note: `Fondo listo en la pizarra y guardado en la Galería GEA.${r.fallbackNote ? ' ' + r.fallbackNote : ''}` });
       } else {
         const r = await magicCompose(text, (s) => setBusy(s));
         setResult({
           copy: r.copy,
-          note: r.photoError ? `La pieza se armó, pero la foto falló: ${r.photoError}` : 'Pieza completa creada como proyecto nuevo.',
+          note: r.photoError
+            ? `La pieza se armó con el fondo de la marca, pero la foto falló: ${describe(r.photoError)}`
+            : `Pieza completa creada como proyecto nuevo.${r.fallbackNote ? ' ' + r.fallbackNote : ''}`,
         });
       }
     } catch (e) {
-      setError((e as Error).message);
+      setError(e);
     } finally {
       setBusy(null);
     }
@@ -164,7 +168,12 @@ export function AiStudioPanel() {
             ⚙️ Primero cargá tu API Key de Gemini
           </button>
         )}
-        {error && <p className="mt-3 rounded-lg bg-red-500/10 p-2.5 text-[12px] leading-snug text-red-200 ring-1 ring-red-400/30">{error}</p>}
+        {!!error && (
+          <div className="mt-3">
+            <ErrorNote error={error} />
+            <p className="mt-1.5 text-[10.5px] text-white/40">Podés seguir trabajando sin IA: plantillas, stickers y banco de copys funcionan siempre.</p>
+          </div>
+        )}
       </section>
 
       {result && (

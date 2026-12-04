@@ -17,7 +17,8 @@ import { kindSpec } from '@/data/library';
 import { download, exportSticker, slug } from '@/lib/canvas/export';
 import { layerBox, safeZones } from '@/lib/canvas/render';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
-import { FORMATS, type Layer, type StickerStyle, type TextFont } from '@/lib/types';
+import { BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type Layer, type StickerStyle, type TextFont } from '@/lib/types';
+import { renderSticker } from '@/lib/canvas/stickers';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn, Field, Section, Segmented, Slider, inputCls } from './ui';
 import { ItemsEditor } from './ItemsEditor';
@@ -90,7 +91,7 @@ export function Inspector() {
       ) : (
         <Section title="Inspector">
           <p className="text-[12px] leading-relaxed text-white/50">
-            Tocá un sticker en la pizarra para editarlo. Arrastrá para mover, usá las esquinas para escalar y el punto rosa para rotar. En el celular, pellizcá con dos dedos.
+            Tocá un sticker en la pizarra para editarlo. Arrastrá para mover, usá las esquinas para escalar, el punto rosa para rotar y las cápsulas cian de los costados para cambiar el ancho de titulares y píldoras. Doble clic (o doble toque) sobre un texto lo edita ahí mismo. En el celular, pellizcá con dos dedos para escalar y rotar.
           </p>
           <ul className="mt-3 space-y-1 text-[11px] text-white/40">
             <li>
@@ -169,7 +170,7 @@ function LayerEditor({
       >
         <div className="space-y-3">
           {p.kind !== 'logo' && (
-            <Field label={p.kind === 'rates' || p.kind === 'menu' ? 'Título' : 'Frase'}>
+            <Field label={p.kind === 'rates' || p.kind === 'menu' || p.kind === 'features' ? 'Título' : 'Frase'}>
               <textarea rows={3} className={`${inputCls} resize-y`} value={p.text} onChange={(e) => onProps({ text: e.target.value })} />
             </Field>
           )}
@@ -197,6 +198,18 @@ function LayerEditor({
                   { value: 'body', label: 'Manrope' },
                   { value: 'display', label: 'Syncopate' },
                   { value: 'tech', label: 'Michroma' },
+                ]}
+              />
+            </Field>
+          )}
+          {p.kind === 'features' && (
+            <Field label="Diseño">
+              <Segmented
+                value={p.variant ?? 'list'}
+                onChange={(variant) => onProps({ variant })}
+                options={[
+                  { value: 'list', label: 'Lista con íconos' },
+                  { value: 'grid', label: 'Grilla de chips' },
                 ]}
               />
             </Field>
@@ -232,6 +245,25 @@ function LayerEditor({
       <Section title="Transformación">
         <div className="space-y-3">
           <Slider label="Escala" value={l.scale} min={0.15} max={3} onStart={checkpoint} onChange={(scale) => onLayer({ scale }, false)} format={(v) => `${Math.round(v * 100)}%`} />
+          {REFLOW_KINDS.includes(p.kind) && (
+            <div>
+              <Slider
+                label="Ancho de caja (salto de línea)"
+                value={p.boxW ?? renderSticker({ ...p, boxW: undefined }).w}
+                min={BOXW_MIN}
+                max={BOXW_MAX}
+                step={10}
+                onStart={checkpoint}
+                onChange={(boxW) => onLayer({ props: { ...p, boxW: Math.round(boxW) } }, false)}
+                format={(v) => (p.boxW ? `${Math.round(v)} px` : 'Automático')}
+              />
+              {p.boxW !== undefined && (
+                <button onClick={() => onProps({ boxW: undefined })} className="mt-1 text-[10.5px] text-neon hover:underline">
+                  Volver a ancho automático
+                </button>
+              )}
+            </div>
+          )}
           <Slider label="Rotación" value={l.rotation} min={-180} max={180} step={0.5} onStart={checkpoint} onChange={(rotation) => onLayer({ rotation }, false)} format={(v) => `${v.toFixed(1)}°`} />
           <Slider label="Opacidad" value={l.opacity} min={0.1} max={1} onStart={checkpoint} onChange={(opacity) => onLayer({ opacity }, false)} format={(v) => `${Math.round(v * 100)}%`} />
           <div className="flex items-start gap-3">

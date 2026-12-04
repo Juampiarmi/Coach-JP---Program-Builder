@@ -18,14 +18,21 @@ export const FORMATS: Record<FormatKey, FormatSpec> = {
   feed11: { key: 'feed11', label: 'Feed cuadrado', short: 'Feed 1:1', w: 1080, h: 1080, ratio: '1:1' },
 };
 
-export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade';
+export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade' | 'features';
 
 /** Fila de una placa informativa (modalidad de estadía o ítem de la carta). */
 export interface InfoItem {
   label: string;
   detail?: string;
   price?: string;
+  /** Ícono minimalista (placa de beneficios / "qué incluye"). */
+  icon?: string;
 }
+
+/** Formatos cuyo ancho de caja se ajusta con los handles laterales (reflow del texto). */
+export const REFLOW_KINDS: StickerKind[] = ['text', 'pill'];
+export const BOXW_MIN = 180;
+export const BOXW_MAX = 1800;
 export type StickerStyle = 'neon' | 'glass' | 'paper' | 'solid';
 export type TextFont = 'display' | 'body' | 'tech';
 
@@ -45,6 +52,10 @@ export interface StickerProps {
   font?: TextFont;
   /** Placas informativas (turnos / carta): filas. */
   items?: InfoItem[];
+  /** Placa de beneficios: lista con íconos o grilla de chips. */
+  variant?: 'list' | 'grid';
+  /** Ancho de caja fijo (px sin escalar) para titulares y píldoras: el texto hace salto de línea dentro. */
+  boxW?: number;
   /** Sombra de lectura (auto-contraste): tamaño en px y opacidad del centro. */
   shade?: { w: number; h: number; alpha: number };
 }

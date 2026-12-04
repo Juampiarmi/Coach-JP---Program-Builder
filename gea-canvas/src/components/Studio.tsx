@@ -1,7 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { FolderKanban, GalleryVerticalEnd, Image as ImageIcon, Layers, PenLine, SlidersHorizontal, Sparkles, Sticker, Zap } from 'lucide-react';
+import { FolderKanban, GalleryVerticalEnd, Image as ImageIcon, Layers, PenLine, SlidersHorizontal, Sparkles, Sticker, Zap, LayoutTemplate } from 'lucide-react';
 import { AiStudioPanel } from './panels/AiStudioPanel';
+import { TemplatesPanel } from './panels/TemplatesPanel';
 import { ExpressFlow } from './ExpressFlow';
 import { SettingsModal } from './SettingsModal';
 import { GalleryPanel } from './panels/GalleryPanel';
@@ -21,6 +22,7 @@ import { TopBar } from './TopBar';
 
 const NAV: { key: PanelKey | 'editar'; label: string; icon: typeof Sticker }[] = [
   { key: 'ia', label: 'Crear IA', icon: Sparkles },
+  { key: 'plantillas', label: 'Plantillas', icon: LayoutTemplate },
   { key: 'stickers', label: 'Stickers', icon: Sticker },
   { key: 'fondo', label: 'Fondo', icon: ImageIcon },
   { key: 'galeria', label: 'Galería', icon: GalleryVerticalEnd },
@@ -75,6 +77,8 @@ function StudioInner() {
   const renderPanel = (k: PanelKey | 'editar') =>
     k === 'ia' ? (
       <AiStudioPanel />
+    ) : k === 'plantillas' ? (
+      <TemplatesPanel ready={fontsReady} />
     ) : k === 'stickers' ? (
       <StickersPanel ready={fontsReady} />
     ) : k === 'fondo' ? (

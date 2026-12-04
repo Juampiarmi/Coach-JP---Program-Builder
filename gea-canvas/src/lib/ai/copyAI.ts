@@ -7,6 +7,7 @@ import type { CopyPiece, FormatKey, PillarKey, ToneKey } from '@/lib/types';
 import { PILLARS } from '@/data/library';
 import { CTAS, HOOKS, OBJECTIVES, OCCASIONS, TONES, type OccasionId } from '@/lib/copy/bank';
 import { useAi } from './settings';
+import { AiError, cleanKey, explain, looksLikeGeminiKey } from './errors';
 
 export interface AiCopyRequest {
   pillar: PillarKey;
@@ -139,29 +140,18 @@ function toPiece(o: Out, r: AiCopyRequest): CopyPiece {
 export async function client(apiKey = useAi.getState().geminiKey, opts: { vertexai?: boolean } = {}) {
   const { GoogleGenAI } = await import('@google/genai');
   // vertexai + apiKey = modo express de Vertex AI (lo necesita Imagen); por defecto, Gemini API
-  return new GoogleGenAI({ apiKey: apiKey.trim(), ...(opts.vertexai ? { vertexai: true } : {}) });
+  return new GoogleGenAI({ apiKey: cleanKey(apiKey), ...(opts.vertexai ? { vertexai: true } : {}) });
 }
 
-/** Traduce los errores de la API de Gemini a un mensaje listo para mostrar. */
-export async function friendly(e: unknown, model: string): Promise<Error> {
-  const { ApiError } = await import('@google/genai');
-  if (e instanceof ApiError) {
-    const msg = e.message ?? '';
-    if (e.status === 400 && /api key|API_KEY/i.test(msg)) return new Error('La API key de Google Gemini no es válida.');
-    if (e.status === 401 || e.status === 403) return new Error('La API key no tiene permiso para usar la API de Gemini (revisá que la API esté habilitada en el proyecto de Google Cloud).');
-    if (e.status === 404) return new Error(`El modelo "${model}" no está disponible para esta key.`);
-    if (e.status === 429) return new Error('Se alcanzó la cuota o el límite de uso de Gemini. Esperá un minuto o revisá la facturación del proyecto.');
-    if (e.status >= 500) return new Error('La API de Gemini no responde en este momento. Probá de nuevo en unos minutos.');
-    return new Error(`Error de la API de Gemini (${e.status}): ${msg.slice(0, 160)}`);
-  }
-  if (e instanceof TypeError) return new Error('No hay conexión con la API de Gemini.');
-  return e instanceof Error ? e : new Error(String(e));
+/** Traduce los errores de la API de Gemini (con el motivo técnico exacto de Google). */
+export async function friendly(e: unknown, model: string): Promise<AiError> {
+  return explain(e, model);
 }
 
 /** Genera una pieza con Gemini. Lanza Error con un mensaje listo para mostrar. */
 export async function generateCopyAI(r: AiCopyRequest): Promise<CopyPiece> {
   const { geminiKey, geminiModel } = useAi.getState();
-  const ai = await client(geminiKey.trim());
+  const ai = await client(geminiKey);
   try {
     const res = await ai.models.generateContent({
       model: geminiModel,
@@ -191,16 +181,52 @@ export async function generateCopyAI(r: AiCopyRequest): Promise<CopyPiece> {
   }
 }
 
+export interface DiagStep {
+  label: string;
+  ok: boolean | null;
+  detail: string;
+  error?: AiError;
+}
+
 /**
- * Ping a la API de Gemini con la key ingresada: consulta la ficha del modelo elegido (no genera texto,
- * no consume tokens). Confirma a la vez que la key es válida y que el modelo está disponible.
+ * Diagnóstico de la key con pedidos reales a la API de Gemini:
+ * 1) formato de la key, 2) acceso al modelo de texto, 3) una generación mínima (valida facturación,
+ * cuota y restricciones de sitio), 4) acceso al modelo de imagen. Cada paso muestra el motivo exacto si falla.
  */
-export async function pingGemini(apiKey: string, model: string) {
-  const ai = await client(apiKey.trim());
-  try {
-    const m = await ai.models.get({ model });
-    return m.displayName ?? model;
-  } catch (e) {
-    throw await friendly(e, model);
-  }
+export async function diagnoseKey(rawKey: string, textModel: string, imageModel: string): Promise<DiagStep[]> {
+  const key = cleanKey(rawKey);
+  const out: DiagStep[] = [];
+  out.push(
+    looksLikeGeminiKey(key)
+      ? { label: 'Formato de la key', ok: true, detail: `AIza…${key.slice(-4)} · 39 caracteres` }
+      : {
+          label: 'Formato de la key',
+          ok: false,
+          detail: `No parece una key de la Gemini API (empiezan con “AIza” y tienen 39 caracteres; esta tiene ${key.length}). Igual se prueba.`,
+        },
+  );
+  const ai = await client(key);
+  const step = async (label: string, run: () => Promise<string>, model: string) => {
+    try {
+      out.push({ label, ok: true, detail: await run() });
+    } catch (e) {
+      const err = explain(e, model);
+      out.push({ label, ok: false, detail: err.message, error: err });
+    }
+  };
+  await step('Modelo de texto', async () => (await ai.models.get({ model: textModel })).displayName ?? textModel, textModel);
+  await step(
+    'Generación de prueba',
+    async () => {
+      const r = await ai.models.generateContent({
+        model: textModel,
+        contents: 'Respondé solamente: OK',
+        config: { maxOutputTokens: 256, ...(textModel.includes('flash') ? { thinkingConfig: { thinkingBudget: 0 } } : {}) },
+      });
+      return `Respondió “${(r.text ?? '').trim().slice(0, 20) || '(vacío)'}”`;
+    },
+    textModel,
+  );
+  await step('Modelo de imagen', async () => (await ai.models.get({ model: imageModel })).displayName ?? imageModel, imageModel);
+  return out;
 }

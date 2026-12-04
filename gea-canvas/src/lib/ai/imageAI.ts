@@ -1,10 +1,11 @@
 /**
- * Fondos con IA: fotografía hiperrealista de estética boutique para Hotel GEA.
- * Imagen (generateImages, con bloqueo de personas) o Gemini con salida de imagen (generateContent).
+ * Fondos con IA: fotografía hiperrealista de estética boutique para Hotel GEA, con la API Key de Gemini.
+ * Se prueba el modelo elegido y, si no está habilitado en la cuenta, los demás (fallback automático).
  */
 import type { FormatKey } from '@/lib/types';
-import { client, friendly } from './copyAI';
-import { IMAGE_MODELS, useAi } from './settings';
+import { client } from './copyAI';
+import { AiError, cleanKey, explain } from './errors';
+import { IMAGE_MODELS, useAi, type ImageModel } from './settings';
 
 /** Relación de aspecto por formato. Gemini acepta 4:5; Imagen no, así que ahí se usa 3:4 y el canvas recorta en "cover". */
 export const ASPECT: Record<FormatKey, string> = { story: '9:16', reel: '9:16', feed45: '4:5', feed11: '1:1' };
@@ -31,54 +32,80 @@ function b64ToBlob(b64: string, mime = 'image/png') {
   return new Blob([bytes], { type: mime });
 }
 
-/** Genera la foto y la devuelve como Blob listo para guardar en IndexedDB. */
-export async function generateBackground(scene: string, format: FormatKey): Promise<Blob> {
-  const { imageModel } = useAi.getState();
-  const spec = IMAGE_MODELS.find((m) => m.id === imageModel) ?? IMAGE_MODELS[0];
-  const ai = await client(undefined, { vertexai: spec.api === 'imagen' });
+const SAFETY = 'Google bloqueó la foto por sus filtros de seguridad. Probá describir la escena con otras palabras (ambiente, luz, objetos).';
+
+/** Gemini 2.5 Flash Image: generateContent con salida de imagen. */
+async function viaGemini(model: string, prompt: string, format: FormatKey) {
+  const ai = await client();
+  const res = await ai.models.generateContent({
+    model,
+    contents: prompt,
+    config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: ASPECT[format] } },
+  });
+  const finish = res.candidates?.[0]?.finishReason;
+  const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
+  if (part?.inlineData?.data) return b64ToBlob(part.inlineData.data, part.inlineData.mimeType ?? 'image/png');
+  if (res.promptFeedback?.blockReason || (finish && finish !== 'STOP'))
+    throw new AiError(SAFETY, { technical: `finishReason=${finish ?? '—'} blockReason=${res.promptFeedback?.blockReason ?? '—'}` });
+  throw new AiError(`${model} no devolvió ninguna imagen.`, { technical: 'Respuesta sin inlineData', retryOtherModel: true });
+}
+
+/** Imagen 3 / 4 por el endpoint REST de la Gemini API (`:predict`), con bloqueo de personas. */
+async function viaImagenRest(model: string, prompt: string, format: FormatKey) {
+  const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:predict`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': cleanKey(useAi.getState().geminiKey) },
+    body: JSON.stringify({
+      instances: [{ prompt }],
+      parameters: { sampleCount: 1, aspectRatio: ASPECT_IMAGEN[format], personGeneration: 'dont_allow', includeRaiReason: true },
+    }),
+  });
+  const text = await res.text();
+  // mismo formato de error que el SDK: status + cuerpo JSON, para que explain() lea el motivo exacto
+  if (!res.ok) throw Object.assign(new Error(text), { status: res.status });
+  const data = JSON.parse(text || '{}');
+  const pred = data.predictions?.[0];
+  if (pred?.bytesBase64Encoded) return b64ToBlob(pred.bytesBase64Encoded, pred.mimeType ?? 'image/png');
+  if (pred?.raiFilteredReason || data.predictions?.length === 0 || !data.predictions)
+    throw new AiError(SAFETY, { technical: pred?.raiFilteredReason ?? 'predictions vacío (filtro de seguridad)' });
+  throw new AiError(`${model} no devolvió ninguna imagen.`, { technical: text.slice(0, 160), retryOtherModel: true });
+}
+
+export interface GeneratedImage {
+  blob: Blob;
+  model: ImageModel;
+  /** Si hubo que usar otro modelo: cuáles fallaron y por qué. */
+  fallbackNote?: string;
+}
+
+/** Genera la foto. Si el modelo elegido no está habilitado, prueba los otros y lo informa. */
+export async function generateBackground(scene: string, format: FormatKey): Promise<GeneratedImage> {
+  const chosen = useAi.getState().imageModel;
+  const order = [chosen, ...IMAGE_MODELS.map((m) => m.id).filter((id) => id !== chosen)] as ImageModel[];
   const prompt = artDirection(scene, format);
-  try {
-    if (spec.api === 'imagen') {
-      const { PersonGeneration } = await import('@google/genai');
-      const res = await ai.models.generateImages({
-        model: spec.id,
-        prompt,
-        config: {
-          numberOfImages: 1,
-          aspectRatio: ASPECT_IMAGEN[format],
-          personGeneration: PersonGeneration.DONT_ALLOW,
-          outputMimeType: 'image/jpeg',
-          includeRaiReason: true,
-        },
-      });
-      const img = res.generatedImages?.[0];
-      if (!img?.image?.imageBytes)
-        throw new Error(
-          img?.raiFilteredReason
-            ? 'Google bloqueó la foto por sus filtros de seguridad. Probá describir la escena con otras palabras (ambiente, luz, objetos).'
-            : 'Google no devolvió ninguna imagen. Probá de nuevo o con otra descripción.',
-        );
-      return b64ToBlob(img.image.imageBytes, img.image.mimeType ?? 'image/jpeg');
+  const failed: AiError[] = [];
+  for (const id of order) {
+    const spec = IMAGE_MODELS.find((m) => m.id === id)!;
+    try {
+      const blob = spec.api === 'gemini' ? await viaGemini(id, prompt, format) : await viaImagenRest(id, prompt, format);
+      const fallbackNote = failed.length
+        ? `Se usó ${spec.name} porque ${failed.map((f) => f.message.replace(/\.$/, '').replace(/^El /, 'el ').replace(/^La /, 'la ')).join(' y ')}.`
+        : undefined;
+      return { blob, model: id, fallbackNote };
+    } catch (e) {
+      const err = explain(e, spec.name);
+      // key inválida, restricciones, red o filtro de seguridad: cambiar de modelo no lo arregla
+      if (!err.retryOtherModel) throw err;
+      failed.push(err);
     }
-    const res = await ai.models.generateContent({
-      model: spec.id,
-      contents: prompt,
-      config: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: ASPECT[format] } },
-    });
-    const finish = res.candidates?.[0]?.finishReason;
-    const part = res.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data);
-    if (!part?.inlineData?.data)
-      throw new Error(
-        res.promptFeedback?.blockReason || (finish && finish !== 'STOP')
-          ? 'Google bloqueó la foto por sus filtros de seguridad. Probá describir la escena con otras palabras.'
-          : 'Google no devolvió ninguna imagen. Probá de nuevo.',
-      );
-    return b64ToBlob(part.inlineData.data, part.inlineData.mimeType ?? 'image/png');
-  } catch (e) {
-    const err = await friendly(e, spec.id);
-    if (spec.api === 'imagen' && /permiso|no es válida|no está disponible/.test(err.message))
-      err.message = `${spec.name} necesita una API key de Vertex AI. Con la key de Gemini elegí “Gemini 2.5 Flash Image” en ⚙️ Configuración.`;
-    else if (/no está disponible/.test(err.message)) err.message += ' Elegí otro modelo de imagen en ⚙️ Configuración.';
-    throw err;
   }
+  const last = failed[failed.length - 1];
+  throw new AiError('Ningún modelo de imagen está disponible para esta key.', {
+    technical: failed.map((f) => f.technical).join(' | '),
+    hint: last?.hint ?? 'Revisá en Google Cloud que el proyecto tenga facturación activa y la Generative Language API habilitada.',
+    link: last?.link,
+    code: last?.code,
+    status: last?.status,
+    reason: last?.reason,
+  });
 }

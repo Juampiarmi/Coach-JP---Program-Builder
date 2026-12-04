@@ -7,7 +7,7 @@ import type { Background, CopyPiece, FormatKey, Layer, Page, PillarKey, Project,
 import { FORMATS } from '@/lib/types';
 import { renderSticker } from '@/lib/canvas/stickers';
 
-export type PanelKey = 'ia' | 'stickers' | 'fondo' | 'galeria' | 'copys' | 'paginas' | 'proyectos';
+export type PanelKey = 'ia' | 'plantillas' | 'stickers' | 'fondo' | 'galeria' | 'copys' | 'paginas' | 'proyectos';
 
 export type AssetCategory = 'suite' | 'jacuzzi' | 'bar' | 'confort';
 
