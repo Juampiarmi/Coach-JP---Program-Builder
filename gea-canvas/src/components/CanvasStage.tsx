@@ -5,6 +5,8 @@ import { findConflicts, layerAABB } from '@/lib/canvas/safe';
 import { BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type Layer } from '@/lib/types';
 import { layerBox } from '@/lib/canvas/render';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
+import { exitPreview, refreshDuration, registerVideo, usePlayback } from '@/lib/motion/player';
+import { renderReelFrame } from '@/lib/motion/timeline';
 
 type Pt = { x: number; y: number };
 type Drag =
@@ -79,11 +81,25 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
     return page.layers.filter((l) => ids.has(l.id)).map(layerAABB);
   }, [page, project.format, guides, igUi, fontsReady]);
 
+  // vista previa del Reel: animaciones, cámara y subtítulos en el segundo t (sin guías ni handles)
+  const preview = usePlayback((s) => s.preview);
+  const pt = usePlayback((s) => s.t);
+  const pdur = usePlayback((s) => s.duration);
+
+  useEffect(() => {
+    registerVideo(media instanceof HTMLVideoElement ? media : null);
+  }, [media]);
+  useEffect(() => {
+    refreshDuration();
+  }, [project.audio, page]);
+
   const draw = useCallback(() => {
     const c = canvasRef.current;
     if (!c || !fontsReady) return;
-    renderScene(c.getContext('2d')!, page, { format: project.format, media, guides, selectedId, ui, snap, igUi, conflicts });
-  }, [page, project.format, media, guides, selectedId, ui, snap, fontsReady, igUi, conflicts]);
+    const ctx = c.getContext('2d')!;
+    if (preview) renderReelFrame(ctx, page, pt, { format: project.format, media, duration: pdur, project });
+    else renderScene(ctx, page, { format: project.format, media, guides, selectedId, ui, snap, igUi, conflicts });
+  }, [page, project, media, guides, selectedId, ui, snap, fontsReady, igUi, conflicts, preview, pt, pdur]);
 
   useEffect(() => {
     draw();
@@ -122,6 +138,8 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
   };
 
   const onDown = (e: React.PointerEvent) => {
+    // tocar la pizarra durante la vista previa vuelve a modo edición
+    if (usePlayback.getState().preview) exitPreview();
     if (editing) commitEdit();
     const p = toDoc(e);
     pointers.current.set(e.pointerId, p);

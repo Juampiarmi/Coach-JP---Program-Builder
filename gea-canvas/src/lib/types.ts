@@ -72,7 +72,28 @@ export interface Layer {
   opacity: number;
   hidden?: boolean;
   locked?: boolean;
+  /** Animación de entrada en el Reel (vista previa con Play y exportación de video). */
+  anim?: AnimKey;
+  /** Segundos desde el inicio hasta que arranca la animación. */
+  animDelay?: number;
 }
+
+export type AnimKey = 'none' | 'fade' | 'neon' | 'slideUp' | 'zoom';
+export const ANIMS: Record<AnimKey, string> = {
+  none: 'Ninguna',
+  fade: 'Aparición suave',
+  neon: 'Encendido neón',
+  slideUp: 'Deslizar arriba',
+  zoom: 'Zoom sutil',
+};
+
+export type CameraKey = 'none' | 'zoomIn' | 'pan' | 'pulse';
+export const CAMERAS: Record<CameraKey, string> = {
+  none: 'Fija',
+  zoomIn: 'Zoom in lento',
+  pan: 'Paneo suave',
+  pulse: 'Pulso neón',
+};
 
 export type FilterKey = 'none' | 'magenta' | 'cyan' | 'amber' | 'dark';
 
@@ -90,7 +111,51 @@ export interface Background {
   intensity: number;
   /** Color de fondo cuando no hay media. */
   solid: string;
+  /** Video de fondo: recorte temporal (segundos del archivo) y velocidad. */
+  trimStart?: number;
+  trimEnd?: number;
+  speed?: number;
+  /** Movimiento de cámara automático sobre fotos (y videos) en el Reel. */
+  camera?: CameraKey;
 }
+
+export type MusicKey = 'none' | 'night' | 'lounge' | 'beat' | 'file';
+export const MUSIC: Record<MusicKey, string> = {
+  none: 'Sin música',
+  night: 'Ambiente nocturno',
+  lounge: 'Chill lounge',
+  beat: 'Beat sutil',
+  file: 'Archivo propio',
+};
+
+/** Pistas de audio del Reel: voz en off + música, con auto-ducking. */
+export interface ProjectAudio {
+  voice?: { mediaId: string; name: string; duration: number };
+  /** 0–1.5 */
+  voiceVolume: number;
+  /** Segundos de espera antes de que arranque la voz. */
+  voiceOffset: number;
+  music: MusicKey;
+  musicFile?: { mediaId: string; name: string };
+  /** 0–1 */
+  musicVolume: number;
+  ducking: boolean;
+  /** Guion de la locución (para los subtítulos). */
+  script?: string;
+  subtitles: boolean;
+  /** Duración del Reel cuando no la fija un video o la voz (segundos). */
+  duration: number;
+}
+
+export const defaultAudio = (): ProjectAudio => ({
+  voiceVolume: 1,
+  voiceOffset: 0.4,
+  music: 'none',
+  musicVolume: 0.6,
+  ducking: true,
+  subtitles: true,
+  duration: 10,
+});
 
 export interface Page {
   id: string;
@@ -129,6 +194,8 @@ export interface Project {
   copy?: CopyPiece;
   /** Miniatura JPEG chica (dataURL) para la biblioteca. */
   thumb?: string;
+  /** Voz, música y subtítulos del Reel. */
+  audio?: ProjectAudio;
 }
 
 export const docSize = (format: FormatKey, span = 1) => ({

@@ -33,7 +33,12 @@ export function ProjectsPanel() {
   /** Respaldo JSON con las fotos/videos embebidos, para pasar a otro dispositivo. */
   const backup = async () => {
     const media: Record<string, string> = {};
-    const ids = [...projects.flatMap((p) => p.pages.map((pg) => pg.background.mediaId)), ...assets.map((a) => a.mediaId)];
+    const ids = [
+      ...projects.flatMap((p) => p.pages.map((pg) => pg.background.mediaId)),
+      // voz en off y música propia de los Reels
+      ...projects.flatMap((p) => [p.audio?.voice?.mediaId, p.audio?.musicFile?.mediaId]),
+      ...assets.map((a) => a.mediaId),
+    ];
     for (const id of ids)
       if (id && !media[id]) {
         const d = await mediaToDataUrl(id);

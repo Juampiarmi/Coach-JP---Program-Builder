@@ -34,6 +34,9 @@ interface AiSettings {
   geminiKey: string;
   geminiModel: GeminiModel;
   imageModel: ImageModel;
+  /** ElevenLabs: API key y Voice ID de la voz clonada de Ceci. */
+  elevenKey: string;
+  voiceId: string;
   /** Usar IA por defecto en el Módulo B cuando hay key. */
   enabled: boolean;
   set: (p: Partial<Omit<AiSettings, 'set'>>) => void;
@@ -56,6 +59,8 @@ export const useAi = create<AiSettings>()(
       geminiKey: '',
       geminiModel: DEFAULT_GEMINI_MODEL,
       imageModel: DEFAULT_IMAGE_MODEL,
+      elevenKey: '',
+      voiceId: '',
       enabled: true,
       set: (p) => set(p),
     }),
@@ -102,5 +107,17 @@ export function ensureKey(feature = 'esta función') {
   useAiUi
     .getState()
     .show(`Para usar ${feature} necesitás tu API Key de Google Gemini. Pegala en el campo de abajo (la sacás gratis en Google AI Studio) y volvé a intentar.`);
+  return false;
+}
+
+/** ¿Está configurada la voz de ElevenLabs? */
+export const voiceReady = (s: Pick<AiSettings, 'elevenKey' | 'voiceId'>) => s.elevenKey.trim().length > 0 && s.voiceId.trim().length > 0;
+
+/** Igual que ensureKey, para ElevenLabs: si falta la key o el Voice ID, abre Configuración con un aviso. */
+export function ensureVoice(feature = 'la locución con la voz de Ceci') {
+  if (voiceReady(useAi.getState())) return true;
+  useAiUi
+    .getState()
+    .show(`Para usar ${feature} necesitás la API Key de ElevenLabs y el Voice ID de Ceci. Cargalos en la sección “Voz · ElevenLabs” de abajo.`);
   return false;
 }

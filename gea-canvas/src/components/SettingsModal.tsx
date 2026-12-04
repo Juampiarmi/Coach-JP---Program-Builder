@@ -5,6 +5,7 @@ import { Check, ExternalLink, KeyRound, Loader2, ShieldAlert, X } from 'lucide-r
 import { diagnoseKey, type DiagStep } from '@/lib/ai/copyAI';
 import { cleanKey, looksLikeGeminiKey } from '@/lib/ai/errors';
 import { ErrorNote } from './ErrorNote';
+import { VoiceSettings } from './VoiceSettings';
 import { aiReady, GEMINI_MODELS, IMAGE_MODELS, useAi, useAiUi, type GeminiModel, type ImageModel } from '@/lib/ai/settings';
 import { Btn, Field, Segmented, inputCls } from './ui';
 
@@ -179,6 +180,7 @@ function SettingsDialog() {
               La key se guarda solo en este navegador (no entra en los respaldos JSON) y se envía directo a Google. Como es una key de pago, restringila en Google Cloud a la API de Gemini y a los sitios donde publiquen la app, fijá un presupuesto con alertas y no la cargues en equipos compartidos.
             </span>
           </div>
+          <VoiceSettings />
         </div>
       </div>
     </div>,

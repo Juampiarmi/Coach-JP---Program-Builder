@@ -1,8 +1,10 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { FolderKanban, GalleryVerticalEnd, Image as ImageIcon, Layers, PenLine, SlidersHorizontal, Sparkles, Sticker, Zap, LayoutTemplate } from 'lucide-react';
+import { FolderKanban, GalleryVerticalEnd, Image as ImageIcon, Layers, PenLine, SlidersHorizontal, Sparkles, Sticker, Zap, LayoutTemplate, AudioLines } from 'lucide-react';
 import { AiStudioPanel } from './panels/AiStudioPanel';
 import { TemplatesPanel } from './panels/TemplatesPanel';
+import { ReelPanel } from './panels/ReelPanel';
+import { TimelineBar } from './TimelineBar';
 import { ExpressFlow } from './ExpressFlow';
 import { SettingsModal } from './SettingsModal';
 import { GalleryPanel } from './panels/GalleryPanel';
@@ -23,6 +25,7 @@ import { TopBar } from './TopBar';
 const NAV: { key: PanelKey | 'editar'; label: string; icon: typeof Sticker }[] = [
   { key: 'ia', label: 'Crear IA', icon: Sparkles },
   { key: 'plantillas', label: 'Plantillas', icon: LayoutTemplate },
+  { key: 'reel', label: 'Reel y voz', icon: AudioLines },
   { key: 'stickers', label: 'Stickers', icon: Sticker },
   { key: 'fondo', label: 'Fondo', icon: ImageIcon },
   { key: 'galeria', label: 'Galería', icon: GalleryVerticalEnd },
@@ -79,6 +82,8 @@ function StudioInner() {
       <AiStudioPanel />
     ) : k === 'plantillas' ? (
       <TemplatesPanel ready={fontsReady} />
+    ) : k === 'reel' ? (
+      <ReelPanel />
     ) : k === 'stickers' ? (
       <StickersPanel ready={fontsReady} />
     ) : k === 'fondo' ? (
@@ -125,12 +130,14 @@ function StudioInner() {
             <CanvasStage media={media} fontsReady={fontsReady} />
             <button
               onClick={() => setExpress(true)}
-              className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-neon px-4 py-2.5 text-[13px] font-bold text-white shadow-neon lg:hidden"
+              className="absolute bottom-2 right-2 flex items-center gap-1 rounded-full bg-neon px-3 py-2 text-[12px] font-bold text-white shadow-neon lg:hidden"
+              title="Historia Express: una historia en 10 segundos"
             >
-              <Zap className="h-4 w-4" /> Historia en 10 s
+              <Zap className="h-3.5 w-3.5" /> Express
             </button>
           </div>
-          <div className="flex h-10 shrink-0 items-center gap-2 overflow-x-auto border-t border-line bg-night px-3 text-[11px] text-white/50">
+          {page.span === 1 && <TimelineBar />}
+          <div className={`h-10 shrink-0 items-center gap-2 overflow-x-auto border-t border-line bg-night px-3 text-[11px] text-white/50 ${project.pages.length > 1 ? 'flex' : 'hidden lg:flex'}`}>
             <span className="font-tech text-white/70">
               {fmt.w * page.span}×{fmt.h}
             </span>

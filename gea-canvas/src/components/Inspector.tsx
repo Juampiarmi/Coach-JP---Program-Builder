@@ -17,7 +17,7 @@ import { kindSpec } from '@/data/library';
 import { download, exportSticker, slug } from '@/lib/canvas/export';
 import { layerBox, safeZones } from '@/lib/canvas/render';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
-import { BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type Layer, type StickerStyle, type TextFont } from '@/lib/types';
+import { ANIMS, BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type AnimKey, type Layer, type StickerStyle, type TextFont } from '@/lib/types';
 import { renderSticker } from '@/lib/canvas/stickers';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn, Field, Section, Segmented, Slider, inputCls } from './ui';
@@ -266,6 +266,18 @@ function LayerEditor({
           )}
           <Slider label="Rotación" value={l.rotation} min={-180} max={180} step={0.5} onStart={checkpoint} onChange={(rotation) => onLayer({ rotation }, false)} format={(v) => `${v.toFixed(1)}°`} />
           <Slider label="Opacidad" value={l.opacity} min={0.1} max={1} onStart={checkpoint} onChange={(opacity) => onLayer({ opacity }, false)} format={(v) => `${Math.round(v * 100)}%`} />
+          <Field label="Animación de entrada (Reel)">
+            <select className={inputCls} value={l.anim ?? 'none'} onChange={(e) => onLayer({ anim: e.target.value as AnimKey })}>
+              {(Object.keys(ANIMS) as AnimKey[]).map((k) => (
+                <option key={k} value={k}>
+                  {ANIMS[k]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          {(l.anim ?? 'none') !== 'none' && (
+            <Slider label="Aparece en el segundo" value={l.animDelay ?? 0} min={0} max={15} step={0.1} onStart={checkpoint} onChange={(animDelay) => onLayer({ animDelay }, false)} format={(v) => `${v.toFixed(1)} s`} />
+          )}
           <div className="flex items-start gap-3">
             <div>
               <div className="mb-1 text-[11px] text-white/60">Anclar (zona segura)</div>

@@ -3,8 +3,11 @@ import { useMemo, useState } from 'react';
 import { AlertTriangle, Zap, Clapperboard, Download, Grid3x3, Images, Loader2, Redo2, Settings, Smartphone, Undo2 } from 'lucide-react';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
 import { useAiUi } from '@/lib/ai/settings';
+import { hasMotion } from '@/lib/motion/timeline';
+import { reelMime } from '@/lib/motion/exportReel';
+import { ReelExportDialog } from './ReelExportDialog';
 import { GeaLogo } from '@/brand/GeaLogo';
-import { exportPage, exportVideo, slug, videoMime } from '@/lib/canvas/export';
+import { exportPage, slug } from '@/lib/canvas/export';
 import type { MediaEl } from '@/lib/canvas/render';
 import { loadMediaElement } from '@/lib/media';
 import { deliver } from '@/lib/share';
@@ -72,20 +75,9 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
     }
   };
 
-  const exportMp4 = async () => {
-    if (!(media instanceof HTMLVideoElement)) return;
-    setBusy('video:0');
-    try {
-      const { blob, ext } = await exportVideo(page, project.format, media, (p) => setBusy(`video:${Math.round(p * 100)}`));
-      await deliver([{ blob, name: `${base}-${FORMATS[project.format].w}x${FORMATS[project.format].h}.${ext}` }]);
-    } catch (e) {
-      alert((e as Error).message);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const isVideo = media instanceof HTMLVideoElement && page.span === 1 && !!videoMime();
+  // el Reel se exporta cuando hay algo que se mueve o suena (video, voz, música, cámara o animaciones)
+  const canReel = page.span === 1 && hasMotion(project, page) && !!reelMime();
+  const [reelOpen, setReelOpen] = useState(false);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-night/90 px-3 backdrop-blur md:gap-3 md:px-4">
@@ -137,10 +129,10 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
         <Btn className="!px-2" onClick={() => showSettings()} title="Configuración (IA)">
           <Settings className="h-4 w-4" />
         </Btn>
-        {isVideo && (
-          <Btn onClick={exportMp4} disabled={!!busy} title="Grabar video con overlays">
-            {busy?.startsWith('video') ? <Loader2 className="h-4 w-4 animate-spin" /> : <Clapperboard className="h-4 w-4" />}
-            <span className="hidden sm:inline">{busy?.startsWith('video') ? `${busy.split(':')[1]}%` : 'Video'}</span>
+        {canReel && (
+          <Btn onClick={() => setReelOpen(true)} disabled={!!busy} className="!bg-white !text-ink" title="Exportar el Reel en video con voz y música">
+            <Clapperboard className="h-4 w-4" />
+            <span className="hidden sm:inline">Exportar video</span>
           </Btn>
         )}
         {project.pages.length > 1 && (
@@ -154,6 +146,7 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
           <span>PNG</span>
         </Btn>
       </div>
+      {reelOpen && <ReelExportDialog onClose={() => setReelOpen(false)} />}
     </header>
   );
 }

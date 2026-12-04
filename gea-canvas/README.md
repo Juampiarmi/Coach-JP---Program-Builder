@@ -98,6 +98,25 @@ src/
   - Después, el fondo se cambia en un toque (Galería GEA, foto del celular o IA) sin mover los textos.
 - **Placa de beneficios** (sticker nuevo): lista con íconos minimalistas o grilla de chips, con 14 íconos de línea dibujados en Canvas (cochera, 24 hs, discreción, tragos, climatización…).
 
+## Suite multimedia: Reels con voz, música y video (v5)
+
+- **Voz de Ceci con ElevenLabs** (⚙️ › Voz · ElevenLabs): API key + Voice ID y **Probar voz**, que hace una llamada real a `POST https://api.elevenlabs.io/v1/text-to-speech/{voice_id}` con `eleven_multilingual_v2` (stability 0.4, similarity_boost 0.75) y reproduce la muestra. Los errores de ElevenLabs (key inválida, falta de permisos, Voice ID inexistente, créditos agotados) se traducen con su código (`lib/ai/eleven.ts`).
+- **✨ Crear guion + voz con IA** (pestaña **Reel y voz**): Gemini 2.5 Flash escribe una locución de 10 a 20 s con pausas `...` y voseo (`lib/ai/scriptAI.ts`). ElevenLabs la locuta y el mp3 queda en la pista de voz (IndexedDB). El guion se puede editar y volver a locutar. También se puede subir un audio (.mp3, .m4a, .wav) o grabar con el micrófono.
+- **Mezclador de 2 pistas** (`lib/motion/audio.ts`):
+  - Voz: volumen 0–150 % y demora de inicio.
+  - Música: tres pistas sintetizadas con Web Audio API, sin derechos de autor (ambiente nocturno, chill lounge, beat sutil), o un archivo propio.
+  - **Auto-ducking** (activado por defecto): detecta las frases de la voz por energía (RMS en ventanas de 50 ms), baja la música al 25 % un instante antes de cada frase y la vuelve a subir suave en las pausas y al final.
+- **Video y movimiento**:
+  - Fondos de video (.mp4, .webm, .mov) con recorte de inicio y fin y velocidad de 0,5× a 2×.
+  - Movimiento de cámara automático: zoom in lento, paneo suave o pulso neón.
+  - **Animación de entrada** por sticker en el Inspector (aparición suave, encendido neón, deslizar arriba, zoom sutil) con demora, más "Animar stickers" para aplicarlas escalonadas.
+- **Subtítulos automáticos**: el guion se divide en frases de hasta ~6 palabras, repartidas sobre la duración real de la voz, en zona segura, con fondo vidrio y filete neón.
+- **Barra de reproducción** bajo la pizarra: Play/Pausa grande, tiempo y scrubber táctil. La vista previa usa el reloj del AudioContext, así imagen y sonido quedan sincronizados (`lib/motion/player.ts`). Tocar la pizarra vuelve a modo edición.
+- **🎬 Exportar video** (aparece si hay video, voz, música, cámara o animaciones; `lib/motion/exportReel.ts`):
+  - Graba en un canvas fuera de pantalla, así nunca entran guías ni handles, con `captureStream(30)` + la mezcla del AudioContext en el mismo MediaStream, con MediaRecorder a 14 Mbps de video y 192 kbps de audio.
+  - Formato: MP4 H.264/AAC cuando el navegador lo soporta (Chrome y Safari actuales); si no, WebM VP9/Opus.
+  - Se graba en tiempo real, con barra de progreso y opción de cancelar.
+
 ## Próximos pasos sugeridos
 
 - Publicación programada real: requiere cuenta Business + Instagram Graph API (Content Publishing) desde un backend (Supabase Edge Function) con token de Meta.
