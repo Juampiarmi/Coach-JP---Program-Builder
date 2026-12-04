@@ -1,7 +1,7 @@
 /** Composición de la escena: fondo (foto/video) + grade neón + overlays + guías de zonas seguras. */
 import { BRAND } from '@/brand/tokens';
 import type { Background, FilterKey, FormatKey, Layer, Page } from '@/lib/types';
-import { FORMATS } from '@/lib/types';
+import { FORMATS, REFLOW_KINDS } from '@/lib/types';
 import { PAD, renderSticker } from './stickers';
 import { drawConflicts, drawInstagramUI } from './igui';
 
@@ -245,6 +245,10 @@ export function handlePoints(l: Layer, ui: number) {
     corners: [tr(-w / 2, -h / 2), tr(w / 2, -h / 2), tr(w / 2, h / 2), tr(-w / 2, h / 2)],
     rotate: tr(0, -h / 2 - ROT_OFFSET * ui),
     topMid: tr(0, -h / 2),
+    /** Medio de los lados izquierdo y derecho (ancho de caja). */
+    sides: [tr(-w / 2, 0), tr(w / 2, 0)] as const,
+    /** Eje x local de la capa (para proyectar el arrastre de ancho). */
+    axis: { x: cos, y: sin },
   };
 }
 
@@ -274,6 +278,25 @@ function drawSelection(ctx: CanvasRenderingContext2D, l: Layer, ui: number) {
   };
   for (const c of hp.corners) dot(c.x, c.y, '#FFFFFF');
   dot(hp.rotate.x, hp.rotate.y, '#FF2E88');
+  // handles laterales de ancho de caja (cápsula vertical cian) en titulares y píldoras
+  if (REFLOW_KINDS.includes(l.props.kind)) {
+    const a = (l.rotation * Math.PI) / 180;
+    for (const sd of hp.sides) {
+      ctx.save();
+      ctx.translate(sd.x, sd.y);
+      ctx.rotate(a);
+      const hw = 7 * ui;
+      const hh = 22 * ui;
+      ctx.beginPath();
+      ctx.roundRect(-hw, -hh, hw * 2, hh * 2, hw);
+      ctx.fillStyle = '#2EF2FF';
+      ctx.fill();
+      ctx.lineWidth = 2 * ui;
+      ctx.strokeStyle = '#121212';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
   ctx.restore();
 }
 

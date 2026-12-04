@@ -7,6 +7,7 @@ import { uid } from '@/lib/id';
 import type { FilterKey } from '@/lib/types';
 import { ASSET_CATEGORIES, usePage, useStudio, type AssetCategory } from '@/store/studio';
 import { Btn, Section, Slider } from '../ui';
+import { ContrastButton } from '../AiAssist';
 
 const SOLIDS = ['#212121', '#121212', '#2B0A1C', '#06161C', '#2A1A08', '#FFFFFF'];
 
@@ -119,6 +120,14 @@ export function BackgroundPanel() {
           </div>
         </Section>
       )}
+
+      <Section title="Legibilidad">
+        <ContrastButton label="Ajustar contraste para lectura (todos)" />
+        <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">Ideal para fotos claras o muy iluminadas: pone una sombra suave detrás de cada sticker según la luz que tenga la foto en esa zona.</p>
+        <button onClick={() => setPanel('ia')} className="mt-3 w-full text-center text-[11px] text-neon hover:underline">
+          ✨ Generar un fondo nuevo con IA
+        </button>
+      </Section>
 
       <Section title="Filtro neón">
         <div className="grid grid-cols-5 gap-2">

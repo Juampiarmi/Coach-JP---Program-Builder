@@ -383,17 +383,20 @@ const tag: Layout = (ctx, p) => {
 
 /* ───────────────────────── 5 · PÍLDORA MINIMALISTA ───────────────────────── */
 const pill: Layout = (ctx, p) => {
-  const H = 104;
-  const t = fit(ctx, p.text, { family: 'body', weight: 700, maxW: 860, maxH: 50, maxLines: 1, max: 40, min: 20, spacingEm: 0.01 });
+  // con ancho de caja fijo el texto puede ocupar 2 líneas; sin él, la píldora se ajusta a una línea
+  const boxed = !!p.boxW;
+  const maxW = boxed ? Math.max(60, p.boxW! - 150) : 860;
+  const t = fit(ctx, p.text, { family: 'body', weight: 700, maxW, maxH: boxed ? 96 : 50, maxLines: boxed ? 2 : 1, max: 40, min: 18, spacingEm: 0.01, lineHeight: 1.12 });
   ctx.font = font('body', t.size, 700);
-  const textW = measureSpaced(ctx, t.lines[0] ?? '', t.spacing);
-  const W = textW + 150;
+  const textW = Math.max(...t.lines.map((l) => measureSpaced(ctx, l, t.spacing)));
+  const W = boxed ? p.boxW! : textW + 150;
+  const H = 104 + (t.lines.length - 1) * t.lineH;
   const a = acc(p);
   return {
     w: W,
     h: H,
     draw(ctx, k) {
-      const shape = rr(0, 0, W, H, H / 2);
+      const shape = rr(0, 0, W, H, Math.min(H / 2, 52));
       const paper = p.style === 'paper';
       if (p.style === 'glass') glass(ctx, shape, 0, 0, W, H, a.hex);
       else if (p.style === 'neon') {
@@ -613,9 +616,10 @@ const text: Layout = (ctx, p) => {
   const t = fit(ctx, p.text, {
     family,
     weight,
-    maxW: 900,
-    maxH: 600,
-    maxLines: 6,
+    // ancho de caja: con boxW el texto hace salto de línea dentro del ancho elegido
+    maxW: p.boxW ? Math.max(80, p.boxW - 40) : 900,
+    maxH: p.boxW ? 900 : 600,
+    maxLines: p.boxW ? 10 : 6,
     max: family === 'display' ? 76 : 92,
     min: 24,
     lineHeight: family === 'body' ? 1.04 : 1.18,
@@ -623,7 +627,7 @@ const text: Layout = (ctx, p) => {
     upper,
   });
   ctx.font = font(family, t.size, weight);
-  const W = Math.min(940, Math.max(...t.lines.map((l) => measureSpaced(ctx, l, t.spacing))) + 40);
+  const W = p.boxW ? p.boxW : Math.min(940, Math.max(...t.lines.map((l) => measureSpaced(ctx, l, t.spacing))) + 40);
   const subH = p.sub ? 60 : 0;
   const H = t.lines.length * t.lineH + 30 + subH;
   const a = acc(p);
@@ -905,7 +909,203 @@ const menu: Layout = (ctx, p) => {
   };
 };
 
-export const LAYOUTS: Record<StickerProps['kind'], Layout> = { stamp, ticket, sash, tag, pill, vip, tab, logo, text, rates, menu };
+/* ───────────────────────── 11 · SOMBRA DE LECTURA (auto-contraste) ───────────────────────── */
+const shade: Layout = (_ctx, p) => {
+  const { w: W, h: H, alpha } = p.shade ?? { w: 900, h: 600, alpha: 0.55 };
+  return {
+    w: W,
+    h: H,
+    draw(ctx) {
+      // elipse de borde muy suave: oscurece detrás del texto sin que se note un recuadro
+      ctx.save();
+      ctx.translate(W / 2, H / 2);
+      ctx.scale(W / 2, H / 2);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+      g.addColorStop(0, `rgba(8,8,10,${alpha})`);
+      g.addColorStop(0.45, `rgba(8,8,10,${alpha * 0.82})`);
+      g.addColorStop(0.75, `rgba(8,8,10,${alpha * 0.4})`);
+      g.addColorStop(1, 'rgba(8,8,10,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(0, 0, 1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    },
+  };
+};
+
+/* ───────────────────────── 12 · PLACA DE BENEFICIOS (íconos minimalistas) ───────────────────────── */
+
+/** Íconos de línea para la placa de beneficios. */
+export const ICONS: Record<string, string> = {
+  bed: 'Suite / cama',
+  jacuzzi: 'Jacuzzi',
+  drink: 'Tragos',
+  snack: 'Snacks',
+  car: 'Cochera',
+  clock: '24 horas',
+  lock: 'Discreción',
+  card: 'Medios de pago',
+  cash: 'Efectivo / transferencia',
+  sparkle: 'Higiene',
+  tv: 'TV / música',
+  snow: 'Climatización',
+  chat: 'Mensaje / DM',
+  shield: 'Seguridad',
+};
+
+/** Dibuja un ícono de línea centrado en (cx, cy) dentro de un cuadrado de lado s. */
+export function drawIcon(ctx: CanvasRenderingContext2D, key: string, cx: number, cy: number, s: number, color: string) {
+  ctx.save();
+  ctx.translate(cx - s / 2, cy - s / 2);
+  ctx.scale(s / 24, s / 24);
+  ctx.strokeStyle = color;
+  ctx.fillStyle = color;
+  ctx.lineWidth = 1.8;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const P = (d: string) => ctx.stroke(new Path2D(d));
+  switch (key) {
+    case 'bed':
+      P('M3 18V8 M3 14h18v4 M21 14v-2a3 3 0 0 0-3-3h-7v5 M7 11.5a1.6 1.6 0 1 0 0.01 0');
+      break;
+    case 'jacuzzi':
+      P('M3 12h18v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5z M6 19l-1 2 M18 19l1 2 M8 9c0-1.5 1.5-1.5 1.5-3 M12 9c0-1.5 1.5-1.5 1.5-3 M16 9c0-1.5 1.5-1.5 1.5-3');
+      break;
+    case 'drink':
+      P('M5 4h14l-7 8z M12 12v7 M8 20h8 M15 4l2-2');
+      break;
+    case 'snack':
+      P('M4 13h16a8 6 0 0 1-16 0z M8 9.5c1-1 2.5-1 3.5 0 M13 8c1-1 2.5-1 3.5 0 M3 13h18');
+      break;
+    case 'car':
+      P('M4 16v-3l2-5h12l2 5v3z M4 16v2 M20 16v2 M7.5 13h.01 M16.5 13h.01 M6 8l1-3h10l1 3');
+      break;
+    case 'clock':
+      P('M12 3a9 9 0 1 0 .01 0 M12 7v5l3 2');
+      break;
+    case 'lock':
+      P('M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3 M12 15v2');
+      break;
+    case 'card':
+      P('M3 6h18v12H3z M3 10h18 M6 15h4');
+      break;
+    case 'cash':
+      P('M3 7h18v10H3z M12 9.5a2.5 2.5 0 1 0 .01 0 M6 10v4 M18 10v4');
+      break;
+    case 'sparkle':
+      P('M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z M19 16l.7 1.8 1.8.7-1.8.7L19 21l-.7-1.8-1.8-.7 1.8-.7z');
+      break;
+    case 'tv':
+      P('M3 6h18v11H3z M8 21h8 M12 17v4');
+      break;
+    case 'snow':
+      P('M12 2v20 M3.5 7l17 10 M3.5 17l17-10 M9 4l3 2 3-2 M9 20l3-2 3 2');
+      break;
+    case 'chat':
+      P('M4 5h16v11H9l-5 4z M8 10h8 M8 13h5');
+      break;
+    case 'shield':
+      P('M12 3l8 3v6c0 4.5-3.5 7.5-8 9-4.5-1.5-8-4.5-8-9V6z M8.5 12l2.5 2.5 4.5-5');
+      break;
+    default:
+      P('M12 4a8 8 0 1 0 .01 0 M9 12l2 2 4-4');
+  }
+  ctx.restore();
+}
+
+const DEFAULT_FEATURES: InfoItem[] = [
+  { label: 'Suite climatizada', detail: 'Frío o calor a tu gusto', icon: 'snow' },
+  { label: 'Higiene impecable', detail: 'Sábanas y toallas recién lavadas', icon: 'sparkle' },
+  { label: 'Carta de tragos 24 hs', detail: 'A la habitación', icon: 'drink' },
+  { label: 'Cochera privada', detail: 'Ingreso discreto', icon: 'car' },
+];
+
+const features: Layout = (ctx, p) => {
+  const W = 780;
+  const grid = p.variant === 'grid';
+  const items = (p.items?.length ? p.items : DEFAULT_FEATURES).slice(0, grid ? 6 : 7);
+  const title = fit(ctx, p.text || 'Qué incluye tu estadía', { family: 'display', weight: 700, maxW: W - 260, maxH: 96, maxLines: 2, max: 38, min: 20, lineHeight: 1.15, upper: true });
+  // con título en dos líneas, el cuerpo baja para que la barrita de acento no lo subraye
+  const HEAD = 170 + (title.lines.length > 1 ? 34 : 0);
+  const ROW = 104;
+  const cols = 2;
+  const TILE = 172;
+  const bodyH = grid ? Math.ceil(items.length / cols) * (TILE + 16) - 16 : items.length * ROW;
+  const pay = p.sub?.trim() ?? '';
+  ctx.font = font('body', 21, 700);
+  const payW = pay.split(/\s*[·|,]\s*/).filter(Boolean).reduce((s, t) => s + ctx.measureText(t).width + 46, 0);
+  const payRows = pay ? Math.max(1, Math.ceil(payW / (W - 96))) : 0;
+  const FOOT = pay ? 60 + payRows * 54 : 36;
+  const H = HEAD + bodyH + FOOT + 10;
+  return {
+    w: W,
+    h: H,
+    draw(ctx, k) {
+      const c = plate(ctx, p, rr(0, 0, W, H, 34), W, H, k);
+      ctx.textBaseline = 'middle';
+      ctx.font = font('tech', 16);
+      ctx.fillStyle = c.accent;
+      fillSpaced(ctx, (p.meta || 'HOTEL GEA · 24 HS').toUpperCase(), 48, 56, 3);
+      ctx.fillStyle = c.ink;
+      drawBlock(ctx, title, 'display', 700, 48, 112 + (title.lines.length > 1 ? 10 : 0), 'left');
+      drawLogo(ctx, W - 48 - 60, 62, 120, c.ink);
+      ctx.fillStyle = c.accent;
+      ctx.fillRect(48, HEAD - 22, 64, 3);
+      if (grid) {
+        const tw = (W - 96 - 16) / cols;
+        items.forEach((it, i) => {
+          const x = 48 + (i % cols) * (tw + 16);
+          const y = HEAD + Math.floor(i / cols) * (TILE + 16);
+          const tile = rr(x, y, tw, TILE, 20);
+          ctx.fillStyle = p.style === 'paper' ? rgba(BRAND.ink, 0.05) : 'rgba(255,255,255,0.06)';
+          ctx.fill(tile);
+          ctx.strokeStyle = c.line;
+          ctx.lineWidth = 1.5;
+          ctx.stroke(tile);
+          if (p.style === 'neon') neonGlow(ctx, acc(p).hex, k, () => drawIcon(ctx, it.icon ?? '', x + tw / 2, y + 58, 52, acc(p).hex), 0.5, 0.3);
+          else drawIcon(ctx, it.icon ?? '', x + tw / 2, y + 58, 52, c.accent);
+          const lb = fit(ctx, it.label, { family: 'body', weight: 800, maxW: tw - 28, maxH: 60, maxLines: 2, max: 25, min: 15, upper: true, lineHeight: 1.1 });
+          ctx.fillStyle = c.ink;
+          drawBlock(ctx, lb, 'body', 800, x + tw / 2, y + 128, 'center');
+        });
+      } else {
+        items.forEach((it, i) => {
+          const y = HEAD + i * ROW;
+          if (i > 0) {
+            ctx.fillStyle = c.line;
+            ctx.fillRect(132, y, W - 180, 1.5);
+          }
+          const cy = y + ROW / 2;
+          ctx.strokeStyle = c.accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(80, cy, 32, 0, Math.PI * 2);
+          ctx.stroke();
+          drawIcon(ctx, it.icon ?? '', 80, cy, 34, c.ink);
+          const has = !!it.detail?.trim();
+          const lb = fit(ctx, it.label, { family: 'body', weight: 800, maxW: W - 200, maxH: 40, maxLines: 1, max: 29, min: 17, upper: true, spacingEm: 0.02 });
+          ctx.fillStyle = c.ink;
+          drawBlock(ctx, lb, 'body', 800, 132, cy - (has ? 15 : 0), 'left');
+          if (has) {
+            ctx.font = font('body', 21, 600);
+            ctx.fillStyle = c.muted;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(it.detail!, 132, cy + 20);
+          }
+        });
+      }
+      if (pay) {
+        const fy = HEAD + bodyH + 18;
+        ctx.fillStyle = c.line;
+        ctx.fillRect(48, fy, W - 96, 1.5);
+        chips(ctx, pay, 48, fy + 20, W - 96, c.ink);
+      }
+    },
+  };
+};
+
+export const LAYOUTS: Record<StickerProps['kind'], Layout> = { stamp, ticket, sash, tag, pill, vip, tab, logo, text, rates, menu, shade, features };
 
 /* ───────────────────────── render + caché ───────────────────────── */
 export interface Rendered {
@@ -920,6 +1120,8 @@ const cache = new Map<string, Rendered>();
 let measureCtx: CanvasRenderingContext2D | null = null;
 
 export function renderSticker(p: StickerProps, k = 2): Rendered {
+  // la sombra de lectura es un degradado: a 1/4 de resolución se ve igual y pesa 64 veces menos
+  if (p.kind === 'shade') k = Math.min(k, 0.25);
   const key = `${k}|${JSON.stringify(p)}`;
   const hit = cache.get(key);
   if (hit) return hit;

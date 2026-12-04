@@ -3,11 +3,12 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { kindSpec } from '@/data/library';
 import { uid } from '@/lib/id';
-import type { Background, CopyPiece, FormatKey, Layer, Page, PillarKey, Project, StickerProps, ToneKey } from '@/lib/types';
+import type { Background, CopyPiece, FormatKey, Layer, Page, PillarKey, Project, ProjectAudio, StickerProps, ToneKey } from '@/lib/types';
+import { defaultAudio } from '@/lib/types';
 import { FORMATS } from '@/lib/types';
 import { renderSticker } from '@/lib/canvas/stickers';
 
-export type PanelKey = 'stickers' | 'fondo' | 'galeria' | 'copys' | 'paginas' | 'proyectos';
+export type PanelKey = 'ia' | 'plantillas' | 'reel' | 'stickers' | 'fondo' | 'galeria' | 'copys' | 'paginas' | 'proyectos';
 
 export type AssetCategory = 'suite' | 'jacuzzi' | 'bar' | 'confort';
 
@@ -126,6 +127,8 @@ interface StudioState {
   deleteProject: (id: string) => void;
   importProject: (p: Project) => void;
   setCopy: (c: CopyPiece) => void;
+  /** Voz, música, ducking, subtítulos y duración del Reel. */
+  setAudio: (patch: Partial<ProjectAudio>, opts?: { history?: boolean }) => void;
 
   addAsset: (a: Asset) => void;
   updateAsset: (id: string, patch: Partial<Asset>) => void;
@@ -146,7 +149,7 @@ export const useStudio = create<StudioState>()(
       selectedId: null,
       guides: true,
       igUi: false,
-      panel: 'stickers',
+      panel: 'ia',
       assets: [],
       week: null,
       past: [],
@@ -357,6 +360,7 @@ export const useStudio = create<StudioState>()(
         p.pillar = copy.pillar;
       }),
 
+      setAudio: (patch, opts) => get().mutate((p) => (p.audio = { ...defaultAudio(), ...p.audio, ...patch }), opts),
       addAsset: (a) => set((s) => ({ assets: [a, ...s.assets] })),
       updateAsset: (id, patch) => set((s) => ({ assets: s.assets.map((a) => (a.id === id ? { ...a, ...patch } : a)) })),
       removeAsset: (id) => set((s) => ({ assets: s.assets.filter((a) => a.id !== id) })),

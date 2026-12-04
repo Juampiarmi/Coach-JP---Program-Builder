@@ -25,7 +25,7 @@ export function findConflicts(page: Page, format: FormatKey) {
   const zones = pageZones(format, page.span);
   const res = new Map<string, string[]>();
   for (const l of page.layers) {
-    if (l.hidden) continue;
+    if (l.hidden || l.props.kind === 'shade') continue;
     const b = layerAABB(l);
     const hits = zones.filter(
       (z) => b.x + TOL < z.x + z.w && b.x + b.w - TOL > z.x && b.y + TOL < z.y + z.h && b.y + b.h - TOL > z.y,

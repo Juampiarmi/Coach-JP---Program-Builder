@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { kindSpec } from '@/data/library';
 import type { InfoItem, Layer } from '@/lib/types';
 import { inputCls } from './ui';
+import { ICONS } from '@/lib/canvas/stickers';
 
 /** Editor de filas para las placas informativas (turnos / carta). */
 export function ItemsEditor({ l, onProps }: { l: Layer; onProps: (p: Partial<Layer['props']>) => void }) {
@@ -48,7 +49,19 @@ export function ItemsEditor({ l, onProps }: { l: Layer; onProps: (p: Partial<Lay
             </div>
             <div className="mt-1 flex gap-1">
               <input className={`${inputCls} !py-1.5 text-xs`} value={it.detail ?? ''} placeholder={f.detail} onChange={(e) => patch(i, { detail: e.target.value })} />
-              <input className={`${inputCls} !w-28 shrink-0 !py-1.5 text-xs`} value={it.price ?? ''} placeholder={f.price} onChange={(e) => patch(i, { price: e.target.value })} />
+              {f.price && (
+                <input className={`${inputCls} !w-28 shrink-0 !py-1.5 text-xs`} value={it.price ?? ''} placeholder={f.price} onChange={(e) => patch(i, { price: e.target.value })} />
+              )}
+              {f.icons && (
+                <select className={`${inputCls} !w-36 shrink-0 !py-1.5 text-xs`} value={it.icon ?? ''} onChange={(e) => patch(i, { icon: e.target.value })} aria-label="Ícono">
+                  <option value="">Sin ícono</option>
+                  {Object.entries(ICONS).map(([k, v]) => (
+                    <option key={k} value={k}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
           </li>
         ))}
