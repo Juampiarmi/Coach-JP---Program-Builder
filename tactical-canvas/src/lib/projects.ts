@@ -28,6 +28,8 @@ export interface Project {
   updatedAt: number
   /** Miniatura JPEG chica (data URL) de la placa que estaba en pantalla al guardar */
   thumb?: string
+  /** Huella de la portada cuando se capturó la miniatura (si no coincide, se regenera al abrir) */
+  thumbSig?: string
   /** Borrador automático: el último set sin guardar (hay uno solo; se pisa) */
   draft?: boolean
   /** Métricas de Instagram cargadas después de publicar */
@@ -59,6 +61,21 @@ export function suggestName(d: SavedDeck) {
   const s = d.slides[0]
   const t = (s?.template === 'quote' ? `${s.quoteAuthor}: ${s.quoteText}` : `${s?.headlineA ?? ''} ${s?.headlineB ?? ''}`).replace(/\*/g, '').replace(/\s+/g, ' ').trim()
   return t ? (t.length > 48 ? `${t.slice(0, 46)}…` : t) : 'Set sin título'
+}
+
+/** Título comparable: sin tildes, signos ni mayúsculas («Recovery Real vs…» = «recovery real vs…»). */
+export const normalizeTitle = (t: string) =>
+  t
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/** Carruseles del catálogo que todavía no están en la biblioteca (por título normalizado). */
+export function missingFromCatalog<T extends { title: string }>(catalog: T[], projects: Pick<Project, 'name' | 'draft'>[]): T[] {
+  const have = new Set(projects.filter((p) => !p.draft).map((p) => normalizeTitle(p.name)))
+  return catalog.filter((c) => !have.has(normalizeTitle(c.title)))
 }
 
 /** «hace 5 min», «ayer», «12/03». */

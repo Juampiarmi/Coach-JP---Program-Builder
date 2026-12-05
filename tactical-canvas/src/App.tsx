@@ -3,10 +3,9 @@ import { BrandBar } from './components/BrandBar'
 import { ModeSwitch, type WorkMode } from './components/ModeSwitch'
 import { ControlPanel, type PanelTab } from './components/controls/ControlPanel'
 import { normalizeTab, PanelTabs } from './components/PanelTabs'
-import { FOCUS_EVENT, Section } from './components/controls/primitives'
+import { FOCUS_EVENT } from './components/controls/primitives'
 import { ScriptImporter } from './components/ScriptImporter'
 import { EditBar } from './components/EditBar'
-import { ContentBankPanel } from './components/ContentBankPanel'
 import { bankResult, CONTENT_BANK } from './data/contentBank'
 import type { GenerationResult } from './lib/ai/parser'
 import { useExportPng } from './components/ExportButtons'
@@ -55,7 +54,7 @@ const VideoStudio = lazy(() => import('./video/VideoStudio'))
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export default function App() {
-  const { deck, setDeck, slides, active, state, update, reset, copyStyle, applyKit, nudge, applyGeneration, moveSlide, selectSlide, addSlide, insertSlide, removeSlide, setCaption, caption, remix } = useDeck()
+  const { deck, setDeck, slides, active, state, update, copyStyle, applyKit, nudge, applyGeneration, moveSlide, selectSlide, addSlide, insertSlide, removeSlide, setCaption, caption, remix } = useDeck()
   // Placa de guardado sin viñetas propias: se extraen del resto del carrusel en cada render.
   const bookmarkAuto = state.template === 'bookmark' ? deriveBookmarkPoints(slides, active) : []
   const canvasState: CanvasState =
@@ -117,6 +116,8 @@ export default function App() {
     aspect: state.aspect,
     photoBank: photos.bank.photos,
     onImportPhotos: photos.importPhotos,
+    // Catálogo Coach JP: mismo camino que un guion pegado, marcado hasta la primera edición.
+    onOpenCatalog: (c) => applyExternal(bankResult(c), { topic: c.title, discipline: c.discipline, catalogId: c.id }),
   })
   const { weekly, loadDay } = useWeeklyPlan({ deck, setDeck, bg, saveDraftIfNeeded, takePhoto: photos.take })
   // Doctor de retención: diagnóstico en vivo del set (la foto de cada placa se mide una vez).
@@ -159,6 +160,7 @@ export default function App() {
 
 
 
+  const catalogOpen = !deck.projectId && deck.catalogId ? (CONTENT_BANK.find((c) => c.id === deck.catalogId) ?? null) : null
   const projectBar = (compact = false) => (
     <ProjectBar
       projectName={currentProject?.name ?? null}
@@ -168,6 +170,8 @@ export default function App() {
       onOpenLibrary={() => openLibrary('browse')}
       onSave={() => openLibrary('save')}
       onRename={currentProject ? (name) => projectActions.rename(currentProject.id, name) : undefined}
+      catalogName={catalogOpen?.title ?? null}
+      onSaveCatalog={() => catalogOpen && projectActions.saveAs(catalogOpen.title)}
       compact={compact}
     />
   )
@@ -384,7 +388,7 @@ export default function App() {
     <ControlPanel
       state={state}
       update={update}
-      onReset={reset}
+      brandKit={tab === 'style' ? <BrandKitBar state={state} onApply={applyKit} slideCount={slides.length} inline /> : undefined}
       bgImage={bgImage}
       setBgImage={setBgImage}
       addImage={(img) => bg.add(img).id}
@@ -408,7 +412,7 @@ export default function App() {
   const [createOpen, setCreateOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   /** Un set que llega de afuera (IA, guion pegado, banco): borrador del trabajo suelto, base en blanco y al estudio. */
-  const applyExternal = (r: GenerationResult, meta: { topic: string; discipline: Discipline }) => {
+  const applyExternal = (r: GenerationResult, meta: { topic: string; discipline: Discipline; catalogId?: string }) => {
     saveDraftIfNeeded()
     applyGeneration(r, { ...meta, photoId: photos.take(`${meta.topic} ${r.slides.map((x) => `${x.tag ?? ''} ${x.headlineA ?? ''} ${x.headlineB ?? ''}`).join(' ')}`, meta.discipline) })
     setCreateOpen(false)
@@ -445,9 +449,19 @@ export default function App() {
           <ScriptImporter onImport={(r, topic) => applyExternal(r, { topic, discipline: deck.discipline ?? 'general' })} />
         </div>
       )}
-      <Section index="★" title="Banco de contenido" summary={`${CONTENT_BANK.length} carruseles listos · 1 clic`} defaultOpen={false}>
-        <ContentBankPanel onLoad={(c) => applyExternal(bankResult(c), { topic: c.title, discipline: c.discipline })} />
-      </Section>
+      <div className="border-b border-line px-4 py-3">
+        <button
+          type="button"
+          onClick={() => {
+            setCreateOpen(false)
+            openLibrary('catalog')
+          }}
+          className="flex w-full items-center justify-between gap-2 rounded-lg border border-line bg-surface-2/50 px-3 py-2 text-left transition hover:border-gold/50"
+        >
+          <span className="font-mono text-[10px] font-semibold tracking-[0.1em] text-gold">[ 📚 CATÁLOGO COACH JP ({CONTENT_BANK.length}) ]</span>
+          <span className="font-mono text-[9px] text-steel">carruseles listos · en 📁 Proyectos →</span>
+        </button>
+      </div>
       {deck.packDay && (
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 font-mono text-[10px] text-steel">
           <span>📅 En el lienzo: {WEEKLY_PACK.find((d) => d.id === deck.packDay)?.day} (con tus ediciones)</span>
@@ -480,12 +494,7 @@ export default function App() {
     <>
       <PanelTabs tab={tab} onChange={(t) => setPanelTab({ tab: t })} score={report.score} />
       {tab === 'text' && controls('text')}
-      {tab === 'style' && (
-        <>
-          <BrandKitBar state={state} onApply={applyKit} slideCount={slides.length} />
-          {controls('style')}
-        </>
-      )}
+      {tab === 'style' && controls('style')}
       {tab === 'export' && (
         <>
           <RetentionDoctor
@@ -502,36 +511,19 @@ export default function App() {
             <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-cyan uppercase">Caption + hashtags</p>
             <CaptionBar caption={caption} onChange={setCaption} slides={slides} fallback={fallbackCaption(slides)} />
           </div>
-          <div className="space-y-2 border-b border-line px-4 py-3">
-            <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-cyan uppercase">Formato y exportación</p>
+          {controls('export')}
+          <div className="space-y-2 border-b border-line px-4 py-3" data-testid="panel-export">
+            <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-cyan uppercase">Exportar</p>
             <div className="grid grid-cols-2 gap-1.5">
-              {state.aspect === 'feed' ? (
-                <button
-                  type="button"
-                  onClick={remix}
-                  title="Convierte todo el carrusel 4:5 en historias 9:16: reacomoda el texto en vertical y reserva zonas para stickers (encuesta, preguntas, link)"
-                  className="rounded-lg border border-gold/60 bg-gold/10 px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.1em] text-gold transition hover:bg-gold/20"
-                >
-                  [ ⇅ REMIX 9:16 ]
-                </button>
-              ) : (
-                <button type="button" onClick={() => update({ aspect: 'feed' })} className="rounded-lg border border-line px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.1em] text-steel transition hover:text-white">
-                  [ ⇅ VOLVER A 4:5 ]
-                </button>
-              )}
-              <button type="button" onClick={() => void exportPng.run('download')} disabled={exportPng.status === 'busy'} className="rounded-lg bg-fire px-2 py-2 font-mono text-[10px] font-bold tracking-[0.08em] text-carbon transition hover:brightness-110 disabled:opacity-60">
+              <button type="button" onClick={() => void exportPng.run('download')} disabled={exportPng.status === 'busy'} className="rounded-lg bg-fire px-2 py-2 font-mono text-[10px] font-bold tracking-[0.08em] whitespace-nowrap text-carbon transition hover:brightness-110 disabled:opacity-60">
                 ⬇ PNG 4K · ESTA PLACA
               </button>
-              <button type="button" onClick={() => runBatch('zip')} disabled={Boolean(exporting)} className="rounded-lg border border-fire/60 px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-fire transition hover:bg-fire/10 disabled:opacity-50">
-                ⬇ ZIP COMPLETO
-              </button>
-              <button type="button" onClick={runDual} disabled={Boolean(exporting)} className="rounded-lg border border-gold/60 px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-gold transition hover:bg-gold/10 disabled:opacity-50">
-                ⬇ FEED + HISTORIAS
+              <button type="button" onClick={() => runBatch('zip')} disabled={Boolean(exporting)} className="rounded-lg border border-fire/60 px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-fire transition hover:bg-fire/10 disabled:opacity-50">
+                ⬇ ZIP COMPLETO + CAPTION
               </button>
             </div>
             {(exporting || exportPng.note) && <p className="font-mono text-[10px] text-steel">{exporting ?? exportPng.note}</p>}
           </div>
-          {controls('export')}
         </>
       )}
     </>
@@ -566,11 +558,22 @@ export default function App() {
   const formatSwitch = (
     <div role="group" aria-label="Formato" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
       <button type="button" aria-pressed={state.aspect === 'feed'} onClick={() => update({ aspect: 'feed' })} className={seg(state.aspect === 'feed')}>
-        {isDesktop ? '4:5 FEED' : '4:5'}
+        4:5{isDesktop && <span className="hidden min-[1400px]:inline"> FEED</span>}
       </button>
       <button type="button" aria-pressed={state.aspect === 'story'} onClick={() => update({ aspect: 'story' })} className={seg(state.aspect === 'story')}>
-        {isDesktop ? '9:16 STORY' : '9:16'}
+        9:16{isDesktop && <span className="hidden min-[1400px]:inline"> STORY</span>}
       </button>
+      {state.aspect === 'feed' && slides.length > 0 && (
+        <button
+          type="button"
+          onClick={remix}
+          title="Remix 9:16: todo el carrusel pasa a historias, con el texto reacomodado en vertical y zonas para stickers (encuesta, preguntas, link)"
+          aria-label="⇅ REMIX 9:16"
+          className={`${seg(false)} text-gold`}
+        >
+          ⇅{isDesktop && <span className="hidden min-[1600px]:inline"> REMIX</span>}
+        </button>
+      )}
       <button
         type="button"
         onClick={() => setFeedGrid(true)}
@@ -578,7 +581,7 @@ export default function App() {
         aria-label="Grilla 3×3"
         className={seg(false)}
       >
-        {isDesktop ? '⊞ 3×3' : '⊞'}
+        ⊞{isDesktop && <span className="hidden min-[1400px]:inline"> 3×3</span>}
       </button>
     </div>
   )
@@ -599,7 +602,7 @@ export default function App() {
         ariaLabel="Guías"
         title="Overlay de Instagram, grilla del perfil, contador y swap de acento"
         buttonClass={`rounded-lg border px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap transition ${guidesOn ? 'border-cyan/60 text-cyan' : 'border-line text-steel hover:text-white'}`}
-        label={<>👁 GUÍAS{guidesOn ? ` · ${guidesOn}` : ''} ▾</>}
+        label={<>👁{guidesOn ? ` ${guidesOn}` : ''} ▾</>}
       >
         {() => (
           <>
@@ -682,9 +685,11 @@ export default function App() {
   const canvasUI = isDesktop ? (
       <div className="flex h-dvh overflow-hidden">
         <aside className="flex w-[420px] shrink-0 flex-col border-r border-line bg-surface/40">
-          <div className="space-y-3 border-b border-line px-5 py-4">
-            <BrandBar />
-            <ModeSwitch mode={mode} onChange={setMode} />
+          <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-line px-4">
+            <BrandBar compact />
+            <div className="w-44 shrink-0">
+              <ModeSwitch mode={mode} onChange={setMode} compact />
+            </div>
           </div>
           <div className="tc-scroll flex-1 overflow-y-auto">
             {panel}
@@ -693,7 +698,7 @@ export default function App() {
         <main className="tc-grid-bg flex min-w-0 flex-1 flex-col">
           {/* Barra superior en UNA fila: proyecto + deshacer · formato · crear, guías, doctor y exportar. */}
           <div className="relative z-30 flex min-w-0 items-center gap-2.5 border-b border-line bg-carbon/80 px-4 py-2.5 backdrop-blur">
-            <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
               {projectBar()}
               {undoButtons}
               {newButton}
@@ -776,6 +781,7 @@ export default function App() {
           current={deck}
           currentSaved={Boolean(deck.projectId || deck.packDay)}
           initialMode={libraryOpen}
+          currentCatalogId={catalogOpen?.id ?? null}
           actions={projectActions}
           storageFull={libraryFull}
           photoCount={photos.bank.photos.length}

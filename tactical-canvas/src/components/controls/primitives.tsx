@@ -13,6 +13,7 @@ export function Section({
   summary,
   defaultOpen = true,
   focusKeys,
+  help,
 }: {
   index: string
   title: string
@@ -21,6 +22,8 @@ export function Section({
   defaultOpen?: boolean
   /** Campos que viven en esta sección: un clic en ese elemento del lienzo la abre (click-to-focus) */
   focusKeys?: string[]
+  /** Explicación larga en un «?» (tooltip) en lugar de párrafos dentro de la sección */
+  help?: string
 }) {
   const [open, setOpen] = useState(defaultOpen)
   const keys = focusKeys?.join('|') ?? ''
@@ -41,6 +44,16 @@ export function Section({
         <h2 className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.18em] text-cyan uppercase">
           [ {index} · {title} ]
         </h2>
+        {help && (
+          <span
+            title={help}
+            aria-hidden
+            onClick={(e) => e.stopPropagation()}
+            className="flex size-4 shrink-0 cursor-help items-center justify-center rounded-full border border-line font-mono text-[9px] text-steel"
+          >
+            ?
+          </span>
+        )}
         {!open && summary && <span className="min-w-0 flex-1 truncate font-mono text-[10px] text-steel/70">{summary}</span>}
         <svg
           viewBox="0 0 24 24"

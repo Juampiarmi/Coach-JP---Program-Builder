@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { relativeTime, suggestName, type Project, type SavedDeck } from '../lib/projects'
+import { missingFromCatalog, normalizeTitle, relativeTime, suggestName, type Project, type SavedDeck } from '../lib/projects'
+import { BANK_CATEGORIES, CONTENT_BANK, type BankCarousel } from '../data/contentBank'
 import { engagementRate, parseMetrics, summarize, type Bucket, type PostMetrics } from '../lib/performance'
 
 interface Actions {
@@ -12,7 +13,11 @@ interface Actions {
   exportAll: () => Promise<void>
   importFile: (file: File) => Promise<number>
   setMetrics: (id: string, metrics: PostMetrics | null) => void
+  openCatalog: (c: BankCarousel) => void
+  importCatalog: () => number
 }
+
+type LibTab = 'mine' | 'catalog' | 'all'
 
 interface Props {
   projects: Project[]
@@ -21,7 +26,9 @@ interface Props {
   current: SavedDeck
   /** Si el set actual ya está guardado (proyecto o día del plan), no se ofrece «guardar como» destacado */
   currentSaved: boolean
-  initialMode: 'browse' | 'save'
+  initialMode: 'browse' | 'save' | 'catalog'
+  /** Carrusel del catálogo abierto sin editar */
+  currentCatalogId?: string | null
   actions: Actions
   /** El navegador se quedó sin espacio al guardar la biblioteca */
   storageFull: boolean
@@ -33,8 +40,12 @@ interface Props {
 const TEMPLATE_ICON: Record<string, string> = { quote: '❝', athletic: '▤', workout: '▦', fix: '✓✗', myth: '✘', service: '◆', case: '◎', essay: '¶', opus: '00', bookmark: '▮' }
 
 /** Biblioteca de proyectos guardados: grilla con miniatura, búsqueda y acciones por proyecto. */
-export function ProjectLibrary({ projects, currentId, current, currentSaved, initialMode, actions, storageFull, photoCount = 0, onClose }: Props) {
+export function ProjectLibrary({ projects, currentId, current, currentSaved, initialMode, currentCatalogId = null, actions, storageFull, photoCount = 0, onClose }: Props) {
   const [query, setQuery] = useState('')
+  const own = projects.filter((p) => !p.draft)
+  // Sin proyectos propios, la biblioteca abre directo en el catálogo.
+  const [tab, setTab] = useState<LibTab>(initialMode === 'catalog' || (initialMode === 'browse' && !own.length && !projects.length) ? 'catalog' : 'mine')
+  const missing = missingFromCatalog(CONTENT_BANK, projects)
   const [saving, setSaving] = useState(initialMode === 'save')
   const [name, setName] = useState(suggestName(current))
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
@@ -54,6 +65,20 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
   const list = projects
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.deck.slides.some((s) => `${s.headlineA} ${s.headlineB} ${s.tag}`.toLowerCase().includes(q)))
     .sort((a, b) => Number(Boolean(b.draft)) - Number(Boolean(a.draft)) || b.updatedAt - a.updatedAt)
+  const catalog = CONTENT_BANK.filter((c) => !q || `${c.title} ${c.summary} ${c.cite} ${BANK_CATEGORIES.find((x) => x.id === c.category)?.label}`.toLowerCase().includes(q))
+  const ownTitles = new Set(own.map((p) => normalizeTitle(p.name)))
+  const tabBtn = (id: LibTab, label: string) => (
+    <button
+      key={id}
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => setTab(id)}
+      className={`rounded-md px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap transition ${tab === id ? 'bg-cyan text-carbon' : 'text-steel hover:bg-white/5 hover:text-white'}`}
+    >
+      {label}
+    </button>
+  )
   const sizeKB = Math.round(JSON.stringify(projects).length / 1024)
 
   const save = () => {
@@ -71,7 +96,7 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
         className="flex max-h-[88dvh] w-full max-w-3xl flex-col rounded-2xl border border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
             <h2 className="font-mono text-[12px] font-semibold tracking-[0.18em] text-cyan">[ 📁 BIBLIOTECA DE PROYECTOS ]</h2>
             <p className="mt-0.5 font-mono text-[9px] tracking-wider text-steel/70">
@@ -82,8 +107,13 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
             ✕
           </button>
         </div>
+        <div role="tablist" aria-label="Vista de la biblioteca" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-5 py-2 scrollbar-none">
+          {tabBtn('mine', `[ 📁 MIS PROYECTOS${own.length ? ` · ${own.length}` : ''} ]`)}
+          {tabBtn('catalog', `[ 📚 CATÁLOGO COACH JP (${CONTENT_BANK.length}) ]`)}
+          {tabBtn('all', '[ TODOS ]')}
+        </div>
 
-        <div className="space-y-2 border-b border-line px-5 py-3">
+        <div className="shrink-0 space-y-2 border-b border-line px-5 py-3">
           {storageFull && (
             <p className="rounded-md border border-fire/60 bg-fire/10 px-3 py-2 font-mono text-[10px] leading-relaxed text-fire">
               ⚠ El navegador se quedó sin espacio y los últimos cambios de la biblioteca no se guardaron. Exportá un respaldo y borrá proyectos que no uses.
@@ -114,7 +144,21 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
             </div>
           ) : (
             <div className="flex flex-wrap gap-2">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar proyecto o titular…" className="tc-input min-w-[180px] flex-1 text-[13px]" />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tab === 'catalog' ? 'Buscar en el catálogo…' : 'Buscar proyecto o titular…'} className="tc-input min-w-[180px] flex-1 text-[13px]" />
+              {tab !== 'mine' && (
+                <button
+                  type="button"
+                  disabled={!missing.length}
+                  onClick={() => {
+                    const n = actions.importCatalog()
+                    setNote(n ? `✓ ${n} ${n === 1 ? 'carrusel copiado' : 'carruseles copiados'} a Mis proyectos (los que ya tenías no se duplicaron).` : '✓ Ya tenés todo el catálogo en Mis proyectos.')
+                  }}
+                  title="Copia a Mis proyectos los carruseles del catálogo que todavía no tenés (compara por título)"
+                  className="shrink-0 rounded-lg border border-gold/50 px-3 py-2 font-mono text-[10px] font-semibold tracking-[0.1em] text-gold hover:bg-gold/10 disabled:opacity-40"
+                >
+                  {missing.length ? `[ ⬇ IMPORTAR CATÁLOGO A MIS PROYECTOS · ${missing.length} ]` : '✓ CATÁLOGO IMPORTADO'}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -159,8 +203,9 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
           )}
         </div>
 
-        <div className="tc-scroll min-h-0 flex-1 overflow-y-auto px-5 py-4">
-          {list.length === 0 ? (
+        <div className="tc-scroll min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {tab === 'all' && <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-cyan">📁 MIS PROYECTOS</p>}
+          {tab === 'catalog' ? null : list.length === 0 ? (
             <p className="py-10 text-center font-mono text-[11px] leading-relaxed text-steel/70">
               {projects.length ? 'Ningún proyecto coincide con la búsqueda.' : 'Todavía no guardaste proyectos. Armá un set y tocá «💾 GUARDAR SET ACTUAL»: queda acá y cada cambio se guarda solo.'}
             </p>
@@ -261,9 +306,20 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
               })}
             </ul>
           )}
+          {tab === 'all' && <p className="font-mono text-[10px] font-semibold tracking-[0.14em] text-gold">📚 CATÁLOGO COACH JP</p>}
+          {tab !== 'mine' &&
+            (catalog.length === 0 ? (
+              <p className="py-6 text-center font-mono text-[11px] text-steel/70">Ningún carrusel del catálogo coincide con la búsqueda.</p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3" data-testid="catalog">
+                {catalog.map((c) => (
+                  <CatalogCard key={c.id} c={c} open={currentCatalogId === c.id} saved={ownTitles.has(normalizeTitle(c.title))} onOpen={() => actions.openCatalog(c)} />
+                ))}
+              </ul>
+            ))}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
           <p className="font-mono text-[9px] leading-relaxed text-steel/60">Los proyectos viven en este navegador. El respaldo .json incluye las fotos, las métricas, el banco de fotos y la Biblioteca de Papers.</p>
           <div className="flex gap-2">
             <input
@@ -301,6 +357,38 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
         </div>
       </div>
     </div>
+  )
+}
+
+/** Tarjeta del catálogo: portada dibujada con su titular (no hay miniatura hasta guardarlo como propio). */
+function CatalogCard({ c, open, saved, onOpen }: { c: BankCarousel; open: boolean; saved: boolean; onOpen: () => void }) {
+  const cover = c.script.slides[0]
+  return (
+    <li data-catalog={c.id} className={`flex flex-col overflow-hidden rounded-xl border ${open ? 'border-cyan/70' : 'border-line'} bg-surface-2/60`}>
+      <button type="button" onClick={onOpen} title={`Abrir «${c.title}»`} className="group relative flex aspect-[4/5] w-full flex-col justify-end gap-1.5 overflow-hidden bg-carbon p-3 text-left">
+        <span className="absolute top-2 left-2 rounded bg-gold px-1.5 font-mono text-[8px] font-bold tracking-wider text-carbon">CATÁLOGO</span>
+        {open && <span className="absolute top-2 right-2 rounded bg-cyan px-1.5 font-mono text-[8px] font-bold tracking-wider text-carbon">ABIERTO</span>}
+        <span className="font-mono text-[8px] tracking-[0.14em] text-steel uppercase">{cover?.tag}</span>
+        <span className="font-display text-[15px] leading-[1.05] font-bold text-white uppercase transition group-hover:text-white/90">
+          {cover?.titulo} <span className="text-fire">{cover?.remate}</span>
+        </span>
+        <span className="h-0.5 w-8 bg-fire" />
+      </button>
+      <div className="flex flex-1 flex-col gap-1 p-2.5">
+        <p className="font-mono text-[8px] tracking-[0.12em] text-steel/70 uppercase">{BANK_CATEGORIES.find((x) => x.id === c.category)?.label} · 5 placas</p>
+        <p className="line-clamp-2 text-[12px] leading-snug font-semibold text-white" title={c.title}>
+          {c.title}
+        </p>
+        <p className="line-clamp-2 text-[10px] leading-snug text-steel">{c.summary}</p>
+        <p className="truncate font-mono text-[9px] text-gold/80">{c.cite || 'Sin paper: técnica / glosario de sala'}</p>
+        <div className="mt-auto flex items-center justify-between gap-1 pt-1">
+          <button type="button" onClick={onOpen} className="rounded border border-cyan/50 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-wider text-cyan hover:bg-cyan/10">
+            ABRIR
+          </button>
+          {saved && <span className="font-mono text-[8px] tracking-wider text-cyan/80">✓ EN MIS PROYECTOS</span>}
+        </div>
+      </div>
+    </li>
   )
 }
 

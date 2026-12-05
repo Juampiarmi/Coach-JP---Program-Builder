@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { generateHooks, localHooks, HOOK_ANGLE_LABEL, loadAiSettings, RateLimitError, scoreHook, suggestCitation, type Discipline, type HookScore, type HookVariant } from '../../lib/ai'
 import type { CanvasState } from '../../types'
 import { historyVerdict, hookHistoryContext, loadSummary, MIN_POSTS } from '../../lib/performance'
@@ -40,15 +40,73 @@ function useAiTask() {
       setBusy(false)
     }
   }
-  return { busy, note, run }
+  const cancel = () => abort.current?.abort()
+  return { busy, note, run, cancel }
+}
+
+interface Compact {
+  /** Sin botón propio: lo dispara la fila compacta de HookTools */
+  compact?: boolean
+  /** Cada cambio (> 0) dispara el pedido */
+  runSignal?: number
+}
+
+/** Dispara la tarea cada vez que cambia la señal (montaje incluido si ya es > 0). */
+function useRunSignal(signal: number, task: () => unknown) {
+  const ref = useRef(task)
+  ref.current = task
+  useEffect(() => {
+    if (signal > 0) void ref.current()
+  }, [signal])
+}
+
+function Busy({ label, onCancel }: { label: string; onCancel: () => void }) {
+  return (
+    <p className="flex items-center justify-between gap-2 font-mono text-[10px] text-gold/90">
+      <span className="animate-pulse">{label}</span>
+      <button type="button" onClick={onCancel} className="rounded border border-line px-1.5 py-px text-steel hover:text-white">
+        CANCELAR
+      </button>
+    </p>
+  )
+}
+
+/**
+ * Herramientas del gancho en UNA fila: [ 🎯 Puntaje ] | [ ✨ 3 Ganchos ]. El resultado (y el aviso del
+ * historial) se despliega sólo después del clic; ✕ lo pliega.
+ */
+export function HookTools(props: Ctx & { slideCount?: number }) {
+  const [panel, setPanel] = useState<{ kind: 'score' | 'hooks'; n: number } | null>(null)
+  const open = (kind: 'score' | 'hooks') => setPanel((p) => ({ kind, n: (p?.kind === kind ? p.n : 0) + 1 }))
+  const btn = (on: boolean, tone: string) =>
+    `flex-1 rounded-md border px-2 py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap transition ${on ? `${tone} bg-white/5` : 'border-line text-steel hover:text-white'}`
+  return (
+    <div className="space-y-2" data-testid="hook-tools">
+      <div className="flex gap-1.5">
+        <button type="button" onClick={() => open('score')} aria-pressed={panel?.kind === 'score'} title="Evalúa el titular de la portada (1-10) y propone variantes" className={btn(panel?.kind === 'score', 'border-fire/60 text-fire')}>
+          🎯 Puntaje
+        </button>
+        <button type="button" onClick={() => open('hooks')} aria-pressed={panel?.kind === 'hooks'} title="3 variantes de titular para la portada" className={btn(panel?.kind === 'hooks', 'border-cyan/60 text-cyan')}>
+          ✨ 3 Ganchos
+        </button>
+        {panel && (
+          <button type="button" onClick={() => setPanel(null)} aria-label="Cerrar resultado" className="rounded-md border border-line px-2 font-mono text-[10px] text-steel hover:text-white">
+            ✕
+          </button>
+        )}
+      </div>
+      {panel?.kind === 'score' && <HookScorer {...props} compact runSignal={panel.n} />}
+      {panel?.kind === 'hooks' && <HookGenerator {...props} compact runSignal={panel.n} />}
+    </div>
+  )
 }
 
 const pill =
   'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] transition disabled:opacity-40'
 
 /** [ ✨ GENERAR 3 GANCHOS ]: variantes de titular para la portada (Placa 1). */
-export function HookGenerator({ state, update, topic, discipline }: Ctx) {
-  const { busy, note, run } = useAiTask()
+export function HookGenerator({ state, update, topic, discipline, compact = false, runSignal = 0 }: Ctx & Compact) {
+  const { busy, note, run, cancel } = useAiTask()
   const [hooks, setHooks] = useState<HookVariant[]>([])
   const [localN, setLocalN] = useState(0)
   const headline = `${state.headlineA} ${state.headlineB}`.replace(/\*/g, '').trim()
@@ -57,16 +115,22 @@ export function HookGenerator({ state, update, topic, discipline }: Ctx) {
     setHooks(localHooks(topic || headline, localN))
     setLocalN((n) => n + 1)
   }
+  const generate = () => run((signal, onStatus) => generateHooks(loadAiSettings(), { topic: topic || headline, discipline, headline }, signal, onStatus), setHooks)
+  useRunSignal(runSignal, generate)
   return (
     <div className="space-y-2">
-      <button
-        type="button"
-        onClick={() => run((signal, onStatus) => generateHooks(loadAiSettings(), { topic: topic || headline, discipline, headline }, signal, onStatus), setHooks)}
-        className={`${pill} ${busy ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-cyan/40 text-cyan hover:bg-cyan/10'}`}
-        aria-busy={busy}
-      >
-        {busy ? '[ GENERANDO GANCHOS… · CANCELAR ]' : '[ ✨ GENERAR 3 GANCHOS ]'}
-      </button>
+      {compact ? (
+        busy && <Busy label="GENERANDO GANCHOS…" onCancel={cancel} />
+      ) : (
+        <button
+          type="button"
+          onClick={generate}
+          className={`${pill} ${busy ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-cyan/40 text-cyan hover:bg-cyan/10'}`}
+          aria-busy={busy}
+        >
+          {busy ? '[ GENERANDO GANCHOS… · CANCELAR ]' : '[ ✨ GENERAR 3 GANCHOS ]'}
+        </button>
+      )}
       {note && <p className={`font-mono text-[10px] leading-relaxed ${busy ? 'animate-pulse text-gold/90' : 'text-fire'}`}>{note}</p>}
       {note && !busy && (
         <button type="button" onClick={local} className={`${pill} border-gold/50 text-gold hover:bg-gold/10`}>
@@ -124,8 +188,8 @@ export function CitationSuggester({ state, update, topic, discipline }: Ctx) {
 const tone = (n: number) => (n >= 8 ? 'text-emerald-400' : n >= 6 ? 'text-gold' : 'text-fire')
 
 /** [ 🎯 PUNTAJE DEL GANCHO ]: evalúa el titular de la portada (1-10) y propone 3 variantes. */
-export function HookScorer({ state, update, topic, discipline, slideCount = 1 }: Ctx & { slideCount?: number }) {
-  const { busy, note, run } = useAiTask()
+export function HookScorer({ state, update, topic, discipline, slideCount = 1, compact = false, runSignal = 0 }: Ctx & Compact & { slideCount?: number }) {
+  const { busy, note, run, cancel } = useAiTask()
   // Historial real (métricas cargadas en la Biblioteca de proyectos): contexto para la IA y lectura local.
   const summary = loadSummary()
   const history = historyVerdict(summary, { cover: state.template, format: slideCount > 1 ? 'carousel' : 'single', pillar: discipline })
@@ -133,22 +197,29 @@ export function HookScorer({ state, update, topic, discipline, slideCount = 1 }:
   const [scored, setScored] = useState('')
   const headline = `${state.headlineA} ${state.headlineB}`.replace(/\*/g, '').replace(/\s+/g, ' ').trim()
   const stale = res && scored !== headline
+  const evaluate = () =>
+    headline &&
+    run((signal, onStatus) => scoreHook(loadAiSettings(), { topic: topic || headline, discipline, headline, history: hookHistoryContext(summary) }, signal, onStatus), (r) => {
+      setRes(r)
+      setScored(headline)
+    })
+  useRunSignal(runSignal, evaluate)
   return (
     <div className="space-y-2 rounded-lg border border-line bg-surface-2/50 p-2.5">
-      <button
-        type="button"
-        disabled={!headline}
-        onClick={() =>
-          run((signal, onStatus) => scoreHook(loadAiSettings(), { topic: topic || headline, discipline, headline, history: hookHistoryContext(summary) }, signal, onStatus), (r) => {
-            setRes(r)
-            setScored(headline)
-          })
-        }
-        className={`${pill} ${busy ? 'border-fire/60 bg-fire/10 text-fire' : 'border-fire/40 text-fire hover:bg-fire/10'}`}
-        aria-busy={busy}
-      >
-        {busy ? '[ EVALUANDO… · CANCELAR ]' : res ? '[ 🎯 RE-EVALUAR GANCHO ]' : '[ 🎯 PUNTAJE DEL GANCHO ]'}
-      </button>
+      {compact ? (
+        busy && <Busy label="EVALUANDO…" onCancel={cancel} />
+      ) : (
+        <button
+          type="button"
+          disabled={!headline}
+          onClick={evaluate}
+          className={`${pill} ${busy ? 'border-fire/60 bg-fire/10 text-fire' : 'border-fire/40 text-fire hover:bg-fire/10'}`}
+          aria-busy={busy}
+        >
+          {busy ? '[ EVALUANDO… · CANCELAR ]' : res ? '[ 🎯 RE-EVALUAR GANCHO ]' : '[ 🎯 PUNTAJE DEL GANCHO ]'}
+        </button>
+      )}
+      {compact && !headline && <p className="font-mono text-[10px] text-steel">Escribí el titular de la portada para evaluarlo.</p>}
       {note && <p className={`font-mono text-[10px] leading-relaxed ${busy ? 'animate-pulse text-gold/90' : 'text-fire'}`}>{note}</p>}
       {history ? (
         <div className="rounded border border-line px-2 py-1.5 font-mono text-[9px] leading-relaxed text-steel" data-testid="hook-history">

@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { CHART_PRESETS, DEFAULT_STATE, SAMPLES } from '../../defaults'
+import { useRef, useState, type ReactNode } from 'react'
+import { CHART_PRESETS, DEFAULT_STATE } from '../../defaults'
 import { detectQuoteIntent } from '../../lib/quoteIntent'
 import { DEFAULT_AUTHOR, HEADLINE_FONTS, MANIFESTO_TAGS, TAG_PRESETS } from '../../lib/brand'
 import { loadBackground } from '../../lib/image'
@@ -22,10 +22,10 @@ import { CaseEditor, MythEditor } from './CaseMythEditors'
 import { SERVICE_BY_ID } from '../../lib/services'
 import { STICKER_OPTIONS, STICKER_SPEC } from '../../lib/remix'
 import { QuoteEditor } from './QuoteEditor'
-import { CitationSuggester, HookGenerator, HookScorer } from './AiAssist'
+import { CitationSuggester, HookTools } from './AiAssist'
 import { PaperBadge } from './PaperBadge'
 import { contentFields, countWords } from '../../lib/templateFields'
-import { PaperLibraryPanel } from './PaperLibraryPanel'
+import { PaperPicker } from './PaperLibraryPanel'
 import { PhotoBankPanel, type PhotoBankApi } from './PhotoBankPanel'
 import { photoBackground } from '../../lib/photoBank'
 import type { CitationStatus } from '../../lib/paperVerify'
@@ -76,6 +76,9 @@ const TEMPLATE_GROUPS: { label: string; ids: TemplateId[] }[] = [
   { label: 'Servicios & casos', ids: ['service', 'case'] },
 ]
 
+/** Las 6 plantillas más usadas: grilla rápida 2×3 (el resto, en «Ver las N plantillas»). */
+const QUICK_TEMPLATES: TemplateId[] = ['statement', 'metric', 'myth', 'checklist', 'quote', 'bookmark']
+
 const DIAGRAM_KINDS: { value: DiagramKind; label: string }[] = [
   { value: 'radar', label: 'RADAR' },
   { value: 'circles', label: 'CÍRCULOS' },
@@ -117,7 +120,8 @@ const CARD_ACCENTS: Accent[] = ['cyan', 'orange', 'gold', 'gray', 'white']
 interface Props {
   state: CanvasState
   update: (patch: Partial<CanvasState>) => void
-  onReset: () => void
+  /** Kit de marca (arriba de la sección «Marca y plantilla») */
+  brandKit?: ReactNode
   bgImage: string | null
   setBgImage: (img: string | null) => void
   bgPersisted: boolean
@@ -159,7 +163,7 @@ function seedQuote(state: CanvasState): Partial<CanvasState> {
   return { quoteText: own, quoteEmphasis: state.headlineB.replace(/\*/g, '').trim(), quoteAuthor: author, quoteRole: '', quoteSource: '' }
 }
 
-export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPersisted, getDiscipline, slideIndex, topic, bookmarkAuto, onCopyStyle, slideCount = 1, addImage, resolveImage, onCaption, tab = 'text', citation = null, onRecheckCitation, photoBank }: Props) {
+export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgPersisted, getDiscipline, slideIndex, topic, bookmarkAuto, onCopyStyle, slideCount = 1, addImage, resolveImage, onCaption, tab = 'text', citation = null, onRecheckCitation, photoBank }: Props) {
   const ai = { state, update, topic, discipline: getDiscipline() }
   // Formulario contextual: sólo los campos que dibuja la plantilla activa (y el texto heredado que se ve).
   const fields = contentFields(state)
@@ -188,83 +192,55 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
 
   const chart = state.chart
   const templateLabel = TEMPLATES.find((t) => t.id === state.template)!.label
+  // Barra de cierre naranja (Sentencia): plegada salvo que ya tenga texto.
+  const [kickerOpen, setKickerOpen] = useState(false)
+  const showKicker = kickerOpen || Boolean(state.kicker.trim())
+  const [allTemplates, setAllTemplates] = useState(false)
+  const [bankOpen, setBankOpen] = useState(false)
+  const [photoMore, setPhotoMore] = useState(false)
+
+  const pickTemplate = (id: TemplateId) => {
+    const discipline = getDiscipline()
+    // Al pasar a Gráfico, si todavía tiene la cadencia de ejemplo, se adapta al pilar activo.
+    update(
+      id === 'chart' && isCadenceSample(state.chart)
+        ? { template: id, chart: { ...state.chart, ...CHART_BY_DISCIPLINE[discipline] } }
+        : id === 'diagram' && !state.diagramData
+          ? // Al pasar a Diagrama sin datos propios, se cargan los del pilar activo y el tema de la placa.
+            { template: id, diagramData: diagramDefaults(inferPillar(discipline, ...slideText(state))) }
+          : isStruct(id) && !state.structData
+            ? { template: id, structData: structDefaults(inferPillar(discipline, ...slideText(state))) }
+            : id === 'quote'
+              ? { template: id, ...seedQuote(state) }
+              : { template: id },
+    )
+  }
+  const templateButton = (id: TemplateId) => {
+    const t = TEMPLATES.find((x) => x.id === id)!
+    const on = state.template === id
+    return (
+      <button
+        key={id}
+        type="button"
+        onClick={() => pickTemplate(id)}
+        aria-pressed={on}
+        className={`rounded-md px-1 py-1.5 text-center transition ${on ? 'bg-cyan text-carbon' : 'text-steel hover:bg-white/5 hover:text-white'}`}
+      >
+        <span className="block font-mono text-[9px] tracking-[0.18em] opacity-70">{t.n}</span>
+        <span className="block truncate text-[11px] leading-tight font-semibold">{t.label}</span>
+      </button>
+    )
+  }
 
   return (
     <div>
-      {/* 03 · Estilo: grilla de plantillas por categoría + ejemplo / reset */}
-      {tab === 'style' && (
-      <div className="border-b border-line px-4 py-3">
-        <p className="mb-2 font-mono text-[10px] font-semibold tracking-[0.16em] text-cyan uppercase">01 · Plantillas</p>
-        {TEMPLATE_GROUPS.map((g) => (
-        <div key={g.label} className="mb-2">
-        <p className="mb-1 font-mono text-[9px] tracking-[0.14em] text-steel/70 uppercase">{g.label}</p>
-        <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-0.5">
-          {TEMPLATES.filter((t) => g.ids.includes(t.id)).map((t) => {
-            const on = state.template === t.id
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => {
-                  const discipline = getDiscipline()
-                  // Al pasar a Gráfico, si todavía tiene la cadencia de ejemplo, se adapta al pilar activo.
-                  update(
-                    t.id === 'chart' && isCadenceSample(state.chart)
-                      ? { template: t.id, chart: { ...state.chart, ...CHART_BY_DISCIPLINE[discipline] } }
-                      : t.id === 'diagram' && !state.diagramData
-                        ? // Al pasar a Diagrama sin datos propios, se cargan los del pilar activo y el tema de la placa.
-                          { template: t.id, diagramData: diagramDefaults(inferPillar(discipline, ...slideText(state))) }
-                        : isStruct(t.id) && !state.structData
-                          ? { template: t.id, structData: structDefaults(inferPillar(discipline, ...slideText(state))) }
-                          : t.id === 'quote'
-                            ? { template: t.id, ...seedQuote(state) }
-                            : { template: t.id },
-                  )
-                }}
-                aria-pressed={on}
-                className={`rounded-md px-1 py-1.5 text-center transition ${on ? 'bg-cyan text-carbon' : 'text-steel hover:bg-white/5 hover:text-white'}`}
-              >
-                <span className="block font-mono text-[9px] tracking-[0.18em] opacity-70">{t.n}</span>
-                <span className="block truncate text-[11px] leading-tight font-semibold">{t.label}</span>
-              </button>
-            )
-          })}
-        </div>
-        </div>
-        ))}
-        <div className="mt-2 flex gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              update(
-                state.template === 'chart' && getDiscipline() === 'crossfit'
-                  ? { ...SAMPLES.chart, chart: { ...state.chart, ...CHART_BY_DISCIPLINE.crossfit } }
-                  : state.template === 'diagram'
-                    ? { ...SAMPLES.diagram, diagramData: diagramDefaults(inferPillar(getDiscipline(), ...slideText({ ...state, ...SAMPLES.diagram }))) }
-                    : isStruct(state.template)
-                      ? { ...SAMPLES[state.template], structData: structDefaults(inferPillar(getDiscipline(), ...slideText({ ...state, ...SAMPLES[state.template] }))) }
-                      : SAMPLES[state.template],
-              )
-            }
-            className="flex-1 rounded-md border border-dashed border-line py-1.5 font-mono text-[10px] tracking-[0.12em] text-steel uppercase transition hover:border-cyan/50 hover:text-cyan"
-          >
-            Cargar ejemplo
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm('¿Restablecer todos los campos a los valores iniciales?')) onReset()
-            }}
-            className="rounded-md border border-line px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] text-steel uppercase transition hover:border-fire/60 hover:text-fire"
-          >
-            Reset
-          </button>
-        </div>
-      </div>
-      )}
-
       {tab === 'text' && (
-        <Section index="01" title="Texto" summary={`${state.headlineA} ${state.headlineB}`} focusKeys={['headlineA', 'headlineB', 'body', 'chips', 'quoteText']}>
+        <Section
+          index="01"
+          title={state.template === 'statement' ? 'Texto' : `Texto · ${templateLabel}`}
+          summary={`${state.headlineA} ${state.headlineB}`}
+          focusKeys={['headlineA', 'headlineB', 'body', 'chips', 'quoteText', 'kicker', 'metric', 'mythText', 'truthText', 'bookmark', 'checklist']}
+        >
           <Field label="Tag superior">
             <TextInput value={state.tag} onChange={(tag) => update({ tag })} uppercase placeholder="DISCIPLINA · CATEGORÍA" />
           </Field>
@@ -284,7 +260,7 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
           </div>
           {state.template === 'repeat' ? (
             <p className="font-mono text-[10px] leading-relaxed text-steel/70">
-              En Repetición la frase de la matriz reemplaza al titular y al párrafo: se edita en la sección 02.
+              En Repetición la frase de la matriz reemplaza al titular y al párrafo: se edita más abajo.
             </p>
           ) : state.template === 'quote' ? (
             <QuoteEditor state={state} update={update} discipline={getDiscipline()} topic={topic ?? ''} />
@@ -310,8 +286,47 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
             </div>
           </div>
           <p className="-mt-1 font-mono text-[9px] tracking-wider text-steel/60">↵ Enter = salto de línea forzado · *palabra* invierte color</p>
-          {slideIndex === 0 && <HookScorer {...ai} slideCount={slideCount} />}
-          {slideIndex === 0 && <HookGenerator {...ai} />}
+          {state.template === 'statement' &&
+            (showKicker ? (
+              <>
+                <Field
+                  label="Barra de cierre naranja"
+                  hint={
+                    !state.kicker.trim() ? (
+                      <button type="button" onClick={() => setKickerOpen(false)} className="font-mono text-[9px] text-steel hover:text-white">
+                        ✕ ocultar
+                      </button>
+                    ) : undefined
+                  }
+                >
+                  <TextArea value={state.kicker} onChange={(kicker) => update({ kicker })} rows={2} field="kicker" placeholder="Remate corto bajo la barra naranja (opcional)" />
+                </Field>
+                {fields.kickerActive && (
+                  <div className="-mt-1 flex items-center justify-between gap-2 rounded border border-fire/50 bg-fire/10 px-2 py-1 font-mono text-[9px] leading-relaxed text-fire" data-testid="kicker-active">
+                    <span>⚠ ACTIVO: se ve en la placa y suma {countWords(state.kicker)} palabras al Doctor.</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        update({ kicker: '' })
+                        setKickerOpen(false)
+                      }}
+                      className="shrink-0 rounded border border-fire/60 px-1.5 py-px font-semibold hover:bg-fire/20"
+                    >
+                      QUITAR
+                    </button>
+                  </div>
+                )}
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setKickerOpen(true)}
+                className="-mt-1 rounded-md border border-dashed border-line px-2 py-1 font-mono text-[10px] tracking-[0.08em] text-steel transition hover:border-fire/50 hover:text-fire"
+              >
+                + Barra de cierre naranja
+              </button>
+            ))}
+          {slideIndex === 0 && <HookTools {...ai} slideCount={slideCount} />}
           </>
           )}
           {state.template === 'manifesto' && <p className="font-mono text-[10px] text-steel/70">*palabra* invierte el color dentro de la frase.</p>}
@@ -337,11 +352,6 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
             </Field>
           )}
           {fields.chipsInherited && <Inherited what="Estas cajas vienen de otra plantilla y se ven en la placa." onClear={() => update({ dataChips: [] })} />}
-        </Section>
-      )}
-
-      {tab === 'text' && (
-        <Section index="02" title={templateLabel} summary={summaryFor(state)} focusKeys={['kicker', 'metric', 'mythText', 'truthText', 'bookmark', 'checklist']}>
           {state.template === 'metric' && (
             <>
               <div className="grid grid-cols-[1fr_2fr] gap-2">
@@ -642,7 +652,7 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
           {state.template === 'case' && <CaseEditor state={state} update={update} />}
           {state.template === 'myth' && <MythEditor state={state} update={update} />}
           {state.template === 'service' && (
-            <p className="font-mono text-[10px] leading-relaxed text-steel/80">▸ Programa, pilares, cupos y CTA se editan en la pestaña «04 · Servicios».</p>
+            <p className="font-mono text-[10px] leading-relaxed text-steel/80">▸ Programa, pilares, cupos y CTA se editan en «03 · CTA / Servicios Coach JP».</p>
           )}
           {state.template === 'essay' && (
             <Field label="Párrafos" hint="línea en blanco = párrafo nuevo · MAYÚSCULAS = remate en Chakra">
@@ -766,31 +776,47 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
             </>
           )}
 
-          {state.template === 'statement' && (
-            <>
-              <Field label="Remate de barra naranja" hint="opcional">
-                <TextArea value={state.kicker} onChange={(kicker) => update({ kicker })} rows={2} field="kicker" />
-              </Field>
-              {fields.kickerActive && (
-                <div className="-mt-1 flex items-center justify-between gap-2 rounded border border-fire/50 bg-fire/10 px-2 py-1 font-mono text-[9px] leading-relaxed text-fire" data-testid="kicker-active">
-                  <span>⚠ ACTIVO: se ve en la placa y suma {countWords(state.kicker)} palabras al Doctor.</span>
-                  <button type="button" onClick={() => update({ kicker: '' })} className="shrink-0 rounded border border-fire/60 px-1.5 py-px font-semibold hover:bg-fire/20">
-                    QUITAR
-                  </button>
+        </Section>
+      )}
+
+      {tab === 'style' && (
+        <Section index="01" title="Marca y plantilla" summary={`${templateLabel}`}>
+          {brandKit}
+          <div>
+            <p className="mb-1 font-mono text-[9px] tracking-[0.14em] text-steel/70 uppercase">Plantilla de esta placa</p>
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-0.5" data-testid="quick-templates">
+              {QUICK_TEMPLATES.map((id) => templateButton(id))}
+            </div>
+            {!QUICK_TEMPLATES.includes(state.template) && !allTemplates && (
+              <p className="mt-1 font-mono text-[9px] text-cyan">Actual: {TEMPLATES.find((t) => t.id === state.template)?.n} · {templateLabel}</p>
+            )}
+            <button
+              type="button"
+              onClick={() => setAllTemplates((v) => !v)}
+              aria-expanded={allTemplates}
+              className="mt-1.5 w-full rounded-md border border-dashed border-line py-1.5 font-mono text-[10px] tracking-[0.1em] text-steel transition hover:border-cyan/50 hover:text-cyan"
+            >
+              {allTemplates ? '[ Ocultar catálogo ▴ ]' : `[ Ver las ${TEMPLATES.length} plantillas ▾ ]`}
+            </button>
+            {allTemplates &&
+              TEMPLATE_GROUPS.map((g) => (
+                <div key={g.label} className="mt-2">
+                  <p className="mb-1 font-mono text-[9px] tracking-[0.14em] text-steel/70 uppercase">{g.label}</p>
+                  <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-0.5">{TEMPLATES.filter((t) => g.ids.includes(t.id)).map((t) => templateButton(t.id))}</div>
                 </div>
-              )}
-            </>
-          )}
+              ))}
+          </div>
         </Section>
       )}
 
       {tab === 'style' && (
         <Section
           index="02"
-          title="Fondo"
+          title="Foto de fondo"
+          help="Cada placa tiene su propia foto. Subí una sólo para esta placa o elegila del banco de fotos reales (atletas, sala, técnica, etiquetadas por disciplina): el generador y el Plan Semanal usan una acorde al tema. Viven en este navegador y viajan en el respaldo .json de la Biblioteca de proyectos."
           focusKeys={['bg']}
-          summary={(state.bgStyle ?? 'photo') !== 'photo' ? BG_STYLE_LABEL[state.bgStyle] : bgImage ? `Foto · capa ${state.bgOverlay}%` : 'Carbón sólido'}
-          defaultOpen={Boolean(bgImage) || (state.bgStyle ?? 'photo') !== 'photo'}
+          summary={(state.bgStyle ?? 'photo') !== 'photo' ? `Sin foto · ${BG_STYLE_LABEL[state.bgStyle]}` : bgImage ? 'Foto activa' : 'Sin foto'}
+          defaultOpen={Boolean(bgImage)}
         >
           {state.template !== 'athletic' && (
             <Field label="Tipo de fondo" plain>
@@ -803,163 +829,164 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
               />
             </Field>
           )}
-          {state.template !== 'athletic' && (state.bgStyle ?? 'photo') !== 'photo' && (
-            <p className="-mt-1 font-mono text-[9px] leading-relaxed text-steel/60">
-              Fondo táctico sin foto. La imagen subida se conserva y vuelve al elegir B/N ATLETA.
-            </p>
-          )}
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => onFile(e.target.files?.[0])} />
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
               disabled={loadingImg}
               data-field="bg"
-              className="flex flex-1 items-center gap-2.5 rounded-md border border-dashed border-cyan/40 bg-cyan/5 px-2.5 py-2 text-left font-mono text-[11px] tracking-[0.1em] text-cyan transition hover:bg-cyan/10 disabled:opacity-60"
+              title="Subir una foto sólo para esta placa"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-dashed border-cyan/40 bg-cyan/5 px-2.5 py-2 text-left font-mono text-[10px] tracking-[0.08em] text-cyan transition hover:bg-cyan/10 disabled:opacity-60"
             >
-              {bgImage ? (
-                <img src={bgImage} alt="" className="size-8 shrink-0 rounded object-cover ring-1 ring-line" />
-              ) : (
-                <svg viewBox="0 0 24 24" className="size-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
-                  <rect x="3" y="4" width="18" height="16" rx="2" />
-                  <path d="m3 16 5-5 4 4 3-3 6 6M15 9h.01" />
-                </svg>
-              )}
-              {loadingImg ? 'PROCESANDO…' : bgImage ? '[ CAMBIAR IMAGEN ]' : '[ SUBIR IMAGEN DE FONDO ]'}
+              {bgImage && <img src={bgImage} alt="" className="size-6 shrink-0 rounded object-cover ring-1 ring-line" />}
+              <span className="truncate">{loadingImg ? 'PROCESANDO…' : bgImage ? '+ CAMBIAR FOTO' : '+ SUBIR FOTO'}</span>
             </button>
+            {photoBank && state.template !== 'athletic' && (
+              <button
+                type="button"
+                onClick={() => setBankOpen((v) => !v)}
+                aria-expanded={bankOpen}
+                className={`shrink-0 rounded-md border px-2.5 py-2 font-mono text-[10px] tracking-[0.06em] whitespace-nowrap transition ${bankOpen ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-line text-steel hover:text-white'}`}
+              >
+                🖼 Banco de fotos reales ({photoBank.bank.photos.length}) {bankOpen ? '▴' : '▾'}
+              </button>
+            )}
             {bgImage && (
               <button
                 type="button"
                 onClick={() => setBgImage(null)}
-                className="rounded-md border border-line px-3 font-mono text-[10px] tracking-wider text-steel uppercase transition hover:border-fire/60 hover:text-fire"
+                aria-label="Quitar foto"
+                className="shrink-0 rounded-md border border-line px-2 font-mono text-[10px] text-steel transition hover:border-fire/60 hover:text-fire"
               >
-                Quitar
+                ✕
               </button>
             )}
           </div>
+          {bankOpen && photoBank && state.template !== 'athletic' && <PhotoBankPanel api={photoBank} currentId={state.bgImageId} onUse={(id) => update(photoBackground(id))} />}
           {bgImage && (state.bgStyle ?? 'photo') === 'photo' && (
             <>
-              <Field label="Opacidad de capa táctica">
-                <Range value={state.bgOverlay} onChange={(bgOverlay) => update({ bgOverlay })} min={30} max={90} suffix="%" />
-              </Field>
-              <Toggle label="[ Tratamiento táctico B/N ]" checked={state.bgMono} onChange={(bgMono) => update({ bgMono })} />
-              <Toggle label="Gradiente de contraste" checked={state.bgGradient} onChange={(bgGradient) => update({ bgGradient })} />
-              <Field label="🌑 Gradiente inferior / viñeta">
-                <Range value={state.bgVignette ?? 0} onChange={(bgVignette) => update({ bgVignette })} min={0} max={100} step={5} suffix="%" />
-              </Field>
-              <Toggle label="Placa sólida flotante" checked={state.floatingPlate} onChange={(floatingPlate) => update({ floatingPlate })} />
-              <div className="space-y-2 rounded-lg border border-line bg-surface-2/60 p-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">Encuadre de la foto</span>
-                  <button
-                    type="button"
-                    onClick={() => update({ bgZoom: 100, bgX: 0, bgY: 0 })}
-                    disabled={state.bgZoom === 100 && state.bgX === 0 && state.bgY === 0}
-                    className="rounded border border-line px-1.5 py-0.5 font-mono text-[9px] tracking-wider text-steel transition hover:border-cyan/50 hover:text-cyan disabled:opacity-40"
-                  >
-                    ⌖ CENTRAR / RESET FONDO
-                  </button>
-                </div>
-                <Field label="Zoom / escala">
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Velo">
+                  <Range value={state.bgOverlay} onChange={(bgOverlay) => update({ bgOverlay })} min={0} max={90} suffix="%" />
+                </Field>
+                <Field label="Zoom">
                   <Range value={state.bgZoom} onChange={(bgZoom) => update({ bgZoom })} min={100} max={160} suffix="%" />
                 </Field>
-                <Field label="Posición vertical (Y)" hint="+ baja la foto">
-                  <Range value={state.bgY} onChange={(bgY) => update({ bgY })} min={-50} max={50} suffix="%" />
-                </Field>
-                <Field label="Posición horizontal (X)" hint="+ la corre a la derecha">
-                  <Range value={state.bgX} onChange={(bgX) => update({ bgX })} min={-50} max={50} suffix="%" />
-                </Field>
-                {state.bgZoom === 100 && (
-                  <p className="font-mono text-[9px] leading-relaxed text-steel/60">
-                    Con zoom 100 % sólo se puede desplazar sobre el lado que sobra de la foto. Subí el zoom para ganar recorrido.
-                  </p>
-                )}
               </div>
-              {!bgPersisted && (
-                <p className="font-mono text-[10px] text-gold/80">La foto es muy pesada para guardarse: se usa en esta sesión.</p>
+              <button
+                type="button"
+                onClick={() => setPhotoMore((v) => !v)}
+                aria-expanded={photoMore}
+                className="w-full rounded-md border border-dashed border-line py-1 font-mono text-[9px] tracking-[0.1em] text-steel transition hover:text-white"
+              >
+                {photoMore ? 'MENOS AJUSTES DE FOTO ▴' : 'MÁS AJUSTES DE FOTO (B/N, VIÑETA, ENCUADRE) ▾'}
+              </button>
+              {photoMore && (
+                <>
+                  <Toggle label="[ Tratamiento táctico B/N ]" checked={state.bgMono} onChange={(bgMono) => update({ bgMono })} />
+                  <Toggle label="Gradiente de contraste" checked={state.bgGradient} onChange={(bgGradient) => update({ bgGradient })} />
+                  <Field label="🌑 Gradiente inferior / viñeta">
+                    <Range value={state.bgVignette ?? 0} onChange={(bgVignette) => update({ bgVignette })} min={0} max={100} step={5} suffix="%" />
+                  </Field>
+                  <Toggle label="Placa sólida flotante" checked={state.floatingPlate} onChange={(floatingPlate) => update({ floatingPlate })} />
+                  <div className="space-y-2 rounded-lg border border-line bg-surface-2/60 p-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">Encuadre de la foto</span>
+                      <button
+                        type="button"
+                        onClick={() => update({ bgZoom: 100, bgX: 0, bgY: 0 })}
+                        disabled={state.bgZoom === 100 && state.bgX === 0 && state.bgY === 0}
+                        className="rounded border border-line px-1.5 py-0.5 font-mono text-[9px] tracking-wider text-steel transition hover:border-cyan/50 hover:text-cyan disabled:opacity-40"
+                      >
+                        ⌖ CENTRAR / RESET FONDO
+                      </button>
+                    </div>
+                    <Field label="Posición vertical (Y)" hint="+ baja la foto">
+                      <Range value={state.bgY} onChange={(bgY) => update({ bgY })} min={-50} max={50} suffix="%" />
+                    </Field>
+                    <Field label="Posición horizontal (X)" hint="+ la corre a la derecha">
+                      <Range value={state.bgX} onChange={(bgX) => update({ bgX })} min={-50} max={50} suffix="%" />
+                    </Field>
+                    {state.bgZoom === 100 && (
+                      <p className="font-mono text-[9px] leading-relaxed text-steel/60">
+                        Con zoom 100 % sólo se desplaza sobre el lado que sobra: subí el zoom para ganar recorrido.
+                      </p>
+                    )}
+                  </div>
+                </>
               )}
+              {!bgPersisted && <p className="font-mono text-[10px] text-gold/80">La foto es muy pesada para guardarse: se usa en esta sesión.</p>}
             </>
           )}
         </Section>
       )}
 
-      {tab === 'export' && (
-        <Section index="01" title="Carrusel continuo" summary={[state.seamlessThread && 'Hilo', state.panoramaImageId && 'Panorámica'].filter(Boolean).join(' · ') || 'Placas sueltas'} defaultOpen>
-          <SeamlessControls state={state} update={update} addImage={addImage} resolveImage={resolveImage} slideCount={slideCount} />
-        </Section>
-      )}
-
-      {tab === 'export' && (
-        <Section index="02" title="Historias 9:16" summary={state.aspect === 'story' ? `Sticker: ${STICKER_OPTIONS.find((o) => o.value === (state.storySticker ?? 'none'))?.label}` : 'Feed 4:5'} defaultOpen>
-          <p className="font-mono text-[10px] leading-relaxed tracking-[0.06em] text-steel/80">
-            {state.aspect === 'story'
-              ? 'Zona reservada para el sticker de esta historia: el texto se reacomoda por encima y la zona queda marcada para pegarlo en Instagram.'
-              : 'Con [ ⇅ REMIX 9:16 ] el carrusel entero pasa a historias con stickers asignados solos. [ ⬇ FEED + HISTORIAS ] exporta los dos formatos en un ZIP.'}
-          </p>
-          <Field label="Sticker de esta placa" plain>
-            <Segmented<StickerKind> value={state.storySticker ?? 'none'} onChange={(storySticker) => update({ storySticker })} options={STICKER_OPTIONS} size="sm" />
+      {tab === 'style' && (
+        <div className="space-y-2 border-b border-line px-4 py-3" data-testid="style-quick">
+          <Field label="Tema" plain>
+            <Segmented<ThemeId>
+              value={state.theme}
+              onChange={(theme) => update({ theme })}
+              options={(Object.keys(THEME_LABEL) as ThemeId[]).map((t) => ({ value: t, label: `[ ${THEME_LABEL[t]} ]` }))}
+              size="sm"
+            />
           </Field>
-          {(state.storySticker ?? 'none') !== 'none' && (
-            <p className="font-mono text-[9px] leading-relaxed text-steel/60">▸ {STICKER_SPEC[state.storySticker as Exclude<StickerKind, 'none'>].hint}</p>
+          {state.theme === 'paper' && !PAPER_TEMPLATES.includes(state.template) && (
+            <p className="font-mono text-[9px] leading-relaxed text-gold/80">Minimal Paper aplica a Diagrama y Repetición; el resto queda en Táctico Dark.</p>
           )}
-        </Section>
-      )}
-
-
-      {tab === 'text' && state.template !== 'manifesto' && state.template !== 'repeat' && (
-        <Section index="03" title="Fuente científica" summary={`${CITE_MARK[citation?.state ?? 'none']}${state.citeMain}`} defaultOpen={false} focusKeys={['cite']}>
-          <div className="tc-scroll -mt-1 flex gap-1.5 overflow-x-auto pb-1">
-            {CITATION_LIBRARY.map((c) => (
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              onClick={() => update({ accentSwap: !state.accentSwap })}
+              aria-pressed={Boolean(state.accentSwap)}
+              title="Alterna naranja ⇄ cian en toda la placa"
+              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md border py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap transition ${
+                state.accentSwap ? 'border-cyan/70 bg-cyan/10 text-cyan' : 'border-fire/60 bg-fire/10 text-fire'
+              }`}
+            >
+              <span className="size-3 rounded-sm" style={{ background: state.accentSwap ? '#38BDF8' : '#EA580C' }} />⚡ SWAP ACCENT · {state.accentSwap ? 'CIAN' : 'NARANJA'}
+            </button>
+            {onCopyStyle && slideCount > 1 && (
               <button
-                key={c.label}
                 type="button"
-                onClick={() => update({ citeMain: c.main, citeSub: c.sub })}
-                title={`${c.main} — ${c.sub}`}
-                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-wider whitespace-nowrap transition ${
-                  state.citeMain === c.main ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-line text-steel hover:text-white'
-                }`}
+                onClick={onCopyStyle}
+                title="Replica tipografía, viñeta y paleta de acentos de esta placa en todas las del set"
+                className="flex-1 rounded-md border border-cyan/50 bg-cyan/5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] whitespace-nowrap text-cyan transition hover:bg-cyan/10"
               >
-                [ {c.label} ]
+                [ 📋 Copiar estilo a todas las placas ]
               </button>
-            ))}
+            )}
           </div>
-          <TextInput value={state.citeMain} onChange={(citeMain) => update({ citeMain })} uppercase placeholder="AUTOR Y COL., AÑO · REVISTA" field="cite" />
-          <TextInput value={state.citeSub} onChange={(citeSub) => update({ citeSub })} placeholder="Descripción del estudio" />
-          <PaperBadge status={citation} onRecheck={onRecheckCitation} onFix={(citeMain) => update({ citeMain })} />
-          <CitationSuggester {...ai} />
-        </Section>
-      )}
-
-      {tab === 'text' && state.template !== 'manifesto' && state.template !== 'repeat' && (
-        <Section index="04" title="Biblioteca de papers propios" summary="Evidencia validada · la IA puede citar sólo de acá" defaultOpen={false}>
-          <PaperLibraryPanel state={state} update={update} />
-        </Section>
-      )}
-
-      {tab === 'text' && (
-        <Section
-          index="05"
-          title="Servicios & Programas Coach JP"
-          summary={state.template === 'service' ? (state.serviceMode === 'catalog' ? `Catálogo · ${state.serviceCatalog.length} disciplinas` : `Ficha · ${SERVICE_BY_ID[state.serviceSport]?.label ?? ''}`) : 'Placas de conversión'}
-          defaultOpen={state.template === 'service'}
-        >
-          <ServicesPanel state={state} update={update} onCaption={onCaption} />
-        </Section>
-      )}
-
-      {tab === 'style' && photoBank && state.template !== 'athletic' && (
-        <Section index="02B" title="Banco de fotos reales" summary={photoBank.bank.photos.length ? `${photoBank.bank.photos.length} fotos etiquetadas` : 'Atletas · sala · técnica'} defaultOpen={false}>
-          <PhotoBankPanel api={photoBank} currentId={state.bgImageId} onUse={(id) => update(photoBackground(id))} />
-        </Section>
+        </div>
       )}
 
       {tab === 'style' && (
         <Section
           index="03"
-          title="Estilo · Layout"
-          summary={`${THEME_LABEL[state.theme]} · ${HEADLINE_FONTS[state.headlineFont].label} · ${state.headlineScale}% · ${ALIGN_LABEL[state.contentAlign]}`}
+          title="Ajustes finos de tipografía"
+          summary={`${HEADLINE_FONTS[state.headlineFont].label} · ${state.headlineScale}% · ${ALIGN_LABEL[state.contentAlign]}`}
           defaultOpen={false}
         >
+          <button
+            type="button"
+            onClick={() =>
+              update({
+                typePreset: 'none',
+                headlineFont: 'chakra',
+                headlineScale: DEFAULT_STATE.headlineScale,
+                contentAlign: DEFAULT_STATE.contentAlign,
+                contentGap: DEFAULT_STATE.contentGap,
+                remateNewLine: DEFAULT_STATE.remateNewLine,
+                remateGap: DEFAULT_STATE.remateGap,
+                headlineAdjust: undefined,
+                bodyScale: undefined,
+              })
+            }
+            className="w-full rounded-md border border-line py-1.5 font-mono text-[10px] tracking-[0.12em] text-steel transition hover:border-cyan/50 hover:text-cyan"
+          >
+            [ ⟲ RESET TIPOGRÁFICO ]
+          </button>
           <Field label="Preset tipográfico" plain>
             <div className="grid grid-cols-3 gap-1.5">
               {TYPE_PRESETS.map((p) => (
@@ -978,38 +1005,16 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
               ))}
             </div>
           </Field>
-          <button
-            type="button"
-            onClick={() => update({ accentSwap: !state.accentSwap })}
-            aria-pressed={Boolean(state.accentSwap)}
-            title="Alterna naranja ⇄ cian en toda la placa"
-            className={`flex w-full items-center justify-center gap-2 rounded-md border py-1.5 font-mono text-[10px] font-semibold tracking-[0.12em] transition ${
-              state.accentSwap ? 'border-cyan/70 bg-cyan/10 text-cyan' : 'border-fire/60 bg-fire/10 text-fire'
-            }`}
-          >
-            <span className="size-3 rounded-sm" style={{ background: state.accentSwap ? '#38BDF8' : '#EA580C' }} />
-            [ ⚡ SWAP ACCENT · {state.accentSwap ? 'CIAN' : 'NARANJA'} ]
-          </button>
           <Toggle label="↵ Remate en renglón nuevo" checked={state.remateNewLine !== false} onChange={(remateNewLine) => update({ remateNewLine })} />
           {state.remateNewLine !== false && (
             <Field label="Separación titular → remate" hint={(state.remateGap ?? 0) === 0 ? 'interlineado' : undefined}>
               <Range value={state.remateGap ?? 0} onChange={(remateGap) => update({ remateGap })} min={0} max={60} step={2} suffix="%" />
             </Field>
           )}
-          <Field label="Tema" plain>
-            <Segmented<ThemeId>
-              value={state.theme}
-              onChange={(theme) => update({ theme })}
-              options={(Object.keys(THEME_LABEL) as ThemeId[]).map((t) => ({ value: t, label: `[ ${THEME_LABEL[t]} ]` }))}
-              size="sm"
-            />
+          <Field label="Separación titular ↔ bloque" hint={state.contentGap === 100 ? 'base' : undefined}>
+            <Range value={state.contentGap} onChange={(contentGap) => update({ contentGap })} min={30} max={250} step={5} suffix="%" />
           </Field>
-          {state.theme === 'paper' && !PAPER_TEMPLATES.includes(state.template) && (
-            <p className="font-mono text-[10px] leading-relaxed text-gold/80">
-              Minimal Paper se aplica a 06 · Diagrama y 07 · Repetición. Las plantillas 01–05 se mantienen en Táctico Dark.
-            </p>
-          )}
-          <Field label="Alineación vertical del cuerpo" plain>
+          <Field label="Alineación vertical" plain>
             <Segmented<ContentAlign>
               value={state.contentAlign}
               onChange={(contentAlign) => update({ contentAlign })}
@@ -1017,15 +1022,14 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
               size="sm"
             />
           </Field>
-          <Field label="Separación titular ↔ bloque" hint={state.contentGap === 100 ? 'base' : undefined}>
-            <Range value={state.contentGap} onChange={(contentGap) => update({ contentGap })} min={30} max={250} step={5} suffix="%" />
+          <Field label="Familia tipográfica" plain>
+            <Segmented<HeadlineFont>
+              value={state.headlineFont}
+              onChange={(headlineFont) => update({ headlineFont, typePreset: 'none' })}
+              options={(Object.keys(HEADLINE_FONTS) as HeadlineFont[]).map((k) => ({ value: k, label: HEADLINE_FONTS[k].label }))}
+              size="sm"
+            />
           </Field>
-          <Segmented<HeadlineFont>
-            value={state.headlineFont}
-            onChange={(headlineFont) => update({ headlineFont, typePreset: 'none' })}
-            options={(Object.keys(HEADLINE_FONTS) as HeadlineFont[]).map((k) => ({ value: k, label: HEADLINE_FONTS[k].label }))}
-            size="sm"
-          />
           <Field label="Escala del titular">
             <Range value={state.headlineScale} onChange={(headlineScale) => update({ headlineScale })} min={60} max={140} step={2} suffix="%" />
           </Field>
@@ -1034,62 +1038,70 @@ export function ControlPanel({ state, update, onReset, bgImage, setBgImage, bgPe
               [ ⟲ RESTABLECER AJUSTES DEL LIENZO ]
             </button>
           )}
-          {onCopyStyle && slideCount > 1 && (
-            <button
-              type="button"
-              onClick={onCopyStyle}
-              title="Replica tipografía, viñeta y paleta de acentos de esta placa en todas las del set"
-              className="w-full rounded-md border border-cyan/50 bg-cyan/5 py-2 font-mono text-[10px] font-semibold tracking-[0.12em] text-cyan transition hover:bg-cyan/10"
-            >
-              [ 📋 COPIAR ESTILO A TODAS LAS PLACAS ]
-            </button>
+        </Section>
+      )}
+
+      {tab === 'export' && (
+        <Section index="01" title="Carrusel continuo" help="El carrusel como una sola pieza: lo que cruza el borde de una placa sigue en la próxima." summary={[state.seamlessThread && 'Hilo', state.panoramaImageId && 'Panorámica'].filter(Boolean).join(' · ') || 'Placas sueltas'} defaultOpen>
+          <SeamlessControls state={state} update={update} addImage={addImage} resolveImage={resolveImage} slideCount={slideCount} />
+        </Section>
+      )}
+
+      {tab === 'export' && (
+        <Section
+          index="02"
+          title="Historias 9:16"
+          help="Con ⇅ REMIX 9:16 (barra superior) el carrusel pasa a historias con stickers asignados; el texto se reacomoda por encima de la zona del sticker."
+          summary={state.aspect === 'story' ? `Sticker: ${STICKER_OPTIONS.find((o) => o.value === (state.storySticker ?? 'none'))?.label}` : 'Feed 4:5'}
+          defaultOpen
+        >
+          <p className="-mt-1 font-mono text-[9px] tracking-[0.06em] text-steel/70">{state.aspect === 'story' ? 'Zona reservada para el sticker de esta historia.' : 'En 4:5 el sticker se usa al pasar a 9:16.'}</p>
+          <Field label="Sticker de esta placa" plain>
+            <Segmented<StickerKind> value={state.storySticker ?? 'none'} onChange={(storySticker) => update({ storySticker })} options={STICKER_OPTIONS} size="sm" />
+          </Field>
+          {(state.storySticker ?? 'none') !== 'none' && (
+            <p className="font-mono text-[9px] leading-relaxed text-steel/60">▸ {STICKER_SPEC[state.storySticker as Exclude<StickerKind, 'none'>].hint}</p>
           )}
+        </Section>
+      )}
+
+      {tab === 'text' && state.template !== 'manifesto' && state.template !== 'repeat' && (
+        <Section index="02" title="Fuente científica" summary={state.citeMain.trim() ? `${CITE_MARK[citation?.state ?? 'none']}${state.citeMain.split('·')[0].trim()}` : 'Sin cita'} defaultOpen={false} focusKeys={['cite']}>
+          <div className="tc-scroll -mt-1 flex gap-1.5 overflow-x-auto pb-1">
+            {CITATION_LIBRARY.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                onClick={() => update({ citeMain: c.main, citeSub: c.sub })}
+                title={`${c.main} — ${c.sub}`}
+                className={`shrink-0 rounded border px-1.5 py-0.5 font-mono text-[9px] tracking-wider whitespace-nowrap transition ${
+                  state.citeMain === c.main ? 'border-cyan/60 bg-cyan/10 text-cyan' : 'border-line text-steel hover:text-white'
+                }`}
+              >
+                [ {c.label} ]
+              </button>
+            ))}
+          </div>
+          <TextInput value={state.citeMain} onChange={(citeMain) => update({ citeMain })} uppercase placeholder="AUTOR Y COL., AÑO · REVISTA" field="cite" />
+          <TextInput value={state.citeSub} onChange={(citeSub) => update({ citeSub })} placeholder="Descripción del estudio" />
+          <PaperBadge status={citation} onRecheck={onRecheckCitation} onFix={(citeMain) => update({ citeMain })} />
+          <PaperPicker state={state} update={update} />
+          <CitationSuggester {...ai} />
+        </Section>
+      )}
+
+      {tab === 'text' && (
+        <Section
+          index="03"
+          title="CTA / Servicios Coach JP"
+          summary={state.template === 'service' ? (state.serviceMode === 'catalog' ? `Catálogo · ${state.serviceCatalog.length} disciplinas` : `Ficha · ${SERVICE_BY_ID[state.serviceSport]?.label ?? ''}`) : 'Llamado a la acción para la placa de cierre'}
+          defaultOpen={state.template === 'service'}
+        >
+          <ServicesPanel state={state} update={update} onCaption={onCaption} />
         </Section>
       )}
     </div>
   )
-}
-
-function summaryFor(s: CanvasState) {
-  switch (s.template) {
-    case 'metric':
-      return `${s.metricValue} · ${s.metricLabel}`
-    case 'compare':
-      return `${s.cardA.value} vs ${s.cardB.value}`
-    case 'chart':
-      return `${s.chart.mode.toUpperCase()} · ${s.chart.min}–${s.chart.max} ${s.chart.unit} · zona ${s.chart.zone}`
-    case 'statement':
-      return s.kicker
-    case 'manifesto':
-      return s.manifestoAuthor || 'Sin firma'
-    case 'diagram':
-      return `${s.diagramKind.toUpperCase()} · ${THEME_LABEL[s.theme]}`
-    case 'repeat':
-      return s.repeatPhrase
-    case 'matrix':
-    case 'pipeline':
-    case 'pyramid':
-    case 'checklist':
-      return `${s.headlineA} ${s.headlineB}`.trim() || 'Estructura táctica'
-    case 'bookmark':
-      return s.bookmarkData ? `${s.bookmarkData.points.length} viñetas` : 'Viñetas automáticas del carrusel'
-    case 'opus':
-      return `${(s.opusBlocks ?? []).filter((b) => b.text.trim()).length} bloques numerados`
-    case 'quote':
-      return s.quoteAuthor ? `— ${s.quoteAuthor}` : 'Cita sin autor'
-    case 'fix':
-      return `✗ ${s.fixWrongLabel} · ✓ ${s.fixRightLabel}`
-    case 'workout':
-      return `${(s.workoutRows ?? []).filter((r) => r.name.trim()).length} ejercicios`
-    case 'essay':
-      return `${(s.essayParas ?? []).filter((p) => p.trim()).length} párrafos`
-    case 'athletic':
-      return `Nr. ${s.athleticNr || '—'} · ${(s.athleticRows ?? []).length} filas · ${s.athleticMode === 'table' ? 'tabla' : 'lista'}`
-    case 'case':
-      return `${s.caseAthlete || 'Atleta'} · ${s.caseDiscipline || '—'}`
-    case 'myth':
-      return s.mythText ? `✘ ${s.mythText}` : 'Mito sin cargar'
-  }
 }
 
 /** Aviso de texto heredado de otra plantilla que igual se ve en la placa (y suma al Doctor). */

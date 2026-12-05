@@ -35,6 +35,9 @@ test('métricas por proyecto: carga rápida, ranking y Hook Score con historial'
     [`${KEY}:panel-tab`]: { tab: 'text' },
     [`${KEY}:projects`]: { projects: [saved('Volumen', carousel, [200, 50, 2500]), saved('Cita', [{ template: 'quote', quoteText: 'Sé uno' }], [10, 10, 1000]), saved('Rugby', carousel)] },
   })
+  // El aviso del historial se despliega recién al tocar [ 🎯 Puntaje ] (fila compacta).
+  await expect(page.getByText(/Cargá Guardados, Compartidos y Alcance/)).toHaveCount(0)
+  await page.getByTestId('hook-tools').getByRole('button', { name: '🎯 Puntaje' }).click()
   // Con 2 posts medidos el Hook Score todavía no usa historial.
   await expect(page.getByText(/Cargá Guardados, Compartidos y Alcance en 1 proyecto publicado más/)).toBeVisible()
 
@@ -63,6 +66,8 @@ test('métricas por proyecto: carga rápida, ranking y Hook Score con historial'
 test('banco de fotos: subir con etiquetas, usar en la placa, Plan Semanal y respaldo .json', async ({ page }) => {
   page.on('dialog', (d) => d.accept())
   await openApp(page, { [`${KEY}:panel-tab`]: { tab: 'style' } })
+  // El banco vive dentro de «02 · Foto de fondo» (plegada sin foto).
+  await page.getByRole('button', { name: /Foto de fondo/ }).click()
   await page.getByRole('button', { name: /Banco de fotos reales/ }).click()
   const bank = page.getByTestId('photo-bank')
   await bank.getByRole('button', { name: 'MTB', exact: true }).click()

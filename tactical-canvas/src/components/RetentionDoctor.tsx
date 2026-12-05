@@ -16,44 +16,48 @@ export const RetentionDoctor = forwardRef<HTMLDivElement, Props>(function Retent
   const { score, stats, findings, totalSeconds } = report
   const color = SCORE_COLOR(score)
   const fixable = findings.filter((f) => f.fix).length
-  const max = Math.max(LIMITS.critical, ...stats.map((s) => s.words))
-  return (
-    <div ref={ref} id="retention-doctor" className="border-b border-line px-5 py-3">
-      <button type="button" onClick={onToggle} aria-expanded={open} className="flex w-full items-center justify-between gap-3 text-left">
-        <span className="font-mono text-[10px] font-semibold tracking-[0.16em] text-steel uppercase">🩺 Doctor de retención</span>
-        <span className="flex items-center gap-2 font-mono text-[10px] tracking-wider text-steel/80">
-          {findings.length ? `${findings.length} hallazgo${findings.length > 1 ? 's' : ''}` : 'sin hallazgos'} · ~{totalSeconds} s
+    return (
+    <div ref={ref} id="retention-doctor" className="border-b border-line px-4 py-2.5">
+      {/* Tira compacta: cada placa con su tiempo de lectura (color = densidad) + puntaje global. */}
+      <div className="flex items-center gap-1.5">
+        <span className="shrink-0 text-[13px]" title="Doctor de retención" aria-hidden>
+          🩺
+        </span>
+        <div className="flex min-w-0 flex-1 gap-1" role="list" aria-label="Palabras por placa">
+          {stats.map((s, i) => {
+            const limit = i === 0 && stats.length > 1 ? LIMITS.cover : LIMITS.warn
+            const tone = s.words > (i === 0 && stats.length > 1 ? LIMITS.warn : LIMITS.critical) ? 'border-fire text-fire' : s.words > limit ? 'border-gold text-gold' : 'border-cyan/60 text-steel'
+            return (
+              <button
+                key={i}
+                type="button"
+                role="listitem"
+                onClick={() => onSelect(i)}
+                title={`Placa ${i + 1}: ${s.words} palabras · ~${s.seconds} s${s.contrast ? ` · contraste ${s.contrast.toFixed(1)}:1` : ''}`}
+                className={`flex min-w-0 flex-1 flex-col items-center rounded-sm border-b-2 px-0.5 py-0.5 font-mono leading-tight transition ${tone} ${i === active ? 'bg-white/10' : 'hover:bg-white/5'}`}
+              >
+                <span className="text-[8px] opacity-70">{String(i + 1).padStart(2, '0')}</span>
+                <span className="truncate text-[9px] font-semibold">{s.seconds}s</span>
+              </button>
+            )
+          })}
+        </div>
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          title={`Lectura del set: ${findings.length ? `${findings.length} hallazgo${findings.length > 1 ? 's' : ''}` : 'sin hallazgos'} · ~${totalSeconds} s de lectura`}
+          className="flex shrink-0 items-center gap-1 font-mono text-[9px] text-steel"
+        >
           <span className="rounded px-1.5 py-0.5 text-[11px] font-bold text-carbon" style={{ background: color }}>
             {score}
           </span>
-        </span>
-      </button>
+          {findings.length > 0 && <span className="text-gold">{findings.length}⚠</span>}
+          <span aria-hidden>{open ? '▴' : '▾'}</span>
+        </button>
+      </div>
       {open && (
-        <div className="mt-3 space-y-3">
-          {/* Lectura por placa: barra = palabras (marcas en el límite de swipe), color = estado */}
-          <div className="flex items-end gap-1" role="list" aria-label="Palabras por placa">
-            {stats.map((s, i) => {
-              const limit = i === 0 && stats.length > 1 ? LIMITS.cover : LIMITS.warn
-              const tone = s.words > (i === 0 && stats.length > 1 ? LIMITS.warn : LIMITS.critical) ? 'bg-fire' : s.words > limit ? 'bg-gold' : 'bg-cyan/70'
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  role="listitem"
-                  onClick={() => onSelect(i)}
-                  title={`Placa ${i + 1}: ${s.words} palabras · ~${s.seconds} s${s.contrast ? ` · contraste ${s.contrast.toFixed(1)}:1` : ''}`}
-                  className={`flex min-w-0 flex-1 flex-col items-center gap-1 rounded-md p-1 transition ${i === active ? 'bg-white/5 ring-1 ring-cyan/40' : 'hover:bg-white/5'}`}
-                >
-                  <span className="relative flex h-12 w-full items-end overflow-hidden rounded-sm bg-surface-2">
-                    <span className={`w-full ${tone}`} style={{ height: `${Math.max(6, (s.words / max) * 100)}%` }} />
-                    <span className="absolute inset-x-0 border-t border-dashed border-white/30" style={{ bottom: `${(limit / max) * 100}%` }} />
-                  </span>
-                  <span className="font-mono text-[9px] text-steel">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="font-mono text-[8px] text-steel/70">{s.seconds}s</span>
-                </button>
-              )
-            })}
-          </div>
+        <div className="mt-2 space-y-2">
           {findings.length === 0 ? (
             <p className="font-mono text-[10px] text-cyan">✓ Listo para publicar: lectura ágil, cierre con CTA, formatos variados y titulares legibles.</p>
           ) : (
