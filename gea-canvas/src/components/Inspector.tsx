@@ -25,6 +25,7 @@ import { BADGES, renderSticker, SHAPES, SIGNS } from '@/lib/canvas/stickers';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn, Field, Section, Segmented, Slider, inputCls } from './ui';
 import { ItemsEditor } from './ItemsEditor';
+import { KitChips } from './HotelKit';
 import { ContrastButton, VaryPhrase } from './AiAssist';
 
 const STYLE_LABEL: Record<StickerStyle, string> = { neon: 'Neón', glass: 'Vidrio', paper: 'Papel', solid: 'Sólido' };
@@ -194,12 +195,14 @@ function LayerEditor({
           {!['logo', 'icon', 'frame'].includes(p.kind) && (
             <Field label={p.kind === 'rates' || p.kind === 'menu' || p.kind === 'features' ? 'Título' : 'Frase'}>
               <textarea rows={3} className={`${inputCls} resize-y`} value={p.text} onChange={(e) => onProps({ text: e.target.value })} />
+              <KitChips value={p.text ?? ''} onInsert={(text) => onProps({ text })} />
             </Field>
           )}
           {!['logo', 'icon', 'frame'].includes(p.kind) && <VaryPhrase key={l.id} l={l} onPick={(text) => onProps({ text })} />}
           {spec.fields.sub !== undefined && (
             <Field label={spec.fields.sub}>
               <input className={inputCls} value={p.sub ?? ''} onChange={(e) => onProps({ sub: e.target.value })} />
+              <KitChips value="" onInsert={(sub) => onProps({ sub })} />
             </Field>
           )}
           {spec.fields.meta !== undefined && (

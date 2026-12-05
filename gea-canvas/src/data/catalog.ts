@@ -65,6 +65,8 @@ const light: CatalogItem[] = [
   { id: 'corners-neon', cat: 'luz', name: 'Esquineros neón (visor)', kind: 'shape', props: { icon: 'corners', style: 'neon', text: '' } },
   { id: 'corners-glass', cat: 'luz', name: 'Esquineros blancos VIP', kind: 'shape', props: { icon: 'corners', style: 'glass', text: '', look: { lineWidth: 4 } } },
   { id: 'star-glow', cat: 'luz', name: 'Destello sólido', kind: 'shape', props: { icon: 'star4', style: 'solid', text: '' }, place: { scale: 0.4 } },
+  { id: 'star5-neon', cat: 'luz', name: 'Estrella neón', kind: 'shape', props: { icon: 'star5', style: 'neon', text: '' }, place: { scale: 0.4 } },
+  { id: 'stars5-review', cat: 'luz', name: '5 estrellas (reseña)', kind: 'shape', props: { icon: 'stars5', style: 'neon', text: '' }, place: { scale: 0.7 } },
 ];
 
 export const CATALOG: CatalogItem[] = [...shapes, ...seals, ...signs, ...light];

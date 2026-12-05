@@ -69,6 +69,8 @@ export interface StickerProps {
   /** Marco para foto o mapa: imagen (IndexedDB), alto y encuadre. */
   mediaId?: string;
   frameH?: number;
+  /** Silueta del marco: rectángulo redondeado, arco boutique, círculo o polaroid oscura (con epígrafe = text). */
+  frameShape?: 'rounded' | 'arch' | 'circle' | 'polaroid';
   imgZoom?: number;
   imgX?: number;
   imgY?: number;
@@ -128,7 +130,7 @@ export const CAMERAS: Record<CameraKey, string> = {
   pulse: 'Pulso neón',
 };
 
-export type FilterKey = 'none' | 'magenta' | 'cyan' | 'amber' | 'dark';
+export type FilterKey = 'none' | 'neon' | 'cine' | 'warm' | 'bw' | 'magenta' | 'cyan' | 'amber' | 'dark';
 
 export interface Background {
   kind: 'none' | 'image' | 'video';
@@ -150,6 +152,9 @@ export interface Background {
   speed?: number;
   /** Movimiento de cámara automático sobre fotos (y videos) en el Reel. */
   camera?: CameraKey;
+  /** Degradados de legibilidad (scrim) arriba y abajo, 0–1. */
+  scrimTop?: number;
+  scrimBottom?: number;
 }
 
 export type MusicKey = 'none' | 'night' | 'lounge' | 'beat' | 'file';
@@ -239,7 +244,7 @@ export const docSize = (format: FormatKey, span = 1) => ({
 /* ───────── Inspector Pro ───────── */
 
 export type BgKey = 'carbon' | 'burgundy' | 'glass' | 'white' | 'gradient' | 'transparent';
-export type LineColor = 'accent' | 'white' | 'carbon' | 'burgundy';
+export type LineColor = 'accent' | 'white' | 'carbon' | 'burgundy' | 'green';
 export type DotColor = 'pink' | 'green' | 'amber' | 'white';
 
 /**

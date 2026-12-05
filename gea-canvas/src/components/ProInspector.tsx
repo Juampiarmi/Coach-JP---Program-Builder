@@ -2,7 +2,7 @@
 import { useRef } from 'react';
 import { ImagePlus, Maximize2, RotateCcw, Trash2 } from 'lucide-react';
 import { ACCENTS } from '@/brand/tokens';
-import { BADGES, SHAPES, SIGNS } from '@/lib/canvas/stickers';
+import { BADGES, FRAME_SHAPES, SHAPES, SIGNS } from '@/lib/canvas/stickers';
 import { VARIANT_KINDS, VARIANTS, variantPatch } from '@/lib/canvas/variants';
 import { StickerThumb } from './StickerThumb';
 import { normalizeImage, saveMedia } from '@/lib/media';
@@ -31,7 +31,7 @@ const FONTS_PRO: { value: TextFont; label: string }[] = [
   { value: 'tech', label: 'Técnica (Michroma)' },
 ];
 
-const LINE_COLORS: Record<LineColor, string> = { accent: 'Acento', white: 'Blanco', carbon: 'Carbón', burgundy: 'Borgoña' };
+const LINE_COLORS: Record<LineColor, string> = { accent: 'Acento', white: 'Blanco', carbon: 'Carbón', burgundy: 'Borgoña', green: 'Verde vivo' };
 
 /** Inspector Pro: tipografía, contenedor, bordes, brillo, punto, banner, íconos y marco. */
 export function ProInspector({
@@ -367,6 +367,28 @@ export function ProInspector({
               </button>
             ))}
           </div>
+        </Section>
+      )}
+
+      {p.kind === 'frame' && (
+        <Section title="Silueta del marco">
+          <div className="grid grid-cols-2 gap-1.5">
+            {(Object.keys(FRAME_SHAPES) as NonNullable<typeof p.frameShape>[]).map((k) => (
+              <button
+                key={k}
+                onClick={() => onProps({ frameShape: k, ...(k === 'circle' ? (() => { const d = Math.min(p.boxW ?? 860, p.frameH ?? 860); return { boxW: d, frameH: d }; })() : {}) })}
+                className={`rounded-lg px-2 py-2 text-[11px] font-semibold ring-1 ${(p.frameShape ?? 'rounded') === k ? 'bg-neon/15 text-white ring-neon' : 'bg-white/[0.04] text-white/70 ring-white/10'}`}
+              >
+                {FRAME_SHAPES[k]}
+              </button>
+            ))}
+          </div>
+          {p.frameShape === 'polaroid' && (
+            <label className="mt-3 block">
+              <span className="mb-1 block text-[11px] text-white/60">Epígrafe</span>
+              <input value={p.text ?? ''} onChange={(e) => onProps({ text: e.target.value })} placeholder="Ej.: Suite jacuzzi · luz baja" className="w-full rounded-lg bg-black/40 px-3 py-2 text-sm text-white ring-1 ring-white/10" />
+            </label>
+          )}
         </Section>
       )}
 

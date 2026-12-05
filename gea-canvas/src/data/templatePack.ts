@@ -33,6 +33,8 @@ export interface TemplateDef {
   photo: string;
   story: TItem[];
   feed: TItem[];
+  /** Carrusel: páginas siguientes (se crean conectadas en "Páginas"). */
+  extraPages?: { story: TItem[]; feed: TItem[]; bg?: TemplateDef['bg'] }[];
 }
 
 const PAY = 'Efectivo · Débito · Crédito · Transferencia';
@@ -517,13 +519,166 @@ export const TEMPLATE_PACK: TemplateDef[] = [
       { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.92, scale: 0.28 },
     ],
   },
+  {
+    id: 'disponible-ahora',
+    name: 'Disponibilidad en Vivo',
+    category: 'Estadía',
+    desc: 'Badge verde “Disponible ahora” con brillo, marco central para la suite y CTA directo.',
+    accent: 'pink',
+    bg: { solid: '#0E0F12', filter: 'neon', intensity: 0.5 },
+    photo: 'Suite VIP lista, luces encendidas',
+    story: [
+      { kind: 'banner', props: { text: 'Disponible ahora', sub: '', style: 'solid', boxW: 760, look: { logo: 'hidden', line: 'none', radius: 999, bg: 'carbon', bgOpacity: 0.9, dot: true, dotColor: 'green', borderColor: 'green', borderWidth: 3, glow: 0.7, align: 'center', upper: true, fontScale: 0.85 } }, fx: 0.5, fy: 0.05, scale: 1 },
+      { kind: 'text', props: { text: 'Suite VIP libre', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.16, scale: 0.85 },
+      { kind: 'frame', props: { style: 'glass', boxW: 860, frameH: 720 }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'shape', props: { icon: 'corners', style: 'neon', text: '', boxW: 920, frameH: 780 }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'pill', props: { text: 'Vení ahora · Ingreso directo', style: 'neon' }, fx: 0.5, fy: 0.9, scale: 0.95 },
+    ],
+    feed: [
+      { kind: 'banner', props: { text: 'Disponible ahora', sub: '', style: 'solid', boxW: 700, look: { logo: 'hidden', line: 'none', radius: 999, bg: 'carbon', bgOpacity: 0.9, dot: true, dotColor: 'green', borderColor: 'green', borderWidth: 3, glow: 0.7, align: 'center', upper: true, fontScale: 0.85 } }, fx: 0.5, fy: 0.05, scale: 1 },
+      { kind: 'frame', props: { style: 'glass', boxW: 860, frameH: 760 }, fx: 0.5, fy: 0.47, scale: 1 },
+      { kind: 'text', props: { text: 'Suite VIP libre', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.82, scale: 0.7 },
+      { kind: 'pill', props: { text: 'Vení ahora · Ingreso directo', style: 'neon' }, fx: 0.5, fy: 0.94, scale: 0.85 },
+    ],
+  },
+  {
+    id: 'resena-anonima',
+    name: 'Reseña Anónima',
+    category: 'Atmósfera',
+    desc: 'Tarjeta de vidrio con 5 estrellas neón y una cita anónima de un huésped.',
+    accent: 'pink',
+    bg: { solid: '#120B12', filter: 'cine', intensity: 0.6 },
+    photo: 'Detalle desenfocado de la suite',
+    story: [
+      { kind: 'shape', props: { icon: 'rect', style: 'glass', text: '', boxW: 960, frameH: 900, look: { radius: 48, bgOpacity: 0.8, lineWidth: 2 } }, fx: 0.5, fy: 0.48, scale: 1 },
+      { kind: 'shape', props: { icon: 'stars5', style: 'neon', text: '', boxW: 620, frameH: 120 }, fx: 0.5, fy: 0.24, scale: 1 },
+      { kind: 'text', props: { text: '“Volvimos por segunda vez y fue todavía mejor. Discreción total y la suite impecable.”', style: 'glass', boxW: 800, look: { font: 'serif', fontScale: 0.7, upper: false, lineHeight: 1.15, bg: 'transparent' } }, fx: 0.5, fy: 0.5, scale: 1 },
+      { kind: 'text', props: { text: '— Huésped anónimo', style: 'glass', boxW: 800, look: { font: 'mono', fontScale: 0.3, letterSpacing: 0.2, upper: true, bg: 'transparent' } }, fx: 0.5, fy: 0.72, scale: 1 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.94, scale: 0.3 },
+    ],
+    feed: [
+      { kind: 'shape', props: { icon: 'rect', style: 'glass', text: '', boxW: 940, frameH: 900, look: { radius: 48, bgOpacity: 0.8, lineWidth: 2 } }, fx: 0.5, fy: 0.46, scale: 1 },
+      { kind: 'shape', props: { icon: 'stars5', style: 'neon', text: '', boxW: 600, frameH: 116 }, fx: 0.5, fy: 0.2, scale: 1 },
+      { kind: 'text', props: { text: '“Volvimos por segunda vez y fue todavía mejor. Discreción total y la suite impecable.”', style: 'glass', boxW: 780, look: { font: 'serif', fontScale: 0.66, upper: false, lineHeight: 1.15, bg: 'transparent' } }, fx: 0.5, fy: 0.47, scale: 1 },
+      { kind: 'text', props: { text: '— Huésped anónimo', style: 'glass', boxW: 800, look: { font: 'mono', fontScale: 0.3, letterSpacing: 0.2, upper: true, bg: 'transparent' } }, fx: 0.5, fy: 0.72, scale: 1 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.93, scale: 0.28 },
+    ],
+  },
+  {
+    id: 'gift-card',
+    name: 'Gift Card / Voucher GEA',
+    category: 'Ocasiones',
+    desc: 'Tarjeta negra metalizada con acentos neón y campos editables “Válido por” y “De / Para”.',
+    accent: 'pink',
+    bg: { solid: '#0B0A0C', filter: 'dark', intensity: 0.5 },
+    photo: 'Fondo oscuro o textura (opcional)',
+    story: [
+      { kind: 'text', props: { text: 'Regalá una noche', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.1, scale: 0.85 },
+      { kind: 'shape', props: { icon: 'orb', style: 'neon', text: '' }, fx: 0.5, fy: 0.4, scale: 1.2, place: { blend: 'screen' } },
+      { kind: 'vip', props: { text: 'Gift Card GEA', sub: 'VÁLIDO POR: 1 PERNOCTE', meta: 'VOUCHER', style: 'solid', look: { variant: 'gradient', bg: 'gradient', borderWidth: 2, borderColor: 'accent', glow: 0.6, bevel: true } }, fx: 0.5, fy: 0.4, scale: 1.35, rotation: -4 },
+      { kind: 'banner', props: { text: 'De: ………  ·  Para: ………', sub: 'Vence: ../../....', style: 'glass', boxW: 900, look: { logo: 'hidden', line: 'none', bg: 'glass', bgOpacity: 1, radius: 24, align: 'center', upper: false, dashed: true, borderWidth: 2, borderColor: 'white' } }, fx: 0.5, fy: 0.72, scale: 1 },
+      { kind: 'pill', props: { text: 'Pedila por DM · Lista en el día', style: 'neon' }, fx: 0.5, fy: 0.92, scale: 0.85 },
+    ],
+    feed: [
+      { kind: 'text', props: { text: 'Regalá una noche', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.08, scale: 0.75 },
+      { kind: 'vip', props: { text: 'Gift Card GEA', sub: 'VÁLIDO POR: 1 PERNOCTE', meta: 'VOUCHER', style: 'solid', look: { variant: 'gradient', bg: 'gradient', borderWidth: 2, borderColor: 'accent', glow: 0.6, bevel: true } }, fx: 0.5, fy: 0.4, scale: 1.3, rotation: -4 },
+      { kind: 'banner', props: { text: 'De: ………  ·  Para: ………', sub: 'Vence: ../../....', style: 'glass', boxW: 880, look: { logo: 'hidden', line: 'none', bg: 'glass', bgOpacity: 1, radius: 24, align: 'center', upper: false, dashed: true, borderWidth: 2, borderColor: 'white' } }, fx: 0.5, fy: 0.75, scale: 1 },
+      { kind: 'pill', props: { text: 'Pedila por DM', style: 'neon' }, fx: 0.5, fy: 0.93, scale: 0.8 },
+    ],
+  },
+  {
+    id: 'faq-rapido',
+    name: 'FAQ Rápido',
+    category: 'Info',
+    desc: 'Tres preguntas frecuentes en tarjetas de vidrio: reservas, cochera y medios de pago.',
+    accent: 'cyan',
+    bg: { solid: '#0A1014', filter: 'cyan', intensity: 0.4 },
+    photo: 'Pasillo o ingreso en penumbra',
+    story: [
+      { kind: 'text', props: { text: 'Preguntas frecuentes', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.08, scale: 0.85 },
+      { kind: 'banner', props: { text: '¿Hay que reservar?', sub: 'No, ingreso directo las 24 hs.', style: 'glass', boxW: 1000, look: { logo: 'hidden', line: 'left', lineWidth: 6, bg: 'glass', bgOpacity: 1, radius: 28, align: 'left', upper: false, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.3, scale: 1 },
+      { kind: 'banner', props: { text: '¿Cochera privada?', sub: 'Sí, 100% discreta.', style: 'glass', boxW: 1000, look: { logo: 'hidden', line: 'left', lineWidth: 6, bg: 'glass', bgOpacity: 1, radius: 28, align: 'left', upper: false, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'banner', props: { text: '¿Medios de pago?', sub: 'Efectivo, tarjetas y QR.', style: 'glass', boxW: 1000, look: { logo: 'hidden', line: 'left', lineWidth: 6, bg: 'glass', bgOpacity: 1, radius: 28, align: 'left', upper: false, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.74, scale: 1 },
+      { kind: 'pill', props: { text: '¿Otra duda? Escribinos por DM', style: 'glass' }, fx: 0.5, fy: 0.93, scale: 0.85 },
+    ],
+    feed: [
+      { kind: 'text', props: { text: 'Preguntas frecuentes', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.07, scale: 0.75 },
+      { kind: 'banner', props: { text: '¿Hay que reservar?', sub: 'No, ingreso directo las 24 hs.', style: 'glass', boxW: 1000, look: { logo: 'hidden', line: 'left', lineWidth: 6, bg: 'glass', bgOpacity: 1, radius: 28, align: 'left', upper: false, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.28, scale: 0.95 },
+      { kind: 'banner', props: { text: '¿Cochera privada?', sub: 'Sí, 100% discreta.', style: 'glass', boxW: 1000, look: { logo: 'hidden', line: 'left', lineWidth: 6, bg: 'glass', bgOpacity: 1, radius: 28, align: 'left', upper: false, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.52, scale: 0.95 },
+      { kind: 'banner', props: { text: '¿Medios de pago?', sub: 'Efectivo, tarjetas y QR.', style: 'glass', boxW: 1000, look: { logo: 'hidden', line: 'left', lineWidth: 6, bg: 'glass', bgOpacity: 1, radius: 28, align: 'left', upper: false, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.76, scale: 0.95 },
+      { kind: 'pill', props: { text: '¿Otra duda? Escribinos por DM', style: 'glass' }, fx: 0.5, fy: 0.94, scale: 0.8 },
+    ],
+  },
+  {
+    id: 'doble-marco',
+    name: 'Doble Marco: Mapa + Fachada',
+    category: 'Info',
+    desc: 'Marco arriba para el mapa y abajo para la fachada de noche, unidos por una flecha.',
+    accent: 'cyan',
+    bg: { solid: '#0D0F12', filter: 'none', intensity: 0 },
+    photo: 'Captura del mapa + foto nocturna de la fachada',
+    story: [
+      { kind: 'text', props: { text: 'Cómo llegar', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.04, scale: 0.75 },
+      { kind: 'frame', props: { style: 'glass', boxW: 900, frameH: 460 }, fx: 0.5, fy: 0.27, scale: 1 },
+      { kind: 'icon', props: { icon: 'curveRight', style: 'neon' }, fx: 0.85, fy: 0.5, scale: 0.5, rotation: 90 },
+      { kind: 'frame', props: { style: 'neon', boxW: 900, frameH: 460 }, fx: 0.5, fy: 0.73, scale: 1 },
+      { kind: 'pill', props: { text: 'Ingreso discreto · Cochera privada', style: 'glass' }, fx: 0.5, fy: 0.96, scale: 0.8 },
+    ],
+    feed: [
+      { kind: 'frame', props: { style: 'glass', boxW: 900, frameH: 480 }, fx: 0.5, fy: 0.21, scale: 1 },
+      { kind: 'icon', props: { icon: 'curveRight', style: 'neon' }, fx: 0.86, fy: 0.5, scale: 0.45, rotation: 90 },
+      { kind: 'frame', props: { style: 'neon', boxW: 900, frameH: 480 }, fx: 0.5, fy: 0.72, scale: 1 },
+      { kind: 'pill', props: { text: 'Cómo llegar · Ingreso discreto', style: 'glass' }, fx: 0.5, fy: 0.96, scale: 0.75 },
+    ],
+  },
+  {
+    id: 'carrusel-tour',
+    name: 'Carrusel Tour de Suite',
+    category: 'Estadía',
+    desc: 'Carrusel de 3 páginas conectadas: portada, jacuzzi y amenities, modalidades.',
+    accent: 'pink',
+    bg: { solid: '#140C14', filter: 'neon', intensity: 0.55 },
+    photo: 'Tres fotos: suite general, jacuzzi y detalle',
+    story: [
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.08, scale: 0.36 },
+      { kind: 'text', props: { text: 'Conocé la Suite VIP', style: 'glass', boxW: 900, look: { font: 'serif', fontScale: 1, upper: false, bg: 'transparent' } }, fx: 0.5, fy: 0.45, scale: 1 },
+      { kind: 'pill', props: { text: 'Deslizá para conocer la Suite  →', style: 'neon' }, fx: 0.5, fy: 0.88, scale: 0.9 },
+    ],
+    feed: [
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.08, scale: 0.3 },
+      { kind: 'text', props: { text: 'Conocé la Suite VIP', style: 'glass', boxW: 900, look: { font: 'serif', fontScale: 1, upper: false, bg: 'transparent' } }, fx: 0.5, fy: 0.46, scale: 1 },
+      { kind: 'pill', props: { text: 'Deslizá para conocer la Suite  →', style: 'neon' }, fx: 0.5, fy: 0.9, scale: 0.85 },
+    ],
+    extraPages: [
+      {
+        story: [
+          { kind: 'frame', props: { style: 'glass', boxW: 900, frameH: 700 }, fx: 0.5, fy: 0.32, scale: 1 },
+          { kind: 'features', props: { text: 'Jacuzzi & amenities', meta: 'SUITE VIP', style: 'glass', variant: 'list', items: [ { label: 'Jacuzzi con hidromasaje', detail: 'Luz ambiente regulable', icon: 'jacuzzi' }, { label: 'Smart TV', detail: 'Streaming en la suite', icon: 'tv' }, { label: 'Climatización', detail: 'Frío o calor a tu gusto', icon: 'snow' } ] }, fx: 0.5, fy: 0.78, scale: 0.85 },
+        ],
+        feed: [
+          { kind: 'frame', props: { style: 'glass', boxW: 560, frameH: 760 }, fx: 0.29, fy: 0.5, scale: 1 },
+          { kind: 'features', props: { text: 'Jacuzzi & amenities', meta: 'SUITE VIP', style: 'glass', variant: 'list', items: [ { label: 'Jacuzzi', detail: 'Con hidromasaje', icon: 'jacuzzi' }, { label: 'Smart TV', detail: 'Streaming', icon: 'tv' }, { label: 'Climatización', detail: 'A tu gusto', icon: 'snow' } ] }, fx: 0.77, fy: 0.5, scale: 0.6 },
+        ],
+      },
+      {
+        story: [
+          { kind: 'rates', props: { text: 'Modalidades Suite VIP', meta: 'TURNOS · 24 HS', style: 'glass', sub: PAY, items: [ { label: 'Turno estándar', detail: '2 horas', price: '$ XX.XXX' }, { label: 'Turno extendido', detail: '4 horas', price: '$ XX.XXX' }, { label: 'Pernocte', detail: 'De 22 a 10 h', price: '$ XX.XXX' } ] }, fx: 0.5, fy: 0.48, scale: 0.95 },
+          { kind: 'pill', props: { text: 'Ingreso directo · Sin reserva', style: 'neon' }, fx: 0.5, fy: 0.9, scale: 0.9 },
+        ],
+        feed: [
+          { kind: 'rates', props: { text: 'Modalidades Suite VIP', meta: 'TURNOS · 24 HS', style: 'glass', sub: PAY, items: [ { label: 'Turno estándar', detail: '2 horas', price: '$ XX.XXX' }, { label: 'Turno extendido', detail: '4 horas', price: '$ XX.XXX' }, { label: 'Pernocte', detail: 'De 22 a 10 h', price: '$ XX.XXX' } ] }, fx: 0.5, fy: 0.46, scale: 0.85 },
+          { kind: 'pill', props: { text: 'Ingreso directo · Sin reserva', style: 'neon' }, fx: 0.5, fy: 0.92, scale: 0.85 },
+        ],
+      },
+    ],
+  },
 ];
 
 /** Formato de plantilla para un formato de proyecto: Story/Reel usan la versión vertical; Feed, la 4:5. */
 export const templateFormat = (f: FormatKey): 'story' | 'feed45' => (f === 'story' || f === 'reel' ? 'story' : 'feed45');
 
 /** Capas de la plantilla ubicadas en la zona segura del formato. */
-export function templateLayers(def: TemplateDef, format: FormatKey): Layer[] {
+export function templateLayers(def: Pick<TemplateDef, 'story' | 'feed' | 'accent'>, format: FormatKey): Layer[] {
   const items = format === 'story' || format === 'reel' ? def.story : def.feed;
   const r = safeRect(format, 0);
   return items.map((it) => {
@@ -548,4 +703,17 @@ export function templatePage(def: TemplateDef, format: FormatKey): Page {
   pg.background = { ...pg.background, solid: def.bg.solid, filter: def.bg.filter, intensity: def.bg.intensity };
   pg.layers = templateLayers(def, format);
   return pg;
+}
+
+/** Todas las páginas de la plantilla (las de carrusel incluidas). */
+export function templatePages(def: TemplateDef, format: FormatKey): Page[] {
+  const out = [templatePage(def, format)];
+  for (const ex of def.extraPages ?? []) {
+    const pg = newPage(1);
+    const b = ex.bg ?? def.bg;
+    pg.background = { ...pg.background, solid: b.solid, filter: b.filter, intensity: b.intensity };
+    pg.layers = templateLayers({ story: ex.story, feed: ex.feed, accent: def.accent }, format);
+    out.push(pg);
+  }
+  return out;
 }
