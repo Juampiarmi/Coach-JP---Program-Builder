@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Trash2, Video } from 'lucide-react';
 import { FILTERS, PHOTO_FILTERS, drawBackground, type MediaEl } from '@/lib/canvas/render';
 import { useMedia } from '@/hooks/useMedia';
-import { deleteMedia, makeThumb, loadMedia, mediaInUse, normalizeImage, saveMedia } from '@/lib/media';
+import { deleteMedia, isVideoFile, makeThumb, loadMedia, mediaInUse, normalizeImage, probeVideo, saveMedia, VIDEO_ACCEPT, VIDEO_UNSUPPORTED } from '@/lib/media';
+import { refreshDuration } from '@/lib/motion/player';
+import { VideoAudio, VideoTrim } from '../VideoEditor';
 import { uid } from '@/lib/id';
 import type { FilterKey } from '@/lib/types';
 import { ASSET_CATEGORIES, usePage, useStudio, type AssetCategory } from '@/store/studio';
@@ -36,13 +38,16 @@ export function BackgroundPanel() {
 
   const load = async (file?: File | null) => {
     if (!file) return;
-    const isVideo = file.type.startsWith('video/');
+    const isVideo = isVideoFile(file);
     if (!isVideo && !file.type.startsWith('image/')) return;
     setBusy(true);
     try {
+      // video HD/4K: se guarda el archivo original (sin recomprimir) y se escala limpio al lienzo al dibujar
+      if (isVideo && !(await probeVideo(file))) return alert(VIDEO_UNSUPPORTED);
       const blob = isVideo ? file : await normalizeImage(file);
       const id = await saveMedia(blob);
-      setBackground({ kind: isVideo ? 'video' : 'image', mediaId: id, mediaName: file.name, zoom: 1, offsetX: 0, offsetY: 0 });
+      setBackground({ kind: isVideo ? 'video' : 'image', mediaId: id, mediaName: file.name, zoom: 1, offsetX: 0, offsetY: 0, ...(isVideo ? { trimStart: undefined, trimEnd: undefined, speed: 1 } : {}) });
+      setTimeout(refreshDuration, 300);
     } finally {
       setBusy(false);
     }
@@ -80,9 +85,9 @@ export function BackgroundPanel() {
             <Video className="h-5 w-5" />
           </div>
           <div className="text-xs text-white/70">{busy ? 'Procesando…' : 'Tocá o arrastrá una foto / video de la suite'}</div>
-          <div className="text-[10px] text-white/35">JPG · PNG · HEIC · MP4 · MOV — se guarda solo en este dispositivo</div>
+          <div className="text-[10px] text-white/35">JPG · PNG · HEIC · MP4 · MOV · WEBM (HD y 4K) — se guarda solo en este dispositivo</div>
         </div>
-        <input ref={input} type="file" accept="image/*,video/*" hidden onChange={(e) => load(e.target.files?.[0])} />
+        <input ref={input} type="file" accept={`image/*,video/*,${VIDEO_ACCEPT}`} hidden onChange={(e) => load(e.target.files?.[0])} />
         {bg.kind !== 'none' && (
           <div className="mt-3 flex items-center justify-between gap-2 rounded-lg bg-white/[0.04] px-3 py-2 text-xs">
             <span className="truncate text-white/70">
@@ -113,9 +118,20 @@ export function BackgroundPanel() {
         </button>
       </Section>
 
+      {bg.kind === 'video' && (
+        <Section title="Edición de video">
+          <VideoTrim />
+          <div className="mt-4 border-t border-white/5 pt-3">
+            <span className="mb-2 block text-[10.5px] font-semibold uppercase tracking-wider text-white/45">Audio original del video</span>
+            <VideoAudio />
+          </div>
+        </Section>
+      )}
+
       {bg.kind !== 'none' && (
-        <Section title="Encuadre">
+        <Section title={bg.kind === 'video' ? 'Encuadre (reencuadrar a vertical)' : 'Encuadre'}>
           <div className="space-y-3">
+            {bg.kind === 'video' && <p className="-mt-1 text-[10.5px] leading-snug text-white/40">¿Video horizontal? Subí el zoom y mové el encuadre para elegir qué parte queda en el 9:16.</p>}
             <Slider label="Zoom" value={bg.zoom} min={1} max={3} onStart={checkpoint} onChange={(zoom) => setBackground({ zoom }, { history: false })} format={(v) => `${v.toFixed(2)}×`} />
             <Slider label="Horizontal" value={bg.offsetX} min={-1} max={1} onStart={checkpoint} onChange={(offsetX) => setBackground({ offsetX }, { history: false })} />
             <Slider label="Vertical" value={bg.offsetY} min={-1} max={1} onStart={checkpoint} onChange={(offsetY) => setBackground({ offsetY }, { history: false })} />

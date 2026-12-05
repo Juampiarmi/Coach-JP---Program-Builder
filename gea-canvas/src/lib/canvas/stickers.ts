@@ -9,6 +9,7 @@ import { drawLogo, logoHeight } from '@/brand/logo';
 import type { InfoItem, LineColor, Look, StickerProps, TextFont } from '@/lib/types';
 import { BG_COLORS, BOX_KINDS, DOT_COLORS } from '@/lib/types';
 import { FONTS } from '@/brand/tokens';
+import { acquireMedia, peekMedia } from '@/lib/mediaEls';
 import { mediaUrl } from '@/lib/media';
 import { glowFactor, setActiveLook } from './look';
 import { arcText, drawBlock, fillSpaced, fit, font, measureSpaced, wrap } from './text';
@@ -1632,9 +1633,62 @@ function loadFrameImage(id: string): Promise<HTMLImageElement | null> {
   return p;
 }
 
-/** Antes de exportar: asegura que las imágenes de los marcos estén cargadas. */
+/** Antes de exportar: asegura que las imágenes (y videos) de los marcos estén cargadas. */
 export async function preloadStickerAssets(layers: { props: StickerProps }[]) {
-  await Promise.all(layers.filter((l) => l.props.kind === 'frame' && l.props.mediaId).map((l) => loadFrameImage(l.props.mediaId!)));
+  await Promise.all(
+    layers
+      .filter((l) => l.props.kind === 'frame' && l.props.mediaId)
+      .map((l) => (l.props.mediaKind === 'video' ? acquireFrameVideo(l.props.mediaId!) : loadFrameImage(l.props.mediaId!))),
+  );
+}
+
+/* video dentro del marco: un <video> compartido en loop, sin sonido */
+const frameVids = new Set<string>();
+function acquireFrameVideo(id: string) {
+  if (frameVids.has(id)) return Promise.resolve(peekMedia(id, 'video'));
+  frameVids.add(id);
+  return acquireMedia(id, 'video').then((v) => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('gea:sticker-asset'));
+    return v;
+  });
+}
+
+/** Video cargado de un marco (o null mientras carga: lo pide la primera vez). */
+export function frameVideo(p: StickerProps): HTMLVideoElement | null {
+  if (p.kind !== 'frame' || p.mediaKind !== 'video' || !p.mediaId) return null;
+  const v = peekMedia(p.mediaId, 'video');
+  if (!v) acquireFrameVideo(p.mediaId);
+  return v instanceof HTMLVideoElement ? v : null;
+}
+
+/** Geometría de la ventana del marco (donde va la foto o el video), en coordenadas del sticker. */
+export function frameWindow(p: StickerProps) {
+  const W = p.boxW ?? 860;
+  const H = p.frameH ?? 860;
+  const shape = p.frameShape ?? 'rounded';
+  const polaroid = shape === 'polaroid';
+  const capH = polaroid ? Math.max(110, Math.min(220, H * 0.2)) : 0;
+  const side = polaroid ? Math.max(22, W * 0.035) : 0;
+  const R = p.look?.radius ?? 32;
+  const inset = polaroid ? side : p.style === 'paper' ? 26 : 0;
+  const ix = inset;
+  const iy = inset;
+  const iw = W - inset * 2;
+  const ih = H - inset * 2 - capH + (polaroid ? side * 0.2 : 0);
+  const path = polaroid ? rr(ix, iy, iw, ih, 4) : frameOutline(shape, ix, iy, iw, ih, Math.max(0, R - inset / 2));
+  return { W, H, ix, iy, iw, ih, path, capH, side, R, shape, polaroid };
+}
+
+/** Dibuja una foto o video "cover" dentro de la ventana, con el zoom y encuadre del marco. */
+export function drawCover(ctx: CanvasRenderingContext2D, src: CanvasImageSource, sw: number, sh: number, p: StickerProps, win: { ix: number; iy: number; iw: number; ih: number }) {
+  if (!sw || !sh) return;
+  const { ix, iy, iw, ih } = win;
+  const s = Math.max(iw / sw, ih / sh) * Math.max(1, p.imgZoom ?? 1);
+  const dw = sw * s;
+  const dh = sh * s;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(src, ix - (dw - iw) / 2 - ((p.imgX ?? 0) * (dw - iw)) / 2, iy - (dh - ih) / 2 - ((p.imgY ?? 0) * (dh - ih)) / 2, dw, dh);
 }
 
 export const FRAME_SHAPES: Record<NonNullable<StickerProps['frameShape']>, string> = {
@@ -1674,11 +1728,11 @@ const frame: Layout = (ctx, p) => {
   const H = p.frameH ?? 860;
   const a = acc(p);
   const shape = p.frameShape ?? 'rounded';
-  const img = p.mediaId ? frameImgs.get(p.mediaId) : undefined;
-  if (p.mediaId && !img) loadFrameImage(p.mediaId);
-  const polaroid = shape === 'polaroid';
-  const capH = polaroid ? Math.max(110, Math.min(220, H * 0.2)) : 0;
-  const side = polaroid ? Math.max(22, W * 0.035) : 0;
+  const isVideo = p.mediaKind === 'video' && !!p.mediaId;
+  const img = p.mediaId && !isVideo ? frameImgs.get(p.mediaId) : undefined;
+  if (p.mediaId && !isVideo && !img) loadFrameImage(p.mediaId);
+  const win = frameWindow(p);
+  const { polaroid, capH, side } = win;
   const caption = polaroid && p.text?.trim() ? fit(ctx, p.text, { family: p.font ?? 'serif', weight: 700, maxW: W - side * 2 - 20, maxH: capH - 30, maxLines: 2, max: 46, min: 16, lineHeight: 1.1 }) : null;
   return {
     w: W,
@@ -1697,19 +1751,15 @@ const frame: Layout = (ctx, p) => {
           ctx.fill(outer);
         }, 0.5);
       } else if (paper) dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(outer)));
-      const inset = polaroid ? side : paper ? 26 : 0;
-      const ix = inset;
-      const iy = inset;
-      const iw = W - inset * 2;
-      const ih = H - inset * 2 - capH + (polaroid ? side * 0.2 : 0);
-      const inner = polaroid ? rr(ix, iy, iw, ih, 4) : frameOutline(shape, ix, iy, iw, ih, Math.max(0, R - inset / 2));
+      const { ix, iy, iw, ih } = win;
+      const inner = win.path;
       ctx.save();
       ctx.clip(inner);
-      if (img instanceof HTMLImageElement) {
-        const s = Math.max(iw / img.naturalWidth, ih / img.naturalHeight) * Math.max(1, p.imgZoom ?? 1);
-        const dw = img.naturalWidth * s;
-        const dh = img.naturalHeight * s;
-        ctx.drawImage(img, ix - (dw - iw) / 2 - ((p.imgX ?? 0) * (dw - iw)) / 2, iy - (dh - ih) / 2 - ((p.imgY ?? 0) * (dh - ih)) / 2, dw, dh);
+      if (isVideo) {
+        // ventana transparente: el video se dibuja por debajo en cada cuadro (drawLayer) y el borde queda encima
+        ctx.clearRect(ix - 2, iy - 2, iw + 4, ih + 4);
+      } else if (img instanceof HTMLImageElement) {
+        drawCover(ctx, img, img.naturalWidth, img.naturalHeight, p, win);
       } else {
         // lugar reservado: se ve en la pizarra para saber dónde va la foto o el mapa
         ctx.fillStyle = 'rgba(18,18,22,0.78)';

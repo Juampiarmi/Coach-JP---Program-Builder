@@ -118,9 +118,55 @@ export async function makeThumb(blob: Blob, kind: 'image' | 'video', h = 240): P
 }
 
 /** ¿Algún proyecto o la galería sigue usando este archivo? */
-export function mediaInUse(id: string, projects: { pages: { background: { mediaId?: string } }[] }[], assets: { mediaId: string }[], exceptPageId?: string) {
+export function mediaInUse(
+  id: string,
+  projects: { pages: { background: { mediaId?: string }; layers?: { props: { mediaId?: string } }[] }[] }[],
+  assets: { mediaId: string }[],
+  exceptPageId?: string,
+) {
   return (
     assets.some((a) => a.mediaId === id) ||
-    projects.some((p) => p.pages.some((pg) => (pg as { id?: string }).id !== exceptPageId && pg.background.mediaId === id))
+    // también cuenta si la usa un marco (foto o video) en cualquier página
+    projects.some((p) => p.pages.some((pg) => pg.layers?.some((l) => l.props.mediaId === id) || ((pg as { id?: string }).id !== exceptPageId && pg.background.mediaId === id)))
   );
+}
+
+/** Formatos de video aceptados (HD y 4K: se escalan limpio al lienzo al dibujar, el archivo queda intacto). */
+export const VIDEO_ACCEPT = 'video/mp4,video/quicktime,video/webm,.mp4,.mov,.m4v,.webm';
+export const isVideoFile = (f: File) => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(f.name);
+
+/** Comprueba que el navegador pueda decodificar el video y devuelve duración y resolución. */
+export async function probeVideo(blob: Blob): Promise<{ duration: number; w: number; h: number } | null> {
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new Promise((res) => {
+      const v = document.createElement('video');
+      v.muted = true;
+      v.playsInline = true;
+      v.preload = 'metadata';
+      const done = (x: { duration: number; w: number; h: number } | null) => {
+        v.removeAttribute('src');
+        v.load();
+        res(x);
+      };
+      v.onloadedmetadata = () => done(v.videoWidth ? { duration: v.duration, w: v.videoWidth, h: v.videoHeight } : null);
+      v.onerror = () => done(null);
+      setTimeout(() => done(null), 15000);
+      v.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+export const VIDEO_UNSUPPORTED =
+  'Este navegador no puede reproducir ese video (suele pasar con .mov HEVC del iPhone en Chrome o Windows). Probá en Safari, o grabalo/exportalo como MP4 H.264 ("Más compatible" en Ajustes › Cámara › Formatos).';
+
+/** Foto o video para un marco o fondo: las fotos se normalizan, los videos se guardan tal cual (calidad original). */
+export async function mediaFromFile(f: File): Promise<{ mediaId: string; mediaKind: 'image' | 'video' }> {
+  if (isVideoFile(f)) {
+    if (!(await probeVideo(f))) throw new Error(VIDEO_UNSUPPORTED);
+    return { mediaId: await saveMedia(f), mediaKind: 'video' };
+  }
+  return { mediaId: await saveMedia(await normalizeImage(f)), mediaKind: 'image' };
 }

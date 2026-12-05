@@ -223,7 +223,20 @@ export function voiceSegments(buf: AudioBuffer, gapMerge = 0.35): { start: numbe
   return segs.filter((s) => s.end - s.start > 0.08);
 }
 
+/** Pista 0: audio original del video de fondo, mapeado al recorte y la velocidad del clip. */
+export interface OrigTrack {
+  buf: AudioBuffer;
+  /** Recorte en segundos del archivo. */
+  start: number;
+  end: number;
+  speed: number;
+  volume: number;
+  /** Tramos con sonido fuerte (voz grabada en la suite) para bajar la música. */
+  segs: { start: number; end: number }[];
+}
+
 export interface MixPlan {
+  orig?: OrigTrack;
   voice?: AudioBuffer;
   voiceSegs?: { start: number; end: number }[];
   music?: AudioBuffer;
@@ -269,9 +282,54 @@ export function scheduleMix(ctx: AudioContext, plan: MixPlan, at: number, from: 
         duck.gain.setTargetAtTime(1, at + Math.max(0, b + 0.15), 0.28);
       }
     }
+    // también baja (menos) mientras suena la voz grabada en el video original
+    const o = plan.orig;
+    if (plan.ducking && o && o.volume > 0.05) {
+      const len = Math.max(0.1, o.end - o.start);
+      const span = len / o.speed;
+      for (let base = Math.floor(from / span) * span; base < plan.duration; base += span)
+        for (const s of o.segs) {
+          if (s.end <= o.start || s.start >= o.end) continue;
+          const a = base + (Math.max(s.start, o.start) - o.start) / o.speed - from;
+          const b = base + (Math.min(s.end, o.end) - o.start) / o.speed - from;
+          if (b <= 0 || a > plan.duration - from) continue;
+          duck.gain.setTargetAtTime(0.4, at + Math.max(0, a - 0.1), 0.08);
+          duck.gain.setTargetAtTime(1, at + Math.max(0, b + 0.2), 0.3);
+        }
+    }
     src.connect(vol).connect(duck).connect(master);
     const off = plan.musicLoop ? from % plan.music.duration : Math.min(from, plan.music.duration);
     src.start(at, off);
+    src.stop(end + 0.05);
+    nodes.push(src);
+  }
+  if (plan.orig && plan.orig.volume > 0) {
+    // el clip recortado en loop, a la velocidad del video (el AudioContext es el reloj maestro: imagen y sonido no se separan)
+    const o = plan.orig;
+    const src = ctx.createBufferSource();
+    src.buffer = o.buf;
+    src.playbackRate.value = o.speed;
+    const a = Math.min(o.start, o.buf.duration - 0.05);
+    const b = Math.min(o.end, o.buf.duration);
+    src.loop = true;
+    src.loopStart = a;
+    src.loopEnd = Math.max(a + 0.05, b);
+    const vol = ctx.createGain();
+    vol.gain.value = o.volume;
+    // la voz de Ceci pasa por encima: el sonido original baja al 35 % mientras habla
+    const duck = ctx.createGain();
+    duck.gain.setValueAtTime(1, at);
+    if (plan.ducking && plan.voiceSegs?.length)
+      for (const sg of plan.voiceSegs) {
+        const x = plan.voiceOffset + sg.start - from;
+        const y = plan.voiceOffset + sg.end - from;
+        if (y <= 0) continue;
+        duck.gain.setTargetAtTime(0.35, at + Math.max(0, x - 0.12), 0.07);
+        duck.gain.setTargetAtTime(1, at + Math.max(0, y + 0.15), 0.28);
+      }
+    src.connect(vol).connect(duck).connect(master);
+    const len = Math.max(0.05, src.loopEnd - a);
+    src.start(at, a + ((from * o.speed) % len));
     src.stop(end + 0.05);
     nodes.push(src);
   }
@@ -299,4 +357,65 @@ export function scheduleMix(ctx: AudioContext, plan: MixPlan, at: number, from: 
       master.disconnect();
     },
   };
+}
+
+/* ───────── audio del video y WAV para transcribir ───────── */
+
+const videoAudio = new Map<string, Promise<AudioBuffer | null>>();
+
+/** Decodifica (una vez) la pista de audio de un video guardado. null si el clip no tiene sonido. */
+export function videoAudioBuffer(mediaId: string, load: (id: string) => Promise<Blob | undefined>): Promise<AudioBuffer | null> {
+  let p = videoAudio.get(mediaId);
+  if (!p) {
+    p = (async () => {
+      const blob = await load(mediaId);
+      // videos enormes (4K largos) no se decodifican enteros en memoria: el celular se quedaría sin RAM
+      if (!blob || blob.size > 700e6) return null;
+      try {
+        return await decodeBlob(blob);
+      } catch {
+        return null;
+      }
+    })();
+    videoAudio.set(mediaId, p);
+    if (videoAudio.size > 4) videoAudio.delete(videoAudio.keys().next().value as string);
+  }
+  return p;
+}
+
+/**
+ * Tramo [from, to] del audio en WAV mono 16 kHz / 16 bits (≈32 KB por segundo): liviano para mandar a Gemini
+ * y suficiente para reconocer voz con precisión.
+ */
+export async function wavSlice(buf: AudioBuffer, from: number, to: number, rate = 16000): Promise<Blob> {
+  const a = Math.max(0, from);
+  const b = Math.min(buf.duration, Math.max(a + 0.2, to));
+  const n = Math.ceil((b - a) * rate);
+  const off = new OfflineAudioContext(1, n, rate);
+  const src = off.createBufferSource();
+  src.buffer = buf;
+  src.connect(off.destination);
+  src.start(0, a, b - a);
+  const out = (await off.startRendering()).getChannelData(0);
+  // normaliza para que una voz bajita también se entienda
+  let peak = 0;
+  for (let i = 0; i < out.length; i++) peak = Math.max(peak, Math.abs(out[i]));
+  const g = peak > 0.001 ? Math.min(8, 0.95 / peak) : 1;
+  const data = new DataView(new ArrayBuffer(44 + out.length * 2));
+  const str = (o: number, t: string) => [...t].forEach((c, i) => data.setUint8(o + i, c.charCodeAt(0)));
+  str(0, 'RIFF');
+  data.setUint32(4, 36 + out.length * 2, true);
+  str(8, 'WAVE');
+  str(12, 'fmt ');
+  data.setUint32(16, 16, true);
+  data.setUint16(20, 1, true);
+  data.setUint16(22, 1, true);
+  data.setUint32(24, rate, true);
+  data.setUint32(28, rate * 2, true);
+  data.setUint16(32, 2, true);
+  data.setUint16(34, 16, true);
+  str(36, 'data');
+  data.setUint32(40, out.length * 2, true);
+  for (let i = 0; i < out.length; i++) data.setInt16(44 + i * 2, Math.max(-1, Math.min(1, out[i] * g)) * 0x7fff, true);
+  return new Blob([data.buffer], { type: 'audio/wav' });
 }

@@ -2,25 +2,28 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ImagePlus, Loader2, X } from 'lucide-react';
-import { normalizeImage, saveMedia } from '@/lib/media';
+import { mediaFromFile, VIDEO_ACCEPT } from '@/lib/media';
 import { useStudio } from '@/store/studio';
 
 /** Selector rápido de imagen para un marco, abierto desde la pizarra (doble toque) o el menú rápido. */
 export function FramePicker({ layerId, onClose }: { layerId: string; onClose: () => void }) {
-  const assets = useStudio((s) => s.assets).filter((a) => a.kind === 'image');
+  const assets = useStudio((s) => s.assets);
   const updateProps = useStudio((s) => s.updateProps);
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const pick = (mediaId: string) => {
-    updateProps(layerId, { mediaId, imgZoom: 1, imgX: 0, imgY: 0 });
+  const pick = (mediaId: string, mediaKind: 'image' | 'video' = 'image') => {
+    updateProps(layerId, { mediaId, mediaKind, imgZoom: 1, imgX: 0, imgY: 0 });
     onClose();
   };
   const upload = async (f?: File | null) => {
     if (!f) return;
     setBusy(true);
     try {
-      pick(await saveMedia(await normalizeImage(f)));
+      const m = await mediaFromFile(f);
+      pick(m.mediaId, m.mediaKind);
+    } catch (e) {
+      alert((e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -36,16 +39,17 @@ export function FramePicker({ layerId, onClose }: { layerId: string; onClose: ()
           </button>
         </div>
         <button onClick={() => fileRef.current?.click()} disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 text-sm font-bold text-white shadow-neon disabled:opacity-60">
-          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} Subir foto o captura de mapa
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />} Subir foto, mapa o video
         </button>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+        <input ref={fileRef} type="file" accept={`image/*,${VIDEO_ACCEPT}`} hidden onChange={(e) => upload(e.target.files?.[0])} />
         {assets.length > 0 ? (
           <>
             <div className="mb-1.5 mt-4 text-[11px] text-white/55">O elegí de la Galería GEA</div>
             <div className="grid max-h-[46vh] grid-cols-4 gap-1.5 overflow-y-auto">
               {assets.map((a) => (
-                <button key={a.id} onClick={() => pick(a.mediaId)} className="aspect-square overflow-hidden rounded-lg ring-1 ring-white/10 hover:ring-neon">
+                <button key={a.id} onClick={() => pick(a.mediaId, a.kind)} className="relative aspect-square overflow-hidden rounded-lg ring-1 ring-white/10 hover:ring-neon">
                   {a.thumb && <img src={a.thumb} alt={a.name} className="h-full w-full object-cover" />}
+                  {a.kind === 'video' && <span className="pointer-events-none absolute bottom-0.5 right-1 text-[10px] text-white drop-shadow">▶</span>}
                 </button>
               ))}
             </div>
