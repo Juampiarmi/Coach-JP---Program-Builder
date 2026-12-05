@@ -100,6 +100,7 @@
 <script src="cases-v69.js"></script>
 <script src="cases-v70.js"></script>
 <script src="cases-v71.js"></script>
+<script src="cases-v72.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3084,6 +3085,7 @@
             .then(function(){ return medirV58(w2, S2, a, r).catch(function(e){ r.v58Error = String(e && e.message || e); }); })
             .then(function(){ return medirV59(w2, S2, a, r).catch(function(e){ r.v59Error = String(e && e.message || e); }); })
             .then(function(){ return medirV71(w2, S2, a, r).catch(function(e){ r.v71Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV72(w2, S2, a, r).catch(function(e){ r.v72Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3814,6 +3816,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV72'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v72 || { error: BLD_RES.v72Error || 'sin medidas v72' };
+    }
     if(c.caso === 'builderV71'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v71 || { error: BLD_RES.v71Error || 'sin medidas v71' };
@@ -3918,6 +3924,46 @@
           parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
         return o;
       } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
+    }
+    if(c.caso === 'v72Biset'){
+      /* v72: biset con profundidad, rótulos que no dejan «· FUERZA ]» suelto, conector y registro armonizados, tips sin naranjas fuera de paleta.
+         Solo presentación: el texto de los rótulos no cambia y nada se guarda */
+      var cajas72 = [], o = {}, st72 = w.eval('state'), snap72 = JSON.stringify(st72.loads || {});
+      var alfa72 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : (/transparent/.test(c) ? 0 : 1); };
+      var lum72 = function(c){ var n = (c.match(/[\d.]+/g) || []).map(Number); return (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]) / 255; };
+      try{
+        /* 1 · rótulo del tablero: mismo texto, grupos que no se parten y el corte después del «·» */
+        var TX = '[ BIOMECÁNICA APLICADA · HIPERTROFIA ] ';
+        var tb = poner('<div style="width:200px"><div class="wod-board jp-sb-board"><div class="jp-sb-tag">' + TX + '<span class="jp-sb-tmin">// 13 MIN</span></div></div></div>'); cajas72.push(tb);
+        var tg = tb.querySelector('.jp-sb-tag'), antes = tg.textContent;
+        w.jpRotulosSinCortes.aplicar(tb); w.jpRotulosSinCortes.aplicar(tb);
+        var g = tg.querySelectorAll('.jp-nw'), gs = [].map.call(g, function(x){ return x.textContent; });
+        var top = function(x){ return Math.round(x.getBoundingClientRect().top); };
+        o.rotuloMismoTexto = tg.textContent === antes && gs.join('|') === '[ BIOMECÁNICA|APLICADA ·|HIPERTROFIA ]' && [].every.call(g, function(x){ return cs(x).whiteSpace === 'nowrap'; }) && cs(tg.querySelector('.jp-sb-tmin')).whiteSpace === 'nowrap';
+        o.sinSeparadorSuelto = g.length === 3 && top(g[2]) > top(g[1]) && !/^\s*·/.test(g[2].textContent);
+        /* 2 · Activación: el conteo en su span, sin cambiar el texto; en el celular baja sin el «·» */
+        var wa = poner('<details class="jp-warm-acc"><summary><span class="jp-warm-lb">ACTIVACIÓN · 4 EJERCICIOS</span></summary></details>'); cajas72.push(wa);
+        var wl = wa.querySelector('.jp-warm-lb'); w.jpRotulosSinCortes.aplicar(wa); w.jpRotulosSinCortes.aplicar(wa);
+        var wn = wl.querySelector('.jp-warm-n');
+        o.activacionConteoAparte = !!wn && wl.textContent === 'ACTIVACIÓN · 4 EJERCICIOS' && wl.querySelectorAll('.jp-warm-n').length === 1 && wn.textContent === '· 4 EJERCICIOS' &&
+          (w.innerWidth > 520 || (cs(wn).display === 'block' && cs(wn.querySelector('.jp-sep')).display === 'none'));
+        /* 3 · biset con profundidad y cajas que se despegan; conector suave; registro y tips armonizados */
+        var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas72.push(cb);
+        w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv72b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s'], objective: 'Volumen de pecho.', tips: 'NOTA DEL DÍA: técnica antes que carga.\nPROGRESIÓN: sumá una rep por semana.' }, 0, 'dia1');
+        var bis = cb.querySelector('.jp-sb-biset'), bi = bis ? cs(bis).backgroundImage : '', tit = bis && bis.querySelector('.jp-sb-subex-tit');
+        o.bisetConProfundidad = !!bis && /radial-gradient/.test(bi) && /238, 90, 18/.test(bi) && (bi.match(/linear-gradient/g) || []).length >= 2 && /238, 90, 18/.test(cs(bis).borderTopColor) && alfa72(cs(bis).borderTopColor) <= .2 &&
+          lum72(cs(bis).backgroundColor) < .1 && !/none/.test(cs(bis).boxShadow) && !!tit && alfa72(cs(tit).backgroundColor || 'rgba(0,0,0,0)') >= 0 && /linear-gradient/.test(cs(tit).backgroundImage);
+        var tp = bis && bis.querySelector('.jp-sb-trans-pill');
+        o.conectorSuave = !!tp && alfa72(cs(tp).borderTopColor) <= .35 && /238, 90, 18/.test(cs(tp).borderTopColor) && cs(tp).borderTopStyle === 'solid' && cs(tp).color === 'rgb(255, 138, 76)';
+        var pend = bis && bis.querySelector('.jp-sb-biset-reg .jp-tb-rt:not(.on):not(.nx)'), nx = bis && bis.querySelector('.jp-sb-biset-reg .jp-tb-rt.nx');
+        o.registroArmonizado = !!pend && !/238, 90, 18|92, 225, 255/.test(cs(pend).borderTopColor) && lum72(cs(pend).backgroundColor) < .15 && alfa72(cs(pend.querySelector('.jp-tb-rl')).color) <= .7 &&
+          !!nx && /143, 230, 250/.test(cs(nx.querySelector('.jp-tb-rl')).color);
+        var lb = cb.querySelector('.jp-sb-pauta-lb.jp-lb-tips'), pa = lb && lb.parentNode, fases = cb.querySelectorAll('.jp-sb-pauta .jp-tip-fase.jp-tip-pleg');
+        o.tipsSinNaranjaFueraDePaleta = !!lb && cs(lb).color === 'rgb(255, 138, 76)' && !/255, 85, 0/.test(cs(pa).borderLeftColor) && /245, 197, 24/.test(cs(pa).borderLeftColor) &&
+          [].every.call(fases, function(f){ return !/255, 85, 0/.test(cs(f).borderLeftColor); });
+        o.nadaGuardado = JSON.stringify(st72.loads || {}) === snap72;
+        return o;
+      } finally { cajas72.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
     }
     if(c.caso === 'cierreFlujo'){
       /* v65: placa de la Activación a la vista, bordes del biset simplificados y panel de cierre: marcar el día NO abre WhatsApp,
@@ -4458,6 +4504,38 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v72: diagnóstico de memoria por app (solo lectura): Tactical Canvas, GEA y otras páginas del mismo sitio aparte, tips repetidos medidos y diagnóstico copiable sin contenido */
+  async function medirV72(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, M = w2.JPMem, LS = w2.localStorage;
+    var foto = function(){ var k = []; for(var i = 0; i < LS.length; i++) k.push(LS.key(i)); return k.sort().map(function(x){ return x + '=' + (LS.getItem(x) || '').length; }).join('|'); };
+    var k0 = foto(), relleno = function(n){ return new Array(n + 1).join('x'); }, TIP = 'Tip v72 repetido: bajá en tres segundos y subí sin rebote.';
+    var FALSAS = { 'jp-tactical-canvas:photo-bank': JSON.stringify({ photos: [{ id: 'p1', thumb: 'data:image/jpeg;base64,' + relleno(60000) }] }), 'gea-canvas:v1': JSON.stringify({ state: { projects: [relleno(30000)] } }), 'otra-pagina:datos': relleno(10000) };
+    var cat = function(an, id){ return an.cats.filter(function(c){ return c.id === id; })[0]; };
+    try{
+      var dA = M.desglose();
+      Object.keys(FALSAS).forEach(function(k){ LS.setItem(k, FALSAS[k]); });
+      var bl = { tipo: 'list', sportsPizarra: true, titulo: 'Prueba', items: ['Remo con barra', '3x8'], tips: TIP };
+      LS.setItem('coachjp_plans_prueba72', JSON.stringify({ plans: { x1: { dias: [{ bloques: [bl] }] }, x2: { dias: [{ bloques: [bl] }] } } }));
+      var an = M.analizar(), pa = M.porApp(), dB = M.desglose(), t1 = dB.planes.tips - dA.planes.tips, u1 = dB.planes.tipsUnicos - dA.planes.tipsUnicos;
+      o.otrasAppsAparte = cat(an, 'apps').prot && cat(an, 'apps').b >= 90000 && cat(an, 'apps').n === 2 && cat(an, 'ajenas').prot && cat(an, 'ajenas').b >= 10000 && cat(an, 'otros').prot &&
+        pa.canvas >= 60000 && pa.gea >= 30000 && pa.ajenas >= 10000 && pa.builder > 0 && M.mayores(10).some(function(x){ return x.nombre === 'Tactical Canvas · photo-bank'; });
+      o.tipsRepetidosMedidos = t1 > 0 && Math.abs(t1 - 2 * u1) <= 2;
+      M.liberar(['apps', 'ajenas', 'otros', 'datos', 'rescate']);
+      o.nuncaLasLibera = Object.keys(FALSAS).every(function(k){ return LS.getItem(k) === FALSAS[k]; });
+      var tx = M.diagnosticoTexto();
+      o.diagnosticoSinContenido = /Por app:/.test(tx) && /Tactical Canvas/.test(tx) && /jp-tactical-canvas:photo-bank/.test(tx) && tx.indexOf(TIP) < 0 && tx.indexOf('Ejemplo') < 0 && tx.indexOf('xxxx') < 0;
+      M.abrir(); await espera(60);
+      var ov = d2.getElementById('jpMemOv'), cp = ov && ov.querySelector('[data-jpmem="copiar"]');
+      o.panelDeQuienEs = !!ov && !!ov.querySelector('.jpmem-diag') && !!ov.querySelector('[data-jpmem-app="canvas"]') && !!ov.querySelector('[data-jpmem-app="gea"]') && /Distintos hay/.test(ov.textContent) &&
+        !!cp && cp.getBoundingClientRect().height >= 44 && !/\p{Extended_Pictographic}/u.test(ov.textContent);
+      M.cerrar();
+    } finally {
+      Object.keys(FALSAS).forEach(function(k){ LS.removeItem(k); }); LS.removeItem('coachjp_plans_prueba72');
+      var ov2 = d2.getElementById('jpMemOv'); if(ov2) ov2.remove();
+    }
+    o.sinCambiosGuardados = foto() === k0;
+    r.v72 = o;
+  }
   /* pasada v71: Builder y Exportar más claros + reemplazos del alumno ejercicio por ejercicio (S.altAjustes.porAlumno: solo lo cambiado, solo si se usa) */
   async function medirV71(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, Q = w2.JPQ, R = w2.JPR, L = S2.exercises;
