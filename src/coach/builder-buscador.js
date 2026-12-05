@@ -110,28 +110,43 @@
     var b = baseDe(nombre, lista || lista_());
     return A.porEjercicio[claveEj(nombre, lista)] || null;
   }
-  function ajustar(nombre, fn, claveFija){
+  /* v71 · REEMPLAZOS POR ALUMNO (aprobado por el coach, dentro de la misma clave S.altAjustes; solo existe si se ajustó algo para ese alumno):
+       S.altAjustes.porAlumno = { 'id del alumno': { 'nombre normalizado': { ocultar: [...], agregar: [...], ts } } }
+     Guarda solo lo que el coach cambió (no copia listas): agregar = los que eligió para ese alumno, en ese orden, arriba de todo; ocultar = los que quitó.
+     Se suman a los ajustes generales de v57 (porEjercicio / nunca), que siguen valiendo para todos. */
+  function ajusteAlumnoDe(nombre, athId, lista){
+    var A = ajustesTodo(); if(!A || !athId || !A.porAlumno || !A.porAlumno[athId]) return null;
+    return A.porAlumno[athId][claveEj(nombre, lista)] || null;
+  }
+  function ajustar(nombre, fn, claveFija, athId){
     var S = S_(); if(!S) return null;
     var A = (S.altAjustes && typeof S.altAjustes === 'object') ? S.altAjustes : { v: 1, porEjercicio: {}, nunca: [] };
     A.v = 1; A.porEjercicio = A.porEjercicio || {}; A.nunca = Array.isArray(A.nunca) ? A.nunca : [];
-    var k = claveFija || claveEj(nombre), aj = A.porEjercicio[k] || { ocultar: [], agregar: [] };
+    var k = claveFija || claveEj(nombre), mapa = A.porEjercicio;
+    if(athId){ A.porAlumno = (A.porAlumno && typeof A.porAlumno === 'object') ? A.porAlumno : {}; mapa = A.porAlumno[athId] = A.porAlumno[athId] || {}; }
+    var aj = mapa[k] || { ocultar: [], agregar: [] };
     aj.ocultar = aj.ocultar || []; aj.agregar = aj.agregar || [];
     fn(aj, A);
     var quita = function(arr){ var vis = {}; return arr.filter(function(x){ var c = claveContenido(x); if(!x || vis[c]) return false; vis[c] = 1; return true; }); };
     aj.ocultar = quita(aj.ocultar); aj.agregar = quita(aj.agregar); A.nunca = quita(A.nunca); aj.ts = Date.now();
-    if(aj.ocultar.length || aj.agregar.length) A.porEjercicio[k] = aj; else delete A.porEjercicio[k];
-    if(Object.keys(A.porEjercicio).length || A.nunca.length) S.altAjustes = A; else delete S.altAjustes;
+    if(aj.ocultar.length || aj.agregar.length) mapa[k] = aj; else delete mapa[k];
+    if(A.porAlumno){ Object.keys(A.porAlumno).forEach(function(id){ if(!A.porAlumno[id] || !Object.keys(A.porAlumno[id]).length) delete A.porAlumno[id]; }); if(!Object.keys(A.porAlumno).length) delete A.porAlumno; }
+    if(Object.keys(A.porEjercicio).length || A.nunca.length || A.porAlumno) S.altAjustes = A; else delete S.altAjustes;
     try{ if(typeof window.save === 'function') window.save(); }catch(e){}
     return S.altAjustes || null;
   }
   /* alternativas para cambiar un ejercicio: su familia de swaps del Banco (filtrada por género) y, si quedan pocas, los de la biblioteca del mismo grupo y
      patrón. v57: sin repetidos (mismo nombre normalizado, mismas palabras de contenido o el mismo ejercicio de la biblioteca), ordenadas por equivalencia
      biomecánica (mismo patrón de movimiento, nombre más parecido, con video) y con los ajustes del coach (fijados primero, ocultos fuera). */
-  function alternativas(nombre, lista, genero){
+  function alternativas(nombre, lista, genero, athId){
     var PB = window.__jpPB, b = baseDe(nombre, lista), exacto = b.exacto, lib = b.lib, base = b.es;
     var fem = String(genero || '').toLowerCase() === 'f', noFem = (PB && PB.ELITE && PB.ELITE.NO_FEM) || [];
-    var A = ajustesTodo(), aj = ajusteDe(nombre, lista) || { ocultar: [], agregar: [] };
+    var A = ajustesTodo(), aj0 = ajusteDe(nombre, lista) || { ocultar: [], agregar: [] }, al = (athId && ajusteAlumnoDe(nombre, athId, lista)) || { ocultar: [], agregar: [] };
+    /* v71: lo elegido para el alumno va primero; lo quitado para él sale aunque el ajuste general lo fije */
+    var fueraAl = {}; (al.ocultar || []).forEach(function(x){ fueraAl[claveContenido(x)] = 1; });
+    var aj = { ocultar: (aj0.ocultar || []).concat(al.ocultar || []), agregar: (al.agregar || []).concat((aj0.agregar || []).filter(function(x){ return !fueraAl[claveContenido(x)]; })) };
     var fuera = {}; (aj.ocultar || []).concat((A && A.nunca) || []).forEach(function(x){ fuera[claveContenido(x)] = 1; });
+    (al.agregar || []).forEach(function(x){ if(!fueraAl[claveContenido(x)]) delete fuera[claveContenido(x)]; });      /* elegido para el alumno: gana sobre «ocultar» / «nunca» generales */
     var vistos = {}, out = [], wb = palabras(base), patron = lib && lib.patron;
     var marcar = function(x){ vistos[nrm(x.es)] = 1; vistos['c:' + claveContenido(x.es)] = 1; if(x.id) vistos['id:' + x.id] = 1; };
     var visto = function(x){ return !x || !x.es || vistos[nrm(x.es)] || vistos['c:' + claveContenido(x.es)] || (x.id && vistos['id:' + x.id]) || fuera[claveContenido(x.es)]; };
@@ -159,10 +174,18 @@
   }
   /* v51 · «máquina ocupada» en la app del alumno: para cada ejercicio de los bloques de trabajo del plan (todas las semanas), hasta 4 alternativas de su
      familia, filtradas por género y por lo que tiene la sede del alumno (CoachGestion.sedeOk). Viaja compilado en PROGRAM_CONFIG.alternativas; no se guarda en el plan. */
-  function alternativasPlan(plan, ath){
-    var lista = lista_(), V = window.JPVol, out = {}, n = 0, gen = (ath && ath.genero) || '';
-    if(!V || !lista.length || !plan) return out;
+  /* v71 · lo que ese alumno ve en «Cambiar» de su app para un ejercicio: hasta 4, en orden; los que el coach eligió para él no se filtran por la sede
+     (los eligió a propósito); el resto, solo si su sede tiene el equipo. Es la misma lista que viaja compilada (alternativasPlan) y la que muestra el editor. */
+  function alternativasAlumno(nombre, ath, lista){
+    lista = lista || lista_();
+    var gen = (ath && ath.genero) || '', id = ath && ath.id, al = id ? ajusteAlumnoDe(nombre, id, lista) : null, elegidos = {};
+    ((al && al.agregar) || []).forEach(function(x){ elegidos[claveContenido(x)] = 1; });
     var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(ath, x); }catch(e){ return true; } };
+    return alternativas(nombre, lista, gen, id).filter(function(x){ return elegidos[claveContenido(x.es)] || enSede(x); }).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
+  }
+  function alternativasPlan(plan, ath){
+    var lista = lista_(), V = window.JPVol, out = {}, n = 0;
+    if(!V || !lista.length || !plan) return out;
     var bloques = [];
     (plan.dias || []).forEach(function(d){
       if(!d) return;
@@ -173,7 +196,7 @@
       if(!V.esTrabajo(b)) return;
       V.ejerciciosDeBloque(b).forEach(function(e){
         var k = e.nombre; if(!k || out[k] || n >= 80) return;
-        var alts = alternativas(k, lista, gen).filter(enSede).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
+        var alts = alternativasAlumno(k, ath, lista);
         if(alts.length){ out[k] = alts; n++; }
       });
     });
@@ -372,5 +395,5 @@
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { casiIgual: casiIgual, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();

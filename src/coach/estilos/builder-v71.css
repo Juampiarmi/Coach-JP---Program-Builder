@@ -1,0 +1,210 @@
+/* =========================================================
+   v71 · BUILDER Y EXPORTAR CON AIRE (solo presentación; va al final de la cascada del Builder)
+   1 · barras sin apretujar: fila de acciones del día sin botones cortados, «+ DÍA» con el alto de los días
+   2 · nombres largos y campos de texto que se leen enteros (filas de dosis, Foco del coach, texto del bloque)
+   3 · bloque más directo: sin acciones de cambio repetidas ni «(Video vinculado)» en cada chip; herramientas y preset en un renglón
+   4 · conflictos y explicación técnica del mesociclo legibles
+   5 · Exportar en pasos, campos largos enteros, aviso de WhatsApp y comandos de GitHub Pages con contraste
+   6 · panel «Reemplazos del alumno»
+   Las métricas de la app del alumno no se tocan. No toca planes ni claves guardadas.
+========================================================= */
+
+/* ---------- 1 · barras y botones ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jp-dayactions{ flex-wrap:wrap !important; row-gap:8px !important; column-gap:8px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jp-dayactions > .btn{
+  flex:1 1 auto !important; min-width:auto !important; min-height:44px !important; padding:0 14px !important; white-space:nowrap !important; overflow:visible !important; text-overflow:clip !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jp-dayactions > [data-vaciardia]{ flex:0 0 auto !important; }
+@media (min-width:1100px){
+  /* el importador plegado ocupa un tercio y las acciones del día dos tercios: entran las cuatro en un renglón */
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel > #impBox:not([open]){ grid-column:span 2 !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel > #impBox:not([open]) ~ .jp-dayactions{ grid-column:span 4 !important; }
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayTabs .tab.tab-add{
+  align-self:stretch !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; min-width:96px !important; min-height:44px !important; padding:0 16px !important;
+}
+/* resumen de un panel plegado (Ficha del día, Objetivo de la semana): hasta dos renglones en vez de cortarse en el primero */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) .jpb-pleg.jpb-cerrado .jpb-tog .jpb-sum{
+  white-space:normal !important; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden !important; text-overflow:clip !important; max-width:60ch !important; text-align:left; line-height:1.3;
+}
+
+/* ---------- 2 · nombres largos y campos que se leen enteros ---------- */
+/* fila de dosis: el nombre baja a dos renglones antes que cortarse; los controles siguen en su lugar */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila > .jpm-ej{
+  flex:0 1 clamp(200px, 36%, 400px) !important; min-width:min(200px, 100%) !important; max-width:none !important; white-space:normal !important; overflow:visible !important; text-overflow:clip !important; line-height:1.3 !important; text-wrap:pretty;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila > .jpm-ej.jpm-ej-dosis{ flex:0 0 auto !important; min-width:0 !important; }
+@media (max-width:640px){
+  /* en el celular: nombre arriba (hasta dos renglones) con «Cambiar» a la derecha, sin encimarse; series, reps y RPE en el renglón de abajo */
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap){ display:flex !important; flex-wrap:wrap !important; align-items:center !important; gap:6px 6px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) > .jpm-ej{ order:0; flex:1 1 calc(100% - 132px) !important; min-width:0 !important; padding-right:0 !important; min-height:0 !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) > .jpm-swap{ order:1; flex:0 0 auto !important; margin-left:0 !important; min-height:40px !important; height:auto !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) > :not(.jpm-ej):not(.jpm-swap){ order:2; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) > .jpm-ch.jpm-rir{ margin-left:auto; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila .jpm-ch b{ white-space:nowrap; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap){ column-gap:4px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) .jpm-ch button{ min-width:34px !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) > .jpm-x{ font-size:.74rem !important; padding:0 2px; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-acc > .jpm-b{ flex:1 1 calc(50% - 6px) !important; white-space:normal !important; padding:6px 8px !important; min-height:44px !important; line-height:1.2 !important; text-align:center; }
+}
+@media (max-width:400px){
+  /* «3 × 12-15» se lee solo: sin el rótulo «series» entran series, reps y RPE en un renglón */
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-fila:has(> .jpm-swap) > .jpm-ch:not(.jpm-rir) small{ display:none !important; }
+}
+/* texto del bloque, Foco del coach y briefing: crecen con lo escrito (sin barra de scroll que tape el texto) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block-body > textarea[data-bf="items"]{ field-sizing:content; min-height:5.4em !important; max-height:70vh; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel textarea[data-df="focusText"],
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel textarea[data-df="briefing"]{ field-sizing:content; min-height:4.6em !important; max-height:50vh; line-height:1.45; resize:vertical; }
+
+/* ---------- 3 · bloque más directo ---------- */
+/* una sola vía para cambiar un ejercicio: «Cambiar» en su fila (la sustitución 1 toque del encabezado y el «Cambiar ejercicio» de la barra de IA repetían lo mismo) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block:has(.jpm-swap) > .block-h [data-swaptouch],
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block:has(.jpm-swap) .gs-ex-bar [data-gsex="cambiar"]{ display:none !important; }
+/* herramientas del texto y «Guardar como preset» en un mismo renglón */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block:not(.jp-col) > .block-body:has(> textarea[data-bf="items"]){ flex-direction:row !important; flex-wrap:wrap !important; align-items:center; column-gap:8px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block-body:has(> textarea[data-bf="items"]) > *{ flex:1 1 100%; min-width:0; box-sizing:border-box; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block-body:has(> textarea[data-bf="items"]) > .cf-fmt-tools:not(.sb-quick-pills){ flex:1 1 auto; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block-body:has(> textarea[data-bf="items"]) > .jps-row{ order:4 !important; flex:0 0 auto; margin:8px 0 0 auto !important; }
+/* chips de video: sin la etiqueta repetida; el que eligió el coach lleva una marca chica */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .vid-chips .vc .vc-tag{
+  margin-left:6px; padding:1px 6px; border-radius:5px; border:1px solid rgba(92,225,255,.35); color:#8FE6FA; font:700 .56rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase;
+}
+/* el bloque al que se llega desde un conflicto o una alerta */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .block.jp71-marca{ animation:jp71Marca 2.4s ease-out 1; }
+@keyframes jp71Marca{ 0%, 35%{ box-shadow:0 0 0 2px #EE5A12, 0 0 24px rgba(238,90,18,.35); } 100%{ box-shadow:0 0 0 0 rgba(238,90,18,0); } }
+
+/* ---------- 4 · conflictos y explicación técnica ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-conf > div{ min-width:0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-cf-que{ margin:8px 0 6px; padding:0; list-style:none; display:grid; gap:4px; font-size:.8rem; line-height:1.45; color:#C9D6F5; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-cf-que b{ color:#FFD9B8; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-cf-l{ display:grid; gap:6px; margin-top:6px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-cf-row{
+  display:flex; align-items:center; gap:10px; padding:6px 6px 6px 10px; border-radius:10px; border:1px solid rgba(150,178,240,.16); background:rgba(8,14,36,.35); font-size:.82rem; line-height:1.35;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-cf-row > span{ flex:1 1 auto; min-width:0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #alertsPanel .jp71-cf-row i{ font-style:normal; color:#FFD9B8; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) :is(#alertsPanel .jp71-ir, #v-exportar .exp-ir){
+  flex:0 0 auto; min-height:36px; padding:0 12px; border-radius:9px; cursor:pointer; border:1px solid rgba(238,90,18,.5); background:rgba(238,90,18,.1); color:#FFB088;
+  font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; white-space:nowrap;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) :is(#alertsPanel .jp71-ir, #v-exportar .exp-ir):hover{ border-color:#EE5A12; color:#FFFFFF; background:rgba(238,90,18,.2); }
+@media (pointer:coarse){ html body:not(#_):not(#__):not(#___):not(#____):not(#_____) :is(#alertsPanel .jp71-ir, #v-exportar .exp-ir){ min-height:44px; } }
+
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .wk-hero > div{ flex:1 1 auto; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl{ max-width:96ch; margin:4px 0 12px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-obj{ margin:0 0 10px !important; display:flex; flex-direction:column; gap:3px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-obj > span{ color:#8FE6FA; font:700 .6rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-obj > b{ color:#FFFFFF; font:600 .98rem/1.35 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-obj > em{ font-style:normal; color:#9FB0D8; font-size:.8rem; line-height:1.4; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-l{ margin:0; padding:0; list-style:none; display:grid; gap:7px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-l li{ position:relative; padding-left:16px; color:#C9D6F5; font-size:.86rem; line-height:1.55; text-wrap:pretty; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-l li::before{ content:''; position:absolute; left:2px; top:.62em; width:6px; height:6px; border-radius:1px; background:#EE5A12; transform:rotate(45deg); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-l li b{ color:#FFFFFF; font-weight:700; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-mas{ margin-top:8px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-mas > summary{
+  display:inline-flex; align-items:center; gap:8px; min-height:36px; padding:0 12px; border-radius:9px; cursor:pointer; list-style:none; border:1px solid rgba(92,225,255,.3); background:rgba(92,225,255,.06); color:#8FE6FA;
+  font:700 .62rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-mas > summary::-webkit-details-marker{ display:none; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-mas > summary span{ color:#9FB0D8; letter-spacing:.08em; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #mesoCard .jp71-expl-mas[open] > summary{ margin-bottom:8px; }
+
+/* ---------- 5 · Exportar ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-paso{
+  display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 10px; margin-top:6px; padding-top:12px; border-top:1px solid rgba(150,178,240,.14);
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-paso[data-paso="1"]{ margin-top:0; padding-top:0; border-top:0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-paso::before{
+  content:attr(data-paso); flex:0 0 auto; display:inline-grid; place-items:center; width:22px; height:22px; border-radius:6px; border:1px solid rgba(238,90,18,.55); background:rgba(238,90,18,.12); color:#FFB088;
+  font:700 .7rem/1 'Chakra Petch',sans-serif; align-self:center;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-paso > b{ color:#FFFFFF; font:700 .74rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-paso > span{ color:#9FB0D8; font-size:.78rem; }
+/* campos largos enteros */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar textarea.exp-largo{
+  field-sizing:content; width:100%; box-sizing:border-box; min-height:44px !important; max-height:9em; resize:none; overflow:auto; line-height:1.4; white-space:pre-wrap; overflow-wrap:break-word;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-wa{ margin-top:8px; font-size:.8rem; line-height:1.45; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-wa .ok{ color:#7FE3B0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-wa .warn{ display:block; padding:9px 12px; border-radius:10px; border:1px solid rgba(245,197,24,.45); background:rgba(245,197,24,.08); color:#F3E3B0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-wa .warn b{ color:#FFD966; }
+/* conflictos vs. alertas */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-leyenda{ display:grid; gap:6px; font-size:.8rem; line-height:1.45; color:#C9D6F5; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-leyenda > div{ padding:8px 10px; border-radius:10px; border:1px solid rgba(150,178,240,.14); background:rgba(8,14,36,.3); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-leyenda b{ margin-right:6px; font:700 .62rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-leyenda b.c{ color:#FF9F7A; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-leyenda b.a{ color:#FFD966; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-leyenda .exp-ir{ margin-left:6px; min-height:30px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .stat[data-jp71conf]{ cursor:pointer; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-health-row{ display:flex !important; align-items:center; gap:10px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-health-row > span{ flex:1 1 auto; min-width:0; }
+/* entrega al alumno */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-entrega{ display:grid; gap:10px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-entrega-ctx{ font-size:.84rem; line-height:1.45; color:#C9D6F5; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-entrega-ctx b{ color:#FFFFFF; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-entrega-ctx span{ display:block; color:#9FB0D8; font-size:.78rem; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-entrega-bt{ display:flex; flex-wrap:wrap; gap:8px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .exp-entrega-bt > .btn{ flex:1 1 200px; min-height:44px; }
+/* compilación masiva: el paso ya la nombra; queda la versión de la plantilla */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar #jpLote .jp-lote-h > b{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar #jpLote .jp-lote-h{ justify-content:flex-end; }
+/* Deploy en GitHub Pages: el texto corre seguido y los comandos / rutas se leen con contraste */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .steps li{ display:block !important; position:relative; padding-left:34px; line-height:1.75; color:#DCE6FA; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .steps li::before{ position:absolute; left:0; top:2px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .steps code{
+  display:inline; padding:2px 7px !important; border-radius:6px; border:1px solid rgba(255,190,140,.38) !important; background:rgba(4,8,20,.72) !important; color:#FFE2C6 !important;
+  font:600 .8rem/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace !important; letter-spacing:0 !important; white-space:nowrap; box-decoration-break:clone; -webkit-box-decoration-break:clone;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #v-exportar .steps li:nth-child(5) code{ white-space:normal; overflow-wrap:anywhere; }
+
+/* ---------- 6 · panel «Reemplazos del alumno» ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-acc > .jpr-abrir{ display:inline-flex; align-items:center; gap:6px; border-color:rgba(92,225,255,.36); color:#8FE6FA; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-acc > .jpr-abrir svg{ width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.jpr .jpc-h b{ white-space:normal !important; text-wrap:balance; }
+.jpr-alc{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:0 0 6px; }
+.jpr-alc > span{ color:#9FB0D8; font:700 .58rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; margin-right:4px; }
+.jpr-alc > button{ min-height:40px; padding:0 14px; border-radius:10px; cursor:pointer; border:1px solid rgba(150,178,240,.3); background:rgba(8,14,36,.5); color:#C9D6F5; font:700 .64rem/1 'Chakra Petch',sans-serif; letter-spacing:.1em; text-transform:uppercase; }
+.jpr-alc > button[aria-pressed="true"]{ border-color:#EE5A12; background:rgba(238,90,18,.16); color:#FFFFFF; }
+.jpr-ej{ padding:12px; border-radius:14px; border:1px solid rgba(150,178,240,.16); background:rgba(8,14,36,.32); }
+.jpr-ej-h{ display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
+.jpr-ej-h h4{ flex:1 1 auto; min-width:0; margin:0 !important; display:flex; align-items:center; gap:8px; color:#FFFFFF !important; font:700 .9rem/1.3 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+.jpr-ej-h h4 em{ flex:0 0 auto; font-style:normal; padding:2px 6px; border-radius:6px; border:1px solid rgba(238,90,18,.5); background:rgba(238,90,18,.12); color:#FF8A4C; font:700 .62rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.08em; }
+.jpr-tag{ padding:2px 8px; border-radius:6px; border:1px solid rgba(245,197,24,.4); color:#E9C46A; font:700 .56rem/1.4 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; }
+.jpr-rest{ min-height:32px; padding:0 10px; border-radius:8px; cursor:pointer; border:1px solid rgba(238,90,18,.45); background:rgba(238,90,18,.08); color:#FFB088; font:700 .58rem/1 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; }
+.jpr-lb{ display:block; margin:8px 0 5px; color:#8FE6FA; font:700 .58rem/1.2 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+.jpr-l{ margin:0; padding:0; list-style:none; display:grid; gap:6px; }
+.jpr-it{ display:flex; align-items:center; gap:8px; padding:6px 6px 6px 8px; border-radius:10px; border:1px solid rgba(150,178,240,.18); background:rgba(16,28,64,.42); }
+.jpr-pos{ flex:0 0 22px; height:22px; display:grid; place-items:center; border-radius:6px; background:rgba(238,90,18,.14); color:#FFB088; font:700 .66rem/1 'Chakra Petch',sans-serif; }
+.jpr-n{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.jpr-n b{ color:#EEF3FF; font:600 .84rem/1.3 Inter,system-ui,sans-serif; overflow-wrap:anywhere; }
+.jpr-n small{ color:#9FB0D8; font-size:.72rem; }
+.jpr-it em{ flex:0 0 auto; font-style:normal; padding:2px 6px; border-radius:5px; font:700 .54rem/1.3 'Chakra Petch',sans-serif; letter-spacing:.12em; }
+.jpr-it em.v{ color:#7FE3B0; border:1px solid rgba(127,227,176,.35); }
+.jpr-it em.nv{ color:#9FB0D8; border:1px solid rgba(150,178,240,.25); }
+.jpr-acts{ flex:0 0 auto; display:flex; gap:4px; }
+.jpr-ic{ display:inline-grid; place-items:center; width:44px; height:44px; padding:0; border-radius:10px; cursor:pointer; border:1px solid rgba(150,178,240,.26); background:rgba(150,178,240,.05); color:#C9D6F5; }
+.jpr-ic svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.jpr-ic:hover{ border-color:#5CE1FF; color:#FFFFFF; }
+.jpr-ic.jpr-ph{ visibility:hidden; cursor:default; }
+.jpr-ic.jpr-quitar:hover{ border-color:#FF7A6B; color:#FFD1CB; }
+.jpr-chips{ display:flex; flex-wrap:wrap; gap:6px; }
+.jpr-chip{ display:inline-flex; align-items:center; gap:6px; min-height:40px; max-width:100%; padding:4px 12px 4px 8px; border-radius:10px; cursor:pointer; text-align:left;
+  border:1px dashed rgba(92,225,255,.4); background:rgba(92,225,255,.05); color:#EEF3FF; font:600 .8rem/1.25 Inter,system-ui,sans-serif; }
+.jpr-chip > span{ color:#8FE6FA; font:700 .9rem/1 'Chakra Petch',sans-serif; }
+.jpr-chip small{ color:#9FB0D8; font-size:.68rem; }
+.jpr-chip:hover{ border-style:solid; border-color:#5CE1FF; }
+.jpr-chip.jpr-off{ border-color:rgba(150,178,240,.3); color:#9FB0D8; }
+.jpr-buscar{ margin-top:8px; }
+.jpr-buscar input{ width:100%; box-sizing:border-box; min-height:44px; padding:0 12px; border-radius:10px; border:1px solid rgba(150,178,240,.3); background:rgba(4,8,20,.6); color:#EEF3FF; font:500 .86rem/1.2 Inter,system-ui,sans-serif; }
+.jpr-buscar input:focus{ outline:none; border-color:#5CE1FF; box-shadow:0 0 0 3px rgba(92,225,255,.14); }
+.jpr-res:not(:empty){ margin-top:6px; }
+.jpr-vacio{ margin:4px 0; color:#9FB0D8; font-size:.8rem; line-height:1.45; }
+@media (max-width:640px){
+  .jpr-ej{ padding:10px; }
+  .jpr-it{ display:grid; grid-template-columns:22px minmax(0, 1fr) auto; grid-template-areas:"pos n acts" "pos em acts"; column-gap:8px; row-gap:3px; }
+  .jpr-pos{ grid-area:pos; align-self:center; }
+  .jpr-n{ grid-area:n; }
+  .jpr-it em{ grid-area:em; justify-self:start; }
+  .jpr-acts{ grid-area:acts; align-self:center; }
+  .jpr-buscar input{ font-size:16px; }
+}
