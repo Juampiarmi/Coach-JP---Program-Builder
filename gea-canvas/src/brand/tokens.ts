@@ -32,8 +32,12 @@ export const FONTS = {
   display: 'Syncopate',
   /** Técnica / etiquetas (tickets, números, tarjetas). */
   tech: 'Michroma',
-  /** Lectura (frases, cuerpo). */
+  /** Lectura (frases, cuerpo). Sans geométrica bold. */
   body: 'Manrope',
+  /** Editorial serif (Inspector Pro). */
+  serif: 'Playfair Display',
+  /** Monospace técnica (Inspector Pro). */
+  mono: 'JetBrains Mono',
 } as const;
 
 /** Fuentes que el canvas debe tener cargadas antes de dibujar (si no, cae a sans del sistema). */
@@ -44,4 +48,10 @@ export const CANVAS_FONT_FACES = [
   `400 40px ${FONTS.body}`,
   `600 40px ${FONTS.body}`,
   `800 40px ${FONTS.body}`,
+  `400 40px "${FONTS.serif}"`,
+  `700 40px "${FONTS.serif}"`,
+  `800 40px "${FONTS.serif}"`,
+  `400 40px "${FONTS.mono}"`,
+  `600 40px "${FONTS.mono}"`,
+  `800 40px "${FONTS.mono}"`,
 ];

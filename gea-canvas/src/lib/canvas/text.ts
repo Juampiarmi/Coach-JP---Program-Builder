@@ -1,14 +1,31 @@
 import { FONTS } from '@/brand/tokens';
 import type { TextFont } from '@/lib/types';
+import { activeLook } from './look';
 
-export const fontFamily = (f: TextFont) =>
-  f === 'display'
-    ? `${FONTS.display}, "Arial Black", sans-serif`
-    : f === 'tech'
-      ? `${FONTS.tech}, "Arial", sans-serif`
-      : `${FONTS.body}, system-ui, sans-serif`;
+const FAMILY: Record<TextFont, string> = {
+  display: `${FONTS.display}, "Arial Black", sans-serif`,
+  tech: `${FONTS.tech}, "Arial", sans-serif`,
+  body: `${FONTS.body}, system-ui, sans-serif`,
+  serif: `"${FONTS.serif}", Georgia, serif`,
+  mono: `"${FONTS.mono}", ui-monospace, monospace`,
+};
 
-export const font = (f: TextFont, size: number, weight = 400) => `${weight} ${size}px ${fontFamily(f)}`;
+/** Familia efectiva: si el Inspector Pro eligió una fuente, reemplaza a la del formato. */
+const effective = (f: TextFont): TextFont => activeLook()?.font ?? f;
+
+export const fontFamily = (f: TextFont) => FAMILY[effective(f)];
+
+/** Peso efectivo: Playfair y JetBrains Mono no tienen 500/600 en todas las variantes cargadas. */
+function weightFor(f: TextFont, w: number) {
+  const e = effective(f);
+  if (e === 'serif') return w >= 750 ? 800 : w >= 550 ? 700 : 400;
+  if (e === 'mono') return w >= 750 ? 800 : w >= 550 ? 600 : 400;
+  if (e === 'display') return w >= 550 ? 700 : 400;
+  if (e === 'tech') return 400;
+  return w;
+}
+
+export const font = (f: TextFont, size: number, weight = 400) => `${weightFor(f, weight)} ${size}px ${fontFamily(f)}`;
 
 /** Ancho de un texto con espaciado entre letras (en px). */
 export function measureSpaced(ctx: CanvasRenderingContext2D, text: string, spacing: number) {
@@ -91,8 +108,16 @@ export function fit(
     upper?: boolean;
   },
 ): Fitted {
-  const { family, weight = 400, maxW, maxH, maxLines = 6, min = 14, max, lineHeight = 1.12, spacingEm = 0 } = opts;
-  const t = opts.upper ? text.toUpperCase() : text;
+  const look = activeLook();
+  const { family, weight = 400, maxW, maxH, maxLines = 6 } = opts;
+  // ajustes del Inspector Pro: tamaño, interlineado, espaciado y mayúsculas
+  const scale = look?.fontScale ?? 1;
+  const max = Math.round(opts.max * scale);
+  const min = Math.max(10, Math.round((opts.min ?? 14) * Math.min(1, scale)));
+  const lineHeight = (opts.lineHeight ?? 1.12) * (look?.lineHeight ?? 1);
+  const spacingEm = (opts.spacingEm ?? 0) + (look?.letterSpacing ?? 0);
+  const upper = look?.upper ?? opts.upper;
+  const t = upper ? text.toUpperCase() : text;
   for (let size = max; size >= min; size -= size > 60 ? 4 : 2) {
     ctx.font = font(family, size, weight);
     const spacing = size * spacingEm;

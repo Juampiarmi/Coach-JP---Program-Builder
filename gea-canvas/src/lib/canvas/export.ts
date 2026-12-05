@@ -2,7 +2,7 @@
 import type { FormatKey, Layer, Page } from '@/lib/types';
 import { FORMATS } from '@/lib/types';
 import { renderScene, type MediaEl } from './render';
-import { PAD, renderSticker } from './stickers';
+import { PAD, preloadStickerAssets, renderSticker } from './stickers';
 
 export function download(blob: Blob, name: string) {
   const a = document.createElement('a');
@@ -38,6 +38,7 @@ export function renderPageCanvas(page: Page, format: FormatKey, media?: MediaEl 
 
 /** Devuelve un PNG por slide (un carrusel continuo de span 3 → 3 archivos de 1080 de ancho). */
 export async function exportPage(page: Page, format: FormatKey, media: MediaEl | null | undefined, base: string, startIndex = 1) {
+  await preloadStickerAssets(page.layers);
   const full = renderPageCanvas(page, format, media);
   const { w, h } = FORMATS[format];
   const files: { blob: Blob; name: string }[] = [];

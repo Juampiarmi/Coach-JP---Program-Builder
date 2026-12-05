@@ -4,6 +4,7 @@
  * Prioriza MP4 (H.264/AAC) y si el navegador no puede, WebM de alta tasa de bits.
  */
 import { loadMediaElement } from '@/lib/media';
+import { preloadStickerAssets } from '@/lib/canvas/stickers';
 import { FORMATS, type Page, type Project } from '@/lib/types';
 import { audioCtx, scheduleMix } from './audio';
 import { prepareMix, reelDuration, renderReelFrame, videoTimeAt } from './timeline';
@@ -46,6 +47,7 @@ export async function exportReel(project: Project, page: Page, onProgress?: (p: 
 
   // un <video> propio para la exportación (no interfiere con la vista previa)
   const media = await loadMediaElement(page.background);
+  await preloadStickerAssets(page.layers);
   const video = media instanceof HTMLVideoElement ? media : null;
   if (video) {
     video.muted = true;

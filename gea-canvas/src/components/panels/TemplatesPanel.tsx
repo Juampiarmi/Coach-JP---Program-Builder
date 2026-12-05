@@ -89,7 +89,7 @@ export function TemplatesPanel({ ready }: { ready: boolean }) {
           <h2 className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-white">Arrancar en 1 clic</h2>
         </div>
         <p className="mb-3 text-[12px] leading-snug text-white/55">
-          10 plantillas de Hotel GEA listas para editar: todo en zona segura, con textos de ejemplo y precios a completar ($ XX.XXX / Consultar).
+          {TEMPLATE_PACK.length} plantillas de Hotel GEA listas para editar: todo en zona segura, con textos de ejemplo y precios a completar ($ XX.XXX / Consultar).
         </p>
         <div className="grid grid-cols-2 gap-2">
           <Segmented
