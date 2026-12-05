@@ -16,6 +16,7 @@ import type { QuoteIntent } from '../quoteIntent'
 import { cleanSlideLanguage, deAI } from '../language'
 import { CATALOG_INCLUDES, SERVICE_BY_ID } from '../services'
 import { type Discipline, type GenMode } from './config'
+import { schematicFromRaw, stickersFromRaw } from '../visuals'
 
 // ---------------------------------------------------------------------------
 // Normalización defensiva: la salida del modelo nunca se usa sin validar.
@@ -289,6 +290,12 @@ export function slideToPatch(raw: unknown, ctx: SlideContext = {}): Partial<Canv
     .map((c) => upper(c).replace(/^[«"“\s]+|[»"”\s]+$/gu, ''))
     .filter((c) => c.length <= 24 && /\d/.test(c))
     .slice(0, 4)
+
+  // Visuales sugeridos por la IA (modelos estructurales de la sección): esquema vectorial y sticker.
+  const schematic = schematicFromRaw(s.esquema ?? s.schematic)
+  if (schematic) patch.schematic = schematic
+  const stickers = stickersFromRaw(s.sticker ?? s.stickers)
+  if (stickers.length) patch.tacticalStickers = stickers
 
   // 01 · Métrica
   const m = obj(s.metrica ?? s.metric)

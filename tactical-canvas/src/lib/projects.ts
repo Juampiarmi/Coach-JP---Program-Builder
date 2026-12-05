@@ -4,6 +4,7 @@ import type { CanvasState } from '../types'
 import type { PostMetrics } from './performance'
 import type { BankPhoto } from './photoBank'
 import type { OwnPaper } from './paperLibrary'
+import { inferSection, type SectionId } from './sections'
 
 /**
  * BIBLIOTECA DE PROYECTOS: sets guardados con nombre (campañas, programas, series de contenido).
@@ -34,6 +35,8 @@ export interface Project {
   draft?: boolean
   /** Métricas de Instagram cargadas después de publicar */
   metrics?: PostMetrics
+  /** Sección temática (Mitos, Fisiología, Alto Rendimiento, Deportes, Fitness General, Nutrición) */
+  section?: SectionId
 }
 
 export interface ProjectStore {
@@ -76,6 +79,11 @@ export const normalizeTitle = (t: string) =>
 export function missingFromCatalog<T extends { title: string }>(catalog: T[], projects: Pick<Project, 'name' | 'draft'>[]): T[] {
   const have = new Set(projects.filter((p) => !p.draft).map((p) => normalizeTitle(p.name)))
   return catalog.filter((c) => !have.has(normalizeTitle(c.title)))
+}
+
+/** Sección sugerida para un set: la del tema y los titulares (sin señales, Fitness General). */
+export function suggestSection(d: SavedDeck): SectionId {
+  return inferSection([d.topic ?? '', ...d.slides.slice(0, 3).map((s) => `${s.tag} ${s.headlineA} ${s.headlineB}`)].join(' '))
 }
 
 /** «hace 5 min», «ayer», «12/03». */

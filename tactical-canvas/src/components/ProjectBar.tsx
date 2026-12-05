@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SECTIONS, type SectionId } from '../lib/sections'
 
 interface Props {
   /** Nombre del proyecto abierto (null = el set no está en la biblioteca) */
@@ -15,11 +16,14 @@ interface Props {
   /** Carrusel del catálogo abierto sin editar (todavía no es un proyecto propio) */
   catalogName?: string | null
   onSaveCatalog?: () => void
+  /** Sección temática del proyecto abierto */
+  section?: SectionId | null
+  onSection?: (s: SectionId | null) => void
   compact?: boolean
 }
 
 /** Estado del set en pantalla + acceso a la biblioteca: «📁 PROYECTOS · Rugby pretemporada ✓». */
-export function ProjectBar({ projectName, packDayLabel, count, pristine = false, onOpenLibrary, onSave, onRename, catalogName = null, onSaveCatalog, compact = false }: Props) {
+export function ProjectBar({ projectName, packDayLabel, count, pristine = false, onOpenLibrary, onSave, onRename, catalogName = null, onSaveCatalog, section = null, onSection, compact = false }: Props) {
   const [editing, setEditing] = useState<string | null>(null)
   const commit = () => {
     if (editing !== null && editing.trim() && editing.trim() !== projectName) onRename?.(editing.trim())
@@ -60,7 +64,24 @@ export function ProjectBar({ projectName, packDayLabel, count, pristine = false,
           <span className="shrink-0 text-cyan">✓</span>
           {onRename && <span className="shrink-0 text-steel/50">✎</span>}
         </button>
-      ) : catalogName ? (
+      ) : null}
+      {projectName && editing === null && onSection && (
+        <select
+          aria-label="Sección del proyecto"
+          title="Sección temática del proyecto"
+          value={section ?? ''}
+          onChange={(e) => onSection((e.target.value || null) as SectionId | null)}
+          className="hidden max-w-[120px] shrink-0 rounded-md border border-line bg-surface-2 px-1 py-1 font-mono text-[9px] tracking-wider text-steel min-[1400px]:block"
+        >
+          <option value="">Sin sección</option>
+          {SECTIONS.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.icon} {x.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {projectName ? null : catalogName ? (
         <span className="flex min-w-0 shrink items-center gap-1.5">
           <span className="hidden min-w-0 max-w-[180px] truncate font-mono text-[10px] tracking-wide text-gold 2xl:inline" title={`Catálogo Coach JP: «${catalogName}». Con tu primera edición se guarda en Mis proyectos (el original no cambia).`}>
             📚 {catalogName}

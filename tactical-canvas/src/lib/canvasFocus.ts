@@ -34,6 +34,8 @@ const BLOCK_FIELD: Partial<Record<TemplateId, string>> = {
  */
 export function pickTarget(part: string | null, block: 'headline' | 'block' | null, template: TemplateId): [FocusTab, string] {
   if (part?.startsWith('quote')) return ['text', 'quoteText']
+  // El esquema vectorial se edita en Diseño & Foto › 📐 Esquema / Gráfico.
+  if (part === 'schematic') return ['style', 'schematic']
   if (part && PART_FIELD[part]) return ['text', PART_FIELD[part]]
   if (block === 'headline') return ['text', 'headlineA']
   if (block === 'block' && BLOCK_FIELD[template]) return ['text', BLOCK_FIELD[template]!]

@@ -96,14 +96,14 @@ test('importador: guion pegado → carrusel en 0 ms, y prompt para Gemini al por
 const libraryDialog = (page: Page) => page.getByRole('dialog', { name: 'Biblioteca de proyectos' })
 const openLibrary = (page: Page) => page.getByRole('button', { name: /PROYECTOS/ }).first().click()
 
-test('catálogo Coach JP en Proyectos: los 10 carruseles abren en 1 clic con 100 en el Doctor en 4:5 y 9:16', async ({ page }) => {
-  test.setTimeout(420_000)
+test('catálogo Coach JP en Proyectos: los 14 carruseles (esquemas + stickers) abren en 1 clic con 100 en el Doctor en 4:5 y 9:16', async ({ page }) => {
+  test.setTimeout(540_000)
   await openApp(page, { [`${KEY}:panel-tab`]: { tab: 'export' } })
   await openLibrary(page)
   // Sin proyectos propios, la biblioteca abre directo en el catálogo.
-  await expect(libraryDialog(page).getByRole('tab', { name: /CATÁLOGO COACH JP \(10\)/ })).toHaveAttribute('aria-selected', 'true')
+  await expect(libraryDialog(page).getByRole('tab', { name: /CATÁLOGO COACH JP \(14\)/ })).toHaveAttribute('aria-selected', 'true')
   const ids = await page.getByTestId('catalog').locator('[data-catalog]').evaluateAll((els) => els.map((e) => e.getAttribute('data-catalog')))
-  expect(ids).toHaveLength(10)
+  expect(ids).toHaveLength(14)
   await libraryDialog(page).getByPlaceholder('Buscar en el catálogo…').fill('peso muerto')
   await expect(page.getByTestId('catalog').locator('[data-catalog]')).toHaveCount(1)
   await page.keyboard.press('Escape')
@@ -121,14 +121,20 @@ test('catálogo Coach JP en Proyectos: los 10 carruseles abren en 1 clic con 100
       if (aspect === 'story') await remix(page)
       for (let i = 1; i <= 5; i++) {
         await page.getByRole('tab', { name: `PLACA ${i}`, exact: true }).click()
-        await page.waitForTimeout(250)
+        // El Doctor mide los stickers en el lienzo real (~300 ms después de pintar la placa).
+        await page.waitForTimeout(450)
         expect(await isClipped(page), `${id} ${aspect} placa ${i}: texto cortado`).toBe(false)
       }
       if (aspect === 'story') expect(await canvas(page).evaluate((el) => el.getBoundingClientRect().height / el.getBoundingClientRect().width)).toBeCloseTo(16 / 9, 1)
+      await page.waitForTimeout(500)
       expect(await doctorScore(page), `${id} ${aspect}: doctor`).toBe(100)
     }
     // Sin arrastre: ningún texto de ejemplo (la cita de ejemplo es de Hall 2011).
-    expect(JSON.stringify((await deck(page)).slides)).not.toContain('HALL Y COL.')
+    const slides = (await deck(page)).slides
+    expect(JSON.stringify(slides)).not.toContain('HALL Y COL.')
+    // Cada carrusel modelo usa esquemas vectoriales y stickers tácticos.
+    expect(slides.some((s: { schematic?: unknown }) => s.schematic), `${id}: esquema`).toBe(true)
+    expect(slides.some((s: { tacticalStickers?: unknown[] }) => s.tacticalStickers?.length), `${id}: sticker`).toBe(true)
   }
 })
 
@@ -157,15 +163,15 @@ test('catálogo: la primera edición lo guarda en Mis proyectos sin tocar el ori
   await expect.poll(async () => (await library(page)).length).toBe(2)
   await expect.poll(async () => (await deck(page)).projectId).toBeTruthy()
 
-  // Importación masiva: copia los 8 que faltan (por título normalizado) y no duplica.
+  // Importación masiva: copia los 12 que faltan (por título normalizado) y no duplica.
   await openLibrary(page)
   await libraryDialog(page).getByRole('tab', { name: '[ TODOS ]' }).click()
-  await libraryDialog(page).getByRole('button', { name: /IMPORTAR CATÁLOGO A MIS PROYECTOS · 8/ }).click()
-  await expect(libraryDialog(page)).toContainText('✓ 8 carruseles copiados')
-  await expect.poll(async () => (await library(page)).length).toBe(10)
+  await libraryDialog(page).getByRole('button', { name: /IMPORTAR CATÁLOGO A MIS PROYECTOS · 12/ }).click()
+  await expect(libraryDialog(page)).toContainText('✓ 12 carruseles copiados')
+  await expect.poll(async () => (await library(page)).length).toBe(14)
   await expect(libraryDialog(page).getByRole('button', { name: '✓ CATÁLOGO IMPORTADO' })).toBeDisabled()
   const names: string[] = (await library(page)).map((p: { name: string }) => p.name)
-  expect(new Set(names).size).toBe(10)
+  expect(new Set(names).size).toBe(14)
   // Un proyecto importado abre con 100 en el Doctor.
   await libraryDialog(page).getByRole('tab', { name: /MIS PROYECTOS/ }).click()
   await page.locator('li[data-project="Sentadilla y Peso Muerto: 3 Ajustes Técnicos Inmediatos"]').getByRole('button', { name: 'ABRIR', exact: true }).click()

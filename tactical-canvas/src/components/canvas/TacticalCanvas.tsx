@@ -3,6 +3,7 @@ import { ASPECTS, CONTRAST_GRADIENT, FONT_BRAND, MONO_FILTER, TEXT_SHADOW } from
 import { headlineType } from '../../lib/typography'
 import type { CanvasState, NudgeTarget } from '../../types'
 import { Footer } from './Footer'
+import { Paragraph } from './Paragraph'
 import { BodyScaleContext } from './BodyScale'
 import { Headline } from './Headline'
 import { ChartTemplate } from './templates/ChartTemplate'
@@ -33,6 +34,9 @@ import { BookmarkTemplate } from './templates/BookmarkTemplate'
 import { STRUCT_TEMPLATES } from '../../lib/structPillar'
 import { effectiveTheme, PALETTES } from '../../lib/theme'
 import { AccentSwapContext, swapHex } from '../../lib/accent'
+import { TacticalDiagram } from '../TacticalDiagrams'
+import { AnchoredStickers, InlineStickers } from './TacticalStickers'
+import { rendersSchematic, rendersStickers } from '../../lib/retentionDoctor'
 
 const SIDE = 88
 /**
@@ -215,6 +219,10 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
   const vignette = Math.min(100, Math.max(0, state.bgVignette ?? 0)) / 100
 
   const tag = state.tag.trim()
+  // Esquema vectorial: en Gráfico, Diagrama y Pirámide reemplaza al dibujo propio; en el resto se suma al bloque.
+  const schematic = rendersSchematic(state.template) ? (state.schematic ?? null) : null
+  const nativeVisual = !(schematic && ['chart', 'diagram', 'pyramid'].includes(state.template))
+  const stickers = rendersStickers(state.template) ? (state.tacticalStickers ?? []) : []
   const bgGeo = bgGeometry(state, w, h)
   const gap = Math.min(2.5, Math.max(0.3, state.contentGap / 100))
   // Alineación del bloque central dentro de la zona segura (auto = criterio por plantilla).
@@ -306,6 +314,7 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
         <SlideCounter index={slideIndex} count={slideCount} top={pad.top} bottom={pad.bottom + 20 * baseScale} side={SIDE} scale={baseScale} accent={palette.accent} muted={palette.muted} />
       )}
       <StickerZone kind={sticker} w={w} bottom={STORY_SAFE} side={SIDE} accent={palette.accent} muted={palette.muted} />
+      {stickers.length > 0 && <AnchoredStickers list={stickers} s={baseScale} swap={swap} top={frame.top + frame.padY} bottom={frame.bottom + frame.padY} side={SIDE} />}
       {hasBg && (
         // Foto, velo y degradé en su propio contexto de apilado (z 0): ningún filtro alcanza al texto.
         <div style={{ position: 'absolute', inset: 0, zIndex: 0, isolation: 'isolate', overflow: 'hidden', pointerEvents: 'none' }}>
@@ -400,6 +409,7 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
             }}
           >
             <div ref={contentRef} style={{ flexShrink: 0 }}>
+              <InlineStickers list={stickers} pos="over-title" s={scale} swap={swap} />
               {isRepeat ? (
                 <div data-nudge="block" style={nudge('block')}>
                 <RepeatTemplate
@@ -448,12 +458,12 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
                   <div data-nudge="block" style={{ marginTop: (isOpus ? (isStory ? 110 : 84) : isStatement ? 56 : isStory ? 80 : 54) * scale * gap * font.gapFactor + spread, ...nudge('block') }}>
                     {state.template === 'metric' && <MetricTemplate state={state} fontFamily={font.family} scale={scale} />}
                     {state.template === 'compare' && <CompareTemplate state={state} fontFamily={font.family} scale={scale} />}
-                    {state.template === 'chart' && (
+                    {state.template === 'chart' && nativeVisual && (
                       <ChartTemplate state={state} contentWidth={contentWidth} fontFamily={font.family} scale={scale} />
                     )}
                     {isStatement && <StatementTemplate state={state} scale={scale} />}
-                    {isDiagram && <DiagramTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
-                    {isStruct && <StructTemplate state={state} palette={palette} theme={theme} contentWidth={contentWidth} scale={scale} />}
+                    {isDiagram && nativeVisual && <DiagramTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
+                    {isStruct && (nativeVisual || state.template !== 'pyramid') && <StructTemplate state={state} palette={palette} theme={theme} contentWidth={contentWidth} scale={scale} />}
                     {state.template === 'case' && <CaseTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
                     {state.template === 'myth' && <MythTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
                     {state.template === 'service' && <ServiceTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
@@ -462,10 +472,18 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
                     {isEssay && <EssayTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
                     {isOpus && <OpusTemplate state={state} palette={palette} contentWidth={contentWidth} scale={scale} />}
                     {state.template === 'bookmark' && <BookmarkTemplate state={state} palette={palette} theme={theme} contentWidth={contentWidth} scale={scale} />}
+                    {/* El esquema reemplaza el dibujo propio de Gráfico / Diagrama / Pirámide: la bajada queda. */}
+                    {!nativeVisual && <Paragraph text={state.body} scale={scale} color={palette.muted} />}
+                    {schematic && (
+                      <div style={{ marginTop: (nativeVisual && state.template !== 'statement' ? 40 : state.body.trim() ? 34 : 8) * scale }}>
+                        <TacticalDiagram schematic={schematic} width={contentWidth} scale={scale} swap={swap} />
+                      </div>
+                    )}
                     {(state.dataChips ?? []).length > 0 && <DataChips chips={state.dataChips} scale={scale} width={contentWidth} />}
                   </div>
                 </>
               )}
+              <InlineStickers list={stickers} pos="block-foot" s={scale} swap={swap} />
             </div>
           </main>
 

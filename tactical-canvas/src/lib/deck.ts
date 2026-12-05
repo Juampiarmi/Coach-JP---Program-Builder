@@ -3,6 +3,7 @@ import type { Discipline } from './ai'
 import { ctaSlide, trimSlide, type DoctorFix } from './retentionDoctor'
 import { cleanSlideLanguage } from './language'
 import type { CanvasState } from '../types'
+import { MAX_STICKERS } from './visuals'
 
 /** Set activo de Tactical Canvas: tipo, claves que se propagan entre placas y operaciones puras. */
 
@@ -80,6 +81,8 @@ export const isUneditedCatalog = (d: Deck) => Boolean(d.catalogId && !d.projectI
  * guiones y del Banco de Contenido: nunca se cuela texto de ejemplo ni de otro proyecto.
  */
 export const BLANK_TEXT: Partial<CanvasState> = {
+  schematic: null,
+  tacticalStickers: [],
   tag: '',
   headlineA: '',
   headlineB: '',
@@ -183,6 +186,11 @@ export function applyFixes(d: Deck, fixes: DoctorFix[]): Deck {
     } else if (f.kind === 'swap') patch = { template: f.to }
     else if (f.kind === 'contrast') patch = { bgOverlay: f.overlay, bgGradient: true }
     else if (f.kind === 'lang') patch = cleanSlideLanguage(slides[i])
+    else if (f.kind === 'sticker') {
+      // El sticker pasa al pie del bloque: va en el flujo del texto, nunca lo pisa ni sale del margen.
+      const list = slides[i].tacticalStickers ?? []
+      patch = { tacticalStickers: list.map((x, j) => (j === f.index ? { ...x, pos: 'block-foot' as const } : x)) }
+    } else if (f.kind === 'stickers-max') patch = { tacticalStickers: (slides[i].tacticalStickers ?? []).slice(0, MAX_STICKERS) }
     slides = slides.map((s, j) => (j === i ? { ...s, ...patch } : s))
   }
   // Lo recortado no se pierde: pasa al caption, donde se lee con calma.

@@ -6,6 +6,7 @@ import { isAnaphora, type MappedBlock } from '../copyMapping'
 import { DEFAULT_AUTHOR } from '../brand'
 import { JsonRepairError } from '../safeJson'
 import type { QuoteIntent } from '../quoteIntent'
+import { sectionLayoutRule } from './models'
 import { type Discipline, type GenMode, type EditorialGoal, type ResolvedGoal, type EditorialOptions, type EditorialTone } from './config'
 
 export const DISCIPLINE_RULE: Record<Discipline, string> = {
@@ -247,7 +248,10 @@ export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discip
   const evidence = !editorial?.quote && (resolved === 'science' || PAPER_RX.test(text)) ? `${EVIDENCE_RULE}\n\n` : ''
   // Sólo las plantillas que este pedido puede usar (no el catálogo entero).
   const catalog = templateCatalog(templatesFor(editorial ? resolved : null, mode, editorial))
-  return `${head}\n\n${expanded ? `PREMISA: ${expanded}\n\n` : ''}${goal}${pillar}${evidence}${benefits ? `${benefits}\n\n` : ''}${substance}${focus ? `${focus}\n\n` : ''}${catalog}\n\n${MODE_RULE[mode]}`
+  // Modelos estructurales de la sección (esquemas, gráficos y stickers por placa): no aplica a una cita
+  // célebre ni a los pilares de plantilla única (rutina / mindset).
+  const layout = editorial?.section && !editorial.quote && editorial.pillar !== 'workout' && editorial.pillar !== 'mindset' ? sectionLayoutRule(editorial.section) : ''
+  return `${head}\n\n${expanded ? `PREMISA: ${expanded}\n\n` : ''}${goal}${pillar}${evidence}${benefits ? `${benefits}\n\n` : ''}${substance}${focus ? `${focus}\n\n` : ''}${catalog}\n\n${MODE_RULE[mode]}${layout ? `\n\n${layout}` : ''}`
 }
 
 /** Pedido de corrección sintáctica: mismo contenido, JSON válido. */

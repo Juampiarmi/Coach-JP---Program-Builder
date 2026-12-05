@@ -5,6 +5,7 @@ import { fallbackCaption, blankSlide } from './deck'
 import { structDefaults } from './structPillar'
 import { inferPillar } from './diagramPillar'
 import type { CanvasState, TemplateId } from '../types'
+import { schematicFromRaw, stickersFromRaw, SCHEMATIC_KINDS, STICKER_CATALOG, STICKER_POSITIONS } from './visuals'
 
 /**
  * IMPORTADOR DE GUIONES: texto pegado de Gemini / ChatGPT / un documento → carrusel completo en 0 ms,
@@ -42,6 +43,11 @@ export interface CompactSlide {
   autor?: string
   rol?: string
   regla?: string
+  /** Esquema / gráfico vectorial: «tipo» o { tipo, titulo, unidad, items } (ver lib/visuals) */
+  esquema?: unknown
+  /** Sticker táctico: «MITO DERROTADO» o { tipo, pos, color }; uno o una lista */
+  sticker?: unknown
+  stickers?: unknown
 }
 
 export interface CompactScript {
@@ -148,7 +154,28 @@ export function compactToPatch(s: CompactSlide, isLast: boolean): Partial<Canvas
   if (template === 'quote') {
     Object.assign(patch, { quoteText: (s.frase ?? s.titulo ?? '').trim(), quoteAuthor: (s.autor ?? '').trim(), quoteRole: (s.rol ?? '').trim(), quoteRule: (s.regla ?? '').trim().toUpperCase(), quoteSource: '' })
   }
+  // Visuales: esquema vectorial y stickers tácticos (los modelos del catálogo y la IA los traen).
+  const schematic = schematicFromRaw(typeof s.esquema === 'string' ? esquemaFromText(s.esquema) : s.esquema)
+  if (schematic) patch.schematic = schematic
+  const stickers = stickersFromRaw(s.stickers ?? s.sticker)
+  if (stickers.length) patch.tacticalStickers = stickers
   return patch
+}
+
+/**
+ * Esquema escrito en una línea de guion: «piramide | BALANCE · PROTEÍNA · TIMING» o «barras |
+ * PRINCIPIANTE 8 · INTERMEDIO 14* · AVANZADO 20» (número al final = valor; * = destacado).
+ */
+function esquemaFromText(line: string): unknown {
+  const [tipo, rest] = line.split(/\s*\|\s*/)
+  if (!rest) return tipo
+  const items = rest.split(/\s*[·,;]\s*/).filter(Boolean).map((raw) => {
+    const highlight = /\*\s*$/.test(raw)
+    const t = raw.replace(/\*\s*$/, '').trim()
+    const m = t.match(/^(.*?)\s+(-?\d+(?:[.,]\d+)?)$/)
+    return m ? { label: m[1], valor: m[2], destacado: highlight } : { label: t, destacado: highlight }
+  })
+  return { tipo, items }
 }
 
 /** Script compacto → resultado listo para el lienzo (mismo camino que la IA, sin API). */
@@ -201,6 +228,10 @@ const KEYS: Record<string, keyof CompactSlide> = {
   autor: 'autor',
   rol: 'rol',
   regla: 'regla',
+  esquema: 'esquema',
+  grafico: 'esquema',
+  sticker: 'sticker',
+  sello: 'sticker',
 }
 
 const SLIDE_HEAD = /^\s*(?:\[?\s*(?:placa|slide|diapositiva)\s*\d+\s*\]?\s*[:.\-–—)]?)\s*(.*)$/i
@@ -256,6 +287,12 @@ function blockToSlide(lines: string[]): CompactSlide {
   const s: CompactSlide = {}
   let last: keyof CompactSlide | null = null
   const append = (k: keyof CompactSlide, v: string) => {
+    if (k === 'sticker') {
+      // Varios stickers en una línea: «MITO DERROTADO · RIR 1–2»
+      const list = v.split(/\s*[·|]\s*/).filter(Boolean)
+      s.sticker = [...((s.sticker as string[] | undefined) ?? []), ...list]
+      return
+    }
     if (k === 'datos') {
       s.datos = [...(s.datos ?? []), ...v.split(/\s*(?:,|·|\||;)\s*/).filter(Boolean)]
       return
@@ -391,5 +428,10 @@ Respondé SOLO con este JSON, sin markdown:
   ]
 }
 Plantillas posibles: statement, compare (mito vs fisiología), metric, checklist, quote (con "frase", "autor", "rol", "regla"), saved.
+
+VISUALES (usalos: nada de placas planas de sólo texto):
+- "esquema" (opcional, máx 1 por placa y en 2-3 placas del set): { "tipo", "titulo", "unidad", "items": [ "rótulo" | { "label", "valor", "destacado" } ] }. Tipos: ${SCHEMATIC_KINDS.map((k) => `${k.id} (${k.hint.toLowerCase()})`).join('; ')}. Rótulos de 1-3 palabras; valores numéricos reales.
+- "sticker" (opcional, máx 1 por placa): { "tipo", "pos" }. Tipos: ${STICKER_CATALOG.map((x) => x.label).join(', ')}. Posiciones: ${STICKER_POSITIONS.map((p) => p.id).join(', ')}.
+Ejemplo: { "plantilla": "metric", "titulo": "…", "remate": "…", "valor": "10-20", "etiqueta": "SERIES POR SEMANA", "esquema": { "tipo": "bars-h", "titulo": "SERIES / SEMANA", "unidad": "series", "items": [ { "label": "PRINCIPIANTE", "valor": 8 }, { "label": "INTERMEDIO", "valor": 14, "destacado": true } ] }, "sticker": { "tipo": "DATO CLAVE", "pos": "top-right" } }
 
 TEMA: `
