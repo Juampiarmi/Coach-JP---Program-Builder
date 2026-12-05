@@ -9,10 +9,11 @@ import { FORMATS } from '@/lib/types';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { uid } from '@/lib/id';
 import { StickerThumb } from '../StickerThumb';
+import { SIGNS } from '@/lib/canvas/stickers';
 import { Section } from '../ui';
 
 /** Formatos que no usan frases de la biblioteca. */
-const NO_PHRASES: StickerKind[] = ['logo', 'rates', 'menu', 'shade', 'features'];
+const NO_PHRASES: StickerKind[] = ['logo', 'rates', 'menu', 'shade', 'features', 'icon', 'frame'];
 
 export function StickersPanel({ ready }: { ready: boolean }) {
   const addLayer = useStudio((s) => s.addLayer);
@@ -103,6 +104,32 @@ export function StickersPanel({ ready }: { ready: boolean }) {
             </button>
           ))}
         </div>
+      </Section>
+
+      <Section title="Íconos & Señalética">
+        <div className="grid grid-cols-4 gap-1.5">
+          {Object.entries(SIGNS).map(([key, name]) => (
+            <button
+              key={key}
+              onClick={() => add('icon', { icon: key, style: key === 'alert' ? 'solid' : 'solid', accent: key === 'alert' ? 'amber' : accent })}
+              title={name}
+              className="flex flex-col items-center rounded-lg bg-black/30 p-1 ring-1 ring-white/10 transition hover:ring-neon/50"
+            >
+              <StickerThumb props={{ ...kindSpec('icon').defaults, kind: 'icon', icon: key, accent: key === 'alert' ? 'amber' : accent } as StickerProps} size={52} ready={ready} />
+              <span className="mt-0.5 text-center text-[8.5px] leading-tight text-white/60">{name}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          onClick={() => add('frame')}
+          className="mt-2 flex w-full items-center gap-3 rounded-xl bg-black/30 p-2 text-left ring-1 ring-white/10 transition hover:ring-neon/50"
+        >
+          <StickerThumb props={{ ...kindSpec('frame').defaults, kind: 'frame', accent } as StickerProps} size={56} ready={ready} />
+          <span>
+            <span className="block text-[12px] font-semibold text-white">Marco para foto o mapa</span>
+            <span className="block text-[10.5px] leading-snug text-white/45">Ventana con borde neón o vidrio; elegí la imagen en el Inspector.</span>
+          </span>
+        </button>
       </Section>
 
       <Section title="Composiciones rápidas">

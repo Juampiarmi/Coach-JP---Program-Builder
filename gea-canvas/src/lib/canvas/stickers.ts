@@ -6,7 +6,11 @@
  */
 import { ACCENTS, BRAND } from '@/brand/tokens';
 import { drawLogo, logoHeight } from '@/brand/logo';
-import type { InfoItem, StickerProps } from "@/lib/types";
+import type { InfoItem, LineColor, Look, StickerProps, TextFont } from '@/lib/types';
+import { BG_COLORS, BOX_KINDS, DOT_COLORS } from '@/lib/types';
+import { FONTS } from '@/brand/tokens';
+import { mediaUrl } from '@/lib/media';
+import { glowFactor, setActiveLook } from './look';
 import { arcText, drawBlock, fillSpaced, fit, font, measureSpaced, wrap } from './text';
 import { dropShadow, glass, grain, neonGlow, neonStroke, rgba, rr, softGlow, tint } from './paint';
 
@@ -1105,7 +1109,458 @@ const features: Layout = (ctx, p) => {
   };
 };
 
-export const LAYOUTS: Record<StickerProps['kind'], Layout> = { stamp, ticket, sash, tag, pill, vip, tab, logo, text, rates, menu, shade, features };
+/* ───────────────────────── 13 · CAJA DE TEXTO MODULAR (banner · titular · píldora con estilo Pro) ───────────────────────── */
+
+const PADS: Record<NonNullable<Look['padding']>, [number, number]> = { compact: [22, 14], normal: [36, 24], wide: [58, 40] };
+
+/** Estilo por defecto de cada caja: se combina con lo que se edite en el Inspector Pro. */
+const BOX_DEFAULTS: Record<'banner' | 'pill' | 'text', Look> = {
+  banner: { align: 'left', bg: 'carbon', bgOpacity: 0.92, padding: 'normal', radius: 0, borderWidth: 0, borderColor: 'accent', dot: false, logo: 'left', logoSize: 130, line: 'top', lineWidth: 6 },
+  pill: { align: 'left', bg: 'glass', bgOpacity: 1, padding: 'normal', radius: 999, borderWidth: 0, borderColor: 'accent', dot: true, logo: 'hidden', line: 'none' },
+  text: { align: 'center', bg: 'transparent', bgOpacity: 0, padding: 'normal', radius: 24, borderWidth: 0, borderColor: 'accent', dot: false, logo: 'hidden', line: 'none' },
+};
+
+const lineHex = (c: LineColor | undefined, accent: string) => (c === 'white' ? '#FFFFFF' : c === 'carbon' ? '#121212' : c === 'burgundy' ? '#6B1834' : accent);
+
+/** Fondo del contenedor según la paleta GEA y la opacidad elegida. */
+function paintBg(ctx: CanvasRenderingContext2D, L: Look, shape: Path2D, W: number, H: number, accent: string) {
+  const op = L.bgOpacity ?? 1;
+  if (!L.bg || L.bg === 'transparent' || op <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = op;
+  if (L.bg === 'glass') glass(ctx, shape, 0, 0, W, H, accent);
+  else {
+    ctx.fillStyle = BG_COLORS[L.bg].hex;
+    ctx.fill(shape);
+  }
+  ctx.restore();
+}
+
+/** Borde y resplandor neón del contenedor. */
+function paintBorder(ctx: CanvasRenderingContext2D, L: Look, shape: Path2D, accent: string, k: number) {
+  const bw = L.borderWidth ?? 0;
+  if (bw <= 0) return;
+  const c = lineHex(L.borderColor, accent);
+  ctx.save();
+  ctx.strokeStyle = c;
+  ctx.lineWidth = bw;
+  ctx.shadowColor = c;
+  ctx.shadowBlur = 36 * (L.glow ?? 0.5) * k;
+  ctx.stroke(shape);
+  ctx.restore();
+}
+
+const boxText: Layout = (ctx, p) => {
+  const kind = p.kind === 'banner' ? 'banner' : p.kind === 'pill' ? 'pill' : 'text';
+  const L: Look = { ...BOX_DEFAULTS[kind], ...p.look };
+  const a = acc(p);
+  const [padX, padY] = PADS[L.padding ?? 'normal'];
+  const family: TextFont = p.font ?? 'body';
+  const weight = 800;
+  const base = kind === 'banner' ? 46 : kind === 'pill' ? 40 : family === 'display' ? 76 : 88;
+  const defUpper = kind === 'banner' || family === 'display' || family === 'tech';
+  const logoOn = kind === 'banner' && (L.logo ?? 'left') !== 'hidden';
+  const logoW = logoOn ? (L.logoSize ?? 130) : 0;
+  const logoH = logoOn ? logoHeight(logoW) : 0;
+  const logoSide = logoOn && (L.logo === 'left' || L.logo === 'right');
+  const logoTop = logoOn && L.logo === 'top';
+  const dotR = 11;
+  const dotSpace = L.dot ? dotR * 2 + 18 : 0;
+  const sideSpace = (logoSide ? logoW + 30 : 0) + dotSpace;
+  const defaultW = kind === 'banner' ? 984 : kind === 'pill' ? 1010 : 940;
+  const fixedW = p.boxW ?? null;
+  const maxContent = Math.max(80, (fixedW ?? defaultW) - padX * 2 - sideSpace);
+  const main = fit(ctx, p.text || ' ', { family, weight, maxW: maxContent, maxH: 900, maxLines: 8, max: base, min: 16, lineHeight: kind === 'text' ? 1.04 : 1.1, spacingEm: defUpper ? 0.04 : 0, upper: defUpper });
+  ctx.font = font(family, main.size, weight);
+  const mainW = Math.max(...main.lines.map((l) => measureSpaced(ctx, l, main.spacing)));
+  const sub = p.sub?.trim()
+    ? fit(ctx, p.sub, { family, weight: 600, maxW: maxContent, maxH: 300, maxLines: 3, max: Math.max(18, Math.round(base * 0.46)), min: 13, lineHeight: 1.18, spacingEm: 0.12, upper: true })
+    : null;
+  let subW = 0;
+  if (sub) {
+    ctx.font = font(family, sub.size, 600);
+    subW = Math.max(...sub.lines.map((l) => measureSpaced(ctx, l, sub.spacing)));
+  }
+  const gap = sub ? Math.round(main.size * 0.28) + 6 : 0;
+  const blockW = Math.max(mainW, subW);
+  const blockH = main.lines.length * main.lineH + (sub ? gap + sub.lines.length * sub.lineH : 0);
+  const contentW = fixedW ? maxContent : Math.min(maxContent, blockW);
+  const innerH = Math.max(blockH, logoSide ? logoH : 0, L.dot ? dotR * 2 : 0);
+  const W = fixedW ?? contentW + sideSpace + padX * 2;
+  const H = Math.max(kind === 'pill' ? 104 : 0, innerH + padY * 2 + (logoTop ? logoH + 22 : 0));
+  return {
+    w: W,
+    h: H,
+    draw(ctx, k) {
+      const shape = rr(0, 0, W, H, Math.min(L.radius ?? 0, H / 2, W / 2));
+      paintBg(ctx, L, shape, W, H, a.hex);
+      // línea de acento neón
+      const lw = L.lineWidth ?? 6;
+      if (L.line && L.line !== 'none' && lw > 0) {
+        ctx.save();
+        ctx.fillStyle = a.hex;
+        ctx.strokeStyle = a.hex;
+        ctx.shadowColor = a.hex;
+        ctx.shadowBlur = 30 * (L.glow ?? 0.5) * k;
+        if (L.line === 'outline') {
+          ctx.lineWidth = lw;
+          ctx.stroke(shape);
+        } else {
+          ctx.clip(shape);
+          if (L.line === 'top') ctx.fillRect(0, 0, W, lw);
+          else if (L.line === 'bottom') ctx.fillRect(0, H - lw, W, lw);
+          else ctx.fillRect(0, 0, lw, H);
+        }
+        ctx.restore();
+      }
+      paintBorder(ctx, L, shape, a.hex, k);
+      const lightBg = L.bg === 'white' && (L.bgOpacity ?? 1) > 0.5;
+      const ink = lightBg || (L.bg === 'transparent' && p.style === 'paper') ? BRAND.ink : kind === 'text' && p.style === 'solid' && p.accent !== 'white' && L.bg === 'transparent' ? a.hex : '#FFFFFF';
+      const top = padY + (logoTop ? logoH + 22 : 0);
+      const areaH = H - top - padY;
+      let cx = padX;
+      if (logoOn) {
+        const lx = L.logo === 'left' ? padX + logoW / 2 : L.logo === 'right' ? W - padX - logoW / 2 : W / 2;
+        const ly = logoTop ? padY + logoH / 2 : H / 2;
+        drawLogo(ctx, lx, ly, logoW, lightBg ? BRAND.ink : '#FFFFFF');
+        if (L.logo === 'left') cx += logoW + 30;
+      }
+      const blockTop = top + (areaH - blockH) / 2;
+      if (L.dot) {
+        const dc = DOT_COLORS[L.dotColor ?? 'pink'].hex;
+        ctx.save();
+        ctx.fillStyle = dc;
+        ctx.shadowColor = dc;
+        ctx.shadowBlur = 18 * (L.glow ?? 0.5) * 2 * k;
+        ctx.beginPath();
+        ctx.arc(cx + dotR, blockTop + main.lineH / 2, dotR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        cx += dotSpace;
+      }
+      const areaW = W - cx - padX - (logoOn && L.logo === 'right' ? logoW + 30 : 0);
+      const align = logoTop && !p.look?.align ? 'center' : (L.align ?? 'left');
+      const ax = align === 'left' ? cx : align === 'right' ? cx + areaW : cx + areaW / 2;
+      const mainCy = blockTop + (main.lines.length * main.lineH) / 2;
+      ctx.fillStyle = ink;
+      if (p.style === 'neon' && !lightBg) neonGlow(ctx, a.hex, k, () => drawBlock(ctx, main, family, weight, ax, mainCy, align), kind === 'text' ? 1 : 0.35, kind === 'text' ? 0.78 : 0.95);
+      else drawBlock(ctx, main, family, weight, ax, mainCy, align);
+      if (sub) {
+        ctx.save();
+        ctx.globalAlpha = 0.78;
+        ctx.fillStyle = ink;
+        drawBlock(ctx, sub, family, 600, ax, blockTop + main.lines.length * main.lineH + gap + (sub.lines.length * sub.lineH) / 2, align);
+        ctx.restore();
+      }
+    },
+  };
+};
+
+/* ───────────────────────── 14 · ÍCONOS Y SEÑALÉTICA ───────────────────────── */
+
+export const SIGNS: Record<string, string> = {
+  pin: 'Pin de ubicación',
+  location: 'Ubicación',
+  arrow: 'Flecha recta',
+  arrowCurve: 'Flecha curva 90°',
+  arrowBoth: 'Doble sentido',
+  alert: 'Alerta / obra',
+  clock24: 'Reloj 24 hs',
+  drink: 'Copa / trago',
+  jacuzzi: 'Jacuzzi / vapor',
+  car: 'Auto / cochera',
+  check: 'Check',
+  cross: 'Cruz',
+};
+
+/** Formas sin disco de fondo (se ven mejor como silueta). */
+const SHAPE_SIGNS = ['pin', 'arrow', 'arrowCurve', 'arrowBoth'];
+
+const SIGN_PATHS: Record<string, { fill?: string; stroke?: string; hole?: [number, number, number] }> = {
+  pin: { fill: 'M12 22.5s7.2-7.3 7.2-12.7A7.2 7.2 0 0 0 4.8 9.8C4.8 15.2 12 22.5 12 22.5z', hole: [12, 9.8, 2.7] },
+  arrow: { fill: 'M2.5 9.4h11.2V4.6L21.5 12l-7.8 7.4v-4.8H2.5z' },
+  arrowCurve: { fill: 'M3.5 21v-7.2A6.8 6.8 0 0 1 10.3 7h5.2V2.6l6.2 6.2-6.2 6.2v-4.4h-5.2a2.9 2.9 0 0 0-2.9 2.9V21z' },
+  arrowBoth: { fill: 'M1.5 12l5.6-5.6v3.4h9.8V6.4l5.6 5.6-5.6 5.6v-3.4H7.1v3.4z' },
+};
+
+const icon: Layout = (_ctx, p) => {
+  const S = 300;
+  const key = p.icon ?? 'pin';
+  const shapeOnly = SHAPE_SIGNS.includes(key);
+  const a = acc(p);
+  return {
+    w: S,
+    h: S,
+    draw(ctx, k) {
+      const neon = p.style === 'neon';
+      const paper = p.style === 'paper';
+      const solid = p.style === 'solid';
+      // disco de fondo para los íconos de servicio / aviso
+      if (!shapeOnly) {
+        const disc = new Path2D();
+        disc.arc(S / 2, S / 2, S / 2 - 6, 0, Math.PI * 2);
+        if (p.style === 'glass') glass(ctx, disc, 0, 0, S, S, a.hex);
+        else if (solid) dropShadow(ctx, k, () => ((ctx.fillStyle = p.accent === 'white' ? '#FFFFFF' : a.hex), ctx.fill(disc)), 0.35);
+        else if (paper) dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(disc)), 0.35);
+        else {
+          ctx.fillStyle = 'rgba(14,14,14,0.72)';
+          ctx.fill(disc);
+          neonStroke(ctx, disc, a.hex, 5, k, 0.7);
+        }
+      }
+      const glyph = solid ? (p.accent === 'white' ? BRAND.ink : '#FFFFFF') : paper ? BRAND.ink : neon ? tint(a.hex, 0.35) : '#FFFFFF';
+      const sc = shapeOnly ? S / 24 : (S * 0.56) / 24;
+      const off = shapeOnly ? 0 : S * 0.22;
+      const sp = SIGN_PATHS[key];
+      ctx.save();
+      ctx.translate(off, off);
+      ctx.scale(sc, sc);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const glowOn = neon || p.style === 'glass';
+      if (sp) {
+        const path = new Path2D(sp.fill);
+        if (sp.hole) path.arc(sp.hole[0], sp.hole[1], sp.hole[2], 0, Math.PI * 2, true);
+        if (neon) {
+          ctx.shadowColor = a.hex;
+          ctx.shadowBlur = 26 * k * glowFactor();
+          ctx.fillStyle = rgba(a.hex, 0.22);
+          ctx.fill(path, 'evenodd');
+          ctx.strokeStyle = a.hex;
+          ctx.lineWidth = 1.3;
+          ctx.stroke(path);
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = tint(a.hex, 0.7);
+          ctx.lineWidth = 0.55;
+          ctx.stroke(path);
+        } else if (p.style === 'glass') {
+          ctx.fillStyle = 'rgba(20,20,24,0.62)';
+          ctx.fill(path, 'evenodd');
+          ctx.strokeStyle = 'rgba(255,255,255,0.75)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke(path);
+        } else {
+          ctx.shadowColor = 'rgba(0,0,0,0.4)';
+          ctx.shadowBlur = 14 * k;
+          ctx.shadowOffsetY = 4 * k;
+          ctx.fillStyle = paper ? BRAND.bone : p.accent === 'white' ? '#FFFFFF' : a.hex;
+          ctx.fill(path, 'evenodd');
+          if (paper) {
+            ctx.shadowColor = 'transparent';
+            ctx.strokeStyle = BRAND.ink;
+            ctx.lineWidth = 1;
+            ctx.stroke(path);
+          }
+        }
+        ctx.restore();
+        return;
+      }
+      if (glowOn) {
+        ctx.shadowColor = a.hex;
+        ctx.shadowBlur = 16 * k * glowFactor();
+      }
+      ctx.strokeStyle = glyph;
+      ctx.fillStyle = glyph;
+      ctx.lineWidth = 1.9;
+      const P = (d: string) => ctx.stroke(new Path2D(d));
+      switch (key) {
+        case 'location':
+          P('M12 3.5a8.5 8.5 0 1 0 .01 0 M12 1v4 M12 19v4 M1 12h4 M19 12h4');
+          ctx.beginPath();
+          ctx.arc(12, 12, 3, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'alert':
+          P('M12 3.2L22 20.5H2z M12 9.5v5.2');
+          ctx.beginPath();
+          ctx.arc(12, 17.4, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+          break;
+        case 'clock24':
+          P('M12 2.5a9.5 9.5 0 1 0 .01 0');
+          ctx.shadowBlur = 0;
+          ctx.font = `800 7.4px ${FONTS.body}, sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('24', 12, 11.2);
+          ctx.font = `700 3.2px ${FONTS.body}, sans-serif`;
+          ctx.fillText('HS', 12, 16.2);
+          break;
+        case 'check':
+          ctx.lineWidth = 2.6;
+          P('M5 12.5l4.5 4.6L19.2 7');
+          break;
+        case 'cross':
+          ctx.lineWidth = 2.6;
+          P('M6.2 6.2l11.6 11.6 M17.8 6.2L6.2 17.8');
+          break;
+        default:
+          ctx.restore();
+          ctx.save();
+          if (glowOn) {
+            ctx.shadowColor = a.hex;
+            ctx.shadowBlur = 16 * k * glowFactor();
+          }
+          drawIcon(ctx, key, S / 2, S / 2, S * 0.56, glyph);
+      }
+      ctx.restore();
+    },
+  };
+};
+
+/* ───────────────────────── 15 · MARCO PARA FOTO O MAPA ───────────────────────── */
+
+const frameImgs = new Map<string, HTMLImageElement | Promise<HTMLImageElement | null>>();
+
+/** Carga (una vez) la imagen del marco; al terminar limpia la caché y avisa para redibujar. */
+function loadFrameImage(id: string): Promise<HTMLImageElement | null> {
+  const hit = frameImgs.get(id);
+  if (hit instanceof HTMLImageElement) return Promise.resolve(hit);
+  if (hit) return hit;
+  const p = mediaUrl(id).then(
+    (url) =>
+      new Promise<HTMLImageElement | null>((res) => {
+        if (!url) return res(null);
+        const img = new Image();
+        img.onload = () => {
+          frameImgs.set(id, img);
+          cache.clear();
+          if (typeof window !== 'undefined') window.dispatchEvent(new Event('gea:sticker-asset'));
+          res(img);
+        };
+        img.onerror = () => res(null);
+        img.src = url;
+      }),
+  );
+  frameImgs.set(id, p);
+  return p;
+}
+
+/** Antes de exportar: asegura que las imágenes de los marcos estén cargadas. */
+export async function preloadStickerAssets(layers: { props: StickerProps }[]) {
+  await Promise.all(layers.filter((l) => l.props.kind === 'frame' && l.props.mediaId).map((l) => loadFrameImage(l.props.mediaId!)));
+}
+
+const frame: Layout = (_ctx, p) => {
+  const W = p.boxW ?? 860;
+  const H = p.frameH ?? 860;
+  const a = acc(p);
+  const img = p.mediaId ? frameImgs.get(p.mediaId) : undefined;
+  if (p.mediaId && !img) loadFrameImage(p.mediaId);
+  return {
+    w: W,
+    h: H,
+    draw(ctx, k) {
+      const R = p.look?.radius ?? 32;
+      const paper = p.style === 'paper';
+      const inset = paper ? 26 : 0;
+      const outer = rr(0, 0, W, H, Math.min(R, W / 2, H / 2));
+      if (paper) dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(outer)));
+      const inner = rr(inset, inset, W - inset * 2, H - inset * 2, Math.max(0, Math.min(R - inset / 2, (W - inset * 2) / 2)));
+      ctx.save();
+      ctx.clip(inner);
+      if (img instanceof HTMLImageElement) {
+        const iw = W - inset * 2;
+        const ih = H - inset * 2;
+        const s = Math.max(iw / img.naturalWidth, ih / img.naturalHeight) * Math.max(1, p.imgZoom ?? 1);
+        const dw = img.naturalWidth * s;
+        const dh = img.naturalHeight * s;
+        ctx.drawImage(img, inset - (dw - iw) / 2 - ((p.imgX ?? 0) * (dw - iw)) / 2, inset - (dh - ih) / 2 - ((p.imgY ?? 0) * (dh - ih)) / 2, dw, dh);
+      } else {
+        // lugar reservado: se ve en la pizarra para saber dónde va la foto o el mapa
+        ctx.fillStyle = 'rgba(18,18,22,0.78)';
+        ctx.fillRect(0, 0, W, H);
+        ctx.setLineDash([14, 12]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+        ctx.lineWidth = 3;
+        ctx.stroke(rr(inset + 26, inset + 26, W - inset * 2 - 52, H - inset * 2 - 52, Math.max(0, R - 20)));
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(255,255,255,0.8)';
+        ctx.font = font('body', 40, 800);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('FOTO O MAPA', W / 2, H / 2 + 50);
+        ctx.font = font('body', 24, 600);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.fillText('Elegí la imagen en el Inspector', W / 2, H / 2 + 98);
+        ctx.save();
+        ctx.translate(W / 2 - 50, H / 2 - 120);
+        ctx.scale(100 / 24, 100 / 24);
+        ctx.fillStyle = rgba(a.hex, 0.85);
+        const pin = new Path2D(SIGN_PATHS.pin.fill);
+        pin.arc(12, 9.8, 2.7, 0, Math.PI * 2, true);
+        ctx.fill(pin, 'evenodd');
+        ctx.restore();
+      }
+      ctx.restore();
+      // borde según estilo (o el del Inspector Pro)
+      const L = p.look;
+      if (L?.borderWidth) paintBorder(ctx, L, outer, a.hex, k);
+      else if (p.style === 'neon') neonStroke(ctx, outer, a.hex, 6, k);
+      else if (p.style === 'glass') {
+        ctx.save();
+        ctx.lineWidth = 4;
+        const g = ctx.createLinearGradient(0, 0, W, H);
+        g.addColorStop(0, 'rgba(255,255,255,0.75)');
+        g.addColorStop(1, rgba(a.hex, 0.7));
+        ctx.strokeStyle = g;
+        ctx.stroke(outer);
+        ctx.restore();
+      } else if (p.style === 'solid') {
+        ctx.save();
+        ctx.lineWidth = 12;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.stroke(outer);
+        ctx.restore();
+      }
+    },
+  };
+};
+
+/* ───────────────────────── placa de fondo Pro para cualquier sticker ───────────────────────── */
+
+const hasPlate = (L?: Look) => !!L && ((!!L.bg && L.bg !== 'transparent' && (L.bgOpacity ?? 1) > 0) || (L.borderWidth ?? 0) > 0);
+
+function withPlate(laid: Laid, p: StickerProps): Laid {
+  const L = p.look!;
+  const [px, py] = PADS[L.padding ?? 'normal'];
+  const W = laid.w + px * 2;
+  const H = laid.h + py * 2;
+  const a = acc(p);
+  return {
+    w: W,
+    h: H,
+    draw(ctx, k) {
+      const shape = rr(0, 0, W, H, Math.min(L.radius ?? 24, W / 2, H / 2));
+      paintBg(ctx, L, shape, W, H, a.hex);
+      paintBorder(ctx, L, shape, a.hex, k);
+      ctx.save();
+      ctx.translate(px, py);
+      laid.draw(ctx, k);
+      ctx.restore();
+    },
+  };
+}
+
+export const LAYOUTS: Record<StickerProps['kind'], Layout> = {
+  stamp,
+  ticket,
+  sash,
+  tag,
+  // titular y píldora: con estilo Pro usan la caja modular; sin él, su diseño original
+  pill: (ctx, p) => (p.look ? boxText(ctx, p) : pill(ctx, p)),
+  vip,
+  tab,
+  logo,
+  text: (ctx, p) => (p.look ? boxText(ctx, p) : text(ctx, p)),
+  rates,
+  menu,
+  shade,
+  features,
+  banner: boxText,
+  icon,
+  frame,
+};
 
 /* ───────────────────────── render + caché ───────────────────────── */
 export interface Rendered {
@@ -1126,14 +1581,22 @@ export function renderSticker(p: StickerProps, k = 2): Rendered {
   const hit = cache.get(key);
   if (hit) return hit;
   if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d')!;
-  const laid = LAYOUTS[p.kind](measureCtx, p);
+  // el estilo Pro queda activo mientras se maqueta y se pinta este sticker (texto, interlineado, brillo)
+  setActiveLook(p.look);
+  let laid: Laid;
   const canvas = document.createElement('canvas');
-  canvas.width = Math.ceil((laid.w + PAD * 2) * k);
-  canvas.height = Math.ceil((laid.h + PAD * 2) * k);
-  const ctx = canvas.getContext('2d')!;
-  ctx.scale(k, k);
-  ctx.translate(PAD, PAD);
-  laid.draw(ctx, k);
+  try {
+    laid = LAYOUTS[p.kind](measureCtx, p);
+    if (!BOX_KINDS.includes(p.kind) && p.kind !== 'frame' && p.kind !== 'shade' && hasPlate(p.look)) laid = withPlate(laid, p);
+    canvas.width = Math.ceil((laid.w + PAD * 2) * k);
+    canvas.height = Math.ceil((laid.h + PAD * 2) * k);
+    const ctx = canvas.getContext('2d')!;
+    ctx.scale(k, k);
+    ctx.translate(PAD, PAD);
+    laid.draw(ctx, k);
+  } finally {
+    setActiveLook(null);
+  }
   const out = { canvas, w: laid.w, h: laid.h, k };
   if (cache.size > 120) cache.delete(cache.keys().next().value as string);
   cache.set(key, out);

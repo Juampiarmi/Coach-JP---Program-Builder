@@ -35,6 +35,7 @@ export function ProjectsPanel() {
     const media: Record<string, string> = {};
     const ids = [
       ...projects.flatMap((p) => p.pages.map((pg) => pg.background.mediaId)),
+      ...projects.flatMap((p) => p.pages.flatMap((pg) => pg.layers.map((l) => l.props.mediaId))),
       // voz en off y música propia de los Reels
       ...projects.flatMap((p) => [p.audio?.voice?.mediaId, p.audio?.musicFile?.mediaId]),
       ...assets.map((a) => a.mediaId),

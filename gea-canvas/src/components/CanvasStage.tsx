@@ -24,7 +24,8 @@ const snapRot = (r: number) => {
 };
 
 /** Campo de texto que se edita en el lugar según el tipo de sticker. */
-const editField = (l: Layer): 'text' | 'sub' | null => (l.props.kind === 'shade' ? null : l.props.kind === 'logo' ? 'sub' : 'text');
+const editField = (l: Layer): 'text' | 'sub' | null =>
+  ['shade', 'icon', 'frame'].includes(l.props.kind) ? null : l.props.kind === 'logo' ? 'sub' : 'text';
 
 const SNAP = 14; // px de pantalla
 
@@ -89,6 +90,13 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
   useEffect(() => {
     registerVideo(media instanceof HTMLVideoElement ? media : null);
   }, [media]);
+  // cuando termina de cargar la imagen de un marco, se vuelve a dibujar
+  const [assetTick, setAssetTick] = useState(0);
+  useEffect(() => {
+    const on = () => setAssetTick((n) => n + 1);
+    window.addEventListener('gea:sticker-asset', on);
+    return () => window.removeEventListener('gea:sticker-asset', on);
+  }, []);
   useEffect(() => {
     refreshDuration();
   }, [project.audio, page]);
@@ -99,7 +107,7 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
     const ctx = c.getContext('2d')!;
     if (preview) renderReelFrame(ctx, page, pt, { format: project.format, media, duration: pdur, project });
     else renderScene(ctx, page, { format: project.format, media, guides, selectedId, ui, snap, igUi, conflicts });
-  }, [page, project, media, guides, selectedId, ui, snap, fontsReady, igUi, conflicts, preview, pt, pdur]);
+  }, [page, project, media, guides, selectedId, ui, snap, fontsReady, igUi, conflicts, preview, pt, pdur, assetTick]);
 
   useEffect(() => {
     draw();

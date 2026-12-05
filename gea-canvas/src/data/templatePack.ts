@@ -1,5 +1,5 @@
 /**
- * Banco de plantillas "Arrancar en 1 clic": 10 composiciones listas para editar, en Story 9:16 y Feed 4:5.
+ * Banco de plantillas "Arrancar en 1 clic": 11 composiciones listas para editar, en Story 9:16 y Feed 4:5.
  * Las posiciones son relativas a la zona segura (0–1), así que nada queda debajo de la interfaz de Instagram.
  * Sin precios inventados: los valores son placeholders ("$ XX.XXX", "Consultar") para completar.
  */
@@ -348,6 +348,26 @@ export const TEMPLATE_PACK: TemplateDef[] = [
         fy: 0.5,
         scale: 0.82,
       },
+    ],
+  },
+  {
+    id: 'aviso-mapa',
+    name: 'Comunicado / Aviso con Mapa',
+    category: 'Info',
+    desc: 'Aviso operativo: banner con isotipo, foto o mapa al centro y estado del hotel abajo.',
+    accent: 'pink',
+    bg: { solid: '#0E0E10', filter: 'none', intensity: 0 },
+    photo: 'Captura del mapa o foto del ingreso (cargala en el marco central)',
+    story: [
+      { kind: 'banner', props: { text: 'Aviso: cambio de ingreso por obras', sub: 'Ingresá por la calle lateral', style: 'solid', boxW: 1020, look: { logo: 'left', line: 'top', upper: true, bg: 'carbon', bgOpacity: 0.94, radius: 12 } }, fx: 0.5, fy: 0.1, scale: 1 },
+      { kind: 'frame', props: { style: 'neon', boxW: 920, frameH: 780 }, fx: 0.5, fy: 0.49, scale: 1 },
+      { kind: 'icon', props: { icon: 'arrowCurve', style: 'neon' }, fx: 0.83, fy: 0.27, scale: 0.42, rotation: 0 },
+      { kind: 'banner', props: { text: 'El hotel funciona con normalidad.', sub: 'ABIERTO 24 HS.', style: 'solid', boxW: 940, look: { logo: 'hidden', line: 'none', radius: 999, bg: 'glass', bgOpacity: 1, dot: true, dotColor: 'green', align: 'center', borderWidth: 2, borderColor: 'accent', padding: 'normal', fontScale: 0.8 } }, fx: 0.5, fy: 0.9, scale: 1 },
+    ],
+    feed: [
+      { kind: 'banner', props: { text: 'Aviso: cambio de ingreso por obras', sub: 'Ingresá por la calle lateral', style: 'solid', boxW: 976, look: { logo: 'left', line: 'top', upper: true, bg: 'carbon', bgOpacity: 0.94, radius: 12, logoSize: 110 } }, fx: 0.5, fy: 0.1, scale: 1 },
+      { kind: 'frame', props: { style: 'neon', boxW: 820, frameH: 640 }, fx: 0.5, fy: 0.5, scale: 1 },
+      { kind: 'banner', props: { text: 'El hotel funciona con normalidad.', sub: 'ABIERTO 24 HS.', style: 'solid', boxW: 900, look: { logo: 'hidden', line: 'none', radius: 999, bg: 'glass', bgOpacity: 1, dot: true, dotColor: 'green', align: 'center', borderWidth: 2, borderColor: 'accent', padding: 'normal', fontScale: 0.8 } }, fx: 0.5, fy: 0.9, scale: 0.95 },
     ],
   },
 ];

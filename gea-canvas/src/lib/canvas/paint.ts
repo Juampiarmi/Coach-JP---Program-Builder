@@ -1,4 +1,5 @@
 /** Primitivas de pintura: rutas, neón, vidrio, papel. Todas trabajan en unidades lógicas (ctx ya escalado por k). */
+import { glowFactor } from './look';
 
 export function rr(x: number, y: number, w: number, h: number, r: number | [number, number, number, number]) {
   const [tl, tr, br, bl] = Array.isArray(r) ? r : [r, r, r, r];
@@ -35,6 +36,7 @@ export function tint(hex: string, t: number) {
 
 /** Tubo de neón: tres pasadas de brillo + núcleo claro. */
 export function neonStroke(ctx: CanvasRenderingContext2D, path: Path2D, color: string, width: number, k: number, power = 1) {
+  power *= glowFactor();
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -54,6 +56,7 @@ export function neonStroke(ctx: CanvasRenderingContext2D, path: Path2D, color: s
 
 /** Texto (o cualquier relleno) con brillo neón. draw() debe hacer los fillText. */
 export function neonGlow(ctx: CanvasRenderingContext2D, color: string, k: number, draw: () => void, power = 1, core = 0.82) {
+  power *= glowFactor();
   ctx.save();
   ctx.fillStyle = color;
   ctx.shadowColor = color;

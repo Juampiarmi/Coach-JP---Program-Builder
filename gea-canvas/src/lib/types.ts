@@ -18,7 +18,7 @@ export const FORMATS: Record<FormatKey, FormatSpec> = {
   feed11: { key: 'feed11', label: 'Feed cuadrado', short: 'Feed 1:1', w: 1080, h: 1080, ratio: '1:1' },
 };
 
-export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade' | 'features';
+export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade' | 'features' | 'banner' | 'icon' | 'frame';
 
 /** Fila de una placa informativa (modalidad de estadía o ítem de la carta). */
 export interface InfoItem {
@@ -30,11 +30,14 @@ export interface InfoItem {
 }
 
 /** Formatos cuyo ancho de caja se ajusta con los handles laterales (reflow del texto). */
-export const REFLOW_KINDS: StickerKind[] = ['text', 'pill'];
+export const REFLOW_KINDS: StickerKind[] = ['text', 'pill', 'banner', 'frame'];
+
+/** Formatos de caja de texto: el Inspector Pro controla su contenedor directamente (alineación, punto, fondo). */
+export const BOX_KINDS: StickerKind[] = ['text', 'pill', 'banner'];
 export const BOXW_MIN = 180;
 export const BOXW_MAX = 1800;
 export type StickerStyle = 'neon' | 'glass' | 'paper' | 'solid';
-export type TextFont = 'display' | 'body' | 'tech';
+export type TextFont = 'display' | 'body' | 'tech' | 'serif' | 'mono';
 
 export interface StickerProps {
   kind: StickerKind;
@@ -56,6 +59,16 @@ export interface StickerProps {
   variant?: 'list' | 'grid';
   /** Ancho de caja fijo (px sin escalar) para titulares y píldoras: el texto hace salto de línea dentro. */
   boxW?: number;
+  /** Inspector Pro: tipografía, contenedor, bordes, brillo y punto indicador. */
+  look?: Look;
+  /** Íconos y señalética: qué ícono dibujar. */
+  icon?: string;
+  /** Marco para foto o mapa: imagen (IndexedDB), alto y encuadre. */
+  mediaId?: string;
+  frameH?: number;
+  imgZoom?: number;
+  imgX?: number;
+  imgY?: number;
   /** Sombra de lectura (auto-contraste): tamaño en px y opacidad del centro. */
   shade?: { w: number; h: number; alpha: number };
 }
@@ -202,3 +215,59 @@ export const docSize = (format: FormatKey, span = 1) => ({
   w: FORMATS[format].w * span,
   h: FORMATS[format].h,
 });
+
+/* ───────── Inspector Pro ───────── */
+
+export type BgKey = 'carbon' | 'burgundy' | 'glass' | 'white' | 'transparent';
+export type LineColor = 'accent' | 'white' | 'carbon' | 'burgundy';
+export type DotColor = 'pink' | 'green' | 'amber' | 'white';
+
+/**
+ * Estilo avanzado de un sticker. Todo es opcional: lo que no se define usa el diseño original del formato.
+ * En las cajas de texto (titular, píldora, banner) controla el contenedor; en el resto, la tipografía,
+ * el brillo y una placa de fondo opcional detrás del sticker.
+ */
+export interface Look {
+  font?: TextFont;
+  align?: 'left' | 'center' | 'right';
+  /** true = MAYÚSCULAS, false = como se escribió, undefined = lo que use el formato. */
+  upper?: boolean;
+  /** Multiplicador del tamaño de letra (0,5–1,8). */
+  fontScale?: number;
+  /** Multiplicador del interlineado (0,8–1,6). */
+  lineHeight?: number;
+  /** Espaciado entre letras extra, en em (−0,05 a 0,3). */
+  letterSpacing?: number;
+  bg?: BgKey;
+  /** 0–1 */
+  bgOpacity?: number;
+  padding?: 'compact' | 'normal' | 'wide';
+  radius?: number;
+  borderColor?: LineColor;
+  /** 0–6 px */
+  borderWidth?: number;
+  /** Intensidad del brillo neón, 0–1 (0,5 = el original). */
+  glow?: number;
+  dot?: boolean;
+  dotColor?: DotColor;
+  /** Banner: isotipo y línea de acento. */
+  logo?: 'left' | 'right' | 'top' | 'hidden';
+  logoSize?: number;
+  line?: 'top' | 'bottom' | 'left' | 'outline' | 'none';
+  lineWidth?: number;
+}
+
+export const BG_COLORS: Record<BgKey, { name: string; hex: string }> = {
+  carbon: { name: 'Negro carbón', hex: '#121212' },
+  burgundy: { name: 'Borgoña oscuro', hex: '#3A0D1E' },
+  glass: { name: 'Vidrio translúcido', hex: '#1A1A1E' },
+  white: { name: 'Blanco', hex: '#FFFFFF' },
+  transparent: { name: 'Transparente', hex: 'transparent' },
+};
+
+export const DOT_COLORS: Record<DotColor, { name: string; hex: string }> = {
+  pink: { name: 'Rosa neón', hex: '#FF2E88' },
+  green: { name: 'Verde operativo', hex: '#2EE59D' },
+  amber: { name: 'Ámbar alerta', hex: '#FFB547' },
+  white: { name: 'Blanco', hex: '#FFFFFF' },
+};

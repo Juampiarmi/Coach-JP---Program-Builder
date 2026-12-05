@@ -1,4 +1,5 @@
 'use client';
+import { ProInspector } from './ProInspector';
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -17,8 +18,8 @@ import { kindSpec } from '@/data/library';
 import { download, exportSticker, slug } from '@/lib/canvas/export';
 import { layerBox, safeZones } from '@/lib/canvas/render';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
-import { ANIMS, BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type AnimKey, type Layer, type StickerStyle, type TextFont } from '@/lib/types';
-import { renderSticker } from '@/lib/canvas/stickers';
+import { ANIMS, BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type AnimKey, type FormatKey, type Layer, type StickerStyle } from '@/lib/types';
+import { renderSticker, SIGNS } from '@/lib/canvas/stickers';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn, Field, Section, Segmented, Slider, inputCls } from './ui';
 import { ItemsEditor } from './ItemsEditor';
@@ -75,6 +76,7 @@ export function Inspector() {
       {l ? (
         <LayerEditor
           l={l}
+          format={project.format}
           onAnchor={anchor}
           onProps={(p) => updateProps(l.id, p)}
           onLayer={(p, h) => updateLayer(l.id, p, { history: h })}
@@ -117,7 +119,7 @@ export function Inspector() {
               >
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ACCENTS[x.props.accent].hex }} />
                 <span className="w-20 shrink-0 text-[10px] uppercase tracking-wider text-white/45">{kindSpec(x.props.kind).name}</span>
-                <span className={`truncate ${x.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>{x.props.kind === 'shade' ? `auto-contraste ${Math.round((x.props.shade?.alpha ?? 0) * 100)}%` : x.props.text || x.props.sub || 'GEA'}</span>
+                <span className={`truncate ${x.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>{x.props.kind === 'shade' ? `auto-contraste ${Math.round((x.props.shade?.alpha ?? 0) * 100)}%` : x.props.kind === 'icon' ? SIGNS[x.props.icon ?? 'pin'] ?? 'Ícono' : x.props.kind === 'frame' ? (x.props.mediaId ? 'con imagen' : 'vacío') : x.props.text || x.props.sub || 'GEA'}</span>
                 <span className="ml-auto flex gap-1" onClick={(e) => e.stopPropagation()}>
                   <button title={x.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => updateLayer(x.id, { hidden: !x.hidden })} className="text-white/40 hover:text-white">
                     {x.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -137,6 +139,7 @@ export function Inspector() {
 
 function LayerEditor({
   l,
+  format,
   onProps,
   onLayer,
   onAnchor,
@@ -144,6 +147,7 @@ function LayerEditor({
   actions,
 }: {
   l: Layer;
+  format: FormatKey;
   onProps: (p: Partial<Layer['props']>) => void;
   onLayer: (p: Partial<Layer>, history?: boolean) => void;
   onAnchor: (ax: -1 | 0 | 1, ay: -1 | 0 | 1) => void;
@@ -169,12 +173,12 @@ function LayerEditor({
         }
       >
         <div className="space-y-3">
-          {p.kind !== 'logo' && (
+          {!['logo', 'icon', 'frame'].includes(p.kind) && (
             <Field label={p.kind === 'rates' || p.kind === 'menu' || p.kind === 'features' ? 'Título' : 'Frase'}>
               <textarea rows={3} className={`${inputCls} resize-y`} value={p.text} onChange={(e) => onProps({ text: e.target.value })} />
             </Field>
           )}
-          {p.kind !== 'logo' && <VaryPhrase key={l.id} l={l} onPick={(text) => onProps({ text })} />}
+          {!['logo', 'icon', 'frame'].includes(p.kind) && <VaryPhrase key={l.id} l={l} onPick={(text) => onProps({ text })} />}
           {spec.fields.sub !== undefined && (
             <Field label={spec.fields.sub}>
               <input className={inputCls} value={p.sub ?? ''} onChange={(e) => onProps({ sub: e.target.value })} />
@@ -189,19 +193,6 @@ function LayerEditor({
           <Field label="Estilo">
             <Segmented value={p.style} onChange={(style) => onProps({ style })} options={spec.styles.map((s) => ({ value: s, label: STYLE_LABEL[s] }))} />
           </Field>
-          {p.kind === 'text' && (
-            <Field label="Tipografía">
-              <Segmented
-                value={p.font ?? 'body'}
-                onChange={(font: TextFont) => onProps({ font })}
-                options={[
-                  { value: 'body', label: 'Manrope' },
-                  { value: 'display', label: 'Syncopate' },
-                  { value: 'tech', label: 'Michroma' },
-                ]}
-              />
-            </Field>
-          )}
           {p.kind === 'features' && (
             <Field label="Diseño">
               <Segmented
@@ -241,6 +232,8 @@ function LayerEditor({
           </Field>
         </div>
       </Section>
+
+      <ProInspector l={l} format={format} onProps={onProps} onLayer={onLayer} checkpoint={checkpoint} />
 
       <Section title="Transformación">
         <div className="space-y-3">
