@@ -2,7 +2,7 @@
 import { BRAND } from '@/brand/tokens';
 import type { Background, FilterKey, FormatKey, Layer, Page } from '@/lib/types';
 import { BLENDS, FORMATS } from '@/lib/types';
-import { PAD, renderSticker } from './stickers';
+import { PAD, drawCover, frameVideo, frameWindow, renderSticker } from './stickers';
 import { drawConflicts, drawInstagramUI } from './igui';
 
 export type MediaEl = HTMLImageElement | HTMLVideoElement;
@@ -37,6 +37,9 @@ export function drawBackground(ctx: CanvasRenderingContext2D, bg: Background, W:
       const ey = dh - H;
       const x = -ex / 2 - (bg.offsetX * ex) / 2;
       const y = -ey / 2 - (bg.offsetY * ey) / 2;
+      // fotos y videos HD/4K reescalados con el filtro de mejor calidad (sin serrucho ni moiré)
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(media, x, y, dw, dh);
     }
   } else {
@@ -171,6 +174,16 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer) {
   ctx.translate(l.x, l.y);
   ctx.rotate((l.rotation * Math.PI) / 180);
   ctx.scale(l.scale * (l.sx ?? 1) * (l.flipX ? -1 : 1), l.scale * (l.sy ?? 1) * (l.flipY ? -1 : 1));
+  // marco con video: el cuadro actual va por debajo, recortado por la silueta; el borde (sticker) queda encima
+  const vid = frameVideo(l.props);
+  if (vid && vid.readyState >= 2) {
+    const win = frameWindow(l.props);
+    ctx.save();
+    ctx.translate(-r.w / 2, -r.h / 2);
+    ctx.clip(win.path);
+    drawCover(ctx, vid, vid.videoWidth, vid.videoHeight, l.props, win);
+    ctx.restore();
+  }
   ctx.drawImage(r.canvas, -r.w / 2 - PAD, -r.h / 2 - PAD, r.w + PAD * 2, r.h + PAD * 2);
   ctx.restore();
 }

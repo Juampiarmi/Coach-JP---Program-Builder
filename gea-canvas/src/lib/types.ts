@@ -68,6 +68,8 @@ export interface StickerProps {
   icon?: string;
   /** Marco para foto o mapa: imagen (IndexedDB), alto y encuadre. */
   mediaId?: string;
+  /** El marco tiene un video (loop sin sonido) en vez de una foto. */
+  mediaKind?: 'image' | 'video';
   frameH?: number;
   /** Silueta del marco: rectángulo redondeado, arco boutique, círculo o polaroid oscura (con epígrafe = text). */
   frameShape?: 'rounded' | 'arch' | 'circle' | 'polaroid';
@@ -155,6 +157,9 @@ export interface Background {
   /** Degradados de legibilidad (scrim) arriba y abajo, 0–1. */
   scrimTop?: number;
   scrimBottom?: number;
+  /** Audio original del video de fondo (pista 0 del mezclador): volumen 0–1 y silencio rápido. */
+  videoVolume?: number;
+  videoMuted?: boolean;
 }
 
 export type MusicKey = 'none' | 'night' | 'lounge' | 'beat' | 'file';
@@ -183,7 +188,26 @@ export interface ProjectAudio {
   subtitles: boolean;
   /** Duración del Reel cuando no la fija un video o la voz (segundos). */
   duration: number;
+  /** Subtítulos transcritos del audio del video de fondo (segundos del archivo original). */
+  cues?: SubCue[];
+  /** Estilo visual de los subtítulos. */
+  subStyle?: SubStyle;
+  /** Posición vertical dentro de la zona segura: 0 = arriba, 1 = abajo. */
+  subY?: number;
 }
+
+export interface SubCue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export type SubStyle = 'glass' | 'neon' | 'minimal';
+export const SUB_STYLES: Record<SubStyle, string> = {
+  glass: 'Glass GEA',
+  neon: 'Neón palabra a palabra',
+  minimal: 'Minimalista limpio',
+};
 
 export const defaultAudio = (): ProjectAudio => ({
   voiceVolume: 1,

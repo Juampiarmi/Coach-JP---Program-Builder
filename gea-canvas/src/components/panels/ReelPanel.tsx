@@ -1,16 +1,17 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Captions, Clapperboard, Loader2, Mic, Music2, Pause, Play, Sparkles, Square, Trash2, Upload, Wand2 } from 'lucide-react';
+import { AudioWaveform, Captions, Clapperboard, X, Loader2, Mic, Music2, Pause, Play, Sparkles, Square, Trash2, Upload, Wand2 } from 'lucide-react';
 import { QUICK_PROMPTS } from '@/data/prompts';
-import { useMedia } from '@/hooks/useMedia';
 import { textToSpeech } from '@/lib/ai/eleven';
 import { generateReelScript } from '@/lib/ai/scriptAI';
 import { aiReady, ensureKey, ensureVoice, useAi, voiceReady } from '@/lib/ai/settings';
-import { mediaUrl, saveMedia } from '@/lib/media';
-import { audioCtx, decodeBlob, synthMusic } from '@/lib/motion/audio';
+import { loadMedia, mediaUrl, saveMedia } from '@/lib/media';
+import { audioCtx, decodeBlob, synthMusic, videoAudioBuffer, wavSlice } from '@/lib/motion/audio';
 import { exitPreview, refreshDuration, usePlayback } from '@/lib/motion/player';
-import { audioOf, subtitleCues } from '@/lib/motion/timeline';
-import { ANIMS, CAMERAS, MUSIC, type AnimKey, type CameraKey, type MusicKey } from '@/lib/types';
+import { audioOf, hasSubtitles, reelCues } from '@/lib/motion/timeline';
+import { transcribeVideoAudio } from '@/lib/ai/transcribeAI';
+import { VideoAudio, VideoTrim } from '../VideoEditor';
+import { ANIMS, CAMERAS, MUSIC, SUB_STYLES, type AnimKey, type CameraKey, type MusicKey, type SubStyle } from '@/lib/types';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { ErrorNote } from '../ErrorNote';
 import { Section, Segmented, Slider } from '../ui';
@@ -28,12 +29,11 @@ export function ReelPanel() {
   const mutatePage = useStudio((s) => s.mutatePage);
   const duration = usePlayback((s) => s.duration);
   const ai = useAi();
-  const media = useMedia(page.background);
-  const videoDur = media instanceof HTMLVideoElement ? media.duration || 0 : 0;
 
   const [idea, setIdea] = useState('');
   const [script, setScript] = useState(a.script ?? '');
-  const [busy, setBusy] = useState<'guion' | 'voz' | 'rec' | 'upload' | null>(null);
+  const [busy, setBusy] = useState<'guion' | 'voz' | 'rec' | 'upload' | 'subs' | null>(null);
+  const [subsErr, setSubsErr] = useState<unknown>(null);
   const [err, setErr] = useState<unknown>(null);
   const [recSecs, setRecSecs] = useState(0);
   const [playingVoice, setPlayingVoice] = useState(false);
@@ -53,6 +53,31 @@ export function ReelPanel() {
     setAudio({ voice: { mediaId, name, duration }, ...(newScript !== undefined ? { script: newScript } : {}) });
     setTimeout(refreshDuration, 0);
   };
+
+  /** 🎙️ Subtítulos del video: extrae el audio del tramo recortado y Gemini 2.5 Flash lo transcribe con tiempos. */
+  const transcribe = async () => {
+    const bg = page.background;
+    if (bg.kind !== 'video' || !bg.mediaId) return;
+    if (!ensureKey('los subtítulos automáticos')) return;
+    setSubsErr(null);
+    setBusy('subs');
+    try {
+      const buf = await videoAudioBuffer(bg.mediaId, loadMedia);
+      if (!buf) throw new Error('Este video no tiene pista de audio (o es demasiado pesado para extraerla en el navegador).');
+      const from = Math.max(0, bg.trimStart ?? 0);
+      const to = Math.min(buf.duration, bg.trimEnd ?? buf.duration, from + 300);
+      const wav = await wavSlice(buf, from, to);
+      const cues = await transcribeVideoAudio(wav, from, to - from);
+      exitPreview();
+      setAudio({ cues, subtitles: true });
+    } catch (e) {
+      setSubsErr(e);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const editCue = (i: number, text: string) => setAudio({ cues: (a.cues ?? []).map((c, k) => (k === i ? { ...c, text } : c)) }, { history: false });
+  const removeCue = (i: number) => setAudio({ cues: (a.cues ?? []).filter((_, k) => k !== i) });
 
   /** ✨ Crear guion + voz: Gemini escribe, ElevenLabs locuta con la voz de Ceci. */
   const createAll = async () => {
@@ -238,7 +263,10 @@ export function ReelPanel() {
     setTimeout(refreshDuration, 0);
   };
 
-  const cues = a.script && a.voice ? subtitleCues(a.script, a.voiceOffset, a.voice.duration) : [];
+  const cues = reelCues(project, page, duration);
+  const canSubs = hasSubtitles(project, page);
+  const tl = (sec: number) => (sec - (page.background.trimStart ?? 0)) / (page.background.speed ?? 1);
+  const fmtT = (sec: number) => `${String(Math.floor(Math.max(0, sec) / 60)).padStart(2, '0')}:${Math.max(0, sec % 60).toFixed(1).padStart(4, '0')}`;
   const isVideo = page.background.kind === 'video';
 
   return (
@@ -276,15 +304,15 @@ export function ReelPanel() {
             {aiReady(ai) ? 'Gemini ✓' : 'Gemini sin key'} · {voiceReady(ai) ? 'ElevenLabs ✓' : 'ElevenLabs sin configurar'}
           </span>
         </div>
-        <label className={`mt-3 flex items-center gap-2.5 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10 ${!a.voice || !a.script ? 'opacity-60' : ''}`}>
+        <label className={`mt-3 flex items-center gap-2.5 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10 ${!canSubs ? 'opacity-60' : ''}`}>
           <Captions className="h-5 w-5 shrink-0 text-neon" />
           <span className="flex-1 text-[12px] leading-snug text-white/80">
             <b>Subtítulos automáticos</b>
             <span className="block text-[10.5px] text-white/45">
-              {!a.script || !a.voice ? 'Se activan cuando hay guion y voz.' : a.subtitles ? `${cues.length} frases sincronizadas con la voz, en zona segura.` : 'Apagados.'}
+              {!canSubs ? 'Se activan con guion + voz, o generándolos del audio del video.' : a.subtitles ? `${cues.length} frases sincronizadas, en zona segura.` : 'Apagados.'}
             </span>
           </span>
-          <input type="checkbox" checked={a.subtitles} disabled={!a.voice || !a.script} onChange={(e) => setAudio({ subtitles: e.target.checked })} className="h-5 w-5 accent-[#FF2E88]" aria-label="Subtítulos automáticos" />
+          <input type="checkbox" checked={a.subtitles} disabled={!canSubs} onChange={(e) => setAudio({ subtitles: e.target.checked })} className="h-5 w-5 accent-[#FF2E88]" aria-label="Subtítulos automáticos" />
         </label>
         {(script || a.script) && (
           <div className="mt-3">
@@ -307,6 +335,70 @@ export function ReelPanel() {
           </div>
         )}
       </section>
+
+      {/* subtítulos del video con IA + estilo */}
+      {(isVideo || canSubs) && (
+        <Section title="Subtítulos">
+          {isVideo && (
+            <>
+              <button onClick={transcribe} disabled={!!busy} className="flex w-full items-center justify-center gap-2 rounded-xl bg-white py-3 text-[13px] font-bold text-ink disabled:opacity-60">
+                {busy === 'subs' ? <Loader2 className="h-4 w-4 animate-spin" /> : <AudioWaveform className="h-4 w-4" />}
+                {busy === 'subs' ? 'Escuchando el video y transcribiendo…' : a.cues?.length ? '🎙️ Volver a generar del video' : '🎙️ Generar subtítulos del video con IA'}
+              </button>
+              <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">Gemini 2.5 Flash escucha el tramo recortado y lo transcribe en frases cortas con tiempos exactos. Los subtítulos del video tienen prioridad sobre los del guion.</p>
+              {!!subsErr && (
+                <div className="mt-2">
+                  <ErrorNote error={subsErr} />
+                </div>
+              )}
+            </>
+          )}
+          {!!a.cues?.length && isVideo && (
+            <div className="mt-3">
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-[10px] font-semibold uppercase tracking-wider text-white/45">{a.cues.length} frases (editables)</span>
+                <button onClick={() => confirm('¿Borrar los subtítulos del video?') && setAudio({ cues: undefined })} className="text-[10.5px] text-red-300/80 hover:text-red-200">
+                  Borrar todos
+                </button>
+              </div>
+              <ol className="scroll-thin max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                {a.cues.map((c, i) => {
+                  const out = c.end <= (page.background.trimStart ?? 0) || (page.background.trimEnd !== undefined && c.start >= page.background.trimEnd);
+                  return (
+                    <li key={i} className={`flex items-start gap-2 rounded-lg bg-black/30 p-2 ring-1 ring-white/10 ${out ? 'opacity-40' : ''}`}>
+                      <span className="mt-1.5 shrink-0 font-mono text-[10px] leading-tight text-neon" title={out ? 'Fuera del recorte actual' : 'Tiempo en el Reel'}>
+                        {fmtT(tl(c.start))}
+                        <br />→ {fmtT(tl(c.end))}
+                      </span>
+                      <input value={c.text} onChange={(e) => editCue(i, e.target.value)} onFocus={checkpoint} className="min-w-0 flex-1 rounded-md bg-transparent px-1.5 py-1 text-[12.5px] text-white focus:bg-black/40 focus:outline-none focus:ring-1 focus:ring-neon/60" aria-label={`Subtítulo ${i + 1}`} />
+                      <button onClick={() => removeCue(i)} className="mt-1 p-1 text-white/40 hover:text-red-300" aria-label={`Quitar subtítulo ${i + 1}`}>
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ol>
+            </div>
+          )}
+          {canSubs && (
+            <div className="mt-3 space-y-3">
+              <div>
+                <span className="mb-1 block text-[11px] text-white/60">Estilo visual</span>
+                <Segmented value={a.subStyle ?? 'glass'} onChange={(subStyle: SubStyle) => setAudio({ subStyle })} options={(Object.keys(SUB_STYLES) as SubStyle[]).map((k) => ({ value: k, label: SUB_STYLES[k] }))} />
+              </div>
+              <Slider label="Posición vertical (zona segura)" value={a.subY ?? 1} min={0} max={1} onStart={checkpoint} onChange={(subY) => setAudio({ subY }, { history: false })} format={(v) => (v < 0.2 ? 'Arriba' : v > 0.8 ? 'Abajo' : v > 0.4 && v < 0.6 ? 'Centro' : `${Math.round(v * 100)}%`)} />
+              <p className="text-[10.5px] text-white/40">Mirá cómo quedan con ▶ en la barra de la pizarra.</p>
+            </div>
+          )}
+        </Section>
+      )}
+
+      {/* 0 · audio original del video */}
+      {isVideo && (
+        <Section title="Pista 0 · Audio original del video">
+          <VideoAudio />
+        </Section>
+      )}
 
       {/* 2 · voz en off */}
       <Section title="Pista 1 · Voz en off">
@@ -401,42 +493,16 @@ export function ReelPanel() {
             <span className="mb-1 block text-[11px] text-white/60">Movimiento de cámara</span>
             <Segmented value={page.background.camera ?? 'none'} onChange={(camera: CameraKey) => setBackground({ camera })} options={(Object.keys(CAMERAS) as CameraKey[]).map((k) => ({ value: k, label: CAMERAS[k] }))} />
           </div>
-          {isVideo && videoDur > 0 && (
-            <>
-              <Slider
-                label="Video: inicio del recorte"
-                value={page.background.trimStart ?? 0}
-                min={0}
-                max={Math.max(0, (page.background.trimEnd ?? videoDur) - 0.5)}
-                step={0.1}
-                onStart={checkpoint}
-                onChange={(trimStart) => setBackground({ trimStart }, { history: false })}
-                format={(v) => `${v.toFixed(1)} s`}
-              />
-              <Slider
-                label="Video: fin del recorte"
-                value={page.background.trimEnd ?? videoDur}
-                min={(page.background.trimStart ?? 0) + 0.5}
-                max={videoDur}
-                step={0.1}
-                onStart={checkpoint}
-                onChange={(trimEnd) => setBackground({ trimEnd }, { history: false })}
-                format={(v) => `${v.toFixed(1)} s`}
-              />
-              <div>
-                <span className="mb-1 block text-[11px] text-white/60">Velocidad del video</span>
-                <Segmented
-                  value={String(page.background.speed ?? 1)}
-                  onChange={(v) => setBackground({ speed: parseFloat(v) })}
-                  options={['0.5', '0.75', '1', '1.5', '2'].map((v) => ({ value: v, label: `${v}×` }))}
-                />
-              </div>
-            </>
+          {isVideo && (
+            <div className="rounded-xl bg-white/[0.02] p-3 ring-1 ring-white/10">
+              <span className="mb-2 block text-[10.5px] font-semibold uppercase tracking-wider text-white/45">Recorte y velocidad del video</span>
+              <VideoTrim />
+            </div>
           )}
-          {a.voice ? (
-            <p className="text-[11px] text-white/50">Duración del Reel: {fmt(duration)} (la marca la voz).</p>
+          {a.voice || isVideo ? (
+            <p className="text-[11px] text-white/50">Duración del Reel: {fmt(duration)} (la marca {isVideo ? 'el clip o la voz, la más larga' : 'la voz'}).</p>
           ) : (
-            <Slider label="Duración del Reel" value={a.duration} min={3} max={60} step={1} onStart={checkpoint} onChange={(d) => setAudio({ duration: d }, { history: false })} format={(v) => `${Math.round(v)} s`} />
+            <Slider label="Duración del Reel" value={a.duration} min={3} max={90} step={1} onStart={checkpoint} onChange={(d) => setAudio({ duration: d }, { history: false })} format={(v) => `${Math.round(v)} s`} />
           )}
           <div className="grid grid-cols-2 gap-2">
             <button onClick={animateAll} className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.06] py-2.5 text-[12px] font-semibold text-white ring-1 ring-white/10">

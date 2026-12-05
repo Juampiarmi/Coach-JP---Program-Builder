@@ -5,10 +5,11 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { HANDLE, handlePoints, hitLayer, renderScene, type MediaEl } from '@/lib/canvas/render';
 import { findConflicts, layerAABB } from '@/lib/canvas/safe';
 import { BOXW_MAX, BOXW_MIN, FORMATS, HEIGHT_KINDS, REFLOW_KINDS, type Layer } from '@/lib/types';
-import { renderSticker } from '@/lib/canvas/stickers';
+import { frameVideo, renderSticker } from '@/lib/canvas/stickers';
 import { layerBox } from '@/lib/canvas/render';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
-import { exitPreview, refreshDuration, registerVideo, usePlayback } from '@/lib/motion/player';
+import { editLoop, exitPreview, refreshDuration, registerVideo, usePlayback } from '@/lib/motion/player';
+import { onVideoFrames } from '@/lib/mediaEls';
 import { renderReelFrame } from '@/lib/motion/timeline';
 
 type Pt = { x: number; y: number };
@@ -117,17 +118,19 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
     else renderScene(ctx, page, { format: project.format, media, guides, selectedId, ui, snap, igUi, conflicts });
   }, [page, project, media, guides, selectedId, ui, snap, fontsReady, igUi, conflicts, preview, pt, pdur, assetTick]);
 
+  // videos de la escena: el de fondo y los que están dentro de marcos
+  const frameVidKey = page.layers.filter((l) => l.props.kind === 'frame' && l.props.mediaKind === 'video').map((l) => l.props.mediaId).join('|');
   useEffect(() => {
     draw();
-    if (!(media instanceof HTMLVideoElement)) return;
-    let raf = 0;
-    const loop = () => {
+    const vids = [media instanceof HTMLVideoElement ? media : null, ...page.layers.map((l) => frameVideo(l.props))].filter((v): v is HTMLVideoElement => !!v);
+    if (!vids.length) return;
+    // se redibuja solo cuando hay un cuadro de video nuevo (fluido en HD, sin quemar batería)
+    return onVideoFrames(vids, () => {
+      editLoop();
       draw();
-      raf = requestAnimationFrame(loop);
-    };
-    raf = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(raf);
-  }, [draw, media]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draw, media, frameVidKey, assetTick]);
 
   const toDoc = (e: { clientX: number; clientY: number }) => {
     const r = canvasRef.current!.getBoundingClientRect();
