@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { missingFromCatalog, normalizeTitle, relativeTime, suggestName, type Project, type SavedDeck } from '../lib/projects'
-import { BANK_CATEGORIES, CONTENT_BANK, type BankCarousel } from '../data/contentBank'
+import { CONTENT_BANK, type BankCarousel } from '../data/contentBank'
+import { SECTIONS, sectionLabel, type SectionId } from '../lib/sections'
 import { engagementRate, parseMetrics, summarize, type Bucket, type PostMetrics } from '../lib/performance'
 
 interface Actions {
@@ -15,6 +16,7 @@ interface Actions {
   setMetrics: (id: string, metrics: PostMetrics | null) => void
   openCatalog: (c: BankCarousel) => void
   importCatalog: () => number
+  setSection: (id: string, section: SectionId | null) => void
 }
 
 type LibTab = 'mine' | 'catalog' | 'all'
@@ -46,6 +48,8 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
   // Sin proyectos propios, la biblioteca abre directo en el catálogo.
   const [tab, setTab] = useState<LibTab>(initialMode === 'catalog' || (initialMode === 'browse' && !own.length && !projects.length) ? 'catalog' : 'mine')
   const missing = missingFromCatalog(CONTENT_BANK, projects)
+  // Filtro por sección temática (aplica a Mis proyectos y al Catálogo).
+  const [sec, setSec] = useState<SectionId | 'all'>('all')
   const [saving, setSaving] = useState(initialMode === 'save')
   const [name, setName] = useState(suggestName(current))
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(null)
@@ -63,9 +67,15 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
 
   const q = query.trim().toLowerCase()
   const list = projects
+    .filter((p) => sec === 'all' || p.section === sec)
     .filter((p) => !q || p.name.toLowerCase().includes(q) || p.deck.slides.some((s) => `${s.headlineA} ${s.headlineB} ${s.tag}`.toLowerCase().includes(q)))
     .sort((a, b) => Number(Boolean(b.draft)) - Number(Boolean(a.draft)) || b.updatedAt - a.updatedAt)
-  const catalog = CONTENT_BANK.filter((c) => !q || `${c.title} ${c.summary} ${c.cite} ${BANK_CATEGORIES.find((x) => x.id === c.category)?.label}`.toLowerCase().includes(q))
+  const catalog = CONTENT_BANK.filter((c) => sec === 'all' || c.section === sec).filter((c) => !q || `${c.title} ${c.summary} ${c.cite} ${sectionLabel(c.section)}`.toLowerCase().includes(q))
+  // Conteo por sección de lo que muestra la pestaña actual.
+  const pool: { section?: SectionId }[] = [...(tab !== 'catalog' ? own : []), ...(tab !== 'mine' ? CONTENT_BANK : [])]
+  const count = (id: SectionId | 'all') => pool.filter((x) => id === 'all' || x.section === id).length
+  const secChip = (on: boolean) =>
+    `shrink-0 rounded-full border px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.08em] whitespace-nowrap transition ${on ? 'border-fire/70 bg-fire/10 text-fire' : 'border-line text-steel hover:text-white'}`
   const ownTitles = new Set(own.map((p) => normalizeTitle(p.name)))
   const tabBtn = (id: LibTab, label: string) => (
     <button
@@ -111,6 +121,16 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
           {tabBtn('mine', `[ 📁 MIS PROYECTOS${own.length ? ` · ${own.length}` : ''} ]`)}
           {tabBtn('catalog', `[ 📚 CATÁLOGO COACH JP (${CONTENT_BANK.length}) ]`)}
           {tabBtn('all', '[ TODOS ]')}
+        </div>
+        <div role="group" aria-label="Secciones" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-5 py-2 scrollbar-none" data-testid="section-filter">
+          <button type="button" aria-pressed={sec === 'all'} onClick={() => setSec('all')} className={secChip(sec === 'all')}>
+            TODAS · {count('all')}
+          </button>
+          {SECTIONS.map((x) => (
+            <button key={x.id} type="button" data-section-filter={x.id} aria-pressed={sec === x.id} onClick={() => setSec(x.id)} className={secChip(sec === x.id)}>
+              {x.icon} {x.label} · {count(x.id)}
+            </button>
+          ))}
         </div>
 
         <div className="shrink-0 space-y-2 border-b border-line px-5 py-3">
@@ -215,7 +235,7 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
                 const isCurrent = p.id === currentId
                 const first = p.deck.slides[0]
                 return (
-                  <li key={p.id} data-project={p.name} className={`flex flex-col overflow-hidden rounded-xl border ${isCurrent ? 'border-cyan/70' : p.draft ? 'border-gold/50' : 'border-line'} bg-surface-2/60`}>
+                  <li key={p.id} data-project={p.name} data-section={p.section ?? ''} className={`flex flex-col overflow-hidden rounded-xl border ${isCurrent ? 'border-cyan/70' : p.draft ? 'border-gold/50' : 'border-line'} bg-surface-2/60`}>
                     <button type="button" onClick={() => actions.open(p.id)} title={`Abrir «${p.name}»`} className="group relative block aspect-[4/5] w-full overflow-hidden bg-carbon">
                       {p.thumb ? (
                         <img src={p.thumb} alt="" className="h-full w-full object-cover transition group-hover:scale-[1.03]" />
@@ -258,6 +278,21 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
                       <p className="font-mono text-[9px] tracking-wide text-steel/70">
                         {p.deck.slides.length} {p.deck.slides.length === 1 ? 'placa' : 'placas'} · {relativeTime(p.updatedAt)}
                       </p>
+                      {!p.draft && (
+                        <select
+                          aria-label={`Sección de ${p.name}`}
+                          value={p.section ?? ''}
+                          onChange={(e) => actions.setSection(p.id, (e.target.value || null) as SectionId | null)}
+                          className="rounded border border-line bg-surface-2 px-1 py-0.5 font-mono text-[9px] tracking-wider text-steel"
+                        >
+                          <option value="">Sin sección</option>
+                          {SECTIONS.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {x.icon} {x.label}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       {!p.draft &&
                         (metricsFor === p.id ? (
                           <MetricsForm
@@ -364,7 +399,7 @@ export function ProjectLibrary({ projects, currentId, current, currentSaved, ini
 function CatalogCard({ c, open, saved, onOpen }: { c: BankCarousel; open: boolean; saved: boolean; onOpen: () => void }) {
   const cover = c.script.slides[0]
   return (
-    <li data-catalog={c.id} className={`flex flex-col overflow-hidden rounded-xl border ${open ? 'border-cyan/70' : 'border-line'} bg-surface-2/60`}>
+    <li data-catalog={c.id} data-section={c.section} className={`flex flex-col overflow-hidden rounded-xl border ${open ? 'border-cyan/70' : 'border-line'} bg-surface-2/60`}>
       <button type="button" onClick={onOpen} title={`Abrir «${c.title}»`} className="group relative flex aspect-[4/5] w-full flex-col justify-end gap-1.5 overflow-hidden bg-carbon p-3 text-left">
         <span className="absolute top-2 left-2 rounded bg-gold px-1.5 font-mono text-[8px] font-bold tracking-wider text-carbon">CATÁLOGO</span>
         {open && <span className="absolute top-2 right-2 rounded bg-cyan px-1.5 font-mono text-[8px] font-bold tracking-wider text-carbon">ABIERTO</span>}
@@ -375,7 +410,7 @@ function CatalogCard({ c, open, saved, onOpen }: { c: BankCarousel; open: boolea
         <span className="h-0.5 w-8 bg-fire" />
       </button>
       <div className="flex flex-1 flex-col gap-1 p-2.5">
-        <p className="font-mono text-[8px] tracking-[0.12em] text-steel/70 uppercase">{BANK_CATEGORIES.find((x) => x.id === c.category)?.label} · 5 placas</p>
+        <p className="font-mono text-[8px] tracking-[0.12em] text-steel/70 uppercase">{sectionLabel(c.section)} · 5 placas</p>
         <p className="line-clamp-2 text-[12px] leading-snug font-semibold text-white" title={c.title}>
           {c.title}
         </p>

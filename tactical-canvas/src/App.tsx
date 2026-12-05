@@ -43,7 +43,10 @@ import { useProjects } from './hooks/useProjects'
 import { useWeeklyPlan } from './hooks/useWeeklyPlan'
 import { useCitationChecks } from './hooks/useCitationChecks'
 import { usePhotoBank } from './hooks/usePhotoBank'
-import { applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS, isPristine } from './lib/deck'
+import { applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS, isPristine, sig } from './lib/deck'
+import { measureStickers } from './lib/stickerMeasure'
+import type { StickerAudit } from './lib/visuals'
+import { rendersStickers } from './lib/retentionDoctor'
 import type { AspectId, CanvasState } from './types'
 
 
@@ -125,7 +128,33 @@ export default function App() {
   const luma = usePhotoLuma(slides.map(photoId), bg.get)
   // Verificador de papers: cada cita científica visible del set se contrasta con Crossref / PubMed.
   const citations = useCitationChecks(slides.filter((s) => !['manifesto', 'repeat', 'quote'].includes(s.template)).map((s) => s.citeMain))
-  const report = diagnose(slides, (i) => luma(photoId(slides[i])), citations.get)
+  // Stickers tácticos: se miden en el lienzo real cada vez que se ve una placa (por huella de la placa).
+  const [stickerAudits, setStickerAudits] = useState<Record<string, StickerAudit[]>>({})
+  const hasStickers = (s: CanvasState) => rendersStickers(s.template) && (s.tacticalStickers ?? []).length > 0
+  const activeStickerSig = hasStickers(state) ? sig(state) : ''
+  useEffect(() => {
+    if (!activeStickerSig) return
+    let raf = 0
+    let alive = true
+    const measure = () => {
+      raf = requestAnimationFrame(() => {
+        const res = measureStickers(canvasRef.current, state.aspect)
+        if (!alive || !res) return
+        setStickerAudits((m) => (JSON.stringify(m[activeStickerSig]) === JSON.stringify(res) ? m : { ...m, [activeStickerSig]: res }))
+      })
+    }
+    // Después del auto-ajuste del texto y con las fuentes cargadas (y una segunda pasada por si el ajuste siguió).
+    const t1 = window.setTimeout(() => void document.fonts.ready.then(measure), 300)
+    const t2 = window.setTimeout(measure, 900)
+    return () => {
+      alive = false
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+      cancelAnimationFrame(raf)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStickerSig])
+  const report = diagnose(slides, (i) => luma(photoId(slides[i])), citations.get, (i) => (hasStickers(slides[i]) ? (stickerAudits[sig(slides[i])] ?? null) : null))
   const [doctorOpen, setDoctorOpen] = usePersistentState<{ open: boolean }>('jp-tactical-canvas:doctor', { open: true })
   const doctorRef = useRef<HTMLDivElement>(null)
   const [panelTab, setPanelTab] = usePersistentState<{ tab: PanelTab }>('jp-tactical-canvas:panel-tab', { tab: 'text' })
@@ -171,6 +200,8 @@ export default function App() {
       onSave={() => openLibrary('save')}
       onRename={currentProject ? (name) => projectActions.rename(currentProject.id, name) : undefined}
       catalogName={catalogOpen?.title ?? null}
+      section={currentProject?.section ?? null}
+      onSection={currentProject ? (sec) => projectActions.setSection(currentProject.id, sec) : undefined}
       onSaveCatalog={() => catalogOpen && projectActions.saveAs(catalogOpen.title)}
       compact={compact}
     />

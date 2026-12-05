@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import { GEMINI_PROMPT, importScript } from '../lib/scriptImport'
+import { importScript } from '../lib/scriptImport'
+import { geminiPromptFor } from '../lib/ai/models'
+import { SECTIONS, sectionLabel, type SectionId } from '../lib/sections'
 import type { GenerationResult } from '../lib/ai/parser'
 import { copyText } from '../lib/clipboard'
 
@@ -28,6 +30,8 @@ CTA: Guardalo y compartilo`
 export function ScriptImporter({ onImport }: { onImport: (r: GenerationResult, topic: string) => void }) {
   const [text, setText] = useState('')
   const [note, setNote] = useState('')
+  // Sección del prompt: sus carruseles modelo le muestran a Gemini qué esquema y sticker usar por placa.
+  const [section, setSection] = useState<SectionId>('fitness')
   const parsed = text.trim() ? importScript(text) : null
   const topic = parsed?.ok ? `${parsed.result.slides[0]?.headlineA ?? ''} ${parsed.result.slides[0]?.headlineB ?? ''}`.trim() : ''
 
@@ -36,13 +40,22 @@ export function ScriptImporter({ onImport }: { onImport: (r: GenerationResult, t
       <p className="font-mono text-[9px] leading-relaxed text-steel/80">
         Pegá el guion separado por «---» o «PLACA 1:» (claves TITULO, REMATE, BAJADA, CITA, DATOS, PLANTILLA…) o el JSON que te devuelve Gemini / ChatGPT. Se arma al instante, sin gastar API.
       </p>
-      <button
-        type="button"
-        onClick={async () => setNote((await copyText(GEMINI_PROMPT)) ? '✓ Prompt copiado: pegalo en Gemini / ChatGPT, agregá el tema al final y pegá acá la respuesta.' : 'No se pudo copiar: seleccioná el prompt a mano.')}
-        className="w-full rounded-md border border-gold/50 bg-gold/5 px-2 py-1.5 font-mono text-[10px] font-semibold tracking-[0.1em] text-gold transition hover:bg-gold/15"
-      >
-        [ 📄 COPIAR PROMPT PARA GEMINI ]
-      </button>
+      <div className="flex gap-1.5">
+        <select aria-label="Sección del prompt" value={section} onChange={(e) => setSection(e.target.value as SectionId)} title="Los carruseles modelo de esta sección viajan en el prompt (esquemas, gráficos y stickers por placa)" className="tc-input w-36 shrink-0 py-1 text-[11px]">
+          {SECTIONS.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.icon} {x.label}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={async () => setNote((await copyText(geminiPromptFor(section))) ? `✓ Prompt copiado con los modelos de ${sectionLabel(section)}: pegalo en Gemini / ChatGPT, agregá el tema al final y pegá acá la respuesta.` : 'No se pudo copiar: seleccioná el prompt a mano.')}
+          className="min-w-0 flex-1 rounded-md border border-gold/50 bg-gold/5 px-2 py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-gold transition hover:bg-gold/15"
+        >
+          [ 📄 COPIAR PROMPT PARA GEMINI ]
+        </button>
+      </div>
       <textarea
         aria-label="Guion o JSON"
         value={text}
@@ -54,7 +67,11 @@ export function ScriptImporter({ onImport }: { onImport: (r: GenerationResult, t
       {parsed && !parsed.ok && <p className="font-mono text-[10px] leading-relaxed text-fire">{parsed.error}</p>}
       {parsed?.ok && (
         <p className="font-mono text-[10px] leading-relaxed text-cyan" data-testid="script-preview">
-          ▸ {parsed.format === 'json' ? 'JSON' : 'GUION'} · {parsed.result.slides.length} {parsed.result.slides.length === 1 ? 'PLACA' : 'PLACAS'} · {parsed.result.slides.map((s) => TEMPLATE_NAME[s.template ?? 'statement'] ?? s.template).join(' → ')}
+          ▸ {parsed.format === 'json' ? 'JSON' : 'GUION'} · {parsed.result.slides.length} {parsed.result.slides.length === 1 ? 'PLACA' : 'PLACAS'} · {parsed.result.slides.map((s) => TEMPLATE_NAME[s.template ?? 'statement'] ?? s.template).join(' → ')}{(() => {
+            const sch = parsed.result.slides.filter((s) => s.schematic).length
+            const st = parsed.result.slides.filter((s) => (s.tacticalStickers ?? []).length).length
+            return sch || st ? ` · ${sch} ESQUEMA${sch === 1 ? '' : 'S'} · ${st} STICKER${st === 1 ? '' : 'S'}` : ''
+          })()}
           {parsed.result.caption ? ' · CON CAPTION' : ''}
         </p>
       )}

@@ -26,6 +26,8 @@ import { CitationSuggester, HookTools } from './AiAssist'
 import { PaperBadge } from './PaperBadge'
 import { contentFields, countWords } from '../../lib/templateFields'
 import { PaperPicker } from './PaperLibraryPanel'
+import { SchematicEditor, StickerDrawer } from './VisualControls'
+import { SCHEMATIC_KINDS, stickerLabel } from '../../lib/visuals'
 import { PhotoBankPanel, type PhotoBankApi } from './PhotoBankPanel'
 import { photoBackground } from '../../lib/photoBank'
 import type { CitationStatus } from '../../lib/paperVerify'
@@ -75,6 +77,9 @@ const TEMPLATE_GROUPS: { label: string; ids: TemplateId[] }[] = [
   { label: 'Ciencia & datos', ids: ['metric', 'compare', 'chart', 'diagram', 'athletic', 'matrix', 'pipeline', 'pyramid', 'checklist', 'bookmark'] },
   { label: 'Servicios & casos', ids: ['service', 'case'] },
 ]
+
+/** Plantillas con el atajo «📐 Esquema / Gráfico» dentro de su formulario de contenido. */
+const SCHEMATIC_TEMPLATES: TemplateId[] = ['chart', 'diagram', 'pyramid', 'metric', 'compare']
 
 /** Las 6 plantillas más usadas: grilla rápida 2×3 (el resto, en «Ver las N plantillas»). */
 const QUICK_TEMPLATES: TemplateId[] = ['statement', 'metric', 'myth', 'checklist', 'quote', 'bookmark']
@@ -198,6 +203,7 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
   const [allTemplates, setAllTemplates] = useState(false)
   const [bankOpen, setBankOpen] = useState(false)
   const [photoMore, setPhotoMore] = useState(false)
+  const [schematicOpen, setSchematicOpen] = useState(false)
 
   const pickTemplate = (id: TemplateId) => {
     const discipline = getDiscipline()
@@ -352,6 +358,19 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
             </Field>
           )}
           {fields.chipsInherited && <Inherited what="Estas cajas vienen de otra plantilla y se ven en la placa." onClear={() => update({ dataChips: [] })} />}
+          {SCHEMATIC_TEMPLATES.includes(state.template) && (
+            <div className="rounded-lg border border-dashed border-line p-2">
+              <button type="button" onClick={() => setSchematicOpen((v) => !v)} aria-expanded={schematicOpen} className="flex w-full items-center justify-between font-mono text-[10px] font-semibold tracking-[0.12em] text-cyan uppercase">
+                <span>[ 📐 Esquema / Gráfico ]</span>
+                <span className="text-steel normal-case">{state.schematic ? SCHEMATIC_KINDS.find((k) => k.id === state.schematic?.kind)?.label : 'sin esquema'} {schematicOpen ? '▴' : '▾'}</span>
+              </button>
+              {schematicOpen && (
+                <div className="mt-2">
+                  <SchematicEditor state={state} update={update} />
+                </div>
+              )}
+            </div>
+          )}
           {state.template === 'metric' && (
             <>
               <div className="grid grid-cols-[1fr_2fr] gap-2">
@@ -810,8 +829,26 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
       )}
 
       {tab === 'style' && (
+        <Section index="02" title="📐 Esquema / Gráfico" summary={state.schematic ? SCHEMATIC_KINDS.find((k) => k.id === state.schematic?.kind)?.label : 'Sin esquema'} defaultOpen={Boolean(state.schematic)} focusKeys={['schematic']}>
+          <SchematicEditor state={state} update={update} />
+        </Section>
+      )}
+
+      {tab === 'style' && (
         <Section
-          index="02"
+          index="03"
+          title="🏷 Stickers tácticos"
+          summary={(state.tacticalStickers ?? []).length ? (state.tacticalStickers ?? []).map((x) => stickerLabel(x.kind)).join(' · ') : 'Sin stickers'}
+          defaultOpen={false}
+          focusKeys={['stickers']}
+        >
+          <StickerDrawer state={state} update={update} />
+        </Section>
+      )}
+
+      {tab === 'style' && (
+        <Section
+          index="04"
           title="Foto de fondo"
           help="Cada placa tiene su propia foto. Subí una sólo para esta placa o elegila del banco de fotos reales (atletas, sala, técnica, etiquetadas por disciplina): el generador y el Plan Semanal usan una acorde al tema. Viven en este navegador y viajan en el respaldo .json de la Biblioteca de proyectos."
           focusKeys={['bg']}
@@ -963,7 +1000,7 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
 
       {tab === 'style' && (
         <Section
-          index="03"
+          index="05"
           title="Ajustes finos de tipografía"
           summary={`${HEADLINE_FONTS[state.headlineFont].label} · ${state.headlineScale}% · ${ALIGN_LABEL[state.contentAlign]}`}
           defaultOpen={false}

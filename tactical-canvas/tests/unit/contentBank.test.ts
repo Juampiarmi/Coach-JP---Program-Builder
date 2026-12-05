@@ -11,9 +11,9 @@ const slidesOf = (id: string, aspect: 'feed' | 'story' = 'feed') =>
   bankResult(CONTENT_BANK.find((c) => c.id === id)!).slides.map((p) => ({ ...blankSlide(p.template), ...p, aspect }) as CanvasState)
 
 describe('banco de contenido', () => {
-  it('10 carruseles de 5 placas en todas las categorías', () => {
-    expect(CONTENT_BANK).toHaveLength(10)
-    expect(new Set(CONTENT_BANK.map((c) => c.category))).toEqual(new Set(BANK_CATEGORIES.map((c) => c.id)))
+  it('14 carruseles de 5 placas, al menos 2 por cada una de las 6 secciones', () => {
+    expect(CONTENT_BANK).toHaveLength(14)
+    expect(new Set(CONTENT_BANK.map((c) => c.section))).toEqual(new Set(BANK_CATEGORIES.map((c) => c.id)))
     for (const c of CONTENT_BANK) expect(c.script.slides, c.title).toHaveLength(5)
   })
   for (const c of CONTENT_BANK) {
@@ -27,6 +27,8 @@ describe('banco de contenido', () => {
       if (c.cite) expect(slides.some((s) => s.citeMain === c.cite)).toBe(true)
       expect(aiTells(c.script.caption ?? '')).toEqual([])
       expect(bankResult(c).caption).toContain('▸ ')
+      // Un sello arriba a la derecha comparte renglón con el tag: tag corto para que nunca lo pise (4:5 y 9:16).
+      for (const s of slides) if (s.tacticalStickers?.some((x) => x.pos === 'top-right')) expect(s.tag.length, `${c.title}: «${s.tag}»`).toBeLessThanOrEqual(22)
     })
   }
 })

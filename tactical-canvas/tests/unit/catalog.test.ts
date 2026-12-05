@@ -35,7 +35,7 @@ describe('catálogo Coach JP en la biblioteca', () => {
     expect(d.catalogSig).toBeUndefined()
   })
 
-  it('los 10 carruseles armados como en el lienzo (base del set de ejemplo) dan 100 en 4:5 y 9:16', () => {
+  it('los 14 carruseles armados como en el lienzo (base del set de ejemplo) dan 100 en 4:5 y 9:16', () => {
     for (const c of CONTENT_BANK) {
       const d = fromCatalog(c.id)
       expect(d.slides).toHaveLength(5)
@@ -54,7 +54,7 @@ describe('catálogo Coach JP en la biblioteca', () => {
       { name: 'Crioterapia y Agua Fría: Cuándo Sí y Cuándo No', draft: true }, // el borrador no cuenta
     ]
     const missing = missingFromCatalog(CONTENT_BANK, projects)
-    expect(missing).toHaveLength(9)
+    expect(missing).toHaveLength(CONTENT_BANK.length - 1)
     expect(missing.map((c) => c.id)).not.toContain('sueno')
     expect(missing.map((c) => c.id)).toContain('crioterapia')
     expect(missingFromCatalog(CONTENT_BANK, CONTENT_BANK.map((c) => ({ name: c.title })))).toEqual([])

@@ -1,4 +1,8 @@
 import type { CanvasState } from '../types'
+import { Menu, MenuItem } from './Menu'
+import { MAX_STICKERS, STICKER_CATALOG, STICKER_GROUP_LABEL } from '../lib/visuals'
+import { addSticker } from './controls/VisualControls'
+import { rendersStickers } from '../lib/retentionDoctor'
 
 interface Props {
   state: CanvasState
@@ -60,6 +64,42 @@ export function EditBar({ state, update }: Props) {
   const headline = !['repeat', 'quote'].includes(state.template)
   return (
     <div className="scrollbar-none flex min-w-0 items-center gap-4 overflow-x-auto" data-testid="edit-bar">
+      {rendersStickers(state.template) && (
+        <Menu
+          ariaLabel="Stickers tácticos"
+          title="Estampar un sticker táctico en esta placa (arriba a la derecha, naranja). Posición y color: Diseño & Foto › Stickers tácticos"
+          align="left"
+          buttonClass="shrink-0 rounded-md border border-line px-2 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap text-steel transition hover:border-fire/50 hover:text-fire"
+          label={<>🏷 {(state.tacticalStickers ?? []).length ? `${(state.tacticalStickers ?? []).length}/${MAX_STICKERS}` : 'STICKER'} ▾</>}
+        >
+          {(close) => (
+            <>
+              {STICKER_CATALOG.map((x, i) => (
+                <MenuItem
+                  key={x.id}
+                  hint={i === 0 || STICKER_CATALOG[i - 1].group !== x.group ? STICKER_GROUP_LABEL[x.group] : undefined}
+                  onSelect={() => {
+                    update({ tacticalStickers: addSticker(state.tacticalStickers, { kind: x.id, pos: 'top-right', color: 'orange' }) })
+                    close()
+                  }}
+                >
+                  {x.label}
+                </MenuItem>
+              ))}
+              {(state.tacticalStickers ?? []).length > 0 && (
+                <MenuItem
+                  onSelect={() => {
+                    update({ tacticalStickers: [] })
+                    close()
+                  }}
+                >
+                  ✕ QUITAR STICKERS DE ESTA PLACA
+                </MenuItem>
+              )}
+            </>
+          )}
+        </Menu>
+      )}
       {headline && <Stepper label="Titular" value={state.headlineAdjust} onChange={(headlineAdjust) => update({ headlineAdjust })} />}
       {HAS_BODY.includes(state.template) && <Stepper label="Bajada" value={state.bodyScale} onChange={(bodyScale) => update({ bodyScale })} />}
       {hasPhoto ? (

@@ -4,7 +4,8 @@ import { BLANK_DECK, DEFAULT_DECK, deckSig, isPristine, isUneditedCatalog, sig, 
 import { bankResult, CONTENT_BANK, type BankCarousel } from '../data/contentBank'
 import { buildGeneratedDeck } from './useDeck'
 import { downloadBlob, renderThumb } from '../lib/exporter'
-import { DRAFT_ID, EMPTY_LIBRARY, exportLibrary, importLibrary, missingFromCatalog, newProjectId, suggestName, toSaved, type Project, type ProjectStore } from '../lib/projects'
+import { DRAFT_ID, EMPTY_LIBRARY, exportLibrary, importLibrary, missingFromCatalog, newProjectId, suggestName, suggestSection, toSaved, type Project, type ProjectStore } from '../lib/projects'
+import type { SectionId } from '../lib/sections'
 import type { AspectId } from '../types'
 import type { PostMetrics } from '../lib/performance'
 import type { BankPhoto } from '../lib/photoBank'
@@ -89,10 +90,12 @@ export function useProjects({ deck, setDeck, canvasRef, aspect, photoBank = [], 
 
   const projectActions = {
     /** Guarda el set actual como proyecto nuevo y lo deja vinculado. */
-    saveAs: (name: string) => {
+    saveAs: (name: string, section?: SectionId) => {
       const id = newProjectId()
       const now = Date.now()
-      setLibrary((l) => ({ projects: [...l.projects, { id, name: name.trim() || suggestName(deck), deck: toSaved(deck), createdAt: now, updatedAt: now }] }))
+      // Sección: la del catálogo de origen, la elegida o la que sugiere el tema.
+      const sec = section ?? CONTENT_BANK.find((c) => c.id === deck.catalogId)?.section ?? suggestSection(deck)
+      setLibrary((l) => ({ projects: [...l.projects, { id, name: name.trim() || suggestName(deck), deck: toSaved(deck), createdAt: now, updatedAt: now, section: sec }] }))
       setDeck((d) => ({ ...d, projectId: id, packDay: undefined, catalogId: undefined, catalogSig: undefined }))
       void captureThumb(id)
     },
@@ -120,6 +123,7 @@ export function useProjects({ deck, setDeck, canvasRef, aspect, photoBank = [], 
       const imported: Project[] = missing.map((c, i) => ({
         id: newProjectId(),
         name: c.title,
+        section: c.section,
         deck: toSaved(buildGeneratedDeck(DEFAULT_DECK, bankResult(c), { topic: c.title, discipline: c.discipline })),
         createdAt: now + i,
         updatedAt: now + i,
@@ -148,6 +152,10 @@ export function useProjects({ deck, setDeck, canvasRef, aspect, photoBank = [], 
     remove: (id: string) => {
       setLibrary((l) => ({ projects: l.projects.filter((p) => p.id !== id) }))
       if (deck.projectId === id) setDeck((d) => ({ ...d, projectId: undefined }))
+    },
+    /** Asigna o cambia la sección temática de un proyecto (no cuenta como edición del set). */
+    setSection: (id: string, section: SectionId | null) => {
+      setLibrary((l) => ({ projects: l.projects.map((p) => (p.id === id ? { ...p, section: section ?? undefined } : p)) }))
     },
     /** Métricas de Instagram cargadas tras publicar (null = borrarlas). No cuenta como edición del set. */
     setMetrics: (id: string, metrics: PostMetrics | null) => {
