@@ -2,8 +2,8 @@ import type { PanelTab } from './controls/ControlPanel'
 
 export const PANEL_TABS: { id: PanelTab; n: string; icon: string; label: string; title: string }[] = [
   { id: 'text', n: '01', icon: '✍️', label: 'CONTENIDO', title: 'Los campos de la placa activa (sólo los de su plantilla), fuente científica y Biblioteca de Papers' },
-  { id: 'style', n: '02', icon: '🎨', label: 'DISEÑO & FOTO', title: 'Plantilla, fondo, banco de fotos reales, kit de marca y layout' },
-  { id: 'export', n: '03', icon: '🎞️', label: 'CARRUSEL & CAPTION', title: 'Caption + hashtags, doctor de retención, hilo continuo, remix 9:16 y exportación' },
+  { id: 'style', n: '02', icon: '🎨', label: 'DISEÑO & FOTO', title: 'Kit de marca, plantilla, foto de fondo y ajustes finos de tipografía' },
+  { id: 'export', n: '03', icon: '🎞️', label: 'CARRUSEL & CAPTION', title: 'Lectura del set (doctor de retención), caption + hashtags, carrusel continuo, stickers de historias y exportación' },
 ]
 
 /** Pestañas viejas guardadas (IA & Plan, Servicios): ahora viven en «+ Crear» y en Contenido. */

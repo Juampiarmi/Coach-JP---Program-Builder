@@ -53,7 +53,25 @@ export interface Deck {
   packDay?: string
   /** Proyecto de la biblioteca al que pertenece este set (sus ediciones se guardan en él) */
   projectId?: string
+  /** Carrusel del Catálogo Coach JP abierto tal cual: con la primera edición pasa a «Mis proyectos» */
+  catalogId?: string
+  /** Huella del set al abrirlo desde el catálogo (si cambia, hubo edición) */
+  catalogSig?: string
 }
+
+/** Huella corta de un contenido (djb2): detectar cambios sin guardar copias enteras. */
+export function sig(value: unknown): string {
+  const s = JSON.stringify(value) ?? ''
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
+  return `${(h >>> 0).toString(36)}-${s.length.toString(36)}`
+}
+
+/** Huella del contenido editable de un set (placas + caption; no la placa seleccionada). */
+export const deckSig = (d: { slides: CanvasState[]; caption?: string }) => sig({ s: d.slides, c: d.caption ?? '' })
+
+/** ¿El set es un carrusel del catálogo todavía sin editar? */
+export const isUneditedCatalog = (d: Deck) => Boolean(d.catalogId && !d.projectId && d.catalogSig === deckSig(d))
 
 
 /**

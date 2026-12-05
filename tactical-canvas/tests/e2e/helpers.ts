@@ -66,9 +66,7 @@ export async function loadDay(page: Page, day: string) {
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jp-tactical-canvas:v3') ?? 'null')?.packDay)).toBe(DAY_ID[day])
 }
 
-/** Remix 9:16: vive en la pestaña 03 · Carrusel & Caption. */
+/** Remix 9:16: vive en el selector de formato de la barra superior. */
 export async function remix(page: Page) {
-  const tab = page.getByRole('tab', { name: /CARRUSEL & CAPTION/ })
-  if ((await tab.getAttribute('aria-selected')) !== 'true') await tab.click()
-  await page.getByRole('button', { name: /REMIX 9:16/ }).click()
+  await page.getByRole('button', { name: '⇅ REMIX 9:16', exact: true }).click()
 }

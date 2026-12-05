@@ -11,8 +11,8 @@ const slidesOf = (id: string, aspect: 'feed' | 'story' = 'feed') =>
   bankResult(CONTENT_BANK.find((c) => c.id === id)!).slides.map((p) => ({ ...blankSlide(p.template), ...p, aspect }) as CanvasState)
 
 describe('banco de contenido', () => {
-  it('6 carruseles de 5 placas en las 4 categorías', () => {
-    expect(CONTENT_BANK).toHaveLength(6)
+  it('10 carruseles de 5 placas en todas las categorías', () => {
+    expect(CONTENT_BANK).toHaveLength(10)
     expect(new Set(CONTENT_BANK.map((c) => c.category))).toEqual(new Set(BANK_CATEGORIES.map((c) => c.id)))
     for (const c of CONTENT_BANK) expect(c.script.slides, c.title).toHaveLength(5)
   })

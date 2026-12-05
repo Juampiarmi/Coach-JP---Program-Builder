@@ -3,19 +3,21 @@ import type { GenerationResult } from '../lib/ai/parser'
 import { compactToResult, type CompactScript } from '../lib/scriptImport'
 
 /**
- * BANCO DE CONTENIDO: carruseles completos de Coach JP listos para cargar en 1 clic, sin API. Cada uno
+ * CATÁLOGO COACH JP (banco de contenido): carruseles completos de Coach JP listos para cargar en 1 clic, sin API. Cada uno
  * tiene 5 placas que alternan Sentencia → Mito vs Fisiología / Métrica → Checklist → Guardado, voz de
  * sala (voseo, cero humo) y citas reales. Están escritos para dar 100 en el Doctor de Retención (los
  * tests lo verifican): portada ≤ 22 palabras, ninguna placa densa y cierre con CTA.
  * Se guardan en el mismo formato compacto que el importador de guiones (un solo camino al lienzo).
  */
 
-export type BankCategory = 'recovery' | 'metodologia' | 'hipertrofia' | 'terminologia'
+export type BankCategory = 'recovery' | 'metodologia' | 'hipertrofia' | 'nutricion' | 'tecnica' | 'terminologia'
 
 export const BANK_CATEGORIES: { id: BankCategory; label: string }[] = [
   { id: 'recovery', label: 'Recovery & Fisiología' },
   { id: 'metodologia', label: 'Metodología & Cargas' },
   { id: 'hipertrofia', label: 'Hipertrofia & Recomposición' },
+  { id: 'nutricion', label: 'Nutrición & Sueño' },
+  { id: 'tecnica', label: 'Técnica de Sala' },
   { id: 'terminologia', label: 'Terminología de Sala' },
 ]
 
@@ -209,6 +211,125 @@ export const CONTENT_BANK: BankCarousel[] = [
           ],
         },
         { plantilla: 'saved', tag: 'GUARDÁ ESTA REFERENCIA', titulo: 'RECOMPOSICIÓN', remate: 'SIN ATAJOS.', puntos: ['Déficit moderado: 300-500 kcal por día.', 'Proteína 1,8-2,2 g/kg en 3-5 comidas.', 'Sostené las cargas en los básicos.', 'Dormí 7-9 horas: es parte del plan.'], cta: 'GUARDALO Y COMPARTILO CON QUIEN VIVE A DIETA SIN CAMBIAR' },
+      ],
+    },
+  },
+  {
+    id: 'nutricion-timing',
+    title: 'Nutrición Pre y Post Entreno: Qué Importa de Verdad',
+    category: 'nutricion',
+    discipline: 'sports',
+    summary: 'Proteína total del día y balance energético primero; la «ventana de 30 minutos», después y sólo a veces.',
+    cite: 'KERKSICK Y COL., 2017 · J INT SOC SPORTS NUTR',
+    script: {
+      caption:
+        'El batido a los 30 minutos no salva un día con poca proteína. Primero el total, después el reloj.\n\n▸ Proteína 1,6-2,2 g/kg por día, en 3-5 comidas de 20-40 g.\n▸ Comida con proteína 1-3 horas antes y después de entrenar.\n▸ Entrenás en ayunas: proteína apenas terminás.\n▸ Doble turno: carbohidratos rápido entre sesiones.\n\nComentá «TIMING» y te paso cómo armar tu día.\n#nutriciondeportiva #proteina #fuerza #coachjp',
+      slides: [
+        { plantilla: 'statement', tag: 'NUTRICIÓN · TIMING', titulo: 'EL BATIDO A LOS 30 MINUTOS', remate: 'NO SALVA TU DÍA.', bajada: 'Primero la proteína total del día. Después, el reloj.', cita: 'KERKSICK Y COL., 2017 · J INT SOC SPORTS NUTR', fuente: 'Posición de la ISSN sobre el timing de nutrientes' },
+        { plantilla: 'compare', tag: 'MITO VS FISIOLOGÍA', titulo: 'LA VENTANA ANABÓLICA', remate: 'ES UN PORTÓN.', mito: 'Si no tomás proteína en los 30 minutos post entreno, perdiste la sesión.', verdad: 'Con una comida con proteína 1-3 horas antes y otra después, la ventana dura horas. Lo que más pesa es el total del día.', cita: 'KERKSICK Y COL., 2017 · J INT SOC SPORTS NUTR', fuente: 'Posición de la ISSN sobre el timing de nutrientes' },
+        { plantilla: 'metric', tag: 'LO QUE SÍ MUEVE LA AGUJA', titulo: 'PRIMERO EL TOTAL,', remate: 'DESPUÉS EL HORARIO.', valor: '1,6-2,2', etiqueta: 'G/KG DE PROTEÍNA POR DÍA', bajada: 'Repartida en 3-5 comidas de 20-40 g. Sin el balance energético resuelto, el horario no compensa.', datos: ['1,6-2,2 G/KG', '20-40 G/COMIDA', '3-5 COMIDAS'] },
+        {
+          plantilla: 'checklist',
+          tag: '¿CUÁNDO SÍ IMPORTA?',
+          titulo: 'EL HORARIO PESA',
+          remate: 'EN ESTOS CASOS.',
+          items: [
+            { ok: true, texto: 'Entrenás en ayunas', detalle: 'Proteína apenas terminás.' },
+            { ok: true, texto: 'Doble turno el mismo día', detalle: 'Carbohidratos rápido entre sesiones.' },
+            { ok: true, texto: 'Sesión larga de resistencia', detalle: 'Reponé glucógeno en las horas siguientes.' },
+            { ok: false, texto: 'Comiste bien 2 horas antes', detalle: 'No hace falta correr al batido.' },
+          ],
+        },
+        { plantilla: 'saved', tag: 'GUARDÁ ESTA REFERENCIA', titulo: 'TIMING', remate: 'SIN PÁNICO.', puntos: ['Proteína: 1,6-2,2 g/kg por día.', '3-5 comidas de 20-40 g.', 'En ayunas: proteína al terminar.', 'Doble turno: carbohidratos entre sesiones.'], cta: 'GUARDALO Y COMPARTILO CON QUIEN CORRE AL BATIDO' },
+      ],
+    },
+  },
+  {
+    id: 'sueno',
+    title: 'Sueño y Rendimiento: El Anabólico Gratuito',
+    category: 'nutricion',
+    discipline: 'general',
+    summary: 'Menos de 6 horas: peor síntesis proteica, más cortisol, peor glucosa y menos rendimiento en sala.',
+    cite: 'FULLAGAR Y COL., 2015 · SPORTS MED',
+    script: {
+      caption:
+        'Dormir 5 horas y entrenar como si durmieras 8 no existe. El sueño es parte del programa.\n\n▸ Objetivo: 7-9 horas, con horario fijo.\n▸ Menos de 6: baja la síntesis proteica y sube el cortisol.\n▸ La glucosa se tolera peor y la sesión rinde menos.\n▸ Pieza oscura, fresca y sin pantallas la última media hora.\n\nComentá «SUEÑO» y te mando la rutina para la noche.\n#sueño #recovery #rendimiento #coachjp',
+      slides: [
+        { plantilla: 'statement', tag: 'SUEÑO · RENDIMIENTO', titulo: 'EL ANABÓLICO MÁS FUERTE', remate: 'ES GRATIS: DORMIR.', bajada: 'Menos de 6 horas te saca músculo, fuerza y ganas de entrenar.', cita: 'FULLAGAR Y COL., 2015 · SPORTS MED', fuente: 'Sueño y rendimiento deportivo: efectos de dormir poco en el ejercicio' },
+        { plantilla: 'compare', tag: 'MITO VS FISIOLOGÍA', titulo: 'DORMIR 5 HORAS', remate: 'NO ES DISCIPLINA.', mito: 'Dormir poco y entrenar igual es de duro. El cuerpo se acostumbra.', verdad: 'El cuerpo no se adapta a dormir poco: rendís menos, te cuesta más el mismo esfuerzo y te recuperás peor.', cita: 'FULLAGAR Y COL., 2015 · SPORTS MED', fuente: 'Sueño y rendimiento deportivo: efectos de dormir poco en el ejercicio' },
+        { plantilla: 'metric', tag: 'LA LÍNEA ROJA', titulo: 'POR DEBAJO DE 6 HORAS,', remate: 'TODO CUESTA MÁS.', valor: '<6', etiqueta: 'HORAS DE SUEÑO: ZONA DE RIESGO', bajada: 'Baja la síntesis proteica, sube el cortisol y la glucosa se tolera peor. Apuntá a 7-9.', datos: ['7-9 H/NOCHE', '<6 H: RIESGO'] },
+        {
+          plantilla: 'checklist',
+          tag: 'HIGIENE DE SUEÑO',
+          titulo: '¿TU NOCHE',
+          remate: 'TE RECUPERA?',
+          items: [
+            { ok: true, texto: 'Horario fijo, también el finde', detalle: 'El reloj interno manda.' },
+            { ok: true, texto: 'Pieza oscura y fresca', detalle: 'Entre 18 y 20 °C.' },
+            { ok: false, texto: 'Pantallas hasta dormirte', detalle: 'Cortá media hora antes.' },
+            { ok: false, texto: 'Café después de las 16 h', detalle: 'La cafeína dura horas en sangre.' },
+          ],
+        },
+        { plantilla: 'saved', tag: 'GUARDÁ ESTA REFERENCIA', titulo: 'DORMIR', remate: 'ES ENTRENAR.', puntos: ['Objetivo: 7-9 horas por noche.', 'Menos de 6: zona de riesgo.', 'Horario fijo y pieza oscura.', 'Sin pantallas la última media hora.'], cta: 'GUARDALO Y COMPARTILO CON QUIEN DUERME 5 HORAS' },
+      ],
+    },
+  },
+  {
+    id: 'fuerza-40',
+    title: 'Fuerza Después de los 40: Masa Muscular como Seguro de Vida',
+    category: 'metodologia',
+    discipline: 'general',
+    summary: 'Sarcopenia y densidad ósea: por qué caminar no alcanza y cómo cargar pesado seguro con RIR 2-3.',
+    cite: 'FRAGALA Y COL., 2019 · J STRENGTH COND RES',
+    script: {
+      caption:
+        'Después de los 40, el músculo no es estética: es autonomía. Y caminar no lo sostiene.\n\n▸ Fuerza 2-3 veces por semana, con básicos.\n▸ Cargas exigentes, a RIR 2-3: pesado, pero con técnica limpia.\n▸ Subí la carga de a poco, semana a semana.\n▸ El cardio suma salud, pero no reemplaza las pesas.\n\nComentá «40» y te mando una semana tipo para arrancar.\n#fuerza #salud #sarcopenia #coachjp',
+      slides: [
+        { plantilla: 'statement', tag: 'FUERZA · +40', titulo: 'DESPUÉS DE LOS 40, EL MÚSCULO', remate: 'ES TU SEGURO DE VIDA.', bajada: 'Fuerza es autonomía: subir escaleras, levantar a tus hijos, no caerte.', cita: 'FRAGALA Y COL., 2019 · J STRENGTH COND RES', fuente: 'Entrenamiento de fuerza en adultos mayores: posición de la NSCA' },
+        { plantilla: 'compare', tag: 'MITO VS FISIOLOGÍA', titulo: 'CAMINAR ES SALUD,', remate: 'PERO NO ALCANZA.', mito: 'A cierta edad, con caminar y algo de cardio suave ya está.', verdad: 'Sin carga, el músculo y el hueso no tienen motivo para sostenerse. La fuerza progresiva frena la sarcopenia y cuida la densidad ósea.', cita: 'FRAGALA Y COL., 2019 · J STRENGTH COND RES', fuente: 'Entrenamiento de fuerza en adultos mayores: posición de la NSCA' },
+        { plantilla: 'metric', tag: 'LA DOSIS', titulo: 'PESADO Y SEGURO:', remate: 'RIR 2-3.', valor: '2-3', etiqueta: 'SESIONES DE FUERZA POR SEMANA', bajada: 'Básicos multiarticulares, cortando a 2-3 repeticiones del fallo. La carga sube de a poco.', datos: ['2-3 SESIONES/SEM', 'RIR 2-3', 'BÁSICOS'] },
+        {
+          plantilla: 'checklist',
+          tag: 'CHECKLIST +40',
+          titulo: '¿TU PLAN',
+          remate: 'TE PROTEGE?',
+          items: [
+            { ok: true, texto: 'Sentadilla, bisagra y empujes', detalle: 'Patrones que usás todos los días.' },
+            { ok: true, texto: 'Carga que sube semana a semana', detalle: 'Sin progresión no hay adaptación.' },
+            { ok: true, texto: 'Técnica limpia a RIR 2-3', detalle: 'Exigente, sin llegar al fallo.' },
+            { ok: false, texto: 'Sólo pesas livianas «para no lastimarte»', detalle: 'Poco estímulo, poco resultado.' },
+          ],
+        },
+        { plantilla: 'saved', tag: 'GUARDÁ ESTA REFERENCIA', titulo: 'FUERZA', remate: 'PARA TODA LA VIDA.', puntos: ['Fuerza 2-3 veces por semana.', 'Básicos con carga exigente.', 'RIR 2-3 y técnica limpia.', 'El cardio suma, no reemplaza.'], cta: 'GUARDALO Y COMPARTILO CON QUIEN CREE QUE YA ES TARDE' },
+      ],
+    },
+  },
+  {
+    id: 'sentadilla-peso-muerto',
+    title: 'Sentadilla y Peso Muerto: 3 Ajustes Técnicos Inmediatos',
+    category: 'tecnica',
+    discipline: 'sports',
+    summary: 'Bracing 360° antes de bajar, barra vertical sobre el mediopié y bajada controlada sin rebote lumbar.',
+    cite: '',
+    script: {
+      caption:
+        'No necesitás otro programa. Necesitás tres ajustes que podés aplicar en tu próxima serie.\n\n▸ Bracing 360°: aire a la panza y a los costados antes de bajar.\n▸ Barra vertical sobre el mediopié, en sentadilla y en peso muerto.\n▸ Bajada controlada: sin rebote abajo ni espalda que se redondea.\n\nComentá «TÉCNICA» y te mando los cues para pegar en la sala.\n#sentadilla #pesomuerto #tecnica #coachjp',
+      slides: [
+        { plantilla: 'statement', tag: 'TÉCNICA · BÁSICOS', titulo: 'TU SENTADILLA NO NECESITA OTRO PROGRAMA.', remate: 'NECESITA 3 AJUSTES.', bajada: 'Bracing, trayectoria y bajada. Los aplicás en tu próxima serie.' },
+        {
+          plantilla: 'checklist',
+          tag: 'AJUSTE 1 · BRACING 360°',
+          titulo: 'PRIMERO EL AIRE,',
+          remate: 'DESPUÉS LA BARRA.',
+          items: [
+            { ok: true, texto: 'Inhalá a la panza y a los costados', detalle: 'Como si inflaras un cinturón.' },
+            { ok: true, texto: 'Apretá antes de bajar', detalle: 'El tronco rígido transmite la fuerza.' },
+            { ok: false, texto: 'Aire al pecho, hombros arriba', detalle: 'Así el tronco se dobla.' },
+          ],
+        },
+        { plantilla: 'compare', tag: 'AJUSTE 2 · TRAYECTORIA', titulo: 'LA BARRA VA', remate: 'EN LÍNEA RECTA.', mito: 'En el peso muerto, la barra sale adelante para despegar del piso.', verdad: 'La barra sube vertical sobre el mediopié, pegada a las piernas. Cada centímetro afuera es palanca contra tu espalda.' },
+        { plantilla: 'metric', tag: 'AJUSTE 3 · BAJADA', titulo: 'BAJÁ CONTROLANDO,', remate: 'SIN REBOTE.', valor: '2-3', etiqueta: 'SEGUNDOS DE BAJADA CONTROLADA', bajada: 'Abajo, sin rebote ni zona lumbar que se redondea. Si se pierde la posición, bajá la carga.', datos: ['2-3 S DE BAJADA', 'SIN REBOTE'] },
+        { plantilla: 'saved', tag: 'GUARDÁ ESTA REFERENCIA', titulo: '3 AJUSTES', remate: 'PARA HOY.', puntos: ['Bracing 360° antes de bajar.', 'Barra vertical sobre el mediopié.', 'Bajada de 2-3 s, sin rebote.', 'Posición perdida = menos carga.'], cta: 'GUARDALO Y COMPARTILO CON TU COMPAÑERO DE SALA' },
       ],
     },
   },

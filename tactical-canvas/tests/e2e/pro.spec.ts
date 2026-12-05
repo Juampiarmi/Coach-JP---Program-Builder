@@ -93,24 +93,30 @@ test('importador: guion pegado → carrusel en 0 ms, y prompt para Gemini al por
   await expect.poll(async () => (await deck(page)).slides.length).toBe(2)
 })
 
-test('banco de contenido: los 6 carruseles cargan en 1 clic con 100 en el Doctor en 4:5 y 9:16', async ({ page }) => {
-  test.setTimeout(300_000)
+const libraryDialog = (page: Page) => page.getByRole('dialog', { name: 'Biblioteca de proyectos' })
+const openLibrary = (page: Page) => page.getByRole('button', { name: /PROYECTOS/ }).first().click()
+
+test('catálogo Coach JP en Proyectos: los 10 carruseles abren en 1 clic con 100 en el Doctor en 4:5 y 9:16', async ({ page }) => {
+  test.setTimeout(420_000)
   await openApp(page, { [`${KEY}:panel-tab`]: { tab: 'export' } })
-  await openCreate(page)
-  await drawer(page).getByRole('button', { name: /Banco de contenido/ }).click()
-  const ids = await page.getByTestId('content-bank').locator('[data-bank]').evaluateAll((els) => els.map((e) => e.getAttribute('data-bank')))
-  expect(ids).toHaveLength(6)
-  // Filtro por categoría
-  await page.getByTestId('content-bank').getByRole('button', { name: 'Terminología de Sala' }).click()
-  await expect(page.getByTestId('content-bank').locator('[data-bank]')).toHaveCount(1)
-  await page.getByTestId('content-bank').getByRole('button', { name: /TODOS/ }).click()
+  await openLibrary(page)
+  // Sin proyectos propios, la biblioteca abre directo en el catálogo.
+  await expect(libraryDialog(page).getByRole('tab', { name: /CATÁLOGO COACH JP \(10\)/ })).toHaveAttribute('aria-selected', 'true')
+  const ids = await page.getByTestId('catalog').locator('[data-catalog]').evaluateAll((els) => els.map((e) => e.getAttribute('data-catalog')))
+  expect(ids).toHaveLength(10)
+  await libraryDialog(page).getByPlaceholder('Buscar en el catálogo…').fill('peso muerto')
+  await expect(page.getByTestId('catalog').locator('[data-catalog]')).toHaveCount(1)
   await page.keyboard.press('Escape')
 
   for (const id of ids) {
-    await openCreate(page)
-    await page.locator(`[data-bank="${id}"]`).getByRole('button', { name: 'CARGAR' }).click()
-    await expect(drawer(page)).toBeHidden()
+    await openLibrary(page)
+    await libraryDialog(page).getByRole('tab', { name: /CATÁLOGO COACH JP/ }).click()
+    await page.locator(`[data-catalog="${id}"]`).getByRole('button', { name: 'ABRIR' }).click()
+    await expect(libraryDialog(page)).toHaveCount(0)
     await expect(page.getByRole('tab', { name: 'PLACA 5', exact: true })).toBeVisible()
+    // Abierto tal cual: marcado como del catálogo, sin proyecto propio todavía.
+    await expect.poll(async () => (await deck(page))?.catalogId).toBe(id)
+    expect((await deck(page)).projectId).toBeUndefined()
     for (const aspect of ['feed', 'story'] as const) {
       if (aspect === 'story') await remix(page)
       for (let i = 1; i <= 5; i++) {
@@ -124,6 +130,60 @@ test('banco de contenido: los 6 carruseles cargan en 1 clic con 100 en el Doctor
     // Sin arrastre: ningún texto de ejemplo (la cita de ejemplo es de Hall 2011).
     expect(JSON.stringify((await deck(page)).slides)).not.toContain('HALL Y COL.')
   }
+})
+
+test('catálogo: la primera edición lo guarda en Mis proyectos sin tocar el original; 💾 y la importación masiva', async ({ page }) => {
+  await openApp(page, { [`${KEY}:panel-tab`]: { tab: 'text' } })
+  await openLibrary(page)
+  await page.locator('[data-catalog="sueno"]').getByRole('button', { name: 'ABRIR' }).click()
+  await expect.poll(async () => (await deck(page))?.catalogId).toBe('sueno')
+  await expect(page.getByRole('button', { name: /GUARDAR EN MIS PROYECTOS/ })).toBeVisible()
+  expect(await library(page)).toEqual([])
+
+  // Editar = proyecto propio vinculado (el catálogo queda igual).
+  await page.getByLabel('Titular · blanco').fill('EL ANABÓLICO MÁS BARATO')
+  await expect.poll(async () => (await library(page)).map((p: { name: string }) => p.name)).toEqual(['Sueño y Rendimiento: El Anabólico Gratuito'])
+  await expect.poll(async () => (await deck(page)).projectId).toBe((await library(page))[0].id)
+  expect((await deck(page)).catalogId).toBeUndefined()
+  await expect.poll(async () => (await library(page))[0].deck.slides[0].headlineA).toBe('EL ANABÓLICO MÁS BARATO')
+  await openLibrary(page)
+  await libraryDialog(page).getByRole('tab', { name: /CATÁLOGO COACH JP/ }).click()
+  await expect(page.locator('[data-catalog="sueno"]')).toContainText('✓ EN MIS PROYECTOS')
+  await expect(page.locator('[data-catalog="sueno"]')).toContainText('EL ANABÓLICO MÁS FUERTE')
+
+  // 💾 GUARDAR EN MIS PROYECTOS sin editar.
+  await page.locator('[data-catalog="fuerza-40"]').getByRole('button', { name: 'ABRIR' }).click()
+  await page.getByRole('button', { name: /GUARDAR EN MIS PROYECTOS/ }).click()
+  await expect.poll(async () => (await library(page)).length).toBe(2)
+  await expect.poll(async () => (await deck(page)).projectId).toBeTruthy()
+
+  // Importación masiva: copia los 8 que faltan (por título normalizado) y no duplica.
+  await openLibrary(page)
+  await libraryDialog(page).getByRole('tab', { name: '[ TODOS ]' }).click()
+  await libraryDialog(page).getByRole('button', { name: /IMPORTAR CATÁLOGO A MIS PROYECTOS · 8/ }).click()
+  await expect(libraryDialog(page)).toContainText('✓ 8 carruseles copiados')
+  await expect.poll(async () => (await library(page)).length).toBe(10)
+  await expect(libraryDialog(page).getByRole('button', { name: '✓ CATÁLOGO IMPORTADO' })).toBeDisabled()
+  const names: string[] = (await library(page)).map((p: { name: string }) => p.name)
+  expect(new Set(names).size).toBe(10)
+  // Un proyecto importado abre con 100 en el Doctor.
+  await libraryDialog(page).getByRole('tab', { name: /MIS PROYECTOS/ }).click()
+  await page.locator('li[data-project="Sentadilla y Peso Muerto: 3 Ajustes Técnicos Inmediatos"]').getByRole('button', { name: 'ABRIR', exact: true }).click()
+  await expect(page.getByRole('tab', { name: 'PLACA 5', exact: true })).toBeVisible()
+  expect(await doctorScore(page)).toBe(100)
+})
+
+test('miniatura vieja: al abrir el proyecto se regenera con su Placa 1', async ({ page }) => {
+  const stale = 'data:image/jpeg;base64,AAAA'
+  const old = { id: 'p1', name: 'Viejo', thumb: stale, deck: { slides: [{ template: 'statement', headlineA: 'PORTADA' }, { template: 'metric', headlineA: 'INTERIOR' }], active: 1 }, createdAt: 1, updatedAt: 1 }
+  await openApp(page, { [`${KEY}:projects`]: { projects: [old] } })
+  await openLibrary(page)
+  await page.locator('li[data-project="Viejo"]').getByRole('button', { name: 'ABRIR', exact: true }).click()
+  // Abre en la portada y captura una miniatura nueva con su huella.
+  await expect.poll(async () => (await deck(page))?.active).toBe(0)
+  await expect.poll(async () => (await library(page))[0].thumbSig, { timeout: 10_000 }).toBeTruthy()
+  expect((await library(page))[0].thumb).not.toBe(stale)
+  expect((await library(page))[0].thumb).toMatch(/^data:image\//)
 })
 
 test('edición pro: tamaño − AUTO +, velo/zoom de foto y placas con plantilla, duplicar y reordenar', async ({ page }) => {
