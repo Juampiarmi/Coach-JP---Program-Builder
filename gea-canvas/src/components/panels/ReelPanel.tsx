@@ -7,7 +7,7 @@ import { textToSpeech } from '@/lib/ai/eleven';
 import { generateReelScript } from '@/lib/ai/scriptAI';
 import { aiReady, ensureKey, ensureVoice, useAi, voiceReady } from '@/lib/ai/settings';
 import { mediaUrl, saveMedia } from '@/lib/media';
-import { decodeBlob } from '@/lib/motion/audio';
+import { audioCtx, decodeBlob, synthMusic } from '@/lib/motion/audio';
 import { exitPreview, refreshDuration, usePlayback } from '@/lib/motion/player';
 import { audioOf, subtitleCues } from '@/lib/motion/timeline';
 import { ANIMS, CAMERAS, MUSIC, type AnimKey, type CameraKey, type MusicKey } from '@/lib/types';
@@ -167,6 +167,46 @@ export function ReelPanel() {
     setPlayingVoice(true);
   };
 
+  /** Muestra de 3 segundos de cada música, sin tocar la mezcla del Reel. */
+  const [sample, setSample] = useState<MusicKey | null>(null);
+  const sampleNode = useRef<AudioBufferSourceNode | null>(null);
+  const stopSample = () => {
+    try {
+      sampleNode.current?.stop();
+    } catch {
+      /* ya terminó */
+    }
+    sampleNode.current = null;
+    setSample(null);
+  };
+  useEffect(() => () => stopSample(), []);
+  const toggleSample = async (m: Exclude<MusicKey, 'none' | 'file'>) => {
+    const was = sample;
+    stopSample();
+    if (was === m) return;
+    setSample(m);
+    const ctx = audioCtx();
+    await ctx.resume().catch(() => undefined);
+    const buf = await synthMusic(m, 3);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, ctx.currentTime);
+    g.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 0.15);
+    g.gain.setValueAtTime(0.9, ctx.currentTime + 2.6);
+    g.gain.linearRampToValueAtTime(0, ctx.currentTime + 3);
+    src.connect(g).connect(ctx.destination);
+    src.onended = () => {
+      if (sampleNode.current === src) {
+        sampleNode.current = null;
+        setSample(null);
+      }
+    };
+    sampleNode.current = src;
+    src.start();
+    src.stop(ctx.currentTime + 3);
+  };
+
   const uploadMusic = async (f?: File | null) => {
     if (!f) return;
     try {
@@ -210,9 +250,9 @@ export function ReelPanel() {
           <h2 className="font-display text-[11px] font-bold uppercase tracking-[0.25em] text-white">Guion + voz de Ceci</h2>
         </div>
         <p className="mb-3 text-[12px] leading-snug text-white/55">Gemini escribe una locución de 10 a 20 segundos y ElevenLabs la dice con la voz clonada de Ceci. Queda cargada en la pista de voz.</p>
-        <div className="-mx-4 mb-2 flex gap-1.5 overflow-x-auto px-4 pb-1">
+        <div className="mb-2 flex flex-wrap gap-1.5">
           {QUICK_PROMPTS.map((q) => (
-            <button key={q.id} onClick={() => setIdea(q.idea)} className="shrink-0 rounded-full bg-white/[0.05] px-3 py-1.5 text-[11px] font-semibold text-white/75 ring-1 ring-white/10">
+            <button key={q.id} onClick={() => setIdea(q.idea)} className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ring-1 ${idea === q.idea ? 'bg-neon/20 text-white ring-neon' : 'bg-white/[0.05] text-white/75 ring-white/10'}`}>
               {q.emoji} {q.label}
             </button>
           ))}
@@ -236,6 +276,16 @@ export function ReelPanel() {
             {aiReady(ai) ? 'Gemini ✓' : 'Gemini sin key'} · {voiceReady(ai) ? 'ElevenLabs ✓' : 'ElevenLabs sin configurar'}
           </span>
         </div>
+        <label className={`mt-3 flex items-center gap-2.5 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10 ${!a.voice || !a.script ? 'opacity-60' : ''}`}>
+          <Captions className="h-5 w-5 shrink-0 text-neon" />
+          <span className="flex-1 text-[12px] leading-snug text-white/80">
+            <b>Subtítulos automáticos</b>
+            <span className="block text-[10.5px] text-white/45">
+              {!a.script || !a.voice ? 'Se activan cuando hay guion y voz.' : a.subtitles ? `${cues.length} frases sincronizadas con la voz, en zona segura.` : 'Apagados.'}
+            </span>
+          </span>
+          <input type="checkbox" checked={a.subtitles} disabled={!a.voice || !a.script} onChange={(e) => setAudio({ subtitles: e.target.checked })} className="h-5 w-5 accent-[#FF2E88]" aria-label="Subtítulos automáticos" />
+        </label>
         {(script || a.script) && (
           <div className="mt-3">
             <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-white/45">Guion (editable)</span>
@@ -300,16 +350,27 @@ export function ReelPanel() {
       <Section title="Pista 2 · Música de fondo">
         <div className="grid grid-cols-2 gap-2">
           {(['none', 'night', 'lounge', 'beat'] as MusicKey[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => {
-                exitPreview();
-                setAudio({ music: m });
-              }}
-              className={`flex items-center gap-1.5 rounded-xl px-3 py-2.5 text-left text-[12px] font-semibold ring-1 transition ${a.music === m ? 'bg-neon/15 text-white ring-neon' : 'bg-white/[0.04] text-white/75 ring-white/10'}`}
-            >
-              <Music2 className="h-3.5 w-3.5 shrink-0" /> {MUSIC[m]}
-            </button>
+            <div key={m} className={`flex items-center rounded-xl ring-1 transition ${a.music === m ? 'bg-neon/15 ring-neon' : 'bg-white/[0.04] ring-white/10'}`}>
+              <button
+                onClick={() => {
+                  exitPreview();
+                  setAudio({ music: m });
+                }}
+                className={`flex min-w-0 flex-1 items-center gap-1.5 px-3 py-2.5 text-left text-[12px] font-semibold ${a.music === m ? 'text-white' : 'text-white/75'}`}
+              >
+                <Music2 className="h-3.5 w-3.5 shrink-0" /> <span className="truncate">{MUSIC[m]}</span>
+              </button>
+              {m !== 'none' && (
+                <button
+                  onClick={() => toggleSample(m as Exclude<MusicKey, 'none' | 'file'>)}
+                  className={`mr-1.5 grid h-8 w-8 shrink-0 place-items-center rounded-full ${sample === m ? 'bg-neon text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'}`}
+                  aria-label={sample === m ? `Detener muestra de ${MUSIC[m]}` : `Escuchar muestra de ${MUSIC[m]}`}
+                  title="Muestra de 3 segundos"
+                >
+                  {sample === m ? <Square className="h-3 w-3 fill-white" /> : <Play className="ml-0.5 h-3.5 w-3.5" />}
+                </button>
+              )}
+            </div>
           ))}
         </div>
         <button
@@ -331,19 +392,6 @@ export function ReelPanel() {
           </div>
         )}
         <p className="mt-2 text-[10.5px] text-white/40">Las músicas se generan en el navegador (sin derechos de autor). Escuchá la mezcla con ▶ en la barra de la pizarra.</p>
-      </Section>
-
-      {/* 4 · subtítulos */}
-      <Section title="Subtítulos automáticos">
-        <label className={`flex items-start gap-2.5 rounded-xl bg-white/[0.04] p-3 ring-1 ring-white/10 ${!a.voice || !a.script ? 'opacity-50' : ''}`}>
-          <Captions className="mt-0.5 h-5 w-5 shrink-0 text-neon" />
-          <span className="flex-1 text-[12px] leading-snug text-white/80">
-            <b>Subtítulos en pantalla</b>: el guion se divide en frases cortas sincronizadas con la voz, en zona segura, con fondo vidrio y filete neón.
-            {!a.script && <span className="block text-white/45">Necesita un guion generado o escrito arriba.</span>}
-          </span>
-          <input type="checkbox" checked={a.subtitles} disabled={!a.voice || !a.script} onChange={(e) => setAudio({ subtitles: e.target.checked })} className="mt-0.5 h-5 w-5 accent-[#FF2E88]" />
-        </label>
-        {a.subtitles && cues.length > 0 && <p className="mt-1.5 text-[10.5px] text-white/40">{cues.length} frases sincronizadas.</p>}
       </Section>
 
       {/* 5 · movimiento */}

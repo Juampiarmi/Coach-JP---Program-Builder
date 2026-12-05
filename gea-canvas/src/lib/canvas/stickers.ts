@@ -1120,7 +1120,7 @@ const BOX_DEFAULTS: Record<'banner' | 'pill' | 'text', Look> = {
   text: { align: 'center', bg: 'transparent', bgOpacity: 0, padding: 'normal', radius: 24, borderWidth: 0, borderColor: 'accent', dot: false, logo: 'hidden', line: 'none' },
 };
 
-const lineHex = (c: LineColor | undefined, accent: string) => (c === 'white' ? '#FFFFFF' : c === 'carbon' ? '#121212' : c === 'burgundy' ? '#6B1834' : accent);
+const lineHex = (c: LineColor | undefined, accent: string) => (c === 'white' ? '#FFFFFF' : c === 'carbon' ? '#121212' : c === 'burgundy' ? '#6B1834' : c === 'green' ? '#2EE59D' : accent);
 
 /** Rectángulo con esquinas biseladas (badge industrial / pase VIP). */
 function bevelPath(x: number, y: number, w: number, h: number, c: number) {
@@ -1230,14 +1230,14 @@ const boxText: Layout = (ctx, p) => {
   ctx.font = font(family, main.size, weight);
   const mainW = Math.max(...main.lines.map((l) => measureSpaced(ctx, l, main.spacing)));
   const sub = p.sub?.trim()
-    ? fit(ctx, p.sub, { family, weight: 600, maxW: maxContent, maxH: 300, maxLines: 3, max: Math.max(18, Math.round(base * 0.46)), min: 13, lineHeight: 1.18, spacingEm: 0.12, upper: true })
+    ? fit(ctx, p.sub, { family, weight: 600, maxW: maxContent, maxH: 300, maxLines: 3, max: Math.max(20, Math.round(base * (kind === 'text' ? 0.42 : 0.54))), min: 16, lineHeight: 1.2, spacingEm: 0.09, upper: true })
     : null;
   let subW = 0;
   if (sub) {
     ctx.font = font(family, sub.size, 600);
     subW = Math.max(...sub.lines.map((l) => measureSpaced(ctx, l, sub.spacing)));
   }
-  const gap = sub ? Math.round(main.size * 0.28) + 6 : 0;
+  const gap = sub ? Math.round(main.size * 0.32) + 8 : 0;
   const blockW = Math.max(mainW, subW);
   const blockH = main.lines.length * main.lineH + (sub ? gap + sub.lines.length * sub.lineH : 0);
   const contentW = fixedW ? maxContent : Math.min(maxContent, blockW);
@@ -1304,7 +1304,7 @@ const boxText: Layout = (ctx, p) => {
       else drawBlock(ctx, main, family, weight, ax, mainCy, align);
       if (sub) {
         ctx.save();
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.92;
         ctx.fillStyle = ink;
         drawBlock(ctx, sub, family, 600, ax, blockTop + main.lines.length * main.lineH + gap + (sub.lines.length * sub.lineH) / 2, align);
         ctx.restore();
@@ -1637,31 +1637,79 @@ export async function preloadStickerAssets(layers: { props: StickerProps }[]) {
   await Promise.all(layers.filter((l) => l.props.kind === 'frame' && l.props.mediaId).map((l) => loadFrameImage(l.props.mediaId!)));
 }
 
-const frame: Layout = (_ctx, p) => {
+export const FRAME_SHAPES: Record<NonNullable<StickerProps['frameShape']>, string> = {
+  rounded: 'Rectángulo redondeado',
+  arch: 'Arco boutique',
+  circle: 'Círculo',
+  polaroid: 'Polaroid oscura',
+};
+
+/** Contorno de una silueta de marco dentro de x,y,w,h. */
+function frameOutline(shape: NonNullable<StickerProps['frameShape']>, x: number, y: number, w: number, h: number, R: number) {
+  if (shape === 'circle') {
+    const p = new Path2D();
+    p.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
+    return p;
+  }
+  if (shape === 'arch') {
+    // arco de medio punto arriba, base apenas redondeada
+    // en marcos apaisados el arco se achata (elíptico) para no salirse de la caja
+    const r = Math.min(w / 2, h * 0.6);
+    const br = Math.min(R, 24, w / 4);
+    const p = new Path2D();
+    p.moveTo(x, y + r);
+    p.ellipse(x + w / 2, y + r, w / 2, r, 0, Math.PI, 0);
+    p.lineTo(x + w, y + h - br);
+    p.arcTo(x + w, y + h, x + w - br, y + h, br);
+    p.lineTo(x + br, y + h);
+    p.arcTo(x, y + h, x, y + h - br, br);
+    p.closePath();
+    return p;
+  }
+  return rr(x, y, w, h, Math.max(0, Math.min(R, w / 2, h / 2)));
+}
+
+const frame: Layout = (ctx, p) => {
   const W = p.boxW ?? 860;
   const H = p.frameH ?? 860;
   const a = acc(p);
+  const shape = p.frameShape ?? 'rounded';
   const img = p.mediaId ? frameImgs.get(p.mediaId) : undefined;
   if (p.mediaId && !img) loadFrameImage(p.mediaId);
+  const polaroid = shape === 'polaroid';
+  const capH = polaroid ? Math.max(110, Math.min(220, H * 0.2)) : 0;
+  const side = polaroid ? Math.max(22, W * 0.035) : 0;
+  const caption = polaroid && p.text?.trim() ? fit(ctx, p.text, { family: p.font ?? 'serif', weight: 700, maxW: W - side * 2 - 20, maxH: capH - 30, maxLines: 2, max: 46, min: 16, lineHeight: 1.1 }) : null;
   return {
     w: W,
     h: H,
     draw(ctx, k) {
       const R = p.look?.radius ?? 32;
       const paper = p.style === 'paper';
-      const inset = paper ? 26 : 0;
-      const outer = rr(0, 0, W, H, Math.min(R, W / 2, H / 2));
-      if (paper) dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(outer)));
-      const inner = rr(inset, inset, W - inset * 2, H - inset * 2, Math.max(0, Math.min(R - inset / 2, (W - inset * 2) / 2)));
+      const outer = polaroid ? rr(0, 0, W, H, Math.min(10, R)) : frameOutline(shape, 0, 0, W, H, R);
+      // cuerpo del marco: papel / polaroid oscura
+      if (polaroid) {
+        dropShadow(ctx, k, () => {
+          const g = ctx.createLinearGradient(0, 0, W, H);
+          g.addColorStop(0, paper ? '#F4EFE6' : '#1E1E22');
+          g.addColorStop(1, paper ? '#E4DCCD' : '#0E0E10');
+          ctx.fillStyle = g;
+          ctx.fill(outer);
+        }, 0.5);
+      } else if (paper) dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(outer)));
+      const inset = polaroid ? side : paper ? 26 : 0;
+      const ix = inset;
+      const iy = inset;
+      const iw = W - inset * 2;
+      const ih = H - inset * 2 - capH + (polaroid ? side * 0.2 : 0);
+      const inner = polaroid ? rr(ix, iy, iw, ih, 4) : frameOutline(shape, ix, iy, iw, ih, Math.max(0, R - inset / 2));
       ctx.save();
       ctx.clip(inner);
       if (img instanceof HTMLImageElement) {
-        const iw = W - inset * 2;
-        const ih = H - inset * 2;
         const s = Math.max(iw / img.naturalWidth, ih / img.naturalHeight) * Math.max(1, p.imgZoom ?? 1);
         const dw = img.naturalWidth * s;
         const dh = img.naturalHeight * s;
-        ctx.drawImage(img, inset - (dw - iw) / 2 - ((p.imgX ?? 0) * (dw - iw)) / 2, inset - (dh - ih) / 2 - ((p.imgY ?? 0) * (dh - ih)) / 2, dw, dh);
+        ctx.drawImage(img, ix - (dw - iw) / 2 - ((p.imgX ?? 0) * (dw - iw)) / 2, iy - (dh - ih) / 2 - ((p.imgY ?? 0) * (dh - ih)) / 2, dw, dh);
       } else {
         // lugar reservado: se ve en la pizarra para saber dónde va la foto o el mapa
         ctx.fillStyle = 'rgba(18,18,22,0.78)';
@@ -1669,18 +1717,20 @@ const frame: Layout = (_ctx, p) => {
         ctx.setLineDash([14, 12]);
         ctx.strokeStyle = 'rgba(255,255,255,0.32)';
         ctx.lineWidth = 3;
-        ctx.stroke(rr(inset + 26, inset + 26, W - inset * 2 - 52, H - inset * 2 - 52, Math.max(0, R - 20)));
+        ctx.stroke(polaroid ? rr(ix + 22, iy + 22, iw - 44, ih - 44, 4) : frameOutline(shape, ix + 26, iy + 26, iw - 52, ih - 52, Math.max(0, R - 20)));
         ctx.setLineDash([]);
+        const cy = iy + ih / 2 + (shape === 'arch' ? ih * 0.08 : 0);
+        const small = Math.min(iw, ih) < 420;
         ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        ctx.font = font('body', 40, 800);
+        ctx.font = font('body', small ? 28 : 40, 800);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('FOTO O MAPA', W / 2, H / 2 + 50);
-        ctx.font = font('body', 24, 600);
+        ctx.fillText('FOTO O MAPA', ix + iw / 2, cy + 50);
+        ctx.font = font('body', small ? 18 : 24, 600);
         ctx.fillStyle = 'rgba(255,255,255,0.5)';
-        ctx.fillText('Elegí la imagen en el Inspector', W / 2, H / 2 + 98);
+        ctx.fillText('Tocá dos veces para elegir la imagen', ix + iw / 2, cy + (small ? 88 : 98));
         ctx.save();
-        ctx.translate(W / 2 - 50, H / 2 - 120);
+        ctx.translate(ix + iw / 2 - 50, cy - 120);
         ctx.scale(100 / 24, 100 / 24);
         ctx.fillStyle = rgba(a.hex, 0.85);
         const pin = new Path2D(SIGN_PATHS.pin.fill);
@@ -1689,10 +1739,25 @@ const frame: Layout = (_ctx, p) => {
         ctx.restore();
       }
       ctx.restore();
+      // epígrafe de la polaroid
+      if (polaroid) {
+        const capY = iy + ih + (H - iy - ih) / 2;
+        if (caption) {
+          ctx.fillStyle = paper ? BRAND.ink : '#F2F2F2';
+          drawBlock(ctx, caption, p.font ?? 'serif', 700, W / 2, capY);
+        } else {
+          ctx.fillStyle = paper ? rgba(BRAND.ink, 0.35) : 'rgba(255,255,255,0.28)';
+          ctx.font = font('body', 22, 600);
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Epígrafe (escribilo en el Inspector)', W / 2, capY);
+        }
+      }
       // borde según estilo (o el del Inspector Pro)
       const L = p.look;
+      const edge = polaroid ? inner : outer;
       if (L?.borderWidth) paintBorder(ctx, L, outer, a.hex, k);
-      else if (p.style === 'neon') neonStroke(ctx, outer, a.hex, 6, k);
+      else if (p.style === 'neon') neonStroke(ctx, polaroid ? outer : edge, a.hex, polaroid ? 4 : 6, k);
       else if (p.style === 'glass') {
         ctx.save();
         ctx.lineWidth = 4;
@@ -1702,7 +1767,7 @@ const frame: Layout = (_ctx, p) => {
         ctx.strokeStyle = g;
         ctx.stroke(outer);
         ctx.restore();
-      } else if (p.style === 'solid') {
+      } else if (p.style === 'solid' && !polaroid) {
         ctx.save();
         ctx.lineWidth = 12;
         ctx.strokeStyle = '#FFFFFF';
@@ -1722,6 +1787,8 @@ export const SHAPES: Record<string, { name: string; w: number; h: number; line?:
   triangle: { name: 'Triángulo', w: 500, h: 440 },
   diamond: { name: 'Rombo', w: 440, h: 440 },
   star4: { name: 'Destello 4 puntas', w: 380, h: 380 },
+  star5: { name: 'Estrella', w: 380, h: 380 },
+  stars5: { name: '5 estrellas', w: 760, h: 150 },
   arc: { name: 'Arco', w: 640, h: 320 },
   semicircle: { name: 'Semicírculo', w: 640, h: 320 },
   line: { name: 'Línea sólida', w: 820, h: 40, line: true },
@@ -1733,6 +1800,20 @@ export const SHAPES: Record<string, { name: string; w: number; h: number; line?:
   corners: { name: 'Marco esquinero (visor)', w: 720, h: 720 },
   orb: { name: 'Halo de luz', w: 760, h: 760 },
 };
+
+function star5Path(cx: number, cy: number, r: number) {
+  const p = new Path2D();
+  for (let i = 0; i < 10; i++) {
+    const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rad = i % 2 ? r * 0.45 : r;
+    const x = cx + Math.cos(ang) * rad;
+    const y = cy + Math.sin(ang) * rad * 1.02;
+    if (i) p.lineTo(x, y);
+    else p.moveTo(x, y);
+  }
+  p.closePath();
+  return p;
+}
 
 function star4Path(cx: number, cy: number, rx: number, ry: number) {
   const p = new Path2D();
@@ -1858,6 +1939,15 @@ const shape: Layout = (ctx, p) => {
         case 'star4':
           P.addPath(star4Path(cx, cy, W / 2 - i, H / 2 - i));
           break;
+        case 'star5':
+          P.addPath(star5Path(cx, cy + Math.min(W, H) * 0.04, Math.min(W, H) / 2 - i));
+          break;
+        case 'stars5': {
+          const r = Math.min(H / 2 - i, (W - i * 2) / 10.6);
+          const gap = (W - i * 2 - r * 10) / 4;
+          for (let n = 0; n < 5; n++) P.addPath(star5Path(i + r + n * (r * 2 + gap), cy + r * 0.04, r));
+          break;
+        }
         case 'arc':
           closed = false;
           P.ellipse(cx, H - i, W / 2 - i, H - i * 2, 0, Math.PI, Math.PI * 2);

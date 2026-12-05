@@ -1,5 +1,6 @@
 'use client';
-import { ArrowDownToLine, ArrowUpToLine, Copy, FlipHorizontal2, FlipVertical2, Lock, Trash2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowUpToLine, Copy, FlipHorizontal2, FlipVertical2, ImagePlus, Lock, Trash2 } from 'lucide-react';
+import { FramePicker } from './FramePicker';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HANDLE, handlePoints, hitLayer, renderScene, type MediaEl } from '@/lib/canvas/render';
 import { findConflicts, layerAABB } from '@/lib/canvas/safe';
@@ -54,6 +55,7 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
   /** Edición en el lugar (doble clic / doble toque). */
   const [editing, setEditing] = useState<{ id: string; field: 'text' | 'sub'; value: string } | null>(null);
   const lastTap = useRef<{ id: string; t: number; x: number; y: number } | null>(null);
+  const [framePick, setFramePick] = useState<string | null>(null);
   const updateProps = useStudio((s) => s.updateProps);
   const duplicateLayer = useStudio((s) => s.duplicateLayer);
   const moveLayer = useStudio((s) => s.moveLayer);
@@ -137,6 +139,13 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
   const hitAt = (p: Pt) => [...page.layers].reverse().find((l: Layer) => !l.hidden && !l.locked && hitLayer(l, p.x, p.y));
 
   const openEditor = (l: Layer) => {
+    // marco: doble toque abre directo el selector de foto o mapa
+    if (l.props.kind === 'frame') {
+      drag.current = null;
+      select(l.id);
+      setFramePick(l.id);
+      return;
+    }
     const field = editField(l);
     if (!field) return;
     drag.current = null;
@@ -399,6 +408,7 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
         <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-black/80 p-1 shadow-2xl ring-1 ring-white/15 backdrop-blur" role="toolbar" aria-label="Menú rápido del sticker">
           {(
             [
+              ...(selected.props.kind === 'frame' ? ([['Elegir foto o mapa', ImagePlus, () => setFramePick(selected.id), !selected.props.mediaId]] as const) : []),
               ['Voltear horizontal', FlipHorizontal2, () => updateLayer(selected.id, { flipX: !selected.flipX }), selected.flipX],
               ['Voltear vertical', FlipVertical2, () => updateLayer(selected.id, { flipY: !selected.flipY }), selected.flipY],
               ['Traer al frente', ArrowUpToLine, () => moveLayer(selected.id, 'top'), false],
@@ -420,6 +430,7 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
           ))}
         </div>
       )}
+      {framePick && <FramePicker layerId={framePick} onClose={() => setFramePick(null)} />}
       {!fontsReady && <div className="absolute inset-0 grid place-items-center text-xs text-white/50">Cargando tipografías…</div>}
     </div>
   );

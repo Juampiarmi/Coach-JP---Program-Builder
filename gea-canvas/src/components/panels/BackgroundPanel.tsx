@@ -1,7 +1,8 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Trash2, Video } from 'lucide-react';
-import { FILTERS } from '@/lib/canvas/render';
+import { FILTERS, PHOTO_FILTERS, drawBackground, type MediaEl } from '@/lib/canvas/render';
+import { useMedia } from '@/hooks/useMedia';
 import { deleteMedia, makeThumb, loadMedia, mediaInUse, normalizeImage, saveMedia } from '@/lib/media';
 import { uid } from '@/lib/id';
 import type { FilterKey } from '@/lib/types';
@@ -14,6 +15,7 @@ const SOLIDS = ['#212121', '#121212', '#2B0A1C', '#06161C', '#2A1A08', '#FFFFFF'
 export function BackgroundPanel() {
   const page = usePage();
   const bg = page.background;
+  const media = useMedia(bg);
   const setBackground = useStudio((s) => s.setBackground);
   const checkpoint = useStudio((s) => s.checkpoint);
   const assets = useStudio((s) => s.assets);
@@ -122,6 +124,11 @@ export function BackgroundPanel() {
       )}
 
       <Section title="Legibilidad">
+        <div className="mb-3 space-y-2">
+          <Slider label="Sombra superior" value={bg.scrimTop ?? 0} min={0} max={1} onStart={checkpoint} onChange={(scrimTop) => setBackground({ scrimTop }, { history: false })} format={(v) => `${Math.round(v * 100)}%`} />
+          <Slider label="Sombra inferior" value={bg.scrimBottom ?? 0} min={0} max={1} onStart={checkpoint} onChange={(scrimBottom) => setBackground({ scrimBottom }, { history: false })} format={(v) => `${Math.round(v * 100)}%`} />
+          <p className="text-[10.5px] leading-snug text-white/40">Oscurecen suave los bordes claros de fotos de celular para que los textos blancos y neón se lean nítidos.</p>
+        </div>
         <ContrastButton label="Ajustar contraste para lectura (todos)" />
         <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">Ideal para fotos claras o muy iluminadas: pone una sombra suave detrás de cada sticker según la luz que tenga la foto en esa zona.</p>
         <button onClick={() => setPanel('ia')} className="mt-3 w-full text-center text-[11px] text-neon hover:underline">
@@ -129,17 +136,19 @@ export function BackgroundPanel() {
         </button>
       </Section>
 
-      <Section title="Filtro neón">
-        <div className="grid grid-cols-5 gap-2">
-          {(Object.keys(FILTERS) as FilterKey[]).map((f) => (
-            <button key={f} onClick={() => setBackground({ filter: f })} className="flex flex-col items-center gap-1">
-              <span
-                className={`h-11 w-11 rounded-xl ring-2 transition ${bg.filter === f ? 'ring-white' : 'ring-white/10 hover:ring-white/40'}`}
-                style={{ background: FILTERS[f].swatch }}
-              />
-              <span className="text-center text-[9px] leading-tight text-white/60">{FILTERS[f].name}</span>
-            </button>
+      <Section title="Filtro fotográfico">
+        <div className="grid grid-cols-5 gap-1.5">
+          {PHOTO_FILTERS.map((f) => (
+            <FilterThumb key={f} f={f} on={bg.filter === f} media={media} onPick={() => setBackground({ filter: f, intensity: f === 'none' ? bg.intensity : bg.filter === 'none' || bg.intensity < 0.2 ? 0.8 : bg.intensity })} />
           ))}
+        </div>
+        <div className="mt-3 text-[10.5px] font-semibold uppercase tracking-wider text-white/40">Tonos neón</div>
+        <div className="mt-1.5 grid grid-cols-5 gap-1.5">
+          {(Object.keys(FILTERS) as FilterKey[])
+            .filter((f) => !PHOTO_FILTERS.includes(f))
+            .map((f) => (
+              <FilterThumb key={f} f={f} on={bg.filter === f} media={media} onPick={() => setBackground({ filter: f, intensity: bg.filter === 'none' || bg.intensity < 0.2 ? 0.6 : bg.intensity })} />
+            ))}
         </div>
         {bg.filter !== 'none' && (
           <div className="mt-3">
@@ -163,5 +172,26 @@ export function BackgroundPanel() {
         </div>
       </Section>
     </div>
+  );
+}
+
+/** Vista previa en vivo del filtro sobre la foto de fondo actual. */
+function FilterThumb({ f, on, media, onPick }: { f: FilterKey; on: boolean; media: MediaEl | null; onPick: () => void }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const page = usePage();
+  const bg = page.background;
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    c.width = 96;
+    c.height = 96;
+    const ctx = c.getContext('2d')!;
+    drawBackground(ctx, { ...bg, filter: f, intensity: f === 'none' ? 0 : Math.max(0.6, bg.filter === f ? bg.intensity : 0.8), scrimTop: 0, scrimBottom: 0 }, 96, 96, media);
+  }, [f, media, bg]);
+  return (
+    <button onClick={onPick} className="flex flex-col items-center gap-1" title={FILTERS[f].name}>
+      <canvas ref={ref} className={`h-12 w-12 rounded-xl ring-2 transition ${on ? 'ring-white' : 'ring-white/10 hover:ring-white/40'}`} style={{ background: FILTERS[f].swatch }} />
+      <span className="text-center text-[9px] leading-tight text-white/60">{FILTERS[f].name}</span>
+    </button>
   );
 }
