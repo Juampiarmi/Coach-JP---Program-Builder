@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { ASPECTS } from '../lib/brand'
-import { DEFAULT_DECK, type Deck } from '../lib/deck'
+import { BLANK_DECK, isPristine, type Deck } from '../lib/deck'
 import { downloadBlob, renderThumb } from '../lib/exporter'
 import { DRAFT_ID, EMPTY_LIBRARY, exportLibrary, importLibrary, newProjectId, suggestName, toSaved, type Project, type ProjectStore } from '../lib/projects'
 import type { AspectId } from '../types'
@@ -49,7 +49,7 @@ export function useProjects({ deck, setDeck, canvasRef, aspect, photoBank = [], 
    */
   const saveDraftIfNeeded = () => {
     if (deck.projectId || deck.packDay) return
-    if (JSON.stringify(deck.slides) === JSON.stringify(DEFAULT_DECK.slides)) return
+    if (isPristine(deck.slides)) return
     const now = Date.now()
     setLibrary((l) => {
       const prev = l.projects.find((p) => p.id === DRAFT_ID)
@@ -98,9 +98,10 @@ export function useProjects({ deck, setDeck, canvasRef, aspect, photoBank = [], 
       setDeck({ ...p.deck, active: Math.min(p.deck.active ?? 0, p.deck.slides.length - 1), projectId: p.draft ? undefined : p.id, packDay: undefined })
       setLibraryOpen(null)
     },
+    /** + NUEVO EN BLANCO: guarda el trabajo suelto como borrador y arranca una portada limpia, sin vínculos. */
     newSet: () => {
       saveDraftIfNeeded()
-      setDeck(DEFAULT_DECK)
+      setDeck(BLANK_DECK)
       setLibraryOpen(null)
     },
     duplicate: (id: string) => {

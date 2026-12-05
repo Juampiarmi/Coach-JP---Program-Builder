@@ -3,7 +3,12 @@ import { BrandBar } from './components/BrandBar'
 import { ModeSwitch, type WorkMode } from './components/ModeSwitch'
 import { ControlPanel, type PanelTab } from './components/controls/ControlPanel'
 import { normalizeTab, PanelTabs } from './components/PanelTabs'
-import { FOCUS_EVENT } from './components/controls/primitives'
+import { FOCUS_EVENT, Section } from './components/controls/primitives'
+import { ScriptImporter } from './components/ScriptImporter'
+import { EditBar } from './components/EditBar'
+import { ContentBankPanel } from './components/ContentBankPanel'
+import { bankResult, CONTENT_BANK } from './data/contentBank'
+import type { GenerationResult } from './lib/ai/parser'
 import { useExportPng } from './components/ExportButtons'
 import { Menu, MenuItem } from './components/Menu'
 import { CreateDrawer } from './components/CreateDrawer'
@@ -39,7 +44,7 @@ import { useProjects } from './hooks/useProjects'
 import { useWeeklyPlan } from './hooks/useWeeklyPlan'
 import { useCitationChecks } from './hooks/useCitationChecks'
 import { usePhotoBank } from './hooks/usePhotoBank'
-import { DEFAULT_DECK, applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS } from './lib/deck'
+import { applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS, isPristine } from './lib/deck'
 import type { AspectId, CanvasState } from './types'
 
 
@@ -50,7 +55,7 @@ const VideoStudio = lazy(() => import('./video/VideoStudio'))
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 export default function App() {
-  const { deck, setDeck, slides, active, state, update, reset, copyStyle, applyKit, nudge, applyGeneration, moveSlide, selectSlide, addSlide, removeSlide, setCaption, caption, remix } = useDeck()
+  const { deck, setDeck, slides, active, state, update, reset, copyStyle, applyKit, nudge, applyGeneration, moveSlide, selectSlide, addSlide, insertSlide, removeSlide, setCaption, caption, remix } = useDeck()
   // Placa de guardado sin viñetas propias: se extraen del resto del carrusel en cada render.
   const bookmarkAuto = state.template === 'bookmark' ? deriveBookmarkPoints(slides, active) : []
   const canvasState: CanvasState =
@@ -159,7 +164,7 @@ export default function App() {
       projectName={currentProject?.name ?? null}
       packDayLabel={deck.packDay ? `PLAN · ${WEEKLY_PACK.find((d) => d.id === deck.packDay)?.day ?? ''}` : null}
       count={library.projects.filter((p) => !p.draft).length}
-      pristine={JSON.stringify(deck.slides) === JSON.stringify(DEFAULT_DECK.slides)}
+      pristine={isPristine(deck.slides)}
       onOpenLibrary={() => openLibrary('browse')}
       onSave={() => openLibrary('save')}
       onRename={currentProject ? (name) => projectActions.rename(currentProject.id, name) : undefined}
@@ -333,6 +338,7 @@ export default function App() {
       active={active}
       onSelect={selectSlide}
       onAdd={addSlide}
+      onInsert={insertSlide}
       onRemove={removeSlide}
       onRegenerate={regenerateActive}
       onMove={moveSlide}
@@ -400,8 +406,48 @@ export default function App() {
 
   // MODO CREAR: Plan Semanal + Generador IA + variantes sin API. Al cargar o generar, se cierra solo.
   const [createOpen, setCreateOpen] = useState(false)
+  const [importOpen, setImportOpen] = useState(false)
+  /** Un set que llega de afuera (IA, guion pegado, banco): borrador del trabajo suelto, base en blanco y al estudio. */
+  const applyExternal = (r: GenerationResult, meta: { topic: string; discipline: Discipline }) => {
+    saveDraftIfNeeded()
+    applyGeneration(r, { ...meta, photoId: photos.take(`${meta.topic} ${r.slides.map((x) => `${x.tag ?? ''} ${x.headlineA ?? ''} ${x.headlineB ?? ''}`).join(' ')}`, meta.discipline) })
+    setCreateOpen(false)
+    setImportOpen(false)
+  }
+  /** + NUEVO EN BLANCO: el trabajo suelto queda como borrador y arranca una portada limpia, sin vínculos. */
+  const newBlank = () => {
+    projectActions.newSet()
+    setCreateOpen(false)
+    setPanelTab({ tab: 'text' })
+  }
   const createFlow = (
     <>
+      <div className="grid grid-cols-2 gap-1.5 border-b border-line px-4 py-3">
+        <button
+          type="button"
+          onClick={newBlank}
+          title="Portada limpia, sin textos ni citas del proyecto anterior (el trabajo sin guardar queda como borrador)"
+          className="rounded-lg border border-line px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-white transition hover:border-cyan/60 hover:text-cyan"
+        >
+          [ + NUEVO EN BLANCO ]
+        </button>
+        <button
+          type="button"
+          onClick={() => setImportOpen((o) => !o)}
+          aria-expanded={importOpen}
+          className={`rounded-lg border px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.08em] transition ${importOpen ? 'border-gold/70 bg-gold/10 text-gold' : 'border-gold/40 text-gold hover:bg-gold/10'}`}
+        >
+          [ 📋 PEGAR GUIÓN / JSON DE GEMINI ]
+        </button>
+      </div>
+      {importOpen && (
+        <div className="border-b border-line px-4 py-3">
+          <ScriptImporter onImport={(r, topic) => applyExternal(r, { topic, discipline: deck.discipline ?? 'general' })} />
+        </div>
+      )}
+      <Section index="★" title="Banco de contenido" summary={`${CONTENT_BANK.length} carruseles listos · 1 clic`} defaultOpen={false}>
+        <ContentBankPanel onLoad={(c) => applyExternal(bankResult(c), { topic: c.title, discipline: c.discipline })} />
+      </Section>
       {deck.packDay && (
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2 font-mono text-[10px] text-steel">
           <span>📅 En el lienzo: {WEEKLY_PACK.find((d) => d.id === deck.packDay)?.day} (con tus ediciones)</span>
@@ -418,11 +464,7 @@ export default function App() {
         </div>
       )}
       <AiGenerator
-        onResult={(r, meta) => {
-          saveDraftIfNeeded()
-          applyGeneration(r, { ...meta, photoId: photos.take(`${meta.topic} ${r.slides.map((x) => `${x.tag ?? ''} ${x.headlineA ?? ''} ${x.headlineB ?? ''}`).join(' ')}`, meta.discipline) })
-          setCreateOpen(false)
-        }}
+        onResult={(r, meta) => applyExternal(r, meta)}
         // Cargar el set listo: si ya lo editaste, vuelve tu versión (↺ ORIGINAL lo rehace desde el pack).
         onLoadDay={(id) => (setCreateOpen(false), void loadDay(id))}
         onBurst={(b) => update({ headlineA: b.white, headlineB: b.accent })}
@@ -495,6 +537,17 @@ export default function App() {
     </>
   )
 
+  const newButton = (
+    <button
+      type="button"
+      onClick={newBlank}
+      aria-label="Nuevo en blanco"
+      title="+ Nuevo en blanco: portada limpia (el trabajo sin guardar queda como borrador)"
+      className="shrink-0 rounded-lg border border-line px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.1em] whitespace-nowrap text-steel transition hover:border-cyan/50 hover:text-cyan"
+    >
+      + NUEVO
+    </button>
+  )
   const iconBtn = 'rounded-lg border border-line px-2.5 py-1.5 font-mono text-[12px] text-steel transition hover:text-white disabled:opacity-30'
   const undoButtons = (
     <span className="flex shrink-0 items-center gap-1">
@@ -643,12 +696,16 @@ export default function App() {
             <div className="flex min-w-0 flex-1 items-center gap-2">
               {projectBar()}
               {undoButtons}
+              {newButton}
             </div>
             {formatSwitch}
             <div className="flex shrink-0 items-center justify-end gap-1.5">{toolsRight}</div>
           </div>
-          <div className="min-h-0 flex-1 p-6">{preview(16)}</div>
-          <div className="border-t border-line bg-carbon/60 px-5 py-2.5">{slideBar()}</div>
+          <div className="min-h-0 flex-1 p-6 pb-3">{preview(16)}</div>
+          <div className="space-y-2 border-t border-line bg-carbon/60 px-5 py-2.5">
+            {!exporting && <EditBar state={state} update={update} />}
+            {slideBar()}
+          </div>
         </main>
       </div>
   ) : (
@@ -663,11 +720,15 @@ export default function App() {
         {/* Fila con scroll horizontal: nada se encoge (si no entra, se desliza). */}
         <div className="shrink-0">{projectBar(true)}</div>
         {undoButtons}
+        {newButton}
         {formatSwitch}
         {toolsRight}
       </div>
       <main className="tc-grid-bg min-h-0 flex-1 px-4 pt-3 pb-3">{preview(4)}</main>
-      <div className="border-t border-line px-4 py-2">{slideBar()}</div>
+      <div className="space-y-2 border-t border-line px-4 py-2">
+        {!exporting && <EditBar state={state} update={update} />}
+        {slideBar()}
+      </div>
 
       <section
         className={`flex shrink-0 flex-col border-t border-line bg-carbon transition-[height] duration-300 ease-out ${

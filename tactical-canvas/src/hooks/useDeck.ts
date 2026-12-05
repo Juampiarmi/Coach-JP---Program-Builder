@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { DEFAULT_STATE } from '../defaults'
 import type { Discipline, GenerationResult } from '../lib/ai'
 import { harmonizeChart } from '../lib/chartPillar'
-import { BG_KEYS, DEFAULT_DECK, GLOBAL_KEYS, STORAGE_KEY, STYLE_KEYS, type Deck } from '../lib/deck'
+import { BG_KEYS, blankSlide, DEFAULT_DECK, GLOBAL_KEYS, inheritedStyle, STORAGE_KEY, STYLE_KEYS, type Deck } from '../lib/deck'
 import { migrateDiagram } from '../lib/diagramPillar'
 import { remixToStories } from '../lib/remix'
 import { withPhoto } from '../lib/photoBank'
@@ -86,7 +86,8 @@ export function useDeck() {
           // Los gráficos de la IA se ponen en caja (rango, zona, barras) antes de mostrarse.
           slides: (() => {
             const built = r.slides.map((p) => {
-              const s = { ...DEFAULT_STATE, ...globals, ...p }
+              // Base en blanco: lo que la IA o el guion no traen queda vacío (nunca texto de ejemplo oculto).
+              const s = { ...blankSlide(p.template ?? 'statement'), ...globals, ...p }
               // Todas las placas traen su nodo de gráfico (multiformato): se armoniza siempre.
               return { ...s, chart: harmonizeChart(s.chart, discipline) }
             })
@@ -117,6 +118,14 @@ export function useDeck() {
   const selectSlide = (i: number) => setDeck((d) => ({ ...d, active: i }))
   const addSlide = () =>
     setDeck((d) => ({ ...d, slides: [...d.slides.slice(0, active + 1), { ...state }, ...d.slides.slice(active + 1)], active: active + 1 }))
+  /** Agrega después de la activa una placa VACÍA con la plantilla elegida (hereda formato y estilo, no textos). */
+  const insertSlide = (template: CanvasState['template']) =>
+    setDeck((d) => {
+      const i = Math.min(d.active, d.slides.length - 1)
+      const current = { ...DEFAULT_STATE, ...d.slides[i] } as CanvasState
+      const slide = blankSlide(template, inheritedStyle(current))
+      return { ...d, slides: [...d.slides.slice(0, i + 1), slide, ...d.slides.slice(i + 1)], active: i + 1 }
+    })
   const removeSlide = () =>
     setDeck((d) => (d.slides.length > 1 ? { ...d, slides: d.slides.filter((_, i) => i !== active), active: Math.max(0, active - 1) } : d))
   const setCaption = (caption: string) => setDeck((d) => ({ ...d, caption }))
@@ -125,5 +134,5 @@ export function useDeck() {
   /** [ ⇅ REMIX 9:16 ]: el set pasa a historias con reacomodo vertical y zonas de sticker. */
   const remix = () => setDeck((d) => ({ ...d, slides: remixToStories(d.slides.map((s) => ({ ...DEFAULT_STATE, ...s }) as CanvasState)) }))
 
-  return { deck, setDeck, slides, active, state, update, reset, copyStyle, applyKit, nudge, applyGeneration, moveSlide, selectSlide, addSlide, removeSlide, setCaption, caption, remix }
+  return { deck, setDeck, slides, active, state, update, reset, copyStyle, applyKit, nudge, applyGeneration, moveSlide, selectSlide, addSlide, insertSlide, removeSlide, setCaption, caption, remix }
 }

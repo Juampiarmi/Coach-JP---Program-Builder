@@ -146,6 +146,10 @@ export interface CanvasState {
   aspect: AspectId
   headlineFont: HeadlineFont
   headlineScale: number
+  /** Ajuste fino del titular SÓLO en esta placa (%, 100 = auto). headlineScale es el del set. */
+  headlineAdjust?: number
+  /** Escala de la bajada en esta placa (%, 100 = auto) */
+  bodyScale?: number
   /** El remate arranca siempre en un renglón nuevo (evita que su primera palabra cuelgue del titular) */
   remateNewLine: boolean
   /** Aire entre titular y remate cuando va en renglón nuevo (% del cuerpo, 0–60) */

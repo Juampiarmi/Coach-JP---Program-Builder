@@ -3,6 +3,7 @@ import { ASPECTS, CONTRAST_GRADIENT, FONT_BRAND, MONO_FILTER, TEXT_SHADOW } from
 import { headlineType } from '../../lib/typography'
 import type { CanvasState, NudgeTarget } from '../../types'
 import { Footer } from './Footer'
+import { BodyScaleContext } from './BodyScale'
 import { Headline } from './Headline'
 import { ChartTemplate } from './templates/ChartTemplate'
 import { CompareTemplate } from './templates/CompareTemplate'
@@ -200,6 +201,8 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
       (state.headlineScale / 100) *
       // Opus: título protagonista pero contenido (nunca 80 % de la placa): deja aire para los bloques.
       (isManifesto ? 1.45 : isStatement ? 1.3 : isOpus ? 1.12 : isEssay ? 0.92 : 1) *
+      // Ajuste fino de esta placa (− / AUTO / +); el auto-ajuste por alto sigue actuando encima.
+      ((state.headlineAdjust ?? 100) / 100) *
       fit,
   )
 
@@ -248,6 +251,7 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
   if (state.template === 'athletic') {
     return (
       <AccentSwapContext.Provider value={swap}>
+    <BodyScaleContext.Provider value={(state.bodyScale ?? 100) / 100}>
         <div ref={ref} style={{ width: w, height: h, overflow: 'hidden', position: 'relative', background: athleticPalette(state).base }}>
           {state.athleticTheme === 'dark' ? (
             <LayoutOpusBrutalist state={state} w={w} h={h} cutout={bgImage} slideIndex={slideIndex} under={athleticThread} />
@@ -268,12 +272,14 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
             />
           )}
         </div>
-      </AccentSwapContext.Provider>
+      </BodyScaleContext.Provider>
+    </AccentSwapContext.Provider>
     )
   }
 
   return (
     <AccentSwapContext.Provider value={swap}>
+    <BodyScaleContext.Provider value={(state.bodyScale ?? 100) / 100}>
     <div
       ref={ref}
       style={{
@@ -474,6 +480,7 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
         </div>
       </div>
     </div>
+    </BodyScaleContext.Provider>
     </AccentSwapContext.Provider>
   )
 })

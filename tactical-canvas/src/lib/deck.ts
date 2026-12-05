@@ -56,7 +56,77 @@ export interface Deck {
 }
 
 
+/**
+ * PLACA EN BLANCO: todos los textos vacíos (titular, bajada, cita, cajas, remate de barra y los textos
+ * de cada plantilla). Es la base de «+ NUEVO EN BLANCO», de lo que genera la IA, del importador de
+ * guiones y del Banco de Contenido: nunca se cuela texto de ejemplo ni de otro proyecto.
+ */
+export const BLANK_TEXT: Partial<CanvasState> = {
+  tag: '',
+  headlineA: '',
+  headlineB: '',
+  body: '',
+  kicker: '',
+  citeMain: '',
+  citeSub: '',
+  dataChips: [],
+  metricValue: '',
+  metricLabel: '',
+  cardA: { label: '', value: '', caption: '', accent: 'gray' },
+  cardB: { label: '', value: '', caption: '', accent: 'cyan' },
+  verdict: '',
+  diagramData: null,
+  structData: null,
+  bookmarkData: null,
+  opusBlocks: [],
+  athleticRows: [],
+  athleticCta: '',
+  essayParas: [],
+  workoutRows: [],
+  workoutNote: '',
+  fixWrongText: '',
+  fixRightText: '',
+  quoteText: '',
+  quoteAuthor: '',
+  quoteRole: '',
+  quoteSource: '',
+  quoteEmphasis: '',
+  quoteRule: '',
+  repeatPhrase: '',
+  mythText: '',
+  truthText: '',
+  caseAthlete: '',
+  caseDiscipline: '',
+  caseLimit: '',
+  caseProtocol: '',
+  caseResult: '',
+  headlineAdjust: undefined,
+  bodyScale: undefined,
+  nudge: undefined,
+}
+
+/** Placa vacía con la plantilla pedida (por defecto Sentencia: una portada limpia). */
+export function blankSlide(template: CanvasState['template'] = 'statement', from?: Partial<CanvasState>): CanvasState {
+  return { ...DEFAULT_STATE, ...BLANK_TEXT, ...(from ?? {}), template } as CanvasState
+}
+
+/** Lo que una placa nueva hereda de la placa activa: formato, tipografía, tema y fondo (nunca textos). */
+export function inheritedStyle(s: CanvasState): Partial<CanvasState> {
+  const out: Partial<CanvasState> = {}
+  for (const k of [...GLOBAL_KEYS, ...BG_KEYS, ...STYLE_KEYS]) Object.assign(out, { [k]: s[k] })
+  return out
+}
+
+/** Set en blanco: una portada limpia, sin proyecto ni día del plan vinculados. */
+export const BLANK_DECK: Deck = { slides: [blankSlide('statement')], active: 0, caption: '' }
+
 export const DEFAULT_DECK: Deck = { slides: [DEFAULT_STATE], active: 0, caption: '' }
+
+/** El set en pantalla no tiene nada propio (es el de ejemplo o uno en blanco): no hay borrador que guardar. */
+export function isPristine(slides: CanvasState[]): boolean {
+  const json = JSON.stringify(slides)
+  return json === JSON.stringify(DEFAULT_DECK.slides) || json === JSON.stringify(BLANK_DECK.slides)
+}
 /** Caption de respaldo para el ZIP cuando no hubo generación con IA: gancho, puntos y CTA. */
 export function fallbackCaption(slides: CanvasState[]) {
   const clean = (t: string) => t.replace(/\*/g, '').replace(/\s+/g, ' ').trim()
