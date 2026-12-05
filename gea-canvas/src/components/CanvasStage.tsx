@@ -1,8 +1,10 @@
 'use client';
+import { ArrowDownToLine, ArrowUpToLine, Copy, FlipHorizontal2, FlipVertical2, Lock, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { HANDLE, handlePoints, hitLayer, renderScene, type MediaEl } from '@/lib/canvas/render';
 import { findConflicts, layerAABB } from '@/lib/canvas/safe';
-import { BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type Layer } from '@/lib/types';
+import { BOXW_MAX, BOXW_MIN, FORMATS, HEIGHT_KINDS, REFLOW_KINDS, type Layer } from '@/lib/types';
+import { renderSticker } from '@/lib/canvas/stickers';
 import { layerBox } from '@/lib/canvas/render';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { exitPreview, refreshDuration, registerVideo, usePlayback } from '@/lib/motion/player';
@@ -13,6 +15,7 @@ type Drag =
   | { mode: 'move'; id: string; dx: number; dy: number }
   | { mode: 'scale'; id: string; startDist: number; startScale: number }
   | { mode: 'width'; id: string; side: -1 | 1; anchor: Pt; axis: Pt }
+  | { mode: 'stretch'; id: string; dir: 'x' | 'y'; side: -1 | 1; anchor: Pt; axis: Pt }
   | { mode: 'rotate'; id: string; startAngle: number; startRot: number }
   | { mode: 'pinch'; id: string; startDist: number; startAngle: number; startScale: number; startRot: number; startMid: Pt; startPos: Pt };
 
@@ -52,6 +55,9 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
   const [editing, setEditing] = useState<{ id: string; field: 'text' | 'sub'; value: string } | null>(null);
   const lastTap = useRef<{ id: string; t: number; x: number; y: number } | null>(null);
   const updateProps = useStudio((s) => s.updateProps);
+  const duplicateLayer = useStudio((s) => s.duplicateLayer);
+  const moveLayer = useStudio((s) => s.moveLayer);
+  const removeLayer = useStudio((s) => s.removeLayer);
 
   const fw = FORMATS[project.format].w;
   const W = fw * page.span;
@@ -127,7 +133,8 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
   };
 
   const selected = page.layers.find((l) => l.id === selectedId) ?? null;
-  const hitAt = (p: Pt) => [...page.layers].reverse().find((l: Layer) => !l.hidden && hitLayer(l, p.x, p.y));
+  // las capas bloqueadas no se agarran desde la pizarra (se eligen en la lista de capas): así no se mueven por accidente
+  const hitAt = (p: Pt) => [...page.layers].reverse().find((l: Layer) => !l.hidden && !l.locked && hitLayer(l, p.x, p.y));
 
   const openEditor = (l: Layer) => {
     const field = editField(l);
@@ -189,13 +196,22 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
         drag.current = { mode: 'scale', id: selected.id, startDist: Math.hypot(p.x - selected.x, p.y - selected.y), startScale: selected.scale };
         return;
       }
-      if (REFLOW_KINDS.includes(selected.props.kind)) {
+      if (selected.props.kind !== 'shade') {
         const i = hp.sides.findIndex((sd) => Math.hypot(p.x - sd.x, p.y - sd.y) < tol * 1.2);
         if (i >= 0) {
           checkpoint();
           const side = i === 0 ? -1 : 1;
-          // el lado opuesto queda fijo: el texto se reacomoda hacia el lado que se arrastra
-          drag.current = { mode: 'width', id: selected.id, side, anchor: hp.sides[i === 0 ? 1 : 0], axis: hp.axis };
+          const anchor = hp.sides[i === 0 ? 1 : 0];
+          // el lado opuesto queda fijo: en titulares el texto se reacomoda; en el resto se estira
+          drag.current = REFLOW_KINDS.includes(selected.props.kind)
+            ? { mode: 'width', id: selected.id, side, anchor, axis: hp.axis }
+            : { mode: 'stretch', id: selected.id, dir: 'x', side, anchor, axis: hp.axis };
+          return;
+        }
+        const j = [hp.endTop, hp.ends[1]].findIndex((e) => Math.hypot(p.x - e.x, p.y - e.y) < tol * 1.2);
+        if (j >= 0) {
+          checkpoint();
+          drag.current = { mode: 'stretch', id: selected.id, dir: 'y', side: j === 0 ? -1 : 1, anchor: hp.ends[j === 0 ? 1 : 0], axis: hp.axisY };
           return;
         }
       }
@@ -254,13 +270,30 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
     } else if (d.mode === 'width') {
       // ancho sobre el eje local de la capa, medido desde el lado fijo
       const proj = ((p.x - d.anchor.x) * d.axis.x + (p.y - d.anchor.y) * d.axis.y) * d.side;
-      const boxW = Math.round(Math.max(BOXW_MIN, Math.min(BOXW_MAX, proj / l.scale)));
-      const wDoc = boxW * l.scale;
+      const sx = l.sx ?? 1;
+      const boxW = Math.round(Math.max(BOXW_MIN, Math.min(BOXW_MAX, proj / (l.scale * sx))));
+      const wDoc = boxW * l.scale * sx;
       updateLayer(
         d.id,
         { props: { ...l.props, boxW }, x: d.anchor.x + d.axis.x * d.side * (wDoc / 2), y: d.anchor.y + d.axis.y * d.side * (wDoc / 2) },
         { history: false },
       );
+    } else if (d.mode === 'stretch') {
+      const proj = Math.max(20, ((p.x - d.anchor.x) * d.axis.x + (p.y - d.anchor.y) * d.axis.y) * d.side);
+      const r = renderSticker(l.props);
+      const pos = (len: number) => ({ x: d.anchor.x + d.axis.x * d.side * (len / 2), y: d.anchor.y + d.axis.y * d.side * (len / 2) });
+      if (d.dir === 'y' && HEIGHT_KINDS.includes(l.props.kind)) {
+        // marcos y formas: cambia el alto real (la foto se reencuadra, el borde no se deforma)
+        const frameH = Math.round(Math.max(40, Math.min(2400, proj / (l.scale * (l.sy ?? 1)))));
+        updateLayer(d.id, { props: { ...l.props, frameH }, ...pos(frameH * l.scale * (l.sy ?? 1)) }, { history: false });
+      } else if (d.dir === 'x') {
+        const sx = Math.max(0.2, Math.min(5, proj / (r.w * l.scale)));
+        updateLayer(d.id, { sx: Math.round(sx * 1000) / 1000, ...pos(r.w * l.scale * sx) }, { history: false });
+      } else {
+        const sy = Math.max(0.2, Math.min(5, proj / (r.h * l.scale)));
+        updateLayer(d.id, { sy: Math.round(sy * 1000) / 1000, ...pos(r.h * l.scale * sy) }, { history: false });
+      }
+      setHud(d.dir === 'x' ? 'Ancho' : 'Alto');
     } else if (d.mode === 'rotate') {
       const ang = Math.atan2(p.y - l.y, p.x - l.x);
       const rotation = snapRot(d.startRot + ((ang - d.startAngle) * 180) / Math.PI);
@@ -362,6 +395,31 @@ export function CanvasStage({ media, fontsReady }: { media: MediaEl | null; font
         />
       )}
       {editing && <div className="pointer-events-none absolute left-1/2 top-2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/75 px-3 py-1 text-[10.5px] text-white/75">Enter guarda · Shift+Enter nueva línea · Esc cancela</div>}
+      {selected && !preview && !editing && !drag.current && (
+        <div className="absolute bottom-2 left-1/2 z-10 flex -translate-x-1/2 items-center gap-0.5 rounded-full bg-black/80 p-1 shadow-2xl ring-1 ring-white/15 backdrop-blur" role="toolbar" aria-label="Menú rápido del sticker">
+          {(
+            [
+              ['Voltear horizontal', FlipHorizontal2, () => updateLayer(selected.id, { flipX: !selected.flipX }), selected.flipX],
+              ['Voltear vertical', FlipVertical2, () => updateLayer(selected.id, { flipY: !selected.flipY }), selected.flipY],
+              ['Traer al frente', ArrowUpToLine, () => moveLayer(selected.id, 'top'), false],
+              ['Enviar al fondo', ArrowDownToLine, () => moveLayer(selected.id, 'bottom'), false],
+              ['Duplicar', Copy, () => duplicateLayer(selected.id), false],
+              ['Bloquear', Lock, () => updateLayer(selected.id, { locked: !selected.locked }), selected.locked],
+              ['Borrar', Trash2, () => removeLayer(selected.id), false],
+            ] as const
+          ).map(([t, Ic, fn, on]) => (
+            <button
+              key={t}
+              title={t}
+              aria-label={t}
+              onClick={fn}
+              className={`grid h-9 w-9 place-items-center rounded-full transition ${on ? 'bg-neon/25 text-white' : 'text-white/75 hover:bg-white/10 hover:text-white'} ${t === 'Borrar' ? 'hover:!text-red-300' : ''}`}
+            >
+              <Ic className="h-4 w-4" />
+            </button>
+          ))}
+        </div>
+      )}
       {!fontsReady && <div className="absolute inset-0 grid place-items-center text-xs text-white/50">Cargando tipografías…</div>}
     </div>
   );

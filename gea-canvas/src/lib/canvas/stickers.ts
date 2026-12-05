@@ -1122,6 +1122,27 @@ const BOX_DEFAULTS: Record<'banner' | 'pill' | 'text', Look> = {
 
 const lineHex = (c: LineColor | undefined, accent: string) => (c === 'white' ? '#FFFFFF' : c === 'carbon' ? '#121212' : c === 'burgundy' ? '#6B1834' : accent);
 
+/** Rectángulo con esquinas biseladas (badge industrial / pase VIP). */
+function bevelPath(x: number, y: number, w: number, h: number, c: number) {
+  const p = new Path2D();
+  p.moveTo(x + c, y);
+  p.lineTo(x + w - c, y);
+  p.lineTo(x + w, y + c);
+  p.lineTo(x + w, y + h - c);
+  p.lineTo(x + w - c, y + h);
+  p.lineTo(x + c, y + h);
+  p.lineTo(x, y + h - c);
+  p.lineTo(x, y + c);
+  p.closePath();
+  return p;
+}
+
+/** Contorno del contenedor: redondeado o biselado. */
+function boxPath(W: number, H: number, L: Look, defRadius = 0) {
+  if (L.bevel) return bevelPath(0, 0, W, H, Math.min(30, H / 3, W / 6));
+  return rr(0, 0, W, H, Math.min(L.radius ?? defRadius, H / 2, W / 2));
+}
+
 /** Fondo del contenedor según la paleta GEA y la opacidad elegida. */
 function paintBg(ctx: CanvasRenderingContext2D, L: Look, shape: Path2D, W: number, H: number, accent: string) {
   const op = L.bgOpacity ?? 1;
@@ -1129,7 +1150,25 @@ function paintBg(ctx: CanvasRenderingContext2D, L: Look, shape: Path2D, W: numbe
   ctx.save();
   ctx.globalAlpha = op;
   if (L.bg === 'glass') glass(ctx, shape, 0, 0, W, H, accent);
-  else {
+  else if (L.bg === 'gradient') {
+    // degradado boutique: borgoña profundo → negro, con brillo sutil arriba
+    const g = ctx.createLinearGradient(0, 0, W * 0.35, H);
+    g.addColorStop(0, '#5A1430');
+    g.addColorStop(0.55, '#2A0A17');
+    g.addColorStop(1, '#0B0B0D');
+    ctx.fillStyle = g;
+    ctx.fill(shape);
+    const sh = ctx.createLinearGradient(0, 0, 0, H * 0.6);
+    sh.addColorStop(0, 'rgba(255,255,255,0.12)');
+    sh.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = sh;
+    ctx.fill(shape);
+    const gl = ctx.createRadialGradient(W, H, 0, W, H, Math.max(W, H) * 0.8);
+    gl.addColorStop(0, rgba(accent, 0.22));
+    gl.addColorStop(1, rgba(accent, 0));
+    ctx.fillStyle = gl;
+    ctx.fill(shape);
+  } else {
     ctx.fillStyle = BG_COLORS[L.bg].hex;
     ctx.fill(shape);
   }
@@ -1142,13 +1181,30 @@ function paintBorder(ctx: CanvasRenderingContext2D, L: Look, shape: Path2D, acce
   if (bw <= 0) return;
   const c = lineHex(L.borderColor, accent);
   ctx.save();
+  if (L.dashed) ctx.setLineDash([bw * 4, bw * 2.5]);
   ctx.strokeStyle = c;
   ctx.lineWidth = bw;
   ctx.shadowColor = c;
   ctx.shadowBlur = 36 * (L.glow ?? 0.5) * k;
   ctx.stroke(shape);
+  const inner = L.double ? innerOf.get(shape) : undefined;
+  if (inner) {
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = tint(c, 0.7);
+    ctx.lineWidth = Math.max(1, bw * 0.4);
+    ctx.stroke(shape);
+    // segundo tubo interior: neón doble
+    ctx.strokeStyle = c;
+    ctx.shadowColor = c;
+    ctx.shadowBlur = 24 * (L.glow ?? 0.5) * k;
+    ctx.lineWidth = Math.max(1, bw * 0.55);
+    ctx.stroke(inner);
+  }
   ctx.restore();
 }
+
+/** Contorno interior para el doble neón (se registra al crear el contenedor). */
+const innerOf = new WeakMap<Path2D, Path2D>();
 
 const boxText: Layout = (ctx, p) => {
   const kind = p.kind === 'banner' ? 'banner' : p.kind === 'pill' ? 'pill' : 'text';
@@ -1192,7 +1248,8 @@ const boxText: Layout = (ctx, p) => {
     w: W,
     h: H,
     draw(ctx, k) {
-      const shape = rr(0, 0, W, H, Math.min(L.radius ?? 0, H / 2, W / 2));
+      const shape = boxPath(W, H, L);
+      if (L.double) innerOf.set(shape, L.bevel ? bevelPath(12, 12, W - 24, H - 24, Math.max(4, Math.min(30, H / 3, W / 6) - 6)) : rr(12, 12, W - 24, H - 24, Math.max(0, Math.min((L.radius ?? 0) - 10, (H - 24) / 2, (W - 24) / 2))));
       paintBg(ctx, L, shape, W, H, a.hex);
       // línea de acento neón
       const lw = L.lineWidth ?? 6;
@@ -1271,7 +1328,100 @@ export const SIGNS: Record<string, string> = {
   car: 'Auto / cochera',
   check: 'Check',
   cross: 'Cruz',
+  curveLeft: 'Curva suave izquierda',
+  curveRight: 'Curva suave derecha',
+  uturn: 'Retome / U',
+  roundabout: 'Rotonda',
+  trafficLight: 'Semáforo',
+  barrier: 'Barrera / desvío',
+  pinPulse: 'Pin con pulso',
+  compass: 'Brújula / Norte',
+  chatPhone: 'WhatsApp / mensaje',
+  camera: 'Instagram / cámara',
+  wifi: 'Wi-Fi',
+  music: 'Música / ambiente',
+  bed: 'Cama / suite',
+  key: 'Llave',
+  lock: 'Candado / privacidad',
+  fire: 'Fuego / temperatura',
+  cheers: 'Copas brindando',
 };
+
+/** Señales de trazo sin disco (flechas curvas, retome, pin con pulso). */
+const STROKE_SIGNS: Record<string, string[]> = {
+  curveRight: ['M5 21C5 12 9 7.5 17.5 7.5', 'M13.6 3.6l4 3.9-4 3.9'],
+  curveLeft: ['M19 21C19 12 15 7.5 6.5 7.5', 'M10.4 3.6l-4 3.9 4 3.9'],
+  uturn: ['M7 21.5V10a5 5 0 0 1 10 0v7.5', 'M13.2 14.2l3.8 3.8 3.8-3.8'],
+  pinPulse: ['M5.5 20.2a6.5 2.2 0 1 0 13 0a6.5 2.2 0 1 0-13 0', 'M2.5 20.2a9.5 3.3 0 1 0 19 0a9.5 3.3 0 1 0-19 0'],
+};
+
+/** Glifos de trazo dentro del disco (24×24). Devuelve false si no es uno de estos. */
+function extraGlyph(ctx: CanvasRenderingContext2D, key: string) {
+  const P = (d: string) => ctx.stroke(new Path2D(d));
+  const F = (d: string) => ctx.fill(new Path2D(d));
+  const dot = (x: number, y: number, r: number) => {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  switch (key) {
+    case 'roundabout':
+      P('M12 6.5a5.5 5.5 0 1 1-5.2 3.7');
+      P('M4.4 7.6l2.4 2.6 3.1-1.4');
+      P('M12 1.5v3 M12 19.5v3 M1.5 12h3 M19.5 12h3');
+      dot(12, 12, 1.4);
+      return true;
+    case 'trafficLight':
+      P('M10 2.5h4a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-13a2 2 0 0 1 2-2z M12 19.5v3');
+      dot(12, 6.5, 1.7);
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      dot(12, 11, 1.7);
+      dot(12, 15.5, 1.7);
+      ctx.restore();
+      return true;
+    case 'barrier':
+      P('M2.5 8h19v6h-19z M5.5 14v7.5 M18.5 14v7.5 M3.5 21.5h4 M16.5 21.5h4');
+      P('M7 8l-3 6 M12 8l-3 6 M17 8l-3 6 M21.5 9l-2.5 5');
+      return true;
+    case 'compass':
+      P('M12 2.5a9.5 9.5 0 1 0 .01 0');
+      F('M12 5l2.6 7h-5.2z');
+      P('M9.4 12L12 19l2.6-7');
+      return true;
+    case 'chatPhone':
+      P('M12 2.8a9.2 9.2 0 0 0-7.9 13.9L2.8 21.2l4.6-1.2A9.2 9.2 0 1 0 12 2.8z');
+      F('M8.6 7.6c-.4.3-1 1-.9 2.1.2 2.6 3.6 6 6.4 6.4 1 .1 1.8-.5 2.1-.9l-.2-1.2-2.2-1-1 1c-1.3-.6-2.3-1.6-2.9-2.9l1-1-1-2.2z');
+      return true;
+    case 'camera':
+      P('M8 3.5h8a4.5 4.5 0 0 1 4.5 4.5v8a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 16V8A4.5 4.5 0 0 1 8 3.5z');
+      P('M12 8.2a3.8 3.8 0 1 0 .01 0');
+      dot(16.8, 7.2, 1.1);
+      return true;
+    case 'wifi':
+      P('M2.8 9.4a13 13 0 0 1 18.4 0 M5.9 12.7a8.6 8.6 0 0 1 12.2 0 M9 15.9a4.2 4.2 0 0 1 6 0');
+      dot(12, 19, 1.5);
+      return true;
+    case 'music':
+      P('M9 18V5.5l11-2.3v12.6');
+      dot(6.5, 18, 2.6);
+      dot(17.5, 15.8, 2.6);
+      return true;
+    case 'key':
+      P('M7.5 8a4 4 0 1 0 .01 0 M11.5 12H21 M18.2 12v3.6 M15.2 12v2.6');
+      return true;
+    case 'fire':
+      P('M12 21.5c-4 0-6.6-2.7-6.6-6.3 0-3.6 3-5.6 4-9.7 2.4 1.6 3.5 3.6 3.5 5.4 1-.8 1.6-2 1.6-3.3 2.4 2 4.1 4.4 4.1 7.6 0 3.6-2.6 6.3-6.6 6.3z');
+      P('M12 21.5c-1.7 0-2.8-1.1-2.8-2.7 0-1.8 1.6-2.8 2.4-4.6 1.6 1.4 3.2 2.6 3.2 4.6 0 1.6-1.1 2.7-2.8 2.7z');
+      return true;
+    case 'cheers':
+      P('M4.2 3.6l5.2 1.5-1.7 5.6a2.7 2.7 0 0 1-5.2-1.5z M5.4 11.5L3.9 17 M1.9 16.4l4 1.2');
+      P('M19.8 3.6l-5.2 1.5 1.7 5.6a2.7 2.7 0 0 0 5.2-1.5z M18.6 11.5l1.5 5.5 M22.1 16.4l-4 1.2');
+      P('M12 2v2.6 M10.4 5.6l-1-1 M13.6 5.6l1-1');
+      return true;
+  }
+  return false;
+}
 
 /** Formas sin disco de fondo (se ven mejor como silueta). */
 const SHAPE_SIGNS = ['pin', 'arrow', 'arrowCurve', 'arrowBoth'];
@@ -1286,7 +1436,8 @@ const SIGN_PATHS: Record<string, { fill?: string; stroke?: string; hole?: [numbe
 const icon: Layout = (_ctx, p) => {
   const S = 300;
   const key = p.icon ?? 'pin';
-  const shapeOnly = SHAPE_SIGNS.includes(key);
+  const strokeSign = STROKE_SIGNS[key];
+  const shapeOnly = SHAPE_SIGNS.includes(key) || !!strokeSign;
   const a = acc(p);
   return {
     w: S,
@@ -1318,6 +1469,50 @@ const icon: Layout = (_ctx, p) => {
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const glowOn = neon || p.style === 'glass';
+      if (strokeSign) {
+        const paths = strokeSign.map((d) => new Path2D(d));
+        const main = paper ? BRAND.ink : p.style === 'glass' ? '#FFFFFF' : p.accent === 'white' ? '#FFFFFF' : a.hex;
+        if (key === 'pinPulse') {
+          const pin = new Path2D('M12 17s4.8-4.9 4.8-8.5A4.8 4.8 0 0 0 7.2 8.5C7.2 12.1 12 17 12 17z');
+          pin.arc(12, 8.5, 1.8, 0, Math.PI * 2, true);
+          ctx.save();
+          ctx.fillStyle = main;
+          if (glowOn) {
+            ctx.shadowColor = a.hex;
+            ctx.shadowBlur = 22 * k * glowFactor();
+          }
+          ctx.fill(pin, 'evenodd');
+          ctx.restore();
+        }
+        paths.forEach((path, i) => {
+          if (paper) {
+            ctx.strokeStyle = BRAND.bone;
+            ctx.lineWidth = 4.2;
+            ctx.stroke(path);
+          }
+          ctx.save();
+          if (key === 'pinPulse') ctx.globalAlpha = i ? 0.45 : 0.85;
+          if (glowOn) {
+            ctx.shadowColor = a.hex;
+            ctx.shadowBlur = 24 * k * glowFactor();
+          } else if (!paper) {
+            ctx.shadowColor = 'rgba(0,0,0,0.4)';
+            ctx.shadowBlur = 10 * k;
+          }
+          ctx.strokeStyle = main;
+          ctx.lineWidth = key === 'pinPulse' ? 1.1 : 2.6;
+          ctx.stroke(path);
+          if (neon) {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = tint(a.hex, 0.7);
+            ctx.lineWidth = key === 'pinPulse' ? 0.45 : 1;
+            ctx.stroke(path);
+          }
+          ctx.restore();
+        });
+        ctx.restore();
+        return;
+      }
       if (sp) {
         const path = new Path2D(sp.fill);
         if (sp.hole) path.arc(sp.hole[0], sp.hole[1], sp.hole[2], 0, Math.PI * 2, true);
@@ -1395,6 +1590,7 @@ const icon: Layout = (_ctx, p) => {
           P('M6.2 6.2l11.6 11.6 M17.8 6.2L6.2 17.8');
           break;
         default:
+          if (extraGlyph(ctx, key)) break;
           ctx.restore();
           ctx.save();
           if (glowOn) {
@@ -1517,6 +1713,513 @@ const frame: Layout = (_ctx, p) => {
   };
 };
 
+/* ───────────────────────── 16 · FORMAS, LÍNEAS, DIVISORIAS Y LUZ ───────────────────────── */
+
+export const SHAPES: Record<string, { name: string; w: number; h: number; line?: boolean }> = {
+  rect: { name: 'Rectángulo', w: 640, h: 420 },
+  circle: { name: 'Círculo / óvalo', w: 480, h: 480 },
+  capsule: { name: 'Cápsula', w: 720, h: 200 },
+  triangle: { name: 'Triángulo', w: 500, h: 440 },
+  diamond: { name: 'Rombo', w: 440, h: 440 },
+  star4: { name: 'Destello 4 puntas', w: 380, h: 380 },
+  arc: { name: 'Arco', w: 640, h: 320 },
+  semicircle: { name: 'Semicírculo', w: 640, h: 320 },
+  line: { name: 'Línea sólida', w: 820, h: 40, line: true },
+  lineDashed: { name: 'Línea punteada', w: 820, h: 40, line: true },
+  lineDots: { name: 'Línea con puntos', w: 820, h: 50, line: true },
+  lineArrow: { name: 'Línea con flecha', w: 820, h: 80, line: true },
+  divider: { name: 'Divisoria ornamental', w: 820, h: 80, line: true },
+  divider2: { name: 'Divisoria destello', w: 820, h: 90, line: true },
+  corners: { name: 'Marco esquinero (visor)', w: 720, h: 720 },
+  orb: { name: 'Halo de luz', w: 760, h: 760 },
+};
+
+function star4Path(cx: number, cy: number, rx: number, ry: number) {
+  const p = new Path2D();
+  const ix = rx * 0.2;
+  const iy = ry * 0.2;
+  p.moveTo(cx, cy - ry);
+  p.quadraticCurveTo(cx + ix * 0.4, cy - iy * 0.4, cx + rx, cy);
+  p.quadraticCurveTo(cx + ix * 0.4, cy + iy * 0.4, cx, cy + ry);
+  p.quadraticCurveTo(cx - ix * 0.4, cy + iy * 0.4, cx - rx, cy);
+  p.quadraticCurveTo(cx - ix * 0.4, cy - iy * 0.4, cx, cy - ry);
+  p.closePath();
+  return p;
+}
+
+/** Pinta un trazo/relleno según el estilo del sticker (neón, vidrio, sólido, papel). */
+function paintShape(ctx: CanvasRenderingContext2D, p: StickerProps, path: Path2D, k: number, o: { closed: boolean; sw: number; dash?: number[]; W: number; H: number }) {
+  const a = acc(p);
+  const L = p.look ?? {};
+  const hex = p.accent === 'white' ? '#FFFFFF' : a.hex;
+  const fillOp = L.bgOpacity;
+  ctx.save();
+  if (o.dash) ctx.setLineDash(o.dash);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  if (p.style === 'neon') {
+    if (o.closed) {
+      ctx.fillStyle = rgba(a.hex, fillOp ?? 0.1);
+      ctx.fill(path);
+    }
+    neonStroke(ctx, path, a.hex, o.sw, k);
+    if (L.double && o.closed) {
+      ctx.save();
+      ctx.translate(o.W / 2, o.H / 2);
+      ctx.scale(0.9, 0.9);
+      ctx.translate(-o.W / 2, -o.H / 2);
+      neonStroke(ctx, path, a.hex, o.sw * 0.6, k, 0.6);
+      ctx.restore();
+    }
+  } else if (p.style === 'glass') {
+    if (o.closed) {
+      ctx.globalAlpha = fillOp ?? 1;
+      glass(ctx, path, 0, 0, o.W, o.H, a.hex);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+      ctx.shadowColor = rgba(a.hex, 0.8);
+      ctx.shadowBlur = 14 * k * glowFactor();
+      ctx.lineWidth = o.sw;
+      ctx.stroke(path);
+    }
+  } else if (p.style === 'solid') {
+    if (o.closed) {
+      dropShadow(ctx, k, () => {
+        ctx.globalAlpha = fillOp ?? 1;
+        ctx.fillStyle = hex;
+        ctx.fill(path);
+      }, 0.35);
+    } else {
+      ctx.strokeStyle = hex;
+      ctx.lineWidth = o.sw;
+      ctx.stroke(path);
+    }
+  } else {
+    if (o.closed) {
+      dropShadow(ctx, k, () => {
+        ctx.globalAlpha = fillOp ?? 1;
+        ctx.fillStyle = BRAND.bone;
+        ctx.fill(path);
+      }, 0.3);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = BRAND.ink;
+    ctx.lineWidth = Math.max(2, o.sw * 0.6);
+    ctx.stroke(path);
+  }
+  ctx.restore();
+}
+
+const shape: Layout = (ctx, p) => {
+  const key = p.icon && SHAPES[p.icon] ? p.icon : 'rect';
+  const def = SHAPES[key];
+  const W = p.boxW ?? def.w;
+  const H = p.frameH ?? def.h;
+  const a = acc(p);
+  const L = p.look ?? {};
+  const sw = L.lineWidth ?? (def.line ? 6 : 6);
+  const label = p.text?.trim()
+    ? fit(ctx, p.text, { family: p.font ?? 'body', weight: 800, maxW: Math.max(60, W * 0.8), maxH: Math.max(30, H * 0.7), maxLines: 4, max: 64, min: 14, lineHeight: 1.1, upper: true, spacingEm: 0.04 })
+    : null;
+  return {
+    w: W,
+    h: H,
+    draw(ctx, k) {
+      const i = sw / 2 + 2;
+      const cx = W / 2;
+      const cy = H / 2;
+      const P = new Path2D();
+      let closed = true;
+      let dash: number[] | undefined = L.dashed ? [sw * 3, sw * 2.2] : undefined;
+      switch (key) {
+        case 'rect':
+          P.addPath(L.bevel ? bevelPath(i, i, W - i * 2, H - i * 2, Math.min(48, W / 5, H / 5)) : rr(i, i, W - i * 2, H - i * 2, Math.min(L.radius ?? 18, (W - i * 2) / 2, (H - i * 2) / 2)));
+          break;
+        case 'circle':
+          P.ellipse(cx, cy, W / 2 - i, H / 2 - i, 0, 0, Math.PI * 2);
+          break;
+        case 'capsule':
+          P.addPath(rr(i, i, W - i * 2, H - i * 2, Math.min(W, H) / 2 - i));
+          break;
+        case 'triangle':
+          P.moveTo(cx, i);
+          P.lineTo(W - i, H - i);
+          P.lineTo(i, H - i);
+          P.closePath();
+          break;
+        case 'diamond':
+          P.moveTo(cx, i);
+          P.lineTo(W - i, cy);
+          P.lineTo(cx, H - i);
+          P.lineTo(i, cy);
+          P.closePath();
+          break;
+        case 'star4':
+          P.addPath(star4Path(cx, cy, W / 2 - i, H / 2 - i));
+          break;
+        case 'arc':
+          closed = false;
+          P.ellipse(cx, H - i, W / 2 - i, H - i * 2, 0, Math.PI, Math.PI * 2);
+          break;
+        case 'semicircle':
+          P.ellipse(cx, H - i, W / 2 - i, H - i * 2, 0, Math.PI, Math.PI * 2);
+          P.closePath();
+          break;
+        case 'line':
+        case 'lineDashed':
+        case 'lineDots':
+        case 'lineArrow': {
+          closed = false;
+          const x0 = key === 'lineDots' ? 18 + sw : i;
+          const x1 = key === 'lineArrow' ? W - i - 4 : key === 'lineDots' ? W - 18 - sw : W - i;
+          P.moveTo(x0, cy);
+          P.lineTo(x1, cy);
+          if (key === 'lineDashed') dash = [sw * 3, sw * 2.4];
+          if (key === 'lineArrow') {
+            const ah = Math.min(H / 2 - 4, 26 + sw * 2);
+            P.moveTo(W - i - ah * 1.1, cy - ah);
+            P.lineTo(W - i - 4, cy);
+            P.lineTo(W - i - ah * 1.1, cy + ah);
+          }
+          break;
+        }
+        case 'divider':
+        case 'divider2': {
+          closed = false;
+          const g = key === 'divider' ? 34 : 46;
+          P.moveTo(i, cy);
+          P.lineTo(cx - g - 16, cy);
+          P.moveTo(cx + g + 16, cy);
+          P.lineTo(W - i, cy);
+          break;
+        }
+        case 'corners': {
+          closed = false;
+          const len = Math.min(W, H) * 0.2;
+          const r = 16;
+          const c4: [number, number, number, number][] = [
+            [i, i, 1, 1],
+            [W - i, i, -1, 1],
+            [W - i, H - i, -1, -1],
+            [i, H - i, 1, -1],
+          ];
+          for (const [x, y, dx, dy] of c4) {
+            P.moveTo(x, y + dy * len);
+            P.lineTo(x, y + dy * r);
+            P.quadraticCurveTo(x, y, x + dx * r, y);
+            P.lineTo(x + dx * len, y);
+          }
+          break;
+        }
+        case 'orb': {
+          // halo de luz difuminado (ideal con fusión "Trama")
+          const op = L.bgOpacity ?? 0.85;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(W / Math.max(W, H), H / Math.max(W, H));
+          const g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(W, H) / 2);
+          g2.addColorStop(0, rgba(tint(a.hex, 0.25), op));
+          g2.addColorStop(0.3, rgba(a.hex, op * 0.5));
+          g2.addColorStop(0.65, rgba(a.hex, op * 0.14));
+          g2.addColorStop(1, rgba(a.hex, 0));
+          ctx.fillStyle = g2;
+          ctx.fillRect(-Math.max(W, H) / 2, -Math.max(W, H) / 2, Math.max(W, H), Math.max(W, H));
+          ctx.restore();
+          return;
+        }
+      }
+      paintShape(ctx, p, P, k, { closed, sw, dash, W, H });
+      // adornos de las líneas y divisorias
+      const hex = p.style === 'paper' ? BRAND.ink : p.style === 'glass' ? '#FFFFFF' : p.accent === 'white' ? '#FFFFFF' : a.hex;
+      const dotFill = (x: number, y: number, r: number) => {
+        ctx.save();
+        ctx.fillStyle = hex;
+        if (p.style === 'neon') {
+          ctx.shadowColor = a.hex;
+          ctx.shadowBlur = 18 * k * glowFactor();
+        }
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      };
+      if (key === 'lineDots') {
+        dotFill(14 + sw, cy, 8 + sw * 0.6);
+        dotFill(W - 14 - sw, cy, 8 + sw * 0.6);
+      } else if (key === 'divider') {
+        const d = new Path2D();
+        d.moveTo(cx, cy - 20);
+        d.lineTo(cx + 20, cy);
+        d.lineTo(cx, cy + 20);
+        d.lineTo(cx - 20, cy);
+        d.closePath();
+        paintShape(ctx, p, d, k, { closed: true, sw: Math.max(2, sw * 0.6), W, H });
+        dotFill(cx - 42, cy, 4);
+        dotFill(cx + 42, cy, 4);
+      } else if (key === 'divider2') {
+        const st = star4Path(cx, cy, 30, 36);
+        ctx.save();
+        ctx.fillStyle = hex;
+        if (p.style === 'neon') {
+          ctx.shadowColor = a.hex;
+          ctx.shadowBlur = 22 * k * glowFactor();
+        }
+        ctx.fill(st);
+        ctx.restore();
+        dotFill(cx - 56, cy, 5);
+        dotFill(cx + 56, cy, 5);
+      }
+      if (label) {
+        const ink = p.style === 'paper' || (p.style === 'solid' && p.accent === 'white') ? BRAND.ink : '#FFFFFF';
+        ctx.fillStyle = ink;
+        if (p.style === 'neon') softGlow(ctx, a.hex, k, () => drawBlock(ctx, label, p.font ?? 'body', 800, cx, key === 'triangle' ? cy + H * 0.14 : cy));
+        else drawBlock(ctx, label, p.font ?? 'body', 800, cx, key === 'triangle' ? cy + H * 0.14 : cy);
+      }
+    },
+  };
+};
+
+/* ───────────────────────── 17 · SELLOS Y BADGES COMERCIALES ───────────────────────── */
+
+export const BADGES: Record<string, string> = {
+  rounded: 'Badge redondeado',
+  ribbon: 'Cinta con cortes',
+  tagPrice: 'Etiqueta de precio colgante',
+  bubble: 'Burbuja neón',
+  seal: 'Sello circular giratorio',
+};
+
+const badge: Layout = (ctx, p) => {
+  const v = p.icon && BADGES[p.icon] ? p.icon : 'rounded';
+  const a = acc(p);
+  const neon = p.style === 'neon';
+  const paper = p.style === 'paper';
+  const solid = p.style === 'solid';
+  const ink = paper || (solid && p.accent === 'white') ? BRAND.ink : '#FFFFFF';
+  const fillBody = (ctx: CanvasRenderingContext2D, path: Path2D, W: number, H: number, k: number) => {
+    if (p.style === 'glass') glass(ctx, path, 0, 0, W, H, a.hex);
+    else if (solid) dropShadow(ctx, k, () => ((ctx.fillStyle = p.accent === 'white' ? '#FFFFFF' : a.hex), ctx.fill(path)), 0.35);
+    else if (paper) {
+      dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(path)), 0.35);
+      grain(ctx, path, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = 'rgba(14,14,16,0.78)';
+      ctx.fill(path);
+    }
+  };
+  const edge = (ctx: CanvasRenderingContext2D, path: Path2D, k: number, w = 5) => {
+    if (neon) neonStroke(ctx, path, a.hex, w, k);
+    else if (paper) {
+      ctx.strokeStyle = BRAND.ink;
+      ctx.lineWidth = 2.5;
+      ctx.stroke(path);
+    } else if (solid) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 2;
+      ctx.stroke(path);
+    }
+  };
+  const txt = (ctx: CanvasRenderingContext2D, k: number, draw: () => void) => {
+    ctx.fillStyle = ink;
+    if (neon) softGlow(ctx, a.hex, k, draw);
+    else draw();
+  };
+
+  if (v === 'seal') {
+    const D = 520;
+    const c = D / 2;
+    const ringText = ((p.text || 'ABIERTO 24 HS · DISCRECIÓN TOTAL').toUpperCase().trim() + ' · ').repeat(1);
+    const center = fit(ctx, p.sub || '24', { family: 'display', weight: 700, maxW: 230, maxH: 150, maxLines: 2, max: 96, min: 24, lineHeight: 1, upper: true });
+    return {
+      w: D,
+      h: D,
+      draw(ctx, k) {
+        const disc = new Path2D();
+        disc.arc(c, c, c - 8, 0, Math.PI * 2);
+        fillBody(ctx, disc, D, D, k);
+        edge(ctx, disc, k, 6);
+        const inner = new Path2D();
+        inner.arc(c, c, c - 96, 0, Math.PI * 2);
+        ctx.save();
+        ctx.setLineDash([4, 10]);
+        ctx.strokeStyle = neon ? rgba(a.hex, 0.85) : paper ? BRAND.ink : 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 3;
+        ctx.stroke(inner);
+        ctx.restore();
+        // texto alrededor del círculo completo, repartido en 360°
+        ctx.save();
+        ctx.font = font('body', 34, 800);
+        const chars = [...ringText];
+        const R = c - 52;
+        const total = chars.reduce((s, ch) => s + ctx.measureText(ch).width, 0);
+        const spacing = Math.max(0, (Math.PI * 2 * R - total) / chars.length);
+        const ang = -Math.PI / 2;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        txt(ctx, k, () => {
+          let an = ang;
+          for (const ch of chars) {
+            const w = ctx.measureText(ch).width;
+            an += (w / 2) / R;
+            ctx.save();
+            ctx.translate(c + Math.cos(an) * R, c + Math.sin(an) * R);
+            ctx.rotate(an + Math.PI / 2);
+            ctx.fillText(ch, 0, 0);
+            ctx.restore();
+            an += (w / 2 + spacing) / R;
+          }
+        });
+        ctx.restore();
+        txt(ctx, k, () => drawBlock(ctx, center, 'display', 700, c, c - 6));
+        ctx.save();
+        ctx.font = font('body', 22, 800);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = ink;
+        ctx.fillText((p.meta || 'HOTEL GEA').toUpperCase(), c, c + center.lines.length * center.lineH * 0.5 + 26);
+        ctx.restore();
+      },
+    };
+  }
+
+  const main = fit(ctx, p.text || 'PROMO NOCHE', { family: p.font ?? 'body', weight: 800, maxW: v === 'tagPrice' ? 440 : 640, maxH: 220, maxLines: 2, max: v === 'tagPrice' ? 64 : 58, min: 18, lineHeight: 1.05, upper: true, spacingEm: 0.05 });
+  const sub = p.sub?.trim() ? fit(ctx, p.sub, { family: 'body', weight: 700, maxW: v === 'tagPrice' ? 330 : 600, maxH: 80, maxLines: 2, max: 26, min: 13, lineHeight: 1.15, upper: true, spacingEm: 0.14 }) : null;
+  ctx.font = font(p.font ?? 'body', main.size, 800);
+  const mw = Math.max(...main.lines.map((l) => measureSpaced(ctx, l, main.spacing)));
+  let sw2 = 0;
+  if (sub) {
+    ctx.font = font('body', sub.size, 700);
+    sw2 = Math.max(...sub.lines.map((l) => measureSpaced(ctx, l, sub.spacing)));
+  }
+  const tw = Math.max(mw, sw2);
+  const th = main.lines.length * main.lineH + (sub ? 12 + sub.lines.length * sub.lineH : 0);
+  const block = (ctx: CanvasRenderingContext2D, k: number, cx: number, cy: number) => {
+    const top = cy - th / 2;
+    txt(ctx, k, () => drawBlock(ctx, main, p.font ?? 'body', 800, cx, top + (main.lines.length * main.lineH) / 2));
+    if (sub) {
+      ctx.save();
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = ink;
+      drawBlock(ctx, sub, 'body', 700, cx, top + main.lines.length * main.lineH + 12 + (sub.lines.length * sub.lineH) / 2);
+      ctx.restore();
+    }
+  };
+
+  if (v === 'tagPrice') {
+    const W = Math.max(300, tw + 110);
+    const bodyH = Math.max(200, th + 90);
+    const H = bodyH + 120;
+    return {
+      w: W,
+      h: H,
+      draw(ctx, k) {
+        // cordel
+        ctx.save();
+        ctx.strokeStyle = neon ? rgba(a.hex, 0.9) : paper ? '#8A6A4A' : 'rgba(255,255,255,0.8)';
+        ctx.lineWidth = 3;
+        if (neon) {
+          ctx.shadowColor = a.hex;
+          ctx.shadowBlur = 12 * k;
+        }
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 60, 0);
+        ctx.quadraticCurveTo(W / 2 - 10, 40, W / 2, 96);
+        ctx.moveTo(W / 2 + 70, 4);
+        ctx.quadraticCurveTo(W / 2 + 14, 46, W / 2, 96);
+        ctx.stroke();
+        ctx.restore();
+        const t = 120;
+        const body = new Path2D();
+        body.moveTo(W / 2, 70);
+        body.lineTo(W - 10, t);
+        body.lineTo(W - 10, H - 26);
+        body.quadraticCurveTo(W - 10, H - 10, W - 26, H - 10);
+        body.lineTo(26, H - 10);
+        body.quadraticCurveTo(10, H - 10, 10, H - 26);
+        body.lineTo(10, t);
+        body.closePath();
+        body.arc(W / 2, 112, 13, 0, Math.PI * 2, true);
+        ctx.save();
+        if (p.style === 'glass') glass(ctx, body, 0, 0, W, H, a.hex);
+        else if (solid) dropShadow(ctx, k, () => ((ctx.fillStyle = p.accent === 'white' ? '#FFFFFF' : a.hex), ctx.fill(body, 'evenodd')), 0.35);
+        else if (paper) dropShadow(ctx, k, () => ((ctx.fillStyle = BRAND.bone), ctx.fill(body, 'evenodd')), 0.35);
+        else {
+          ctx.fillStyle = 'rgba(14,14,16,0.8)';
+          ctx.fill(body, 'evenodd');
+        }
+        ctx.restore();
+        edge(ctx, body, k, 5);
+        block(ctx, k, W / 2, t + (H - 10 - t) / 2 + 8);
+      },
+    };
+  }
+
+  if (v === 'bubble') {
+    const W = tw + 120;
+    const bh = th + 70;
+    const H = bh + 54;
+    return {
+      w: W,
+      h: H,
+      draw(ctx, k) {
+        const r = Math.min(bh / 2, 60);
+        const b = new Path2D();
+        b.moveTo(r + 6, 6);
+        b.lineTo(W - 6 - r, 6);
+        b.arcTo(W - 6, 6, W - 6, 6 + r, r);
+        b.lineTo(W - 6, bh - r);
+        b.arcTo(W - 6, bh, W - 6 - r, bh, r);
+        b.lineTo(W * 0.34, bh);
+        b.lineTo(W * 0.2, H - 8);
+        b.lineTo(W * 0.22, bh);
+        b.lineTo(6 + r, bh);
+        b.arcTo(6, bh, 6, bh - r, r);
+        b.lineTo(6, 6 + r);
+        b.arcTo(6, 6, 6 + r, 6, r);
+        b.closePath();
+        fillBody(ctx, b, W, H, k);
+        edge(ctx, b, k, 5);
+        block(ctx, k, W / 2, (bh + 6) / 2);
+      },
+    };
+  }
+
+  // rounded / ribbon
+  const W = tw + (v === 'ribbon' ? 170 : 110);
+  const H = th + 64;
+  return {
+    w: W,
+    h: H,
+    draw(ctx, k) {
+      let body: Path2D;
+      if (v === 'ribbon') {
+        const n = 34;
+        body = new Path2D();
+        body.moveTo(4, 4);
+        body.lineTo(W - 4, 4);
+        body.lineTo(W - 4 - n, H / 2);
+        body.lineTo(W - 4, H - 4);
+        body.lineTo(4, H - 4);
+        body.lineTo(4 + n, H / 2);
+        body.closePath();
+      } else body = rr(4, 4, W - 8, H - 8, 18);
+      fillBody(ctx, body, W, H, k);
+      edge(ctx, body, k, 5);
+      if (v === 'rounded') {
+        const innerB = rr(14, 14, W - 28, H - 28, 10);
+        ctx.save();
+        ctx.strokeStyle = neon ? rgba(a.hex, 0.6) : paper ? rgba(BRAND.ink, 0.6) : 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke(innerB);
+        ctx.restore();
+      }
+      block(ctx, k, W / 2, H / 2);
+    },
+  };
+};
+
 /* ───────────────────────── placa de fondo Pro para cualquier sticker ───────────────────────── */
 
 const hasPlate = (L?: Look) => !!L && ((!!L.bg && L.bg !== 'transparent' && (L.bgOpacity ?? 1) > 0) || (L.borderWidth ?? 0) > 0);
@@ -1531,7 +2234,8 @@ function withPlate(laid: Laid, p: StickerProps): Laid {
     w: W,
     h: H,
     draw(ctx, k) {
-      const shape = rr(0, 0, W, H, Math.min(L.radius ?? 24, W / 2, H / 2));
+      const shape = boxPath(W, H, L, 24);
+      if (L.double) innerOf.set(shape, rr(12, 12, W - 24, H - 24, Math.max(0, Math.min((L.radius ?? 24) - 10, (H - 24) / 2, (W - 24) / 2))));
       paintBg(ctx, L, shape, W, H, a.hex);
       paintBorder(ctx, L, shape, a.hex, k);
       ctx.save();
@@ -1560,6 +2264,8 @@ export const LAYOUTS: Record<StickerProps['kind'], Layout> = {
   banner: boxText,
   icon,
   frame,
+  shape,
+  badge,
 };
 
 /* ───────────────────────── render + caché ───────────────────────── */
@@ -1587,7 +2293,7 @@ export function renderSticker(p: StickerProps, k = 2): Rendered {
   const canvas = document.createElement('canvas');
   try {
     laid = LAYOUTS[p.kind](measureCtx, p);
-    if (!BOX_KINDS.includes(p.kind) && p.kind !== 'frame' && p.kind !== 'shade' && hasPlate(p.look)) laid = withPlate(laid, p);
+    if (!BOX_KINDS.includes(p.kind) && !['frame', 'shade', 'shape'].includes(p.kind) && hasPlate(p.look)) laid = withPlate(laid, p);
     canvas.width = Math.ceil((laid.w + PAD * 2) * k);
     canvas.height = Math.ceil((laid.h + PAD * 2) * k);
     const ctx = canvas.getContext('2d')!;

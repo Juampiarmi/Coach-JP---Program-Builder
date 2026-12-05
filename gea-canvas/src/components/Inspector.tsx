@@ -9,6 +9,8 @@ import {
   Download,
   Eye,
   EyeOff,
+  FlipHorizontal2,
+  FlipVertical2,
   Lock,
   Trash2,
   Unlock,
@@ -18,8 +20,8 @@ import { kindSpec } from '@/data/library';
 import { download, exportSticker, slug } from '@/lib/canvas/export';
 import { layerBox, safeZones } from '@/lib/canvas/render';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
-import { ANIMS, BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type AnimKey, type FormatKey, type Layer, type StickerStyle } from '@/lib/types';
-import { renderSticker, SIGNS } from '@/lib/canvas/stickers';
+import { ANIMS, BLENDS, BOXW_MAX, BOXW_MIN, FORMATS, REFLOW_KINDS, type AnimKey, type BlendKey, type FormatKey, type Layer, type StickerStyle } from '@/lib/types';
+import { BADGES, renderSticker, SHAPES, SIGNS } from '@/lib/canvas/stickers';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { Btn, Field, Section, Segmented, Slider, inputCls } from './ui';
 import { ItemsEditor } from './ItemsEditor';
@@ -113,21 +115,37 @@ export function Inspector() {
             <li key={x.id}>
               <div
                 onClick={() => select(x.id)}
-                className={`flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] ring-1 ${
-                  x.id === selectedId ? 'bg-neon/10 ring-neon/50' : 'ring-white/5 hover:bg-white/5'
-                }`}
+                className={`cursor-pointer rounded-lg px-2 py-1.5 text-[12px] ring-1 ${x.id === selectedId ? 'bg-neon/10 ring-neon/50' : 'ring-white/5 hover:bg-white/5'}`}
               >
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ACCENTS[x.props.accent].hex }} />
-                <span className="w-20 shrink-0 text-[10px] uppercase tracking-wider text-white/45">{kindSpec(x.props.kind).name}</span>
-                <span className={`truncate ${x.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>{x.props.kind === 'shade' ? `auto-contraste ${Math.round((x.props.shade?.alpha ?? 0) * 100)}%` : x.props.kind === 'icon' ? SIGNS[x.props.icon ?? 'pin'] ?? 'Ícono' : x.props.kind === 'frame' ? (x.props.mediaId ? 'con imagen' : 'vacío') : x.props.text || x.props.sub || 'GEA'}</span>
-                <span className="ml-auto flex gap-1" onClick={(e) => e.stopPropagation()}>
-                  <button title={x.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => updateLayer(x.id, { hidden: !x.hidden })} className="text-white/40 hover:text-white">
-                    {x.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                  </button>
-                  <button title={x.locked ? 'Desbloquear' : 'Bloquear'} onClick={() => updateLayer(x.id, { locked: !x.locked })} className="text-white/40 hover:text-white">
-                    {x.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
-                  </button>
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: ACCENTS[x.props.accent].hex }} />
+                  <span className="w-20 shrink-0 truncate text-[10px] uppercase tracking-wider text-white/45">{kindSpec(x.props.kind).name}</span>
+                  <span className={`truncate ${x.hidden ? 'text-white/30 line-through' : 'text-white/80'}`}>{layerLabel(x)}</span>
+                  {x.locked && <Lock className="ml-auto h-3 w-3 shrink-0 text-amber-300" />}
+                </div>
+                <div className="mt-1 flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+                  {(
+                    [
+                      ['Traer al frente', ArrowUpToLine, () => moveLayer(x.id, 'top')],
+                      ['Subir un nivel', ChevronUp, () => moveLayer(x.id, 1)],
+                      ['Bajar un nivel', ChevronDown, () => moveLayer(x.id, -1)],
+                      ['Enviar al fondo', ArrowDownToLine, () => moveLayer(x.id, 'bottom')],
+                      ['Duplicar capa', Copy, () => duplicateLayer(x.id)],
+                    ] as const
+                  ).map(([t, Ic, fn]) => (
+                    <button key={t} title={t} aria-label={t} onClick={fn} className="grid h-7 w-7 place-items-center rounded-md text-white/45 hover:bg-white/10 hover:text-white">
+                      <Ic className="h-3.5 w-3.5" />
+                    </button>
+                  ))}
+                  <span className="ml-auto flex gap-0.5">
+                    <button title={x.hidden ? 'Mostrar' : 'Ocultar'} aria-label={x.hidden ? 'Mostrar' : 'Ocultar'} onClick={() => updateLayer(x.id, { hidden: !x.hidden })} className={`grid h-7 w-7 place-items-center rounded-md hover:bg-white/10 ${x.hidden ? 'text-white/30' : 'text-white/60'}`}>
+                      {x.hidden ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                    <button title={x.locked ? 'Desbloquear' : 'Bloquear (no se mueve desde la pizarra)'} aria-label={x.locked ? 'Desbloquear' : 'Bloquear'} onClick={() => updateLayer(x.id, { locked: !x.locked })} className={`grid h-7 w-7 place-items-center rounded-md hover:bg-white/10 ${x.locked ? 'text-amber-300' : 'text-white/60'}`}>
+                      {x.locked ? <Lock className="h-3.5 w-3.5" /> : <Unlock className="h-3.5 w-3.5" />}
+                    </button>
+                  </span>
+                </div>
               </div>
             </li>
           ))}
@@ -257,8 +275,66 @@ function LayerEditor({
               )}
             </div>
           )}
-          <Slider label="Rotación" value={l.rotation} min={-180} max={180} step={0.5} onStart={checkpoint} onChange={(rotation) => onLayer({ rotation }, false)} format={(v) => `${v.toFixed(1)}°`} />
-          <Slider label="Opacidad" value={l.opacity} min={0.1} max={1} onStart={checkpoint} onChange={(opacity) => onLayer({ opacity }, false)} format={(v) => `${Math.round(v * 100)}%`} />
+          <div className="grid grid-cols-2 gap-2">
+            <Btn onClick={() => onLayer({ flipX: !l.flipX })} className={l.flipX ? '!bg-neon/20 !ring-neon' : ''} title="Voltear horizontalmente">
+              <FlipHorizontal2 className="h-4 w-4" /> Voltear H
+            </Btn>
+            <Btn onClick={() => onLayer({ flipY: !l.flipY })} className={l.flipY ? '!bg-neon/20 !ring-neon' : ''} title="Voltear verticalmente">
+              <FlipVertical2 className="h-4 w-4" /> Voltear V
+            </Btn>
+          </div>
+          {(
+            <div>
+              <Slider label="Estirar ancho" value={l.sx ?? 1} min={0.2} max={4} step={0.01} onStart={checkpoint} onChange={(sx) => onLayer({ sx }, false)} format={(v) => `${Math.round(v * 100)}%`} />
+              <Slider label="Estirar alto" value={l.sy ?? 1} min={0.2} max={4} step={0.01} onStart={checkpoint} onChange={(sy) => onLayer({ sy }, false)} format={(v) => `${Math.round(v * 100)}%`} />
+              {((l.sx ?? 1) !== 1 || (l.sy ?? 1) !== 1) && (
+                <button onClick={() => onLayer({ sx: undefined, sy: undefined })} className="mt-1 text-[10.5px] text-neon hover:underline">
+                  Quitar estirado (proporción original)
+                </button>
+              )}
+            </div>
+          )}
+          <div>
+            <div className="mb-1 flex items-center justify-between text-[11px] text-white/60">
+              <span>Ángulo exacto</span>
+              <span className="flex items-center gap-1">
+                <input
+                  type="number"
+                  step={0.5}
+                  value={Math.round(l.rotation * 10) / 10}
+                  onFocus={checkpoint}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    if (Number.isFinite(v)) onLayer({ rotation: ((((v + 180) % 360) + 360) % 360) - 180 }, false);
+                  }}
+                  className="w-16 rounded-md bg-black/40 px-1.5 py-0.5 text-right text-[12px] tabular-nums text-white ring-1 ring-white/10"
+                  aria-label="Ángulo en grados"
+                />
+                °
+              </span>
+            </div>
+            <Slider label="" value={l.rotation} min={-180} max={180} step={0.5} onStart={checkpoint} onChange={(rotation) => onLayer({ rotation }, false)} format={(v) => `${v.toFixed(1)}°`} />
+            <div className="mt-1 grid grid-cols-4 gap-1">
+              {[
+                ['−90°', -90],
+                ['0°', 0],
+                ['+90°', 90],
+                ['+180°', 180],
+              ].map(([lbl, v]) => (
+                <button
+                  key={lbl}
+                  onClick={() => onLayer({ rotation: v === 0 ? 0 : ((((l.rotation + (v as number) + 180) % 360) + 360) % 360) - 180 })}
+                  className="rounded-md bg-white/[0.05] py-1.5 text-[11px] font-semibold text-white/80 ring-1 ring-white/10 hover:bg-neon/15"
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+          <Slider label="Opacidad del elemento" value={l.opacity} min={0} max={1} onStart={checkpoint} onChange={(opacity) => onLayer({ opacity }, false)} format={(v) => `${Math.round(v * 100)}%`} />
+          <Field label="Modo de fusión">
+            <Segmented value={l.blend ?? 'normal'} onChange={(blend: BlendKey) => onLayer({ blend })} options={(Object.keys(BLENDS) as BlendKey[]).map((k) => ({ value: k, label: BLENDS[k].name.split(' ')[0] }))} />
+          </Field>
           <Field label="Animación de entrada (Reel)">
             <select className={inputCls} value={l.anim ?? 'none'} onChange={(e) => onLayer({ anim: e.target.value as AnimKey })}>
               {(Object.keys(ANIMS) as AnimKey[]).map((k) => (
@@ -309,7 +385,7 @@ function LayerEditor({
           </div>
           <div className="grid grid-cols-2 gap-2">
             <Btn onClick={() => onLayer({ rotation: 0 })}>Enderezar</Btn>
-            <Btn onClick={() => onLayer({ scale: 1 })}>Escala 100%</Btn>
+            <Btn onClick={() => onLayer({ scale: 1, sx: undefined, sy: undefined })}>Escala 100%</Btn>
           </div>
         </div>
       </Section>
@@ -353,4 +429,15 @@ function ShadeEditor({ l, onProps, checkpoint, del }: { l: Layer; onProps: (p: P
       </div>
     </Section>
   );
+}
+
+/** Nombre corto de la capa para la lista. */
+function layerLabel(x: Layer) {
+  const p = x.props;
+  if (p.kind === 'shade') return `auto-contraste ${Math.round((p.shade?.alpha ?? 0) * 100)}%`;
+  if (p.kind === 'icon') return SIGNS[p.icon ?? 'pin'] ?? 'Ícono';
+  if (p.kind === 'frame') return p.mediaId ? 'con imagen' : 'vacío';
+  if (p.kind === 'shape') return p.text?.trim() || SHAPES[p.icon ?? 'rect']?.name || 'Forma';
+  if (p.kind === 'badge') return p.text || BADGES[p.icon ?? 'rounded'];
+  return p.text || p.sub || 'GEA';
 }
