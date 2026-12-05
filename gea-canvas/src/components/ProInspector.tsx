@@ -2,7 +2,9 @@
 import { useRef } from 'react';
 import { ImagePlus, Maximize2, RotateCcw, Trash2 } from 'lucide-react';
 import { ACCENTS } from '@/brand/tokens';
-import { SIGNS } from '@/lib/canvas/stickers';
+import { BADGES, SHAPES, SIGNS } from '@/lib/canvas/stickers';
+import { VARIANT_KINDS, VARIANTS, variantPatch } from '@/lib/canvas/variants';
+import { StickerThumb } from './StickerThumb';
 import { normalizeImage, saveMedia } from '@/lib/media';
 import {
   BG_COLORS,
@@ -16,6 +18,7 @@ import {
   type LineColor,
   type Look,
   type TextFont,
+  type VariantKey,
 } from '@/lib/types';
 import { useStudio } from '@/store/studio';
 import { Field, Section, Segmented, Slider } from './ui';
@@ -60,7 +63,7 @@ export function ProInspector({
   const fullWidth = (margin: number) => {
     const fw = FORMATS[format].w;
     const slide = Math.max(0, Math.floor(l.x / fw));
-    onLayer({ props: { ...p, boxW: fw - margin * 2 }, scale: 1, rotation: 0, x: slide * fw + fw / 2 });
+    onLayer({ props: { ...p, boxW: fw - margin * 2 }, scale: 1, sx: undefined, sy: undefined, rotation: 0, x: slide * fw + fw / 2 });
   };
 
   const setFrameImage = async (f?: File | null) => {
@@ -69,8 +72,92 @@ export function ProInspector({
     onProps({ mediaId: id, imgZoom: 1, imgX: 0, imgY: 0 });
   };
 
+  const toggle = (label: string, key: 'bevel' | 'dashed' | 'double') => (
+    <button
+      onClick={() => set({ [key]: !L[key], ...(key !== 'bevel' && !L[key] && !(L.borderWidth ?? 0) && p.kind !== 'shape' ? { borderWidth: 2.5 } : {}) })}
+      className={`rounded-lg px-2 py-2 text-[11px] font-semibold ring-1 ${L[key] ? 'bg-neon/15 text-white ring-neon' : 'bg-white/[0.04] text-white/65 ring-white/10'}`}
+    >
+      {label}
+    </button>
+  );
+
   return (
     <>
+      {VARIANT_KINDS.includes(p.kind) && (
+        <Section title="Variante de diseño">
+          <div className="grid grid-cols-3 gap-1.5">
+            {(Object.keys(VARIANTS) as VariantKey[]).map((v) => {
+              const patch = variantPatch(p, v);
+              return (
+                <button
+                  key={v}
+                  onClick={() => onProps(patch)}
+                  title={VARIANTS[v].desc}
+                  className={`flex flex-col items-center rounded-lg bg-black/30 p-1 ring-1 transition ${L.variant === v ? 'ring-2 ring-neon' : 'ring-white/10 hover:ring-white/30'}`}
+                >
+                  <StickerThumb props={{ ...p, ...patch }} size={64} ready />
+                  <span className="mt-0.5 text-center text-[9.5px] font-semibold leading-tight text-white/75">{VARIANTS[v].name}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-1.5 text-[10.5px] text-white/40">Cambia la estructura al instante y conserva el texto. Después ajustá cada detalle abajo.</p>
+        </Section>
+      )}
+
+      {p.kind === 'shape' && (
+        <Section title="Forma">
+          <div className="space-y-3">
+            <div className="grid grid-cols-3 gap-1.5">
+              {Object.entries(SHAPES).map(([k, sh]) => (
+                <button
+                  key={k}
+                  onClick={() => onProps({ icon: k, boxW: undefined, frameH: undefined })}
+                  className={`rounded-lg px-1.5 py-2 text-[10px] font-semibold leading-tight ring-1 ${p.icon === k ? 'bg-neon/15 text-white ring-neon' : 'bg-white/[0.04] text-white/70 ring-white/10'}`}
+                >
+                  {sh.name}
+                </button>
+              ))}
+            </div>
+            {p.icon !== 'orb' && (
+              <Slider label="Grosor del trazo" value={L.lineWidth ?? 6} min={1} max={30} step={0.5} onStart={checkpoint} onChange={(lineWidth) => live({ lineWidth })} format={(v) => `${v} px`} />
+            )}
+            <Slider label={p.icon === 'orb' ? 'Intensidad de la luz' : 'Opacidad del relleno'} value={L.bgOpacity ?? (p.icon === 'orb' ? 0.85 : p.style === 'neon' ? 0.1 : 1)} min={0} max={1} onStart={checkpoint} onChange={(bgOpacity) => live({ bgOpacity })} format={(v) => `${Math.round(v * 100)}%`} />
+            <Slider label="Brillo neón (glow)" value={L.glow ?? 0.5} min={0} max={1} onStart={checkpoint} onChange={(glow) => live({ glow })} format={(v) => `${Math.round(v * 100)}%`} />
+            {p.icon !== 'orb' && (
+              <div className="grid grid-cols-3 gap-1.5">
+                {toggle('Punteado', 'dashed')}
+                {toggle('Doble neón', 'double')}
+                {p.icon === 'rect' && toggle('Biselado', 'bevel')}
+              </div>
+            )}
+            {p.icon === 'rect' && !L.bevel && (
+              <Field label="Radio de esquinas">
+                <Segmented value={String(L.radius ?? 18)} onChange={(v) => set({ radius: Number(v) })} options={[{ value: '0', label: 'Recto' }, { value: '18', label: 'Suave' }, { value: '48', label: 'Redondeado' }, { value: '999', label: 'Píldora' }]} />
+              </Field>
+            )}
+            <p className="text-[10.5px] text-white/40">Las cápsulas cian ensanchan y alargan la forma sin deformar el trazo. Si escribís una frase, aparece centrada adentro.</p>
+          </div>
+        </Section>
+      )}
+
+      {p.kind === 'badge' && (
+        <Section title="Tipo de sello">
+          <div className="grid grid-cols-2 gap-1.5">
+            {Object.entries(BADGES).map(([k, name]) => (
+              <button
+                key={k}
+                onClick={() => onProps({ icon: k })}
+                className={`rounded-lg px-2 py-2 text-[10.5px] font-semibold ring-1 ${p.icon === k ? 'bg-neon/15 text-white ring-neon' : 'bg-white/[0.04] text-white/70 ring-white/10'}`}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {p.icon === 'seal' && <p className="mt-1.5 text-[10.5px] text-white/40">Para que gire en el Reel elegí la animación “Giro continuo” en Transformación.</p>}
+        </Section>
+      )}
+
       {hasText && (
         <Section title="Tipografía">
           <div className="space-y-3">
@@ -114,7 +201,7 @@ export function ProInspector({
         </Section>
       )}
 
-      {p.kind !== 'shade' && (
+      {p.kind !== 'shade' && p.kind !== 'shape' && (
         <Section title={box ? 'Contenedor' : 'Placa de fondo y brillo'}>
           <div className="space-y-3">
             {!box && <p className="text-[10.5px] leading-snug text-white/40">Una placa opcional detrás del sticker (transparente = sin placa).</p>}
@@ -133,6 +220,8 @@ export function ProInspector({
                         background:
                           k === 'transparent'
                             ? 'repeating-conic-gradient(#444 0% 25%, #222 0% 50%) 0 0 / 10px 10px'
+                            : k === 'gradient'
+                            ? 'linear-gradient(160deg, #5A1430, #2A0A17 55%, #0B0B0D)'
                             : k === 'glass'
                               ? 'linear-gradient(135deg, rgba(255,255,255,0.35), rgba(255,255,255,0.05))'
                               : BG_COLORS[k].hex,
@@ -176,6 +265,13 @@ export function ProInspector({
             </div>
             <Slider label="Grosor del borde" value={L.borderWidth ?? 0} min={0} max={6} step={0.5} onStart={checkpoint} onChange={(borderWidth) => live({ borderWidth })} format={(v) => `${v} px`} />
             <Slider label="Brillo neón (glow)" value={L.glow ?? 0.5} min={0} max={1} onStart={checkpoint} onChange={(glow) => live({ glow })} format={(v) => `${Math.round(v * 100)}%`} />
+            {p.kind !== 'frame' && (
+              <div className="grid grid-cols-3 gap-1.5">
+                {toggle('Biselado', 'bevel')}
+                {toggle('Punteado', 'dashed')}
+                {toggle('Doble neón', 'double')}
+              </div>
+            )}
             {box && (
               <div className="rounded-xl bg-white/[0.03] p-3 ring-1 ring-white/10">
                 <label className="flex items-center justify-between text-[12px] text-white/80">

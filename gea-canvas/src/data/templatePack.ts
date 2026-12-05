@@ -1,5 +1,5 @@
 /**
- * Banco de plantillas "Arrancar en 1 clic": 11 composiciones listas para editar, en Story 9:16 y Feed 4:5.
+ * Banco de plantillas "Arrancar en 1 clic": composiciones listas para editar, en Story 9:16 y Feed 4:5.
  * Las posiciones son relativas a la zona segura (0–1), así que nada queda debajo de la interfaz de Instagram.
  * Sin precios inventados: los valores son placeholders ("$ XX.XXX", "Consultar") para completar.
  */
@@ -18,6 +18,8 @@ export interface TItem {
   fy: number;
   scale?: number;
   rotation?: number;
+  /** Ajustes extra de la capa (modo de fusión, animación, estirado, espejo). */
+  place?: Partial<Layer>;
 }
 
 export interface TemplateDef {
@@ -370,6 +372,151 @@ export const TEMPLATE_PACK: TemplateDef[] = [
       { kind: 'banner', props: { text: 'El hotel funciona con normalidad.', sub: 'ABIERTO 24 HS.', style: 'solid', boxW: 900, look: { logo: 'hidden', line: 'none', radius: 999, bg: 'glass', bgOpacity: 1, dot: true, dotColor: 'green', align: 'center', borderWidth: 2, borderColor: 'accent', padding: 'normal', fontScale: 0.8 } }, fx: 0.5, fy: 0.9, scale: 0.95 },
     ],
   },
+  {
+    id: 'promo-flash',
+    name: 'Promo Flash Nocturna',
+    category: 'Ocasiones',
+    desc: 'Halos de luz neón, sello giratorio 24 hs y placa de turnos con precio a completar.',
+    accent: 'pink',
+    bg: { solid: '#120A12', filter: 'magenta', intensity: 0.5 },
+    photo: 'Foto oscura de la suite con luces bajas',
+    story: [
+      { kind: 'shape', props: { icon: 'orb', style: 'neon', text: '' }, fx: 0.18, fy: 0.12, scale: 1.1, place: { blend: 'screen' } },
+      { kind: 'shape', props: { icon: 'orb', style: 'neon', text: '', accent: 'magenta' }, fx: 0.86, fy: 0.78, scale: 1, place: { blend: 'screen' } },
+      { kind: 'text', props: { text: 'Promo flash', style: 'neon', font: 'display', boxW: 900 }, fx: 0.42, fy: 0.1, scale: 0.95 },
+      { kind: 'badge', props: { icon: 'seal', text: 'ABIERTO 24 HS · DISCRECIÓN TOTAL', sub: '24', meta: 'HOTEL GEA', style: 'neon' }, fx: 0.82, fy: 0.26, scale: 0.5, place: { anim: 'spin' } },
+      { kind: 'rates', props: { text: 'Solo esta noche', meta: 'PROMO FLASH · CUPOS LIMITADOS', sub: '', style: 'glass', items: [ { label: 'Turno 3 horas', detail: 'Suite clásica', price: '$ XX.XXX' }, { label: 'Turno 3 horas', detail: 'Suite jacuzzi', price: '$ XX.XXX' }, { label: 'Pernocte', detail: 'De 22 a 10 h', price: 'Consultar' } ] }, fx: 0.5, fy: 0.57, scale: 1.05 },
+      { kind: 'pill', props: { text: 'Válido hoy hasta las 23:59', style: 'neon' }, fx: 0.5, fy: 0.93, scale: 0.9 },
+    ],
+    feed: [
+      { kind: 'shape', props: { icon: 'orb', style: 'neon', text: '' }, fx: 0.15, fy: 0.12, scale: 0.9, place: { blend: 'screen' } },
+      { kind: 'shape', props: { icon: 'orb', style: 'neon', text: '', accent: 'magenta' }, fx: 0.88, fy: 0.82, scale: 0.8, place: { blend: 'screen' } },
+      { kind: 'text', props: { text: 'Promo flash', style: 'neon', font: 'display', boxW: 900 }, fx: 0.4, fy: 0.08, scale: 0.85 },
+      { kind: 'badge', props: { icon: 'seal', text: 'ABIERTO 24 HS · DISCRECIÓN TOTAL', sub: '24', meta: 'HOTEL GEA', style: 'neon' }, fx: 0.86, fy: 0.12, scale: 0.4, place: { anim: 'spin' } },
+      { kind: 'rates', props: { text: 'Solo esta noche', meta: 'PROMO FLASH · CUPOS LIMITADOS', sub: '', style: 'glass', items: [ { label: 'Turno 3 horas', detail: 'Suite clásica', price: '$ XX.XXX' }, { label: 'Turno 3 horas', detail: 'Suite jacuzzi', price: '$ XX.XXX' }, { label: 'Pernocte', detail: 'De 22 a 10 h', price: 'Consultar' } ] }, fx: 0.5, fy: 0.55, scale: 0.88 },
+      { kind: 'pill', props: { text: 'Válido hoy hasta las 23:59', style: 'neon' }, fx: 0.5, fy: 0.94, scale: 0.8 },
+    ],
+  },
+  {
+    id: 'comparativa-suites',
+    name: 'Comparativa de Suites / Tarifas',
+    category: 'Estadía',
+    desc: 'Dos columnas de vidrio lado a lado para comparar suites y precios.',
+    accent: 'cyan',
+    bg: { solid: '#0B1218', filter: 'cyan', intensity: 0.45 },
+    photo: 'Foto amplia de una suite (queda detrás de las dos columnas)',
+    story: [
+      { kind: 'text', props: { text: 'Elegí tu suite', style: 'neon', font: 'display', boxW: 900 }, fx: 0.5, fy: 0.08, scale: 0.9 },
+      { kind: 'shape', props: { icon: 'divider2', style: 'neon', text: '' }, fx: 0.5, fy: 0.17, scale: 0.8 },
+      { kind: 'rates', props: { text: 'Suite clásica', meta: 'CONFORT · 24 HS', sub: '', style: 'glass', items: [ { label: 'Turno 2 h', price: '$ XX.XXX' }, { label: 'Turno 4 h', price: '$ XX.XXX' }, { label: 'Pernocte', price: '$ XX.XXX' } ] }, fx: 0.255, fy: 0.5, scale: 0.62 },
+      { kind: 'rates', props: { text: 'Suite jacuzzi', meta: 'HIDROMASAJE · 24 HS', sub: '', style: 'glass', accent: 'pink', items: [ { label: 'Turno 2 h', price: '$ XX.XXX' }, { label: 'Turno 4 h', price: '$ XX.XXX' }, { label: 'Pernocte', price: '$ XX.XXX' } ] }, fx: 0.745, fy: 0.5, scale: 0.62 },
+      { kind: 'pill', props: { text: 'Consultá disponibilidad por DM', style: 'glass' }, fx: 0.5, fy: 0.84, scale: 0.9 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.96, scale: 0.3 },
+    ],
+    feed: [
+      { kind: 'text', props: { text: 'Elegí tu suite', style: 'neon', font: 'display', boxW: 900 }, fx: 0.5, fy: 0.07, scale: 0.85 },
+      { kind: 'rates', props: { text: 'Suite clásica', meta: 'CONFORT · 24 HS', sub: '', style: 'glass', items: [ { label: 'Turno 2 h', price: '$ XX.XXX' }, { label: 'Turno 4 h', price: '$ XX.XXX' }, { label: 'Pernocte', price: '$ XX.XXX' } ] }, fx: 0.255, fy: 0.5, scale: 0.6 },
+      { kind: 'rates', props: { text: 'Suite jacuzzi', meta: 'HIDROMASAJE · 24 HS', sub: '', style: 'glass', accent: 'pink', items: [ { label: 'Turno 2 h', price: '$ XX.XXX' }, { label: 'Turno 4 h', price: '$ XX.XXX' }, { label: 'Pernocte', price: '$ XX.XXX' } ] }, fx: 0.745, fy: 0.5, scale: 0.6 },
+      { kind: 'pill', props: { text: 'Consultá disponibilidad por DM', style: 'glass' }, fx: 0.5, fy: 0.92, scale: 0.85 },
+    ],
+  },
+  {
+    id: 'nuevo-trago',
+    name: 'Nuevo Trago / Carta VIP',
+    category: 'Carta',
+    desc: 'Marco vertical para la foto del trago, badge NUEVO y ficha de ingredientes con precio.',
+    accent: 'amber',
+    bg: { solid: '#160F08', filter: 'amber', intensity: 0.5 },
+    photo: 'Foto vertical del trago (cargala en el marco)',
+    story: [
+      { kind: 'shape', props: { icon: 'orb', style: 'neon', text: '' }, fx: 0.5, fy: 0.34, scale: 1.3, place: { blend: 'screen' } },
+      { kind: 'frame', props: { style: 'glass', boxW: 640, frameH: 820 }, fx: 0.5, fy: 0.35, scale: 1 },
+      { kind: 'badge', props: { icon: 'rounded', text: 'NUEVO', style: 'solid' }, fx: 0.8, fy: 0.06, scale: 0.8, rotation: 8 },
+      { kind: 'banner', props: { text: 'Gin neón', sub: 'Gin · tónica de pomelo · romero · pimienta rosa', style: 'glass', boxW: 900, look: { variant: 'gradient', bg: 'gradient', bgOpacity: 1, borderWidth: 1.5, borderColor: 'accent', glow: 0.45, radius: 24, logo: 'hidden', line: 'none', font: 'serif', align: 'center', upper: false, fontScale: 1.5 } }, fx: 0.5, fy: 0.78, scale: 1 },
+      { kind: 'badge', props: { icon: 'tagPrice', text: '$ XX.XXX', sub: 'A LA SUITE', style: 'solid' }, fx: 0.85, fy: 0.62, scale: 0.6, rotation: 8 },
+      { kind: 'pill', props: { text: 'Pedilo desde tu habitación · 24 hs', style: 'glass' }, fx: 0.5, fy: 0.95, scale: 0.85 },
+    ],
+    feed: [
+      { kind: 'frame', props: { style: 'glass', boxW: 560, frameH: 720 }, fx: 0.3, fy: 0.5, scale: 1 },
+      { kind: 'badge', props: { icon: 'rounded', text: 'NUEVO', style: 'solid' }, fx: 0.5, fy: 0.12, scale: 0.7, rotation: 8 },
+      { kind: 'text', props: { text: 'Gin neón', style: 'glass', font: 'serif', boxW: 420, look: { font: 'serif', align: 'left', upper: false, fontScale: 1.1, bg: 'transparent', line: 'left', lineWidth: 5 } }, fx: 0.79, fy: 0.36, scale: 0.85 },
+      { kind: 'text', props: { text: 'Gin · tónica de pomelo · romero · pimienta rosa', style: 'glass', boxW: 420, look: { font: 'body', align: 'left', fontScale: 0.42, bg: 'transparent' } }, fx: 0.79, fy: 0.54, scale: 0.85 },
+      { kind: 'badge', props: { icon: 'tagPrice', text: '$ XX.XXX', sub: 'A LA SUITE', style: 'solid' }, fx: 0.79, fy: 0.76, scale: 0.55, rotation: 6 },
+    ],
+  },
+  {
+    id: 'aviso-desvio',
+    name: 'Aviso Importante / Corte o Desvío',
+    category: 'Info',
+    desc: 'Banner de alerta, señalética de obra y flechas de desvío, con zócalo de estado abajo.',
+    accent: 'amber',
+    bg: { solid: '#0F0E0C', filter: 'none', intensity: 0 },
+    photo: 'Foto de la calle o del ingreso (opcional)',
+    story: [
+      { kind: 'banner', props: { text: 'Atención: corte de calle', sub: 'Desvío por obras municipales', style: 'solid', boxW: 1020, look: { logo: 'left', line: 'top', upper: true, bg: 'carbon', bgOpacity: 0.95, radius: 12 } }, fx: 0.5, fy: 0.08, scale: 1 },
+      { kind: 'icon', props: { icon: 'alert', style: 'solid' }, fx: 0.5, fy: 0.3, scale: 0.85 },
+      { kind: 'icon', props: { icon: 'barrier', style: 'neon' }, fx: 0.2, fy: 0.3, scale: 0.55 },
+      { kind: 'icon', props: { icon: 'curveRight', style: 'neon', accent: 'cyan' }, fx: 0.8, fy: 0.3, scale: 0.6 },
+      { kind: 'text', props: { text: 'Ingresá por la calle lateral', style: 'glass', boxW: 900, look: { font: 'body', fontScale: 0.75, bg: 'glass', bgOpacity: 1, radius: 24, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.53, scale: 1 },
+      { kind: 'shape', props: { icon: 'lineArrow', style: 'neon', text: '', accent: 'cyan' }, fx: 0.5, fy: 0.67, scale: 0.9 },
+      { kind: 'banner', props: { text: 'Seguimos atendiendo con normalidad.', sub: 'ABIERTO 24 HS.', style: 'solid', boxW: 940, accent: 'pink', look: { logo: 'hidden', line: 'none', radius: 999, bg: 'glass', bgOpacity: 1, dot: true, dotColor: 'green', align: 'center', borderWidth: 2, borderColor: 'accent', fontScale: 0.8 } }, fx: 0.5, fy: 0.9, scale: 1 },
+    ],
+    feed: [
+      { kind: 'banner', props: { text: 'Atención: corte de calle', sub: 'Desvío por obras municipales', style: 'solid', boxW: 976, look: { logo: 'left', line: 'top', upper: true, bg: 'carbon', bgOpacity: 0.95, radius: 12, logoSize: 110 } }, fx: 0.5, fy: 0.09, scale: 1 },
+      { kind: 'icon', props: { icon: 'alert', style: 'solid' }, fx: 0.5, fy: 0.33, scale: 0.75 },
+      { kind: 'icon', props: { icon: 'barrier', style: 'neon' }, fx: 0.2, fy: 0.33, scale: 0.5 },
+      { kind: 'icon', props: { icon: 'curveRight', style: 'neon', accent: 'cyan' }, fx: 0.8, fy: 0.33, scale: 0.55 },
+      { kind: 'text', props: { text: 'Ingresá por la calle lateral', style: 'glass', boxW: 900, look: { font: 'body', fontScale: 0.7, bg: 'glass', bgOpacity: 1, radius: 24, borderWidth: 1.5, borderColor: 'white' } }, fx: 0.5, fy: 0.58, scale: 0.95 },
+      { kind: 'banner', props: { text: 'Seguimos atendiendo con normalidad.', sub: 'ABIERTO 24 HS.', style: 'solid', boxW: 900, accent: 'pink', look: { logo: 'hidden', line: 'none', radius: 999, bg: 'glass', bgOpacity: 1, dot: true, dotColor: 'green', align: 'center', borderWidth: 2, borderColor: 'accent', fontScale: 0.8 } }, fx: 0.5, fy: 0.9, scale: 0.95 },
+    ],
+  },
+  {
+    id: 'story-interactiva',
+    name: 'Story Interactiva (Encuesta / Preguntas)',
+    category: 'Ocasiones',
+    desc: 'Pregunta grande y un espacio punteado exacto para pegar encima el sticker nativo de Instagram.',
+    accent: 'magenta',
+    bg: { solid: '#140B16', filter: 'magenta', intensity: 0.4 },
+    photo: 'Foto suave o desenfocada de la suite',
+    story: [
+      { kind: 'text', props: { text: '¿Qué plan preferís esta noche?', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.18, scale: 0.9 },
+      { kind: 'shape', props: { icon: 'rect', style: 'glass', text: 'Pegá acá el sticker de encuesta o preguntas', boxW: 860, frameH: 420, look: { dashed: true, lineWidth: 4, radius: 48, bgOpacity: 0.55, fontScale: 0.5 } }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'shape', props: { icon: 'corners', style: 'neon', text: '', boxW: 940, frameH: 500 }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'text', props: { text: 'Respondé y te contamos una sorpresa', style: 'glass', boxW: 1200 }, fx: 0.5, fy: 0.8, scale: 0.45 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.95, scale: 0.32 },
+    ],
+    feed: [
+      { kind: 'text', props: { text: '¿Qué plan preferís esta noche?', style: 'neon', font: 'body', boxW: 900 }, fx: 0.5, fy: 0.14, scale: 0.85 },
+      { kind: 'shape', props: { icon: 'rect', style: 'glass', text: 'Respondé en los comentarios', boxW: 860, frameH: 420, look: { dashed: true, lineWidth: 4, radius: 48, bgOpacity: 0.55, fontScale: 0.55 } }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'shape', props: { icon: 'corners', style: 'neon', text: '', boxW: 940, frameH: 500 }, fx: 0.5, fy: 0.52, scale: 1 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.92, scale: 0.3 },
+    ],
+  },
+  {
+    id: 'finde-elegante',
+    name: 'Placa Elegante de Fin de Semana',
+    category: 'Atmósfera',
+    desc: 'Serif editorial grande con divisorias finas: sobria, para el viernes a la tarde.',
+    accent: 'white',
+    bg: { solid: '#0D0D0E', filter: 'dark', intensity: 0.55 },
+    photo: 'Detalle en penumbra: sábanas, copas o luz cálida',
+    story: [
+      { kind: 'text', props: { text: 'Hotel GEA', style: 'glass', boxW: 900, look: { font: 'mono', fontScale: 0.3, letterSpacing: 0.3, upper: true, bg: 'transparent' } }, fx: 0.5, fy: 0.24, scale: 1 },
+      { kind: 'shape', props: { icon: 'line', style: 'glass', text: '', boxW: 620, look: { lineWidth: 2 } }, fx: 0.5, fy: 0.3, scale: 1 },
+      { kind: 'text', props: { text: 'El fin de semana empieza acá', style: 'glass', boxW: 900, look: { font: 'serif', fontScale: 1.05, upper: false, lineHeight: 1.05, bg: 'transparent' } }, fx: 0.5, fy: 0.45, scale: 1 },
+      { kind: 'shape', props: { icon: 'divider', style: 'glass', text: '', boxW: 620, look: { lineWidth: 2 } }, fx: 0.5, fy: 0.6, scale: 1 },
+      { kind: 'text', props: { text: 'Viernes a domingo · Pernocte desde $ XX.XXX', style: 'glass', boxW: 900, look: { font: 'serif', fontScale: 0.4, upper: false, bg: 'transparent' } }, fx: 0.5, fy: 0.68, scale: 1 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.93, scale: 0.3 },
+    ],
+    feed: [
+      { kind: 'text', props: { text: 'Hotel GEA', style: 'glass', boxW: 900, look: { font: 'mono', fontScale: 0.3, letterSpacing: 0.3, upper: true, bg: 'transparent' } }, fx: 0.5, fy: 0.2, scale: 1 },
+      { kind: 'shape', props: { icon: 'line', style: 'glass', text: '', boxW: 620, look: { lineWidth: 2 } }, fx: 0.5, fy: 0.27, scale: 1 },
+      { kind: 'text', props: { text: 'El fin de semana empieza acá', style: 'glass', boxW: 900, look: { font: 'serif', fontScale: 1, upper: false, lineHeight: 1.05, bg: 'transparent' } }, fx: 0.5, fy: 0.45, scale: 1 },
+      { kind: 'shape', props: { icon: 'divider', style: 'glass', text: '', boxW: 620, look: { lineWidth: 2 } }, fx: 0.5, fy: 0.63, scale: 1 },
+      { kind: 'text', props: { text: 'Viernes a domingo · Pernocte desde $ XX.XXX', style: 'glass', boxW: 900, look: { font: 'serif', fontScale: 0.4, upper: false, bg: 'transparent' } }, fx: 0.5, fy: 0.72, scale: 1 },
+      { kind: 'logo', props: { style: 'neon', sub: 'SUITES' }, fx: 0.5, fy: 0.92, scale: 0.28 },
+    ],
+  },
 ];
 
 /** Formato de plantilla para un formato de proyecto: Story/Reel usan la versión vertical; Feed, la 4:5. */
@@ -389,6 +536,7 @@ export function templateLayers(def: TemplateDef, format: FormatKey): Layer[] {
       scale: it.scale ?? spec.scale ?? 1,
       rotation: it.rotation ?? 0,
       opacity: 1,
+      ...it.place,
     };
     return { ...l, ...fitIntoSafe(l, format, 1) };
   });

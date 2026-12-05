@@ -9,11 +9,11 @@ import { FORMATS } from '@/lib/types';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { uid } from '@/lib/id';
 import { StickerThumb } from '../StickerThumb';
-import { SIGNS } from '@/lib/canvas/stickers';
+import { CATALOG, CATALOG_CATS, type CatalogCat } from '@/data/catalog';
 import { Section } from '../ui';
 
 /** Formatos que no usan frases de la biblioteca. */
-const NO_PHRASES: StickerKind[] = ['logo', 'rates', 'menu', 'shade', 'features', 'icon', 'frame'];
+const NO_PHRASES: StickerKind[] = ['logo', 'rates', 'menu', 'shade', 'features', 'icon', 'frame', 'shape', 'badge'];
 
 export function StickersPanel({ ready }: { ready: boolean }) {
   const addLayer = useStudio((s) => s.addLayer);
@@ -27,6 +27,7 @@ export function StickersPanel({ ready }: { ready: boolean }) {
   const [accent, setAccent] = useState<AccentKey>('pink');
   const [kindFilter, setKindFilter] = useState<StickerKind | 'all'>('all');
   const [pillar, setPillar] = useState<PillarKey | 'all'>('all');
+  const [cat, setCat] = useState<CatalogCat>('formas');
 
   const add = (kind: StickerKind, override?: Partial<StickerProps>) => {
     const spec = kindSpec(kind);
@@ -106,30 +107,40 @@ export function StickersPanel({ ready }: { ready: boolean }) {
         </div>
       </Section>
 
-      <Section title="Íconos & Señalética">
+      <Section title="Recursos" right={<span className="text-[10px] text-white/40">{CATALOG.length + 1} vectoriales</span>}>
+        <div className="mb-2 flex flex-wrap gap-1">
+          {(Object.keys(CATALOG_CATS) as CatalogCat[]).map((c) => (
+            <Chip key={c} on={cat === c} onClick={() => setCat(c)}>
+              {CATALOG_CATS[c]}
+            </Chip>
+          ))}
+        </div>
         <div className="grid grid-cols-4 gap-1.5">
-          {Object.entries(SIGNS).map(([key, name]) => (
+          {CATALOG.filter((it) => it.cat === cat).map((it) => (
             <button
-              key={key}
-              onClick={() => add('icon', { icon: key, style: key === 'alert' ? 'solid' : 'solid', accent: key === 'alert' ? 'amber' : accent })}
-              title={name}
+              key={it.id}
+              onClick={() => addLayer({ kind: it.kind, ...kindSpec(it.kind).defaults, accent: it.accent ?? accent, ...it.props } as StickerProps, it.place)}
+              title={it.name}
               className="flex flex-col items-center rounded-lg bg-black/30 p-1 ring-1 ring-white/10 transition hover:ring-neon/50"
             >
-              <StickerThumb props={{ ...kindSpec('icon').defaults, kind: 'icon', icon: key, accent: key === 'alert' ? 'amber' : accent } as StickerProps} size={52} ready={ready} />
-              <span className="mt-0.5 text-center text-[8.5px] leading-tight text-white/60">{name}</span>
+              <StickerThumb props={{ kind: it.kind, ...kindSpec(it.kind).defaults, accent: it.accent ?? accent, ...it.props } as StickerProps} size={52} ready={ready} />
+              <span className="mt-0.5 text-center text-[8.5px] leading-tight text-white/60">{it.name}</span>
             </button>
           ))}
         </div>
-        <button
-          onClick={() => add('frame')}
-          className="mt-2 flex w-full items-center gap-3 rounded-xl bg-black/30 p-2 text-left ring-1 ring-white/10 transition hover:ring-neon/50"
-        >
-          <StickerThumb props={{ ...kindSpec('frame').defaults, kind: 'frame', accent } as StickerProps} size={56} ready={ready} />
-          <span>
-            <span className="block text-[12px] font-semibold text-white">Marco para foto o mapa</span>
-            <span className="block text-[10.5px] leading-snug text-white/45">Ventana con borde neón o vidrio; elegí la imagen en el Inspector.</span>
-          </span>
-        </button>
+        {cat === 'luz' && <p className="mt-2 text-[10.5px] leading-snug text-white/40">Los halos entran con fusión “Trama”: ponelos detrás de textos o fotos (Enviar al fondo) para crear atmósfera nocturna.</p>}
+        {cat === 'senales' && (
+          <button
+            onClick={() => add('frame')}
+            className="mt-2 flex w-full items-center gap-3 rounded-xl bg-black/30 p-2 text-left ring-1 ring-white/10 transition hover:ring-neon/50"
+          >
+            <StickerThumb props={{ ...kindSpec('frame').defaults, kind: 'frame', accent } as StickerProps} size={56} ready={ready} />
+            <span>
+              <span className="block text-[12px] font-semibold text-white">Marco para foto o mapa</span>
+              <span className="block text-[10.5px] leading-snug text-white/45">Ventana con borde neón o vidrio; elegí la imagen en el Inspector.</span>
+            </span>
+          </button>
+        )}
       </Section>
 
       <Section title="Composiciones rápidas">

@@ -18,7 +18,7 @@ export const FORMATS: Record<FormatKey, FormatSpec> = {
   feed11: { key: 'feed11', label: 'Feed cuadrado', short: 'Feed 1:1', w: 1080, h: 1080, ratio: '1:1' },
 };
 
-export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade' | 'features' | 'banner' | 'icon' | 'frame';
+export type StickerKind = 'stamp' | 'ticket' | 'sash' | 'tag' | 'pill' | 'vip' | 'tab' | 'logo' | 'text' | 'rates' | 'menu' | 'shade' | 'features' | 'banner' | 'icon' | 'frame' | 'shape' | 'badge';
 
 /** Fila de una placa informativa (modalidad de estadía o ítem de la carta). */
 export interface InfoItem {
@@ -30,7 +30,10 @@ export interface InfoItem {
 }
 
 /** Formatos cuyo ancho de caja se ajusta con los handles laterales (reflow del texto). */
-export const REFLOW_KINDS: StickerKind[] = ['text', 'pill', 'banner', 'frame'];
+export const REFLOW_KINDS: StickerKind[] = ['text', 'pill', 'banner', 'frame', 'shape'];
+
+/** Formatos con alto propio (los handles de arriba/abajo cambian el alto de la caja, no estiran). */
+export const HEIGHT_KINDS: StickerKind[] = ['frame', 'shape'];
 
 /** Formatos de caja de texto: el Inspector Pro controla su contenedor directamente (alineación, punto, fondo). */
 export const BOX_KINDS: StickerKind[] = ['text', 'pill', 'banner'];
@@ -83,6 +86,14 @@ export interface Layer {
   /** Grados. */
   rotation: number;
   opacity: number;
+  /** Estirado libre (escala no uniforme) sobre la escala base. 1 = sin estirar. */
+  sx?: number;
+  sy?: number;
+  /** Espejado horizontal / vertical. */
+  flipX?: boolean;
+  flipY?: boolean;
+  /** Modo de fusión con lo que hay debajo. */
+  blend?: BlendKey;
   hidden?: boolean;
   locked?: boolean;
   /** Animación de entrada en el Reel (vista previa con Play y exportación de video). */
@@ -91,13 +102,22 @@ export interface Layer {
   animDelay?: number;
 }
 
-export type AnimKey = 'none' | 'fade' | 'neon' | 'slideUp' | 'zoom';
+export type BlendKey = 'normal' | 'screen' | 'multiply' | 'overlay';
+export const BLENDS: Record<BlendKey, { name: string; op: GlobalCompositeOperation }> = {
+  normal: { name: 'Normal', op: 'source-over' },
+  screen: { name: 'Trama (luces)', op: 'screen' },
+  multiply: { name: 'Multiplicar', op: 'multiply' },
+  overlay: { name: 'Superponer', op: 'overlay' },
+};
+
+export type AnimKey = 'none' | 'fade' | 'neon' | 'slideUp' | 'zoom' | 'spin';
 export const ANIMS: Record<AnimKey, string> = {
   none: 'Ninguna',
   fade: 'Aparición suave',
   neon: 'Encendido neón',
   slideUp: 'Deslizar arriba',
   zoom: 'Zoom sutil',
+  spin: 'Giro continuo (sellos)',
 };
 
 export type CameraKey = 'none' | 'zoomIn' | 'pan' | 'pulse';
@@ -218,7 +238,7 @@ export const docSize = (format: FormatKey, span = 1) => ({
 
 /* ───────── Inspector Pro ───────── */
 
-export type BgKey = 'carbon' | 'burgundy' | 'glass' | 'white' | 'transparent';
+export type BgKey = 'carbon' | 'burgundy' | 'glass' | 'white' | 'gradient' | 'transparent';
 export type LineColor = 'accent' | 'white' | 'carbon' | 'burgundy';
 export type DotColor = 'pink' | 'green' | 'amber' | 'white';
 
@@ -255,13 +275,22 @@ export interface Look {
   logoSize?: number;
   line?: 'top' | 'bottom' | 'left' | 'outline' | 'none';
   lineWidth?: number;
+  /** Variantes de diseño: esquinas biseladas, borde punteado técnico y doble trazo neón. */
+  bevel?: boolean;
+  dashed?: boolean;
+  double?: boolean;
+  /** Última variante aplicada (para marcarla en el selector). */
+  variant?: VariantKey;
 }
+
+export type VariantKey = 'glass' | 'neon' | 'editorial' | 'solid' | 'badge' | 'gradient';
 
 export const BG_COLORS: Record<BgKey, { name: string; hex: string }> = {
   carbon: { name: 'Negro carbón', hex: '#121212' },
   burgundy: { name: 'Borgoña oscuro', hex: '#3A0D1E' },
   glass: { name: 'Vidrio translúcido', hex: '#1A1A1E' },
   white: { name: 'Blanco', hex: '#FFFFFF' },
+  gradient: { name: 'Degradado boutique', hex: '#2A0A17' },
   transparent: { name: 'Transparente', hex: 'transparent' },
 };
 

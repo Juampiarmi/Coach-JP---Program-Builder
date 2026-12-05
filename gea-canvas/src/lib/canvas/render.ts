@@ -1,7 +1,7 @@
 /** Composición de la escena: fondo (foto/video) + grade neón + overlays + guías de zonas seguras. */
 import { BRAND } from '@/brand/tokens';
 import type { Background, FilterKey, FormatKey, Layer, Page } from '@/lib/types';
-import { FORMATS, REFLOW_KINDS } from '@/lib/types';
+import { BLENDS, FORMATS } from '@/lib/types';
 import { PAD, renderSticker } from './stickers';
 import { drawConflicts, drawInstagramUI } from './igui';
 
@@ -99,9 +99,10 @@ export function applyGrade(ctx: CanvasRenderingContext2D, f: FilterKey, intensit
   }
 }
 
+/** Caja de la capa en el documento (escala base × estirado libre). */
 export function layerBox(l: Layer) {
   const r = renderSticker(l.props);
-  return { w: r.w * l.scale, h: r.h * l.scale };
+  return { w: r.w * l.scale * (l.sx ?? 1), h: r.h * l.scale * (l.sy ?? 1) };
 }
 
 export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer) {
@@ -109,9 +110,10 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer) {
   const r = renderSticker(l.props);
   ctx.save();
   ctx.globalAlpha = l.opacity;
+  ctx.globalCompositeOperation = BLENDS[l.blend ?? 'normal'].op;
   ctx.translate(l.x, l.y);
   ctx.rotate((l.rotation * Math.PI) / 180);
-  ctx.scale(l.scale, l.scale);
+  ctx.scale(l.scale * (l.sx ?? 1) * (l.flipX ? -1 : 1), l.scale * (l.sy ?? 1) * (l.flipY ? -1 : 1));
   ctx.drawImage(r.canvas, -r.w / 2 - PAD, -r.h / 2 - PAD, r.w + PAD * 2, r.h + PAD * 2);
   ctx.restore();
 }
@@ -244,11 +246,16 @@ export function handlePoints(l: Layer, ui: number) {
   return {
     corners: [tr(-w / 2, -h / 2), tr(w / 2, -h / 2), tr(w / 2, h / 2), tr(-w / 2, h / 2)],
     rotate: tr(0, -h / 2 - ROT_OFFSET * ui),
+    /** Manija de alto superior (corrida a la derecha de la de rotación). */
+    endTop: tr(34 * ui, -h / 2),
     topMid: tr(0, -h / 2),
-    /** Medio de los lados izquierdo y derecho (ancho de caja). */
+    /** Medio de los lados izquierdo y derecho (ancho de caja / estirar). */
     sides: [tr(-w / 2, 0), tr(w / 2, 0)] as const,
-    /** Eje x local de la capa (para proyectar el arrastre de ancho). */
+    /** Medio de los lados de arriba y abajo (alto / alargar). */
+    ends: [tr(0, -h / 2), tr(0, h / 2)] as const,
+    /** Ejes locales de la capa (para proyectar el arrastre). */
     axis: { x: cos, y: sin },
+    axisY: { x: -sin, y: cos },
   };
 }
 
@@ -278,24 +285,28 @@ function drawSelection(ctx: CanvasRenderingContext2D, l: Layer, ui: number) {
   };
   for (const c of hp.corners) dot(c.x, c.y, '#FFFFFF');
   dot(hp.rotate.x, hp.rotate.y, '#FF2E88');
-  // handles laterales de ancho de caja (cápsula vertical cian) en titulares y píldoras
-  if (REFLOW_KINDS.includes(l.props.kind)) {
-    const a = (l.rotation * Math.PI) / 180;
-    for (const sd of hp.sides) {
-      ctx.save();
-      ctx.translate(sd.x, sd.y);
-      ctx.rotate(a);
-      const hw = 7 * ui;
-      const hh = 22 * ui;
-      ctx.beginPath();
-      ctx.roundRect(-hw, -hh, hw * 2, hh * 2, hw);
-      ctx.fillStyle = '#2EF2FF';
-      ctx.fill();
-      ctx.lineWidth = 2 * ui;
-      ctx.strokeStyle = '#121212';
-      ctx.stroke();
-      ctx.restore();
-    }
+  // puntos medios (cápsulas cian): los laterales ensanchan, los de arriba/abajo alargan
+  const a = (l.rotation * Math.PI) / 180;
+  const capsule = (x: number, y: number, vertical: boolean) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    const hw = (vertical ? 7 : 20) * ui;
+    const hh = (vertical ? 20 : 7) * ui;
+    ctx.beginPath();
+    ctx.roundRect(-hw, -hh, hw * 2, hh * 2, 7 * ui);
+    ctx.fillStyle = '#2EF2FF';
+    ctx.fill();
+    ctx.lineWidth = 2 * ui;
+    ctx.strokeStyle = '#121212';
+    ctx.stroke();
+    ctx.restore();
+  };
+  if (l.props.kind !== 'shade') {
+    for (const sd of hp.sides) capsule(sd.x, sd.y, true);
+    // el de arriba queda al costado de la manija de rotación para no taparla
+    capsule(hp.ends[1].x, hp.ends[1].y, false);
+    capsule(hp.endTop.x, hp.endTop.y, false);
   }
   ctx.restore();
 }

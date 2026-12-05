@@ -189,6 +189,7 @@ export function ReelPanel() {
           l.animDelay = 0;
           continue;
         }
+        if (l.anim === 'spin') continue;
         l.anim = l.props.kind === 'logo' ? 'fade' : l.props.kind === 'stamp' || l.props.kind === 'text' ? 'neon' : order[i % order.length];
         l.animDelay = Math.round((0.3 + i * 0.45) * 100) / 100;
         i++;

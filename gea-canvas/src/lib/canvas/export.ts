@@ -55,13 +55,19 @@ export async function exportPage(page: Page, format: FormatKey, media: MediaEl |
 
 /** PNG transparente del sticker, recortado a su contenido + glow. */
 export async function exportSticker(l: Layer, k = 3) {
+  await preloadStickerAssets([l]);
   const r = renderSticker(l.props, k);
   const pad = PAD * 0.6;
+  const sx = l.sx ?? 1;
+  const sy = l.sy ?? 1;
   const c = document.createElement('canvas');
-  c.width = Math.ceil((r.w + pad * 2) * k);
-  c.height = Math.ceil((r.h + pad * 2) * k);
-  const off = (PAD - pad) * k;
-  c.getContext('2d')!.drawImage(r.canvas, off, off, c.width, c.height, 0, 0, c.width, c.height);
+  c.width = Math.ceil((r.w * sx + pad * 2) * k);
+  c.height = Math.ceil((r.h * sy + pad * 2) * k);
+  // mismo espejado y estirado que en la pizarra
+  const g = c.getContext('2d')!;
+  g.translate(c.width / 2, c.height / 2);
+  g.scale(sx * (l.flipX ? -1 : 1), sy * (l.flipY ? -1 : 1));
+  g.drawImage(r.canvas, -r.canvas.width / 2, -r.canvas.height / 2);
   return toBlob(c);
 }
 

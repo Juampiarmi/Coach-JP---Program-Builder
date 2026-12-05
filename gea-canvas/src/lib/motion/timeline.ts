@@ -152,6 +152,8 @@ const easeOut = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 export function animatedLayer(l: Layer, t: number): Layer | null {
   const kind = l.anim ?? 'none';
   if (kind === 'none') return l;
+  // sello giratorio: da vueltas lentas durante todo el Reel (una vuelta cada 12 s)
+  if (kind === 'spin') return { ...l, rotation: l.rotation + Math.max(0, t - (l.animDelay ?? 0)) * 30 };
   const local = t - (l.animDelay ?? 0);
   if (local <= 0) return null;
   const p = local / ANIM_DUR;
