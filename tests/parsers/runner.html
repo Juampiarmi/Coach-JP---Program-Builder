@@ -104,6 +104,7 @@
 <script src="cases-v73.js"></script>
 <script src="cases-v74.js"></script>
 <script src="cases-v75.js"></script>
+<script src="cases-v76.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3942,6 +3943,62 @@
           parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
         return o;
       } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
+    }
+    if(c.caso === 'v76Superficies'){
+      /* v76: jerarquía de superficies, rótulo sin signos colgados, ACTIVACIÓN con aire, botones del ejercicio parejos,
+         REGISTRO DEL WOD legible con la elección activa clara y cierre con un mismo ritmo. Solo presentación: nada se guarda */
+      var cajas76 = [], o76 = {}, cf76 = d.body.classList.contains('cf-disc'), st76 = w.eval('state'), snap76 = JSON.stringify(st76.loads || {}) + JSON.stringify(st76.contRegs || st76.wodRegs || {});
+      var alfa76 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : (/transparent/.test(c) ? 0 : 1); };
+      var lum76 = function(c){ var n = (c.match(/[\d.]+/g) || []).map(Number); return (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]) / 255; };
+      var px76 = function(v){ return parseFloat(v) || 0; };
+      try{
+        /* 1 · rótulo: mismo texto en el DOM, signos ocultos, la categoría en su renglón (angosto y ancho) */
+        var TX76 = '[ BIOMECÁNICA APLICADA · FUERZA ] ';
+        o76.rotuloLimpio = [200, 420].every(function(an){
+          var tb = poner('<div style="width:' + an + 'px"><div class="wod-board jp-sb-board"><div class="jp-sb-tag">' + TX76 + '<span class="jp-sb-tmin">// 17 MIN</span></div></div></div>'); cajas76.push(tb);
+          var tg = tb.querySelector('.jp-sb-tag'), antes = tg.textContent;
+          w.jpRotulosSinCortes.aplicar(tb); w.jpRotulosSinCortes.aplicar(tb);
+          var g = tg.querySelectorAll('.jp-nw'), pts = tg.querySelectorAll('.jp-pt'), cat = tg.querySelector('.jp-cat');
+          var visible = tg.innerText.replace(/\s+/g, ' ');
+          return cf76 || (tg.textContent === antes && [].map.call(g, function(x){ return x.textContent; }).join('|') === '[ BIOMECÁNICA|APLICADA ·|FUERZA ]' &&
+            pts.length === 3 && [].every.call(pts, function(p){ return cs(p).display === 'none'; }) && !!cat && cat === g[g.length - 1] &&
+            Math.round(R(cat).top) > Math.round(R(g[1]).top) && Math.round(R(g[0]).top) === Math.round(R(g[1]).top) &&
+            visible.indexOf('·') < 0 && visible.indexOf('[') < 0 && visible.indexOf(']') < 0 && visible.indexOf('FUERZA') >= 0);
+        });
+        /* 2 · superficies: bloque con brillo cálido tenue; tarjeta interna en vidrio liviano con borde fino */
+        var sb = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board"><div class="jp-sb-ex">x</div></div></div></div>'); cajas76.push(sb);
+        var bq = sb.querySelector('.block'), ex = sb.querySelector('.jp-sb-ex');
+        o76.superficiesEnCapas = cf76 || (/238, 90, 18/.test(cs(bq).backgroundImage) && /92, 140, 255/.test(cs(bq).backgroundImage) &&
+          /linear-gradient/.test(cs(ex).backgroundImage) && alfa76(cs(ex).borderTopColor) <= .25 && cs(ex).borderTopStyle === 'solid' && !/none/.test(cs(ex).boxShadow));
+        /* 3 · ACTIVACIÓN con aire y textos secundarios legibles */
+        var wa = poner('<details class="jp-warm-acc"><summary><span class="jp-warm-lb">ACTIVACIÓN · 4 EJERCICIOS</span></summary></details>'); cajas76.push(wa);
+        w.jpRotulosSinCortes.aplicar(wa);
+        var vr = poner('<div id="jpVer"><p class="jp-ver-h">Sesión completa: suma 2 complementarios.</p><p class="jp-ver-est">Tiempos estimados: varían con tu energía.</p></div>'); cajas76.push(vr);
+        var vh = vr.querySelector('.jp-ver-h'), ve = vr.querySelector('.jp-ver-est');
+        o76.activacionConAire = cf76 || (R(wa.querySelector('summary')).height >= 58 && lum76(cs(vh).color) >= .65 && lum76(cs(ve).color) >= .45 && px76(cs(ve).fontSize) >= 11.5);
+        /* 4 · Cambiar y video: mismo vidrio, borde, radio y sombra, 44 px */
+        var hd = poner('<div class="jp-sb-board"><div class="jp-sb-subex-head jp-ux-has-vid"><span class="jp-sb-subex-tit">A1</span><button class="jp-cambio-btn" type="button">C</button><button class="jp-ux-vid" type="button"></button></div></div>'); cajas76.push(hd);
+        var bc = hd.querySelector('.jp-cambio-btn'), bv = hd.querySelector('.jp-ux-vid'), a1 = cs(bc), b1 = cs(bv);
+        o76.botonesParejos = cf76 || (a1.backgroundImage === b1.backgroundImage && a1.borderTopColor === b1.borderTopColor && a1.borderTopLeftRadius === b1.borderTopLeftRadius &&
+          px76(a1.borderTopLeftRadius) === 12 && a1.boxShadow === b1.boxShadow && R(bc).height >= 44 && R(bv).height >= 44 && R(bc).width >= 44 && R(bv).width >= 44);
+        /* 5 · REGISTRO DEL WOD: rótulos y campos con contraste; COMPLETADO RX / SCALED de 44 px con la elección activa clara */
+        var wr = poner('<div class="jp-cont-reg"><div class="jp-cont-reg-lb">[ REGISTRO DEL WOD ]</div><label class="jp-cont-f"><span>CARGA UTILIZADA</span><input type="text" placeholder="Ej: KB 16 kg"></label>' +
+          '<div class="jp-cont-rx"><button type="button" class="on">COMPLETADO RX</button><button type="button">SCALED</button></div></div>'); cajas76.push(wr);
+        var lf = wr.querySelector('.jp-cont-f'), inp = wr.querySelector('input'), rx = wr.querySelectorAll('.jp-cont-rx button'), on = cs(rx[0]), off = cs(rx[1]);
+        o76.wodLegible = cf76 || (lum76(cs(lf).color) >= .55 && alfa76(cs(inp).borderTopColor) >= .3 && lum76(cs(inp).color) >= .9 && lum76(cs(inp, '::placeholder').color) >= .3 && R(inp).height >= 44);
+        o76.eleccionActivaClara = cf76 || (R(rx[0]).height >= 44 && R(rx[1]).height >= 44 && on.color === 'rgb(255, 255, 255)' && /238, 90, 18/.test(on.borderTopColor) && /238, 90, 18/.test(on.backgroundImage) &&
+          off.color !== on.color && !/238, 90, 18/.test(off.borderTopColor + off.backgroundImage) && /238, 90, 18/.test(cs(rx[0], '::before').backgroundColor) && !/238, 90, 18/.test(cs(rx[1], '::before').backgroundColor));
+        /* 6 · cierre: story sobria, mismo ritmo de 12 px y la firma más cerca (con lugar para el botón flotante) */
+        var ci = poner('<div><div class="info-card jp-resumen-ses">R</div><button class="story-cta" type="button" data-v76="1">GENERAR STORY CARD</button><button class="jp-close-cta" type="button" data-v76="1">FINALIZAR</button><div class="jp-criterio jp-criterio-dia">C</div></div>'); cajas76.push(ci);
+        var sc = ci.querySelector('.story-cta'), cc = ci.querySelector('.jp-close-cta'); sc.id = 'storyCtaBtn'; cc.id = 'jpCerrarDiaBtn';
+        var mc = d.getElementById('mainContent'), ft = d.querySelector('#mainContent + .site-footer');
+        o76.cierreParejo = cf76 || (px76(cs(ci.querySelector('.jp-resumen-ses')).marginBottom) === 12 && px76(cs(sc).marginTop) === 12 && px76(cs(cc).marginTop) === 12 && px76(cs(ci.querySelector('.jp-criterio')).marginTop) === 12 &&
+          alfa76(cs(sc).borderTopColor) <= .35 && alfa76(cs(sc).backgroundColor) >= .4 && lum76(cs(sc).color) >= .7 &&
+          (!ft || (px76(cs(mc).paddingBottom) >= 100 && px76(cs(ft).marginTop) <= 16 && px76(cs(ft).marginBottom) >= 90)));
+        sc.removeAttribute('id'); cc.removeAttribute('id');
+        o76.nadaGuardado = JSON.stringify(st76.loads || {}) + JSON.stringify(st76.contRegs || st76.wodRegs || {}) === snap76;
+        return o76;
+      } finally { cajas76.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
     }
     if(c.caso === 'v75Fondos'){
       /* v75: fondo en capas en la app del alumno: una sola grilla tenue y abierta, bloque y biset con cuerpo sin tramas propias */

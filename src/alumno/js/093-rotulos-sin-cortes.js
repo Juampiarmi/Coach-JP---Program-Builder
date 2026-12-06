@@ -10,7 +10,17 @@
   'use strict';
   if(window.jpRotulosSinCortes) return;
   var D = document;
-  function nw(t){ var s = D.createElement('span'); s.className = 'jp-nw'; s.textContent = t; return s; }
+  /* v76 · los signos («[ », « ·», « ]») van en su propio span .jp-pt: la CSS 127 los oculta y el rótulo queda en dos renglones limpios
+     («BIOMECÁNICA APLICADA» / «FUERZA // 17 MIN»), sin «·» colgado ni «]» pegado abajo. El texto (textContent) no cambia */
+  function pt(t){ var s = D.createElement('span'); s.className = 'jp-pt'; s.textContent = t; return s; }
+  function nw(t, cls){
+    var s = D.createElement('span'), m = /^(\[ )?([\s\S]*?)( ·| \])?$/.exec(t);
+    s.className = 'jp-nw' + (cls ? ' ' + cls : '');
+    if(m[1]) s.appendChild(pt(m[1]));
+    s.appendChild(D.createTextNode(m[2]));
+    if(m[3]) s.appendChild(pt(m[3]));
+    return s;
+  }
   /* «[ BIOMECÁNICA APLICADA · FUERZA ] » → grupos que no se parten */
   function tag(el){
     if(!el || el.querySelector('.jp-nw')) return;
@@ -25,7 +35,7 @@
     if(pal.length === 1) grupos.push('[ ' + pal[0] + ' ·');
     else { grupos.push('[ ' + pal[0]); for(var k = 1; k < pal.length - 1; k++) grupos.push(pal[k]); grupos.push(pal[pal.length - 1] + ' ·'); }
     grupos.push(m[3] + ' ]');
-    grupos.forEach(function(g, j){ if(j) frag.appendChild(D.createTextNode(' ')); frag.appendChild(nw(g)); });
+    grupos.forEach(function(g, j){ if(j) frag.appendChild(D.createTextNode(' ')); frag.appendChild(nw(g, j === grupos.length - 1 ? 'jp-cat' : '')); });
     if(m[4]) frag.appendChild(D.createTextNode(m[4]));
     host.replaceChild(frag, tn);
   }
