@@ -102,6 +102,7 @@
 <script src="cases-v71.js"></script>
 <script src="cases-v72.js"></script>
 <script src="cases-v73.js"></script>
+<script src="cases-v74.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3088,6 +3089,7 @@
             .then(function(){ return medirV71(w2, S2, a, r).catch(function(e){ r.v71Error = String(e && e.message || e); }); })
             .then(function(){ return medirV72(w2, S2, a, r).catch(function(e){ r.v72Error = String(e && e.message || e); }); })
             .then(function(){ return medirV73(w2, S2, a, r).catch(function(e){ r.v73Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV74(w2, S2, a, r).catch(function(e){ r.v74Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3818,6 +3820,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV74'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v74 || { error: BLD_RES.v74Error || 'sin medidas v74' };
+    }
     if(c.caso === 'builderV73'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v73 || { error: BLD_RES.v73Error || 'sin medidas v73' };
@@ -4511,6 +4517,94 @@
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
   /* pasada v73: paso 1 de memoria — copias de planes de los scripts de carga y bloques abiertos como liberables, con archivo de resguardo ANTES de quitar */
+  /* pasada v74: tips una sola vez en disco (tipsDic) — escritura verificada, lectura compatible, fallback y respaldos; nada fuera de PLANS_KEY cambia */
+  async function medirV74(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, T = w2.JPTips, M = w2.JPMem, LS = w2.localStorage;
+    var PK = w2.eval('PLANS_KEY'), KCF = 'coachjp_plans_crossfit_v1', KJP = 'coachjp_juampi-arminana_progress_v1', VJP = '{"loads":{"Sentadilla":[{"kg":100}]},"v74":1}';
+    var TIP = 'Tip v74 repetido bajar en tres segundos y subir sin rebote controlado', TIP2 = 'Tip v74 unico que aparece una sola vez en todo el plan de prueba';
+    var raw0 = LS.getItem(PK), cf0 = LS.getItem(KCF), jp0 = LS.getItem(KJP), plans0 = JSON.stringify(S2.plans), res0 = w2.JPRes, est0 = T.estado(), aviso0 = w2.eval('_avisoProtegido');
+    var esRef = function(v){ return !!v && typeof v === 'object' && typeof v.$t === 'string'; };
+    var hayRefs = function(x){ var h = false; JSON.stringify(x, function(k, v){ if(k === 'tips' && esRef(v)) h = true; return v; }); return h; };
+    var persistir = function(){ w2.eval('_ultPlans = null'); return w2.eval('jpPersistirEstado()'); };
+    var bl = function(t){ return { tipo: 'list', sportsPizarra: true, titulo: 'Prueba v74', items: ['Remo con barra', '3x8'], tips: t }; };
+    try{
+      w2.eval('_avisoProtegido = true');      /* el aviso de guardado pausado no se abre en las pruebas */
+      if(jp0 == null) LS.setItem(KJP, VJP);
+      var jpAntes = LS.getItem(KJP);
+      S2.plans.ath_v74_a = { dias: [{ bloques: [bl(TIP), bl(TIP2), { tipo: 'list', titulo: 'Cierre', cierre: { tips: TIP } }], bloquesPorSemana: [[bl(TIP)], [bl('corto')]] }] };
+      S2.plans.ath_v74_b = { dias: [{ bloques: [bl(TIP)] }] };
+      var sinTs = function(x){ return JSON.stringify(x, function(k, v){ return k === '_ts' ? undefined : v; }); }, full = sinTs(S2.plans);
+      /* 1 · escritura: el texto repetido va una vez, con versión; la memoria sigue completa */
+      T._reiniciar('ok', false);
+      var rw = persistir(), raw = LS.getItem(PK), dsk = JSON.parse(raw);
+      o.escrituraUnaVez = rw.ok === true && dsk.tipsDicV === 1 && !!dsk.tipsDic && raw.split(TIP).length - 1 === 1 && raw.split(TIP2).length - 1 === 1 &&
+        esRef(dsk.plans.ath_v74_b.dias[0].bloques[0].tips) && esRef(dsk.plans.ath_v74_a.dias[0].bloquesPorSemana[0][0].tips) && dsk.plans.ath_v74_a.dias[0].bloques[1].tips === TIP2 && T.estado().enDisco === true;
+      o.memoriaCompleta = sinTs(S2.plans) === full && !hayRefs(S2.plans) && S2.plans.ath_v74_b.dias[0].bloques[0].tips === TIP;
+      /* 2 · lectura: expandir lo guardado da exactamente los planes en memoria; ahorra espacio */
+      var back = JSON.parse(raw), rl = T.expandir(back, false);
+      o.lecturaIdentica = rl.ok && rl.n >= 4 && rl.conDic && JSON.stringify(back.plans) === JSON.stringify(S2.plans) && back.tipsDic === undefined && back.tipsDicV === undefined &&
+        raw.length < JSON.stringify(back).length;
+      /* 3 · compatibilidad: un guardado viejo sin tipsDic se lee igual que antes */
+      var viejo = { plans: JSON.parse(full), activeId: null, ui: { day: 0 } }, sv = JSON.stringify(viejo), rv = T.leer(viejo, 'prueba');
+      o.compatibleSinDic = rv.ok && rv.n === 0 && !rv.conDic && JSON.stringify(viejo) === sv && !w2.__jpTipsFallo;
+      /* 4 · fallback al leer: falta un texto, texto alterado o versión desconocida → no se acepta y el guardado se pausa */
+      var sinTexto = JSON.parse(raw); sinTexto.tipsDic = {};
+      var alterado = JSON.parse(raw); Object.keys(alterado.tipsDic).forEach(function(h){ alterado.tipsDic[h] += ' (cambiado)'; });
+      var v9 = JSON.parse(raw); v9.tipsDicV = 9;
+      var r1 = T.expandir(sinTexto, false), r2 = T.expandir(alterado, false), r3 = T.expandir(v9, false);
+      var rawAntes = LS.getItem(PK), rf = T.leer({ plans: { x: { dias: [{ bloques: [{ tips: { $t: 'zz9.1' } }] }] } }, tipsDicV: 1, tipsDic: {} }, 'prueba');      /* huella que nadie conoce */
+      var g = w2.eval('jpGuardaEscritura()');
+      S2.plans.ath_v74_b.dias[0].bloques[0].titulo = 'Cambio que no se debe guardar'; var rp = persistir();
+      o.fallbackLecturaProtege = !r1.ok && r1.faltan >= 4 && !r2.ok && !r3.ok && !rf.ok && !!w2.__jpTipsFallo && !!(g && g.protegido) && rp.protegido === true && LS.getItem(PK) === rawAntes;
+      delete w2.__jpTipsFallo; S2.plans.ath_v74_b.dias[0].bloques[0].titulo = 'Prueba v74';
+      /* 5 · fallback al escribir: si algo no cierra (tips sin expandir en memoria) o no hay repetidos, va el formato completo */
+      S2.plans.ath_v74_c = { dias: [{ bloques: [{ tipo: 'list', tips: { $t: 'zzz.1' } }] }] };
+      var rc = persistir(), rawC = JSON.parse(LS.getItem(PK)); delete S2.plans.ath_v74_c;
+      var soloUno = { plans: { u: { dias: [{ bloques: [bl(TIP2)] }] } }, activeId: null };
+      o.fallbackEscrituraCompleto = rc.ok === true && rawC.tipsDic === undefined && rawC.tipsDicV === undefined && rawC.plans.ath_v74_b.dias[0].bloques[0].tips === TIP &&
+        T.comprimir(soloUno, JSON.stringify(soloUno)) === null && T.estado().enDisco === false;
+      /* 6 · primera vez: antes de cambiar el formato se guarda un respaldo (IndexedDB) y recién después se comprime */
+      var motivos = [];
+      w2.JPRes = { guardar: function(m){ motivos.push(m); return Promise.resolve(1); } };
+      T._reiniciar('pend', false);
+      var r6 = persistir(), raw6 = JSON.parse(LS.getItem(PK));
+      await espera(30);
+      var r6b = persistir(), raw6b = JSON.parse(LS.getItem(PK));
+      o.respaldoAntesDeMigrar = r6.ok && raw6.tipsDic === undefined && motivos.join() === 'antes-de-tipsdic' && T.estado().mig === 'ok' && T.estado().respaldo === 'ok' &&
+        r6b.ok && raw6b.tipsDicV === 1 && motivos.length === 1;
+      /* 7 · backups, otra rama y app del alumno con los tips completos */
+      LS.setItem(KCF, raw);
+      var bk = w2.eval('armarBackup()'), oc = bk.otrasRamas && bk.otrasRamas[KCF];
+      var html = '';
+      try{ var pa0 = JSON.stringify(S2.plans[a.id]); var p = S2.plans[a.id]; var b0 = p && p.dias && p.dias[0] && p.dias[0].bloques && p.dias[0].bloques[0]; if(b0){ b0.tips = TIP; html = String(w2.compile(a) || ''); } S2.plans[a.id] = JSON.parse(pa0); }catch(eC){ html = 'error ' + eC.message; }
+      o.backupYAlumnoCompletos = !!oc && !oc.tipsDic && !hayRefs(oc.plans) && oc.plans.ath_v74_b.dias[0].bloques[0].tips === TIP && !hayRefs(bk.plans) && bk.plans.ath_v74_b.dias[0].bloques[0].tips === TIP &&
+        html.indexOf(TIP) >= 0 && html.indexOf('"$t"') < 0 && html.indexOf('tipsDic') < 0;
+      /* 8 · otra pestaña que guardó con tipsDic: se expande antes de fusionar; si no cierra, se ignora */
+      var malo = JSON.parse(raw); malo.tipsDic = {}; malo.plans.ath_v74_b.dias[0].bloques[0].titulo = 'De la otra pestaña';
+      w2.dispatchEvent(new w2.StorageEvent('storage', { key: PK, newValue: JSON.stringify(malo) }));
+      var ignorado = S2.plans.ath_v74_b.dias[0].bloques[0].titulo === 'Prueba v74';
+      w2.dispatchEvent(new w2.StorageEvent('storage', { key: PK, newValue: raw }));
+      o.otraPestanaSegura = ignorado && !hayRefs(S2.plans) && S2.plans.ath_v74_b.dias[0].bloques[0].tips === TIP;
+      /* 9 · panel de memoria: mide los tips completos, dice que van una vez y no sugiere el cambio de formato */
+      var dd = M.desglose(), tx = M.diagnosticoTexto();
+      M.abrir(); await espera(60);
+      var ov = d2.getElementById('jpMemOv'), txt = ov ? ov.textContent : '';
+      o.panelConTipsDic = dd.planes.conDic && dd.planes.dic > 0 && dd.planes.tips > dd.planes.dic && /tipsDic/.test(tx) && tx.indexOf(TIP) < 0 && /una sola vez/.test(txt) && !/Guardar cada tip una sola vez/.test(txt) &&
+        !/\p{Extended_Pictographic}/u.test(txt);
+      M.cerrar();
+      o.progresoPropioIntacto = LS.getItem(KJP) === jpAntes;
+    } finally {
+      w2.JPRes = res0; delete w2.__jpTipsFallo;
+      delete S2.plans.ath_v74_a; delete S2.plans.ath_v74_b; delete S2.plans.ath_v74_c;
+      if(raw0 != null) LS.setItem(PK, raw0); else LS.removeItem(PK);
+      if(cf0 != null) LS.setItem(KCF, cf0); else LS.removeItem(KCF);
+      if(jp0 != null) LS.setItem(KJP, jp0); else LS.removeItem(KJP);
+      w2.eval('_ultPlans = null'); T._reiniciar(est0.mig, est0.enDisco); w2.eval('_avisoProtegido = ' + (aviso0 ? 'true' : 'false'));
+      var ov2 = d2.getElementById('jpMemOv'); if(ov2) ov2.remove();
+    }
+    o.planesRestaurados = JSON.stringify(S2.plans) === plans0;
+    r.v74 = o;
+  }
   async function medirV73(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, M = w2.JPMem, LS = w2.localStorage;
     var K1 = 'jp_backup_plan_ath_x73_2026-11-012048', K2 = 'jp_backup_plan_ath_x73_2026-11-012125', KA = 'coachjp_bld_abiertos', KP = 'coachjp_prueba-v73_progress_v1';

@@ -116,8 +116,9 @@
     claves.forEach(function(x){ if(x.k !== 'coachjp_lib_v1') return; var o = json(x.v); if(!o) return;
       (o.athletes || []).forEach(function(a){ if(a && a.id) nombresAth[a.id] = ((a.nombre || '') + ' ' + (a.apellido || '')).trim(); });
       lib.ath = bytes('', JSON.stringify(o.athletes || [])); lib.ex = bytes('', JSON.stringify(o.exercises || [])); });
-    var pl = { total: 0, tips: 0, tipsUnicos: 0, semanas: 0, n: 0, top: [], huerfanos: 0, huerfanosB: 0 }, vistos = {}, hayLib = claves.some(function(x){ return x.k === 'coachjp_lib_v1'; });
+    var pl = { total: 0, tips: 0, tipsUnicos: 0, semanas: 0, n: 0, top: [], huerfanos: 0, huerfanosB: 0, conDic: false, dic: 0 }, vistos = {}, hayLib = claves.some(function(x){ return x.k === 'coachjp_lib_v1'; });
     claves.forEach(function(x){ if(!/^coachjp_plans_/.test(x.k)) return; var o = json(x.v); if(!o || !o.plans) return;
+      if(o.tipsDic){ pl.conDic = true; pl.dic += bytes('', JSON.stringify(o.tipsDic)); if(typeof window.jpTipsExpandir === 'function') window.jpTipsExpandir(o, true); }      /* v74 · se mide con los tips completos */
       Object.keys(o.plans).forEach(function(id){
         var p = o.plans[id] || {}, b = bytes('', JSON.stringify(p)), t = 0, w = 0; pl.n++; pl.total += b;
         (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(bl){ var tj = JSON.stringify(bl && bl.tips || ''), tb = bytes('', tj); t += tb; if(tj.length > 2 && !vistos[tj]){ vistos[tj] = 1; pl.tipsUnicos += tb; } }); if(Array.isArray(d.bloquesPorSemana)) w += bytes('', JSON.stringify(d.bloquesPorSemana)); });
@@ -152,8 +153,8 @@
     h += '</div>';
     if(d.planes.n){
       h += '<h4>Dentro de los planes (' + d.planes.n + ')</h4><ul class="jpmem-ul">' +
-        '<li><b>' + kb(d.planes.tips) + '</b> son textos de tips de los bloques (' + (d.planes.total ? Math.round(d.planes.tips / d.planes.total * 100) : 0) + ' % de los planes): se copian enteros en cada plan.' +
-          (d.planes.tips > d.planes.tipsUnicos ? ' Distintos hay <b>' + kb(d.planes.tipsUnicos) + '</b>: el resto (<b>' + kb(d.planes.tips - d.planes.tipsUnicos) + '</b>) son copias del mismo texto.' : '') + '</li>' +
+        '<li><b>' + kb(d.planes.tips) + '</b> son textos de tips de los bloques (' + (d.planes.total ? Math.round(d.planes.tips / d.planes.total * 100) : 0) + ' % de los planes): ' + (d.planes.conDic ? 'en disco cada tip repetido se guarda <b>una sola vez</b> (' + kb(d.planes.dic) + ').' : 'se copian enteros en cada plan.') +
+          (!d.planes.conDic && d.planes.tips > d.planes.tipsUnicos ? ' Distintos hay <b>' + kb(d.planes.tipsUnicos) + '</b>: el resto (<b>' + kb(d.planes.tips - d.planes.tipsUnicos) + '</b>) son copias del mismo texto.' : '') + '</li>' +
         (d.planes.semanas ? '<li><b>' + kb(d.planes.semanas) + '</b> son las copias por semana (S1–S4) de los días que se editaron semana a semana.</li>' : '') +
         '<li>Los más pesados: ' + d.planes.top.map(function(t){ return esc(t.nombre) + ' (' + kb(t.b) + ')'; }).join(' · ') + '.</li></ul>';
     }
@@ -165,7 +166,7 @@
     if(d.planes.huerfanos) sug.push('Hay <b>' + d.planes.huerfanos + '</b> plan(es) guardado(s) de alumnos que ya no están en la lista (<b>' + kb(d.planes.huerfanosB) + '</b>). No se borran solos: pueden servir para recuperar a ese alumno.');
     if(d.rescatePlanes > 100 * 1024) sug.push('La copia de rescate repite los planes (<b>' + kb(d.rescatePlanes) + '</b>, ' + pct(d.rescatePlanes) + '). Pasar las copias de seguridad a la base del navegador (IndexedDB, sin el tope de 5 MB) liberaría ese espacio: necesita tu OK.');
     if(d.historica > 50 * 1024) sug.push('La copia histórica del formato viejo ocupa <b>' + kb(d.historica) + '</b> (' + pct(d.historica) + '). Ya está migrada a las claves de hoy, pero se conserva intacta por seguridad: liberarla necesita tu OK.');
-    if(d.planes.tips - d.planes.tipsUnicos > 150 * 1024) sug.push('Guardar cada tip una sola vez (y que los planes lo referencien) liberaría unos <b>' + kb(d.planes.tips - d.planes.tipsUnicos) + '</b>, pero cambia el formato de los planes: necesita tu OK.');
+    if(!d.planes.conDic && d.planes.tips - d.planes.tipsUnicos > 150 * 1024) sug.push('Guardar cada tip una sola vez (y que los planes lo referencien) liberaría unos <b>' + kb(d.planes.tips - d.planes.tipsUnicos) + '</b>, pero cambia el formato de los planes: necesita tu OK.');
     sug.push('Mientras tanto, lo de arriba marcado como liberable (copias auxiliares) se puede quitar sin tocar alumnos ni planes, y la nube tiene una copia de todo.');
     h += '<h4>Sugerencias (no se aplican solas)</h4><ul class="jpmem-ul">' + sug.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul></div>';
     return h;
@@ -178,7 +179,7 @@
     L.push('Por app:'); Object.keys(d.porApp).filter(function(k){ return d.porApp[k] > 0; }).sort(function(x, y){ return d.porApp[y] - d.porApp[x]; })
       .forEach(function(k){ L.push('  ' + LB_APP[k] + ': ' + kb(d.porApp[k])); });
     L.push('Claves más pesadas:'); mayores(15).forEach(function(x){ L.push('  ' + x.k + ' · ' + kb(x.b)); });
-    if(d.planes.n) L.push('Planes: ' + d.planes.n + ' · ' + kb(d.planes.total) + ' · tips ' + kb(d.planes.tips) + ' (distintos ' + kb(d.planes.tipsUnicos) + ') · copias por semana ' + kb(d.planes.semanas) + (d.planes.huerfanos ? ' · sin alumno ' + d.planes.huerfanos : ''));
+    if(d.planes.n) L.push('Planes: ' + d.planes.n + ' · ' + kb(d.planes.total) + ' · tips ' + kb(d.planes.tips) + ' (distintos ' + kb(d.planes.tipsUnicos) + ') · copias por semana ' + kb(d.planes.semanas) + (d.planes.conDic ? ' · tips una vez en disco (tipsDic, ' + kb(d.planes.dic) + ')' : '') + (d.planes.huerfanos ? ' · sin alumno ' + d.planes.huerfanos : ''));
     L.push('Navegador: ' + (navigator.userAgent || '').replace(/\s+/g, ' ').slice(0, 120));
     return L.join('\n');
   }

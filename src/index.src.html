@@ -2240,6 +2240,7 @@ function load(){
     const rawPlanes = localStorage.getItem(PLANS_KEY);
     if(rawPlanes){
       const pl = JSON.parse(rawPlanes);
+      jpTipsLeer(pl, 'inicio');      /* v74 · tips guardados una sola vez: se expanden; planes viejos sin tipsDic quedan igual */
       S.plans    = pl.plans    || {};
       S.activeId = pl.activeId || null;
       S.ui       = pl.ui       || {day:0, view:'alumnos'};
@@ -2496,6 +2497,106 @@ function jpFusionarRemoto(r, o){
   return res;
 }
 window.jpFusionarRemoto = jpFusionarRemoto; window.jpMarcarBorrado = jpMarcarBorrado; window.jpMuerto = jpMuerto; window.jpSellarCambios = jpSellarCambios; window.jpSembrarHuellas = jpSembrarHuellas;
+/* ---------- v74 · TIPS UNA SOLA VEZ EN DISCO (tipsDic, solo en PLANS_KEY) ----------
+   Solo al escribir PLANS_KEY: cada texto de «tips» (de 40 caracteres o más) que se repite 2+ veces en los planes se guarda una
+   vez en plObj.tipsDic { huella: texto } y en su lugar va { "$t": huella }. Indicador de versión: plObj.tipsDicV = 1.
+   La huella es FNV-1a de 32 bits + largo del texto: al leer se recalcula, así que un texto cambiado o ajeno nunca se acepta.
+   En memoria (S.plans), nube, backups, copias de rescate y app compilada del alumno los tips siguen COMPLETOS.
+     · Escritura: se expande lo comprimido y se compara con el formato completo; si no es idéntico (o no ahorra), va el completo.
+     · Lectura: un plan sin tipsDic se lee como siempre. Con tipsDic se expande; si falta un texto o la versión es desconocida, el
+       guardado se pausa (jpGuardaEscritura) para que nada pise lo que hay en disco.
+     · La primera vez que el formato cambiaría, antes se guarda un respaldo en IndexedDB (JPRes, motivo 'antes-de-tipsdic'). */
+var JP_TIPSDIC_V = 1, JP_TIPSDIC_MIN = 40, _jpTipsMem = Object.create(null), _jpTipsMig = 'pend', _jpTipsDiscoDic = false;
+function jpTipsHash(s){
+  let h = 0x811c9dc5;
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+}
+function jpTipsEsRef(v){ return !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.$t === 'string' && Object.keys(v).length === 1; }
+/* recorre los planes y llama fn(objeto, valor) por cada propiedad «tips» */
+function jpTipsRecorrer(o, fn){
+  if(!o || typeof o !== 'object') return;
+  if(Array.isArray(o)){ for(let i = 0; i < o.length; i++) jpTipsRecorrer(o[i], fn); return; }
+  for(const k in o){
+    if(!Object.prototype.hasOwnProperty.call(o, k)) continue;
+    const v = o[k];
+    if(k === 'tips') fn(o, v);
+    else if(v && typeof v === 'object') jpTipsRecorrer(v, fn);
+  }
+}
+/* lectura: reemplaza cada { $t } por su texto (de obj.tipsDic o, si se pide, de los ya vistos en esta sesión) y quita tipsDic/tipsDicV */
+function jpTipsExpandir(obj, usarMem){
+  const r = { ok: true, n: 0, faltan: 0, conDic: false, version: 0 };
+  if(!obj || typeof obj !== 'object') return r;
+  r.conDic = obj.tipsDic != null || obj.tipsDicV != null;
+  r.version = r.conDic ? obj.tipsDicV : 0;
+  const dic = r.conDic && obj.tipsDic && typeof obj.tipsDic === 'object' && !Array.isArray(obj.tipsDic) ? obj.tipsDic : {};
+  Object.keys(dic).forEach(h => { const t = dic[h]; if(typeof t === 'string' && jpTipsHash(t) === h) _jpTipsMem[h] = t; });
+  jpTipsRecorrer(obj.plans, (o, v) => {
+    if(!jpTipsEsRef(v)) return;
+    const h = v.$t, t = Object.prototype.hasOwnProperty.call(dic, h) ? dic[h] : (usarMem ? _jpTipsMem[h] : undefined);
+    if(typeof t === 'string' && jpTipsHash(t) === h){ o.tips = t; r.n++; }
+    else { o.tips = ''; r.faltan++; }
+  });
+  if(r.conDic && r.version !== JP_TIPSDIC_V) r.ok = false;
+  if(r.faltan) r.ok = false;
+  delete obj.tipsDic; delete obj.tipsDicV;
+  return r;
+}
+/* lectura del disco (inicio): si algo no cierra, se pausa el guardado y se avisa */
+function jpTipsLeer(pl, origen){
+  const r = jpTipsExpandir(pl, true);
+  _jpTipsDiscoDic = r.conDic;
+  if(!r.ok){
+    window.__jpTipsFallo = r.faltan ? r.faltan + ' tip(s) guardados una sola vez no se encontraron' : 'los planes usan un formato de tips más nuevo (versión ' + r.version + ')';
+    console.error('[Almacenamiento] tipsDic (' + (origen || 'lectura') + '): ' + window.__jpTipsFallo);
+  }
+  return r;
+}
+/* escritura: devuelve el texto comprimido para PLANS_KEY o null (= se guarda el formato completo) */
+function jpTipsComprimir(plObj, plStr){
+  const cuenta = Object.create(null);
+  jpTipsRecorrer(plObj.plans, (o, v) => {
+    if(jpTipsEsRef(v)) throw new Error('hay tips sin expandir en memoria');
+    if(typeof v === 'string' && v.length >= JP_TIPSDIC_MIN) cuenta[v] = (cuenta[v] || 0) + 1;
+  });
+  const dic = {}, porTexto = Object.create(null);
+  let n = 0;
+  for(const t in cuenta){
+    if(cuenta[t] < 2) continue;
+    const h = jpTipsHash(t);
+    if(Object.prototype.hasOwnProperty.call(dic, h)) continue;      /* misma huella para otro texto: ese queda entero */
+    dic[h] = t; porTexto[t] = h; n++;
+  }
+  if(!n) return null;
+  const plansStr = JSON.stringify(plObj.plans, function(k, v){ return k === 'tips' && typeof v === 'string' && porTexto[v] ? { $t: porTexto[v] } : v; });
+  const resto = JSON.stringify(Object.assign({}, plObj, { plans: undefined, tipsDicV: JP_TIPSDIC_V, tipsDic: dic }));
+  const str = '{"plans":' + plansStr + ',' + resto.slice(1);
+  if(str.length >= plStr.length) return null;
+  /* verificación de integridad: lo comprimido, expandido SOLO con su propio diccionario, tiene que ser idéntico al formato completo */
+  const back = JSON.parse(str), rv = jpTipsExpandir(back, false);
+  if(!rv.ok || rv.n === 0 || JSON.stringify(back) !== plStr) return null;
+  return { str: str, n: n, refs: rv.n };
+}
+function jpTipsParaDisco(plObj, plStr){
+  if(window.__jpTipsSinDic) return null;
+  const c = jpTipsComprimir(plObj, plStr);
+  if(!c) return null;
+  if(!_jpTipsDiscoDic && _jpTipsMig !== 'ok'){ jpTipsRespaldoPrevio(); return null; }      /* primera vez: respaldo antes de cambiar el formato */
+  return c.str;
+}
+function jpTipsRespaldoPrevio(){
+  if(_jpTipsMig !== 'pend') return;
+  _jpTipsMig = 'enCurso';
+  const fin = ok => { _jpTipsMig = 'ok'; window.__jpTipsRespaldo = ok ? 'ok' : 'sin-respaldo'; _ultPlans = null; try{ save(); }catch(e){} };
+  if(window.JPRes && typeof window.JPRes.guardar === 'function'){
+    Promise.resolve().then(() => window.JPRes.guardar('antes-de-tipsdic')).then(() => fin(true), e => { console.warn('[Almacenamiento] respaldo previo a tipsDic', e); fin(false); });
+  } else fin(false);
+}
+window.JPTips = { V: JP_TIPSDIC_V, MIN: JP_TIPSDIC_MIN, hash: jpTipsHash, expandir: jpTipsExpandir, leer: jpTipsLeer, comprimir: jpTipsComprimir, paraDisco: jpTipsParaDisco,
+  estado: () => ({ mig: _jpTipsMig, enDisco: _jpTipsDiscoDic, fallo: window.__jpTipsFallo || '', respaldo: window.__jpTipsRespaldo || '' }),
+  _reiniciar: (mig, enDisco) => { _jpTipsMig = mig || 'pend'; _jpTipsDiscoDic = !!enDisco; } };
+window.jpTipsExpandir = jpTipsExpandir;
 let _ultLib = null, _ultPlans = null;
 function jpPersistirEstado(){
   try{ jpSellarCambios(); }catch(eS){ console.warn('[Almacenamiento] sellos', eS); }
@@ -2511,11 +2612,13 @@ function jpPersistirEstado(){
   const tGuardado = Date.now(), libStr = libCore.slice(0, -1) + ',"t":' + tGuardado + '}';      /* momento del guardado: decide los empates de una fusión con datos sin sello */
   const _guarda = jpGuardaEscritura();
   if(_guarda) return _guarda;
+  let plDisco = plStr;      /* v74 · en disco los tips repetidos van una sola vez (verificado); si algo no cierra, el formato completo */
+  if(plStr !== _ultPlans){ try{ plDisco = jpTipsParaDisco(plObj, plStr) || plStr; }catch(eT){ plDisco = plStr; console.warn('[Almacenamiento] tipsDic: se guarda el formato completo', eT); } }
   let prevLib = null;
   try{ prevLib = localStorage.getItem(LIB_KEY); }catch(e){}
   try{
     if(libCore !== _ultLib) localStorage.setItem(LIB_KEY, libStr);
-    if(plStr !== _ultPlans) localStorage.setItem(PLANS_KEY, plStr);
+    if(plStr !== _ultPlans){ localStorage.setItem(PLANS_KEY, plDisco); _jpTipsDiscoDic = plDisco !== plStr; }
   }catch(e){
     try{ if(prevLib != null) localStorage.setItem(LIB_KEY, prevLib); }catch(e2){}
     return { ok: false, error: e, cuota: /quota|exceed|full/i.test(String(e && (e.name + ' ' + e.message))) };
@@ -2552,6 +2655,7 @@ function jpGuardaEscritura(){
   if(window.JP_SANDBOX && !window.JP_SANDBOX_OK) return { ok: true, omitido: true, protegido: true };      /* pruebas sin almacenamiento aislado: jamás tocan el real */
   if(window.__jpForzarEscritura) return null;
   if(window.__jpLoadFallo){ jpAvisoProtegido('la lectura inicial del almacenamiento falló'); return { ok: true, omitido: true, protegido: true }; }
+  if(window.__jpTipsFallo){ jpAvisoProtegido('los tips de los planes no se pudieron leer completos (' + window.__jpTipsFallo + ')'); return { ok: true, omitido: true, protegido: true }; }      /* v74 */
   if(S.athletes && S.athletes.length === 0 && !window.__jpBorradoOk){
     let previos = 0;
     try{ const raw = localStorage.getItem(LIB_KEY); if(raw) previos = (JSON.parse(raw).athletes || []).length; }catch(e){ previos = 0; }
@@ -2942,7 +3046,7 @@ function armarBackup(){
   const otras = {};
   PLANES_KEYS_RAMAS.forEach(k => {
     if(k === PLANS_KEY) return;
-    try{ const raw = localStorage.getItem(k); if(raw) otras[k] = JSON.parse(raw); }catch(e){}
+    try{ const raw = localStorage.getItem(k); if(raw){ const o = JSON.parse(raw); otras[k] = jpTipsExpandir(o, true).ok ? o : JSON.parse(raw); } }catch(e){}      /* v74 · el backup lleva los tips completos */
   });
   return Object.assign(
     { _meta: { app: BACKUP_APP, version: 1, fecha: new Date().toISOString(), disciplina: window.COACH_DISCIPLINA,
@@ -2966,6 +3070,7 @@ function restaurarBackupDesdeTexto(txt){
   try{ d = JSON.parse(txt); }catch(e){ toast('Archivo inválido: no es un JSON legible', 'err'); return; }
   const err = validarBackup(d);
   if(err){ toast('Backup inválido: ' + err, 'err'); return; }
+  if(!jpTipsExpandir(d, true).ok){ toast('Backup inválido: tiene tips guardados una sola vez que no se pueden leer completos', 'err'); return; }      /* v74 */
   const fechaBk = d._meta && d._meta.fecha ? ' del ' + String(d._meta.fecha).slice(0, 10) : '';
   if(!confirm('Restaurar backup' + fechaBk + ':\n• ' + d.athletes.length + ' alumno(s)\n• ' + d.exercises.length + ' ejercicio(s)\n• ' +
               Object.keys(d.plans || {}).length + ' plan(es)\n\nEsto REEMPLAZA todos los datos actuales de este navegador. ' +
@@ -3044,6 +3149,8 @@ window.addEventListener('storage', function(e){
       if(o.libV) S.libV = o.libV;
       _ultLib = null;
     } else {
+      const rT = jpTipsExpandir(o, true);      /* v74 · la otra pestaña guarda los tips una sola vez: se expanden antes de fusionar */
+      if(!rT.ok){ console.error('[Almacenamiento] otra pestaña guardó planes con tips que no se pudieron leer completos: se ignoró'); return; }
       jpFusionarRemoto({ plans: o.plans || {}, planesBorrados: o.planesBorrados, sedes: o.sedes, exportLog: o.exportLog }, { tRemoto: Date.now(), empateRemoto: true, conPlanes: true });
       _ultPlans = null;
     }
