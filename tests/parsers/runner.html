@@ -101,6 +101,7 @@
 <script src="cases-v70.js"></script>
 <script src="cases-v71.js"></script>
 <script src="cases-v72.js"></script>
+<script src="cases-v73.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3086,6 +3087,7 @@
             .then(function(){ return medirV59(w2, S2, a, r).catch(function(e){ r.v59Error = String(e && e.message || e); }); })
             .then(function(){ return medirV71(w2, S2, a, r).catch(function(e){ r.v71Error = String(e && e.message || e); }); })
             .then(function(){ return medirV72(w2, S2, a, r).catch(function(e){ r.v72Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV73(w2, S2, a, r).catch(function(e){ r.v73Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3816,6 +3818,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV73'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v73 || { error: BLD_RES.v73Error || 'sin medidas v73' };
+    }
     if(c.caso === 'builderV72'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v72 || { error: BLD_RES.v72Error || 'sin medidas v72' };
@@ -4504,6 +4510,45 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v73: paso 1 de memoria — copias de planes de los scripts de carga y bloques abiertos como liberables, con archivo de resguardo ANTES de quitar */
+  async function medirV73(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, M = w2.JPMem, LS = w2.localStorage;
+    var K1 = 'jp_backup_plan_ath_x73_2026-11-012048', K2 = 'jp_backup_plan_ath_x73_2026-11-012125', KA = 'coachjp_bld_abiertos', KP = 'coachjp_prueba-v73_progress_v1';
+    var V1 = JSON.stringify({ dias: [{ bloques: [{ titulo: 'Copia vieja 1' }] }] }), V2 = JSON.stringify({ dias: [{ bloques: [{ titulo: 'Copia vieja 2' }] }] }), VA = JSON.stringify({ 'a|0': { b1: 1 } }), VP = '{"loads":{}}';
+    var ab0 = LS.getItem(KA), lib0 = LS.getItem('coachjp_lib_v1'), pl0 = LS.getItem('coachjp_plans_sports_v1'), dl0 = w2.download, bajadas = [];
+    var cat = function(an, id){ return an.cats.filter(function(c){ return c.id === id; })[0]; };
+    try{
+      LS.setItem(K1, V1); LS.setItem(K2, V2); LS.setItem(KA, VA); LS.setItem(KP, VP);
+      var an = M.analizar(), cp = cat(an, 'copiasPlan'), ua = cat(an, 'uiAbiertos'), pv = cat(an, 'previas'), pa = M.porApp();
+      o.copiasComoLiberables = !!cp && !cp.prot && !cp.sel && cp.n === 2 && cp.fechas.join() === '2026-11-01' && !!ua && !ua.prot && !ua.sel && ua.n === 1 &&
+        cat(an, 'ajenas').b === 0 && pa.ajenas === 0 && M.mayores(30).some(function(x){ return x.k === K1 && /plan anterior/.test(x.nombre); }) && pv.quienes.indexOf('prueba-v73') >= 0;
+      var rg = M.resguardo(['copiasPlan', 'uiAbiertos', 'datos', 'otros']), js = JSON.parse(rg.texto);
+      o.resguardoExacto = rg.n === 3 && js._meta.app === 'coach_jp_memoria_liberada' && js.claves[K1] === V1 && js.claves[K2] === V2 && js.claves[KA] === VA && !js.claves['coachjp_lib_v1'] && !js.claves['coachjp_plans_sports_v1'];
+      /* desde el panel: primero baja el archivo, después libera; si la descarga falla no se quita nada */
+      w2.download = function(){ throw new Error('sin descarga'); };
+      M.abrir(); await espera(60);
+      var ov = d2.getElementById('jpMemOv'), marcar = function(id){ var c = ov.querySelector('[data-jpmemck="' + id + '"]'); if(c){ c.checked = true; c.dispatchEvent(new w2.Event('change', { bubbles: true })); } };
+      [].forEach.call(ov.querySelectorAll('[data-jpmemck]'), function(c){ c.checked = false; });
+      marcar('copiasPlan'); marcar('uiAbiertos'); ov.querySelector('[data-jpmem="liberar"]').click(); await espera(60);
+      o.sinDescargaNoLibera = LS.getItem(K1) === V1 && LS.getItem(K2) === V2 && LS.getItem(KA) === VA;
+      w2.download = function(n, t, m){ bajadas.push({ n: n, t: t, k1: LS.getItem(K1) }); };
+      ov = d2.getElementById('jpMemOv'); [].forEach.call(ov.querySelectorAll('[data-jpmemck]'), function(c){ c.checked = false; });
+      marcar('copiasPlan'); marcar('uiAbiertos'); ov.querySelector('[data-jpmem="liberar"]').click(); await espera(60);
+      var bj = bajadas[0], bjs = bj && JSON.parse(bj.t);
+      o.descargaAntesDeLiberar = bajadas.length === 1 && /^coach_jp_memoria_liberada_.*\.json$/.test(bj.n) && bj.k1 === V1 && bjs.claves[K1] === V1 && bjs.claves[KA] === VA &&
+        LS.getItem(K1) == null && LS.getItem(K2) == null && LS.getItem(KA) == null;
+      o.planesYPreviasIntactos = LS.getItem('coachjp_lib_v1') === lib0 && LS.getItem('coachjp_plans_sports_v1') === pl0 && LS.getItem(KP) === VP;
+      ov = d2.getElementById('jpMemOv');
+      o.panelConBackupYNota = !!ov && !!ov.querySelector('[data-jpmem="backup"]') && ov.querySelector('[data-jpmem="backup"]').getBoundingClientRect().height >= 44 && /se descarga un archivo con lo que se quita/.test(ov.textContent) &&
+        /Incluye: [^.]*prueba-v73/.test(ov.textContent) && !/\p{Extended_Pictographic}/u.test(ov.textContent);
+      M.cerrar();
+    } finally {
+      w2.download = dl0; [K1, K2, KP].forEach(function(k){ LS.removeItem(k); });
+      if(ab0 != null) LS.setItem(KA, ab0); else LS.removeItem(KA);
+      var ov2 = d2.getElementById('jpMemOv'); if(ov2) ov2.remove();
+    }
+    r.v73 = o;
+  }
   /* pasada v72: diagnóstico de memoria por app (solo lectura): Tactical Canvas, GEA y otras páginas del mismo sitio aparte, tips repetidos medidos y diagnóstico copiable sin contenido */
   async function medirV72(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, M = w2.JPMem, LS = w2.localStorage;
