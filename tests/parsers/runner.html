@@ -103,6 +103,7 @@
 <script src="cases-v72.js"></script>
 <script src="cases-v73.js"></script>
 <script src="cases-v74.js"></script>
+<script src="cases-v75.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3090,6 +3091,7 @@
             .then(function(){ return medirV72(w2, S2, a, r).catch(function(e){ r.v72Error = String(e && e.message || e); }); })
             .then(function(){ return medirV73(w2, S2, a, r).catch(function(e){ r.v73Error = String(e && e.message || e); }); })
             .then(function(){ return medirV74(w2, S2, a, r).catch(function(e){ r.v74Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV75(w2, S2, a, r).catch(function(e){ r.v75Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3820,6 +3822,10 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV75'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v75 || { error: BLD_RES.v75Error || 'sin medidas v75' };
+    }
     if(c.caso === 'builderV74'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v74 || { error: BLD_RES.v74Error || 'sin medidas v74' };
@@ -3936,6 +3942,19 @@
           parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
         return o;
       } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
+    }
+    if(c.caso === 'v75Fondos'){
+      /* v75: fondo en capas en la app del alumno: una sola grilla tenue y abierta, bloque y biset con cuerpo sin tramas propias */
+      var caja75 = null, o75 = {}, cs75 = function(e){ return w.getComputedStyle(e); };
+      try{
+        caja75 = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board"><div class="jp-sb-biset">x</div></div></div></div>');
+        var bg = cs75(w.document.body), blq = caja75.querySelector('.block'), brd = caja75.querySelector('.jp-sb-board'), bis = caja75.querySelector('.jp-sb-biset');
+        var tramas = function(x){ return String(x).split('1px, rgba(0, 0, 0, 0) 1px').length - 1; };
+        o75.grillaUnaYTenue = w.document.body.classList.contains('cf-disc') || (tramas(bg.backgroundImage) === 2 && bg.backgroundImage.indexOf('92, 225, 255, 0.02') >= 0 && bg.backgroundImage.indexOf('92, 225, 255, 0.04)') < 0 && /32px 32px/.test(bg.backgroundSize) && /radial-gradient/.test(bg.backgroundImage));
+        o75.bloqueConCuerpo = /radial-gradient/.test(cs75(blq).backgroundImage) && !/none/.test(cs75(blq).boxShadow) && tramas(cs75(blq).backgroundImage) === 0 && tramas(cs75(brd).backgroundImage) === 0;
+        o75.bisetSinTrama = /238, 90, 18/.test(cs75(bis).backgroundImage) && (cs75(bis).backgroundImage.match(/linear-gradient/g) || []).length >= 2 && tramas(cs75(bis).backgroundImage) === 0;
+      } finally { if(caja75 && caja75.parentNode) caja75.parentNode.removeChild(caja75); }
+      return o75;
     }
     if(c.caso === 'v72Biset'){
       /* v72: biset con profundidad, rótulos que no dejan «· FUERZA ]» suelto, conector y registro armonizados, tips sin naranjas fuera de paleta.
@@ -4517,6 +4536,70 @@
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
   /* pasada v73: paso 1 de memoria — copias de planes de los scripts de carga y bloques abiertos como liberables, con archivo de resguardo ANTES de quitar */
+  /* pasada v75: Builder y Exportar con aire (solo presentación): título entero en el bloque plegado, días parejos, acciones enteras, alertas visibles plegado, explicación legible, fondo en capas, Exportar */
+  async function medirV75(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, cs = function(e, p){ return w2.getComputedStyle(e, p || null); };
+    var EP = /\p{Extended_Pictographic}/u, pl0 = JSON.stringify(S2.plans[a.id]), open0 = w2.open, LARGO = 'Hipertrofia – Biset Press inclinado con mancuernas + Elevaciones laterales en polea baja (13 MIN)';
+    var reglas75 = []; [].forEach.call(d2.styleSheets, function(sh){ try{ (function walk(rs){ [].forEach.call(rs, function(r){ if(r.selectorText){ if(r.selectorText.indexOf(':not(#______)') >= 0) reglas75.push(r.selectorText); } else if(r.cssRules) walk(r.cssRules); }); })(sh.cssRules); }catch(e){} });
+    try{
+      S2.activeId = a.id; S2.ui.day = 0; w2.go('builder'); await espera(120);
+      var bl = S2.plans[a.id].dias[0].bloques[1], tit0 = bl.titulo; bl.titulo = LARGO; w2.renderBuilder(); await espera(120);
+      [].forEach.call(d2.querySelectorAll('#dayPanel .block'), function(b){ if(!b.classList.contains('jp-col')){ var cv = b.querySelector('.jp-cv'); if(cv) cv.click(); } });
+      await espera(120);
+      var btq = d2.querySelector('#dayPanel input.bt[data-b="' + bl.id + '"]'), blk = btq && btq.closest('.block');
+      if(blk && !blk.classList.contains('jp-col')){ blk.querySelector('.jp-cv').click(); await espera(120); btq = d2.querySelector('#dayPanel input.bt[data-b="' + bl.id + '"]'); blk = btq && btq.closest('.block'); }
+      var bt = blk && blk.querySelector('.block-h > .bt'), ic = blk && blk.querySelector('.block-h > .icon-btn:not(.swap-touch)');
+      o.tituloEntero = !!bt && bt.getBoundingClientRect().width >= 600 && !!ic && ic.getBoundingClientRect().top >= bt.getBoundingClientRect().bottom - 2;
+      /* 6 · alertas visibles aunque el bloque esté plegado */
+      var body = blk.querySelector(':scope > .block-body'), al = d2.createElement('div'); al.className = 'alert warn'; al.textContent = 'prueba v75'; body.appendChild(al);
+      var c1 = cs(blk.querySelector('.block-h'), '::after').content; al.className = 'alert danger';
+      var c2 = cs(blk.querySelector('.block-h'), '::after').content; al.remove();
+      var c3 = cs(blk.querySelector('.block-h'), '::after').content;
+      o.alertasVisiblesPlegado = /REVISAR ALERTAS/.test(c1) && /CONFLICTO/.test(c2) && !/REVISAR|CONFLICTO/.test(c3) && !EP.test(c1 + c2);
+      bl.titulo = tit0; w2.renderBuilder(); await espera(120);
+      /* 4 · pestañas de días parejas: las flechas en la esquina, todas del mismo alto */
+      var tabs = [].filter.call(d2.querySelectorAll('#dayTabs .tab:not(.tab-add)'), function(t){ return t.offsetParent; }), on = d2.querySelector('#dayTabs .tab.on .tab-mv');
+      var alt = tabs.map(function(t){ return Math.round(t.getBoundingClientRect().height); }), add = d2.querySelector('#dayTabs .tab.tab-add');
+      o.diasParejos = tabs.length >= 2 && !!on && cs(on).position === 'absolute' && Math.max.apply(null, alt) - Math.min.apply(null, alt) <= 2 && !!add && add.getBoundingClientRect().height >= 44;
+      /* 5 · acciones del día enteras y de 44 px */
+      var acc = [].filter.call(d2.querySelectorAll('.jp-dayactions .btn'), function(b){ return b.offsetParent; });
+      o.accionesEnteras = acc.length >= 3 && acc.every(function(b){ return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44; }) &&
+        acc.some(function(b){ return /ONDULAR/i.test(b.textContent); });
+      /* 7 · explicación técnica legible */
+      var li = d2.querySelector('#mesoCard .jp71-expl-l li');
+      o.explicacionLegible = !li || (parseFloat(cs(li).fontSize) >= 14 && parseFloat(cs(li).lineHeight) / parseFloat(cs(li).fontSize) >= 1.55 && parseFloat(cs(d2.querySelector('#mesoCard .jp71-expl')).maxWidth) <= 78 * 16);
+      /* 1 · fondo en capas y marca de agua casi imperceptible; bloques con cuerpo */
+      var b1 = d2.querySelector('#dayPanel .block');
+      o.fondoEnCapas = /linear-gradient/.test(cs(d2.body).backgroundImage) && /radial-gradient/.test(cs(d2.body).backgroundImage) && parseFloat(cs(d2.body, '::before').opacity) <= .02 &&
+        parseFloat(cs(d2.body, '::after').opacity) <= .04 && !!b1 && /radial-gradient/.test(cs(b1).backgroundImage) && !/none/.test(cs(b1).boxShadow);
+      /* los chips de arriba (semanas, RPE, días, tiempo y series): ninguna regla de v75 los alcanza */
+      var chips = [].slice.call(d2.querySelectorAll('[class*="jpm-"], [class*="jpp-"]'));
+      o.chipsIntactos = reglas75.length > 20 && chips.length > 5 && chips.every(function(ch){ return reglas75.every(function(sel){ var s = sel.replace(/::?(before|after)/g, ''); try{ return !ch.matches(s); }catch(e){ return true; } }); });
+      /* 9 · Exportar */
+      w2.go('exportar'); d2.getElementById('expAth').value = a.id; w2.renderExport(); await espera(150);
+      var tel = d2.getElementById('expCoachPhone'), tel0 = tel ? tel.value : '', dep = [].filter.call(d2.querySelectorAll('#v-exportar .card'), function(c){ return c.querySelector(':scope > ol.steps'); })[0];
+      if(tel){ tel.value = ''; }
+      var tb = tel && cs(tel).borderTopColor, code = dep && dep.querySelector('ol.steps code'), conf = d2.querySelector('#expStats .stat.jp-st-conf');
+      o.exportarClaro = !!conf && /CONFLICTOS/i.test(conf.textContent) && !!tel && /229, 195, 120/.test(tb) && !!dep && cs(dep).position === 'sticky' && !!code && cs(code).color === 'rgb(255, 227, 163)' &&
+        !!d2.querySelector('#expLeyenda > div > b.c') && /238, 90, 18/.test(cs(d2.querySelector('#expLeyenda b.c').parentNode).borderLeftColor) && !!d2.getElementById('expWaAviso') && d2.getElementById('expWaAviso').textContent.length > 20;
+      if(tel) tel.value = tel0;
+      /* 9 · ficha imprimible y mensaje de entrega del alumno elegido */
+      var escrito = '';
+      w2.open = function(){ return { document: { open: function(){}, write: function(h){ escrito += h; }, close: function(){} }, focus: function(){}, print: function(){} }; };
+      var bp = d2.getElementById('btnPrint2'), bw = d2.getElementById('btnWa2');
+      if(bp) bp.click(); await espera(60);
+      if(bw) bw.click(); await espera(80);
+      var mwa = d2.getElementById('mWa'), txtWa = mwa ? [].map.call(mwa.querySelectorAll('textarea, input, .wa-msg, pre, p'), function(x){ return x.value || x.textContent; }).join(' ') : '';
+      o.fichaYMensaje = !!bp && !!bw && bp.getBoundingClientRect().height >= 44 && bw.getBoundingClientRect().height >= 44 && escrito.length > 500 && escrito.indexOf('Ejemplo') >= 0 && !/undefined|NaN/.test(escrito.replace(/<script[\s\S]*?<\/script>/g, '')) &&
+        !!mwa && mwa.classList.contains('on') && /Alumno|Ejemplo/.test(txtWa) && !/undefined/.test(txtWa);
+      if(mwa) mwa.classList.remove('on');
+    } finally {
+      w2.open = open0; S2.plans[a.id] = JSON.parse(pl0);
+      [].forEach.call(d2.querySelectorAll('.modal-bg.on'), function(m){ m.classList.remove('on'); });
+      w2.go('builder'); await espera(60);
+    }
+    r.v75 = o;
+  }
   /* pasada v74: tips una sola vez en disco (tipsDic) — escritura verificada, lectura compatible, fallback y respaldos; nada fuera de PLANS_KEY cambia */
   async function medirV74(w2, S2, a, r){
     var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, T = w2.JPTips, M = w2.JPMem, LS = w2.localStorage;
