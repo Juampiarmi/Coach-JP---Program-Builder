@@ -789,18 +789,23 @@ html.jp-cargando body > *:not(#jpSplashB){visibility:hidden !important}
         <div class="card">
           <h3>⚙️ Configuración de compilación</h3>
           <div class="grid">
+            <!-- v71 · la pantalla en pasos: 1 alumno y firma · 2 revisión antes de compilar · 3 descarga individual · 4 entrega al alumno · 5 compilación masiva -->
+            <div class="exp-paso" data-paso="1"><b>Alumno y firma</b><span>Lo que el alumno ve en el encabezado de su app</span></div>
             <div>
               <label class="lb">Alumno/a a compilar</label>
               <select id="expAth"></select>
             </div>
             <div id="expIdentity"></div>
-            <div class="row">
+            <div class="row exp-opts">
               <label class="chk"><input type="checkbox" id="expVideos" checked> Incluir índice de videos (VIDEO_MAP)</label>
               <label class="chk"><input type="checkbox" id="expWarn" checked> Incluir alertas biomecánicas y reglas del alumno/a</label>
               <label class="chk" title="Sólo se incluye la anon key pública de Supabase, nunca tus claves de IA"><input type="checkbox" id="expSync"> Sincronizar las marcas del alumno con mi nube (Supabase)</label>
             </div>
+            <div class="exp-paso" data-paso="2"><b>Revisión antes de compilar</b><span>Qué tiene el plan y qué conviene corregir</span></div>
             <div id="expStats" class="sum-grid"></div>
+            <div id="expLeyenda" class="exp-leyenda"></div>
             <div id="expHealth" class="exp-health"></div>
+            <div class="exp-paso" data-paso="3"><b>Descarga individual</b><span>La app de este alumno, lista para subir</span></div>
             <div class="exp-actions">
               <button class="btn gold block" id="btnExport">🚀 GENERAR Y DESCARGAR INDEX.HTML</button>
               <div class="exp-sec">
@@ -808,6 +813,9 @@ html.jp-cargando body > *:not(#jpSplashB){visibility:hidden !important}
                 <button class="btn" id="btnCopyCode">📋 Copiar código</button>
               </div>
             </div>
+            <div class="exp-paso" data-paso="4"><b>Entrega al alumno</b><span>Ficha para imprimir y mensaje con el link</span></div>
+            <div id="expEntrega" class="exp-entrega"><div id="expEntregaCtx" class="exp-entrega-ctx"></div><div class="exp-entrega-bt"></div></div>
+            <div class="exp-paso" data-paso="5" id="expPasoLote"><b>Compilación masiva</b><span>Todas las apps de una vez</span></div>
             <div class="exp-guia"><span aria-hidden="true">🧩</span><div><b>Plantilla maestra</b> · El archivo se compila sobre tu SCRIPT BASE: mismos estilos, temporizadores con audio y Wake Lock, calculadora de 1RM, guía, registro de cargas por serie y check-in de fatiga.</div></div>
           </div>
         </div>
@@ -2232,6 +2240,7 @@ function load(){
     const rawPlanes = localStorage.getItem(PLANS_KEY);
     if(rawPlanes){
       const pl = JSON.parse(rawPlanes);
+      jpTipsLeer(pl, 'inicio');      /* v74 · tips guardados una sola vez: se expanden; planes viejos sin tipsDic quedan igual */
       S.plans    = pl.plans    || {};
       S.activeId = pl.activeId || null;
       S.ui       = pl.ui       || {day:0, view:'alumnos'};
@@ -2488,6 +2497,106 @@ function jpFusionarRemoto(r, o){
   return res;
 }
 window.jpFusionarRemoto = jpFusionarRemoto; window.jpMarcarBorrado = jpMarcarBorrado; window.jpMuerto = jpMuerto; window.jpSellarCambios = jpSellarCambios; window.jpSembrarHuellas = jpSembrarHuellas;
+/* ---------- v74 · TIPS UNA SOLA VEZ EN DISCO (tipsDic, solo en PLANS_KEY) ----------
+   Solo al escribir PLANS_KEY: cada texto de «tips» (de 40 caracteres o más) que se repite 2+ veces en los planes se guarda una
+   vez en plObj.tipsDic { huella: texto } y en su lugar va { "$t": huella }. Indicador de versión: plObj.tipsDicV = 1.
+   La huella es FNV-1a de 32 bits + largo del texto: al leer se recalcula, así que un texto cambiado o ajeno nunca se acepta.
+   En memoria (S.plans), nube, backups, copias de rescate y app compilada del alumno los tips siguen COMPLETOS.
+     · Escritura: se expande lo comprimido y se compara con el formato completo; si no es idéntico (o no ahorra), va el completo.
+     · Lectura: un plan sin tipsDic se lee como siempre. Con tipsDic se expande; si falta un texto o la versión es desconocida, el
+       guardado se pausa (jpGuardaEscritura) para que nada pise lo que hay en disco.
+     · La primera vez que el formato cambiaría, antes se guarda un respaldo en IndexedDB (JPRes, motivo 'antes-de-tipsdic'). */
+var JP_TIPSDIC_V = 1, JP_TIPSDIC_MIN = 40, _jpTipsMem = Object.create(null), _jpTipsMig = 'pend', _jpTipsDiscoDic = false;
+function jpTipsHash(s){
+  let h = 0x811c9dc5;
+  for(let i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  return (h >>> 0).toString(36) + '.' + s.length.toString(36);
+}
+function jpTipsEsRef(v){ return !!v && typeof v === 'object' && !Array.isArray(v) && typeof v.$t === 'string' && Object.keys(v).length === 1; }
+/* recorre los planes y llama fn(objeto, valor) por cada propiedad «tips» */
+function jpTipsRecorrer(o, fn){
+  if(!o || typeof o !== 'object') return;
+  if(Array.isArray(o)){ for(let i = 0; i < o.length; i++) jpTipsRecorrer(o[i], fn); return; }
+  for(const k in o){
+    if(!Object.prototype.hasOwnProperty.call(o, k)) continue;
+    const v = o[k];
+    if(k === 'tips') fn(o, v);
+    else if(v && typeof v === 'object') jpTipsRecorrer(v, fn);
+  }
+}
+/* lectura: reemplaza cada { $t } por su texto (de obj.tipsDic o, si se pide, de los ya vistos en esta sesión) y quita tipsDic/tipsDicV */
+function jpTipsExpandir(obj, usarMem){
+  const r = { ok: true, n: 0, faltan: 0, conDic: false, version: 0 };
+  if(!obj || typeof obj !== 'object') return r;
+  r.conDic = obj.tipsDic != null || obj.tipsDicV != null;
+  r.version = r.conDic ? obj.tipsDicV : 0;
+  const dic = r.conDic && obj.tipsDic && typeof obj.tipsDic === 'object' && !Array.isArray(obj.tipsDic) ? obj.tipsDic : {};
+  Object.keys(dic).forEach(h => { const t = dic[h]; if(typeof t === 'string' && jpTipsHash(t) === h) _jpTipsMem[h] = t; });
+  jpTipsRecorrer(obj.plans, (o, v) => {
+    if(!jpTipsEsRef(v)) return;
+    const h = v.$t, t = Object.prototype.hasOwnProperty.call(dic, h) ? dic[h] : (usarMem ? _jpTipsMem[h] : undefined);
+    if(typeof t === 'string' && jpTipsHash(t) === h){ o.tips = t; r.n++; }
+    else { o.tips = ''; r.faltan++; }
+  });
+  if(r.conDic && r.version !== JP_TIPSDIC_V) r.ok = false;
+  if(r.faltan) r.ok = false;
+  delete obj.tipsDic; delete obj.tipsDicV;
+  return r;
+}
+/* lectura del disco (inicio): si algo no cierra, se pausa el guardado y se avisa */
+function jpTipsLeer(pl, origen){
+  const r = jpTipsExpandir(pl, true);
+  _jpTipsDiscoDic = r.conDic;
+  if(!r.ok){
+    window.__jpTipsFallo = r.faltan ? r.faltan + ' tip(s) guardados una sola vez no se encontraron' : 'los planes usan un formato de tips más nuevo (versión ' + r.version + ')';
+    console.error('[Almacenamiento] tipsDic (' + (origen || 'lectura') + '): ' + window.__jpTipsFallo);
+  }
+  return r;
+}
+/* escritura: devuelve el texto comprimido para PLANS_KEY o null (= se guarda el formato completo) */
+function jpTipsComprimir(plObj, plStr){
+  const cuenta = Object.create(null);
+  jpTipsRecorrer(plObj.plans, (o, v) => {
+    if(jpTipsEsRef(v)) throw new Error('hay tips sin expandir en memoria');
+    if(typeof v === 'string' && v.length >= JP_TIPSDIC_MIN) cuenta[v] = (cuenta[v] || 0) + 1;
+  });
+  const dic = {}, porTexto = Object.create(null);
+  let n = 0;
+  for(const t in cuenta){
+    if(cuenta[t] < 2) continue;
+    const h = jpTipsHash(t);
+    if(Object.prototype.hasOwnProperty.call(dic, h)) continue;      /* misma huella para otro texto: ese queda entero */
+    dic[h] = t; porTexto[t] = h; n++;
+  }
+  if(!n) return null;
+  const plansStr = JSON.stringify(plObj.plans, function(k, v){ return k === 'tips' && typeof v === 'string' && porTexto[v] ? { $t: porTexto[v] } : v; });
+  const resto = JSON.stringify(Object.assign({}, plObj, { plans: undefined, tipsDicV: JP_TIPSDIC_V, tipsDic: dic }));
+  const str = '{"plans":' + plansStr + ',' + resto.slice(1);
+  if(str.length >= plStr.length) return null;
+  /* verificación de integridad: lo comprimido, expandido SOLO con su propio diccionario, tiene que ser idéntico al formato completo */
+  const back = JSON.parse(str), rv = jpTipsExpandir(back, false);
+  if(!rv.ok || rv.n === 0 || JSON.stringify(back) !== plStr) return null;
+  return { str: str, n: n, refs: rv.n };
+}
+function jpTipsParaDisco(plObj, plStr){
+  if(window.__jpTipsSinDic) return null;
+  const c = jpTipsComprimir(plObj, plStr);
+  if(!c) return null;
+  if(!_jpTipsDiscoDic && _jpTipsMig !== 'ok'){ jpTipsRespaldoPrevio(); return null; }      /* primera vez: respaldo antes de cambiar el formato */
+  return c.str;
+}
+function jpTipsRespaldoPrevio(){
+  if(_jpTipsMig !== 'pend') return;
+  _jpTipsMig = 'enCurso';
+  const fin = ok => { _jpTipsMig = 'ok'; window.__jpTipsRespaldo = ok ? 'ok' : 'sin-respaldo'; _ultPlans = null; try{ save(); }catch(e){} };
+  if(window.JPRes && typeof window.JPRes.guardar === 'function'){
+    Promise.resolve().then(() => window.JPRes.guardar('antes-de-tipsdic')).then(() => fin(true), e => { console.warn('[Almacenamiento] respaldo previo a tipsDic', e); fin(false); });
+  } else fin(false);
+}
+window.JPTips = { V: JP_TIPSDIC_V, MIN: JP_TIPSDIC_MIN, hash: jpTipsHash, expandir: jpTipsExpandir, leer: jpTipsLeer, comprimir: jpTipsComprimir, paraDisco: jpTipsParaDisco,
+  estado: () => ({ mig: _jpTipsMig, enDisco: _jpTipsDiscoDic, fallo: window.__jpTipsFallo || '', respaldo: window.__jpTipsRespaldo || '' }),
+  _reiniciar: (mig, enDisco) => { _jpTipsMig = mig || 'pend'; _jpTipsDiscoDic = !!enDisco; } };
+window.jpTipsExpandir = jpTipsExpandir;
 let _ultLib = null, _ultPlans = null;
 function jpPersistirEstado(){
   try{ jpSellarCambios(); }catch(eS){ console.warn('[Almacenamiento] sellos', eS); }
@@ -2503,11 +2612,13 @@ function jpPersistirEstado(){
   const tGuardado = Date.now(), libStr = libCore.slice(0, -1) + ',"t":' + tGuardado + '}';      /* momento del guardado: decide los empates de una fusión con datos sin sello */
   const _guarda = jpGuardaEscritura();
   if(_guarda) return _guarda;
+  let plDisco = plStr;      /* v74 · en disco los tips repetidos van una sola vez (verificado); si algo no cierra, el formato completo */
+  if(plStr !== _ultPlans){ try{ plDisco = jpTipsParaDisco(plObj, plStr) || plStr; }catch(eT){ plDisco = plStr; console.warn('[Almacenamiento] tipsDic: se guarda el formato completo', eT); } }
   let prevLib = null;
   try{ prevLib = localStorage.getItem(LIB_KEY); }catch(e){}
   try{
     if(libCore !== _ultLib) localStorage.setItem(LIB_KEY, libStr);
-    if(plStr !== _ultPlans) localStorage.setItem(PLANS_KEY, plStr);
+    if(plStr !== _ultPlans){ localStorage.setItem(PLANS_KEY, plDisco); _jpTipsDiscoDic = plDisco !== plStr; }
   }catch(e){
     try{ if(prevLib != null) localStorage.setItem(LIB_KEY, prevLib); }catch(e2){}
     return { ok: false, error: e, cuota: /quota|exceed|full/i.test(String(e && (e.name + ' ' + e.message))) };
@@ -2544,6 +2655,7 @@ function jpGuardaEscritura(){
   if(window.JP_SANDBOX && !window.JP_SANDBOX_OK) return { ok: true, omitido: true, protegido: true };      /* pruebas sin almacenamiento aislado: jamás tocan el real */
   if(window.__jpForzarEscritura) return null;
   if(window.__jpLoadFallo){ jpAvisoProtegido('la lectura inicial del almacenamiento falló'); return { ok: true, omitido: true, protegido: true }; }
+  if(window.__jpTipsFallo){ jpAvisoProtegido('los tips de los planes no se pudieron leer completos (' + window.__jpTipsFallo + ')'); return { ok: true, omitido: true, protegido: true }; }      /* v74 */
   if(S.athletes && S.athletes.length === 0 && !window.__jpBorradoOk){
     let previos = 0;
     try{ const raw = localStorage.getItem(LIB_KEY); if(raw) previos = (JSON.parse(raw).athletes || []).length; }catch(e){ previos = 0; }
@@ -2934,7 +3046,7 @@ function armarBackup(){
   const otras = {};
   PLANES_KEYS_RAMAS.forEach(k => {
     if(k === PLANS_KEY) return;
-    try{ const raw = localStorage.getItem(k); if(raw) otras[k] = JSON.parse(raw); }catch(e){}
+    try{ const raw = localStorage.getItem(k); if(raw){ const o = JSON.parse(raw); otras[k] = jpTipsExpandir(o, true).ok ? o : JSON.parse(raw); } }catch(e){}      /* v74 · el backup lleva los tips completos */
   });
   return Object.assign(
     { _meta: { app: BACKUP_APP, version: 1, fecha: new Date().toISOString(), disciplina: window.COACH_DISCIPLINA,
@@ -2958,6 +3070,7 @@ function restaurarBackupDesdeTexto(txt){
   try{ d = JSON.parse(txt); }catch(e){ toast('Archivo inválido: no es un JSON legible', 'err'); return; }
   const err = validarBackup(d);
   if(err){ toast('Backup inválido: ' + err, 'err'); return; }
+  if(!jpTipsExpandir(d, true).ok){ toast('Backup inválido: tiene tips guardados una sola vez que no se pueden leer completos', 'err'); return; }      /* v74 */
   const fechaBk = d._meta && d._meta.fecha ? ' del ' + String(d._meta.fecha).slice(0, 10) : '';
   if(!confirm('Restaurar backup' + fechaBk + ':\n• ' + d.athletes.length + ' alumno(s)\n• ' + d.exercises.length + ' ejercicio(s)\n• ' +
               Object.keys(d.plans || {}).length + ' plan(es)\n\nEsto REEMPLAZA todos los datos actuales de este navegador. ' +
@@ -3036,6 +3149,8 @@ window.addEventListener('storage', function(e){
       if(o.libV) S.libV = o.libV;
       _ultLib = null;
     } else {
+      const rT = jpTipsExpandir(o, true);      /* v74 · la otra pestaña guarda los tips una sola vez: se expanden antes de fusionar */
+      if(!rT.ok){ console.error('[Almacenamiento] otra pestaña guardó planes con tips que no se pudieron leer completos: se ignoró'); return; }
       jpFusionarRemoto({ plans: o.plans || {}, planesBorrados: o.planesBorrados, sedes: o.sedes, exportLog: o.exportLog }, { tRemoto: Date.now(), empateRemoto: true, conPlanes: true });
       _ultPlans = null;
     }
@@ -8781,8 +8896,8 @@ function renderBuilder(){
 function renderGlobalAlerts(){
   const ath = active(), p = plan(S.activeId);
   const bad = [];
-  p.dias.forEach(d => d.bloques.forEach(b => {
-    blockAlerts(ath, b).forEach(a => { if(a.level !== 'good') bad.push({d:d.short, b:b.titulo, a:a}); });
+  p.dias.forEach((d, di) => d.bloques.forEach(b => {
+    blockAlerts(ath, b).forEach(a => { if(a.level !== 'good') bad.push({d:d.short, di:di, bid:b.id, b:b.titulo, a:a}); });
   }));
   const box = $('#alertsPanel');
   if(!bad.length){
@@ -8792,11 +8907,33 @@ function renderGlobalAlerts(){
     return;
   }
   const dang = bad.filter(x => x.a.level === 'danger').length;
-  box.innerHTML = '<div class="alert ' + (dang ? 'danger' : 'warn') + '"><span class="ic">' + (dang ? '🚨' : '⚠️') + '</span><div>' +
-    '<b>' + bad.length + ' conflicto(s) detectado(s)' + (dang ? ' · ' + dang + ' crítico(s)' : '') + '</b>' +
-    bad.slice(0,6).map(x => '<div style="margin-top:4px">• <b>' + esc(x.d) + '</b> — ' + esc(x.b) + ': ' + esc(x.a.title) + '</div>').join('') +
-    (bad.length > 6 ? '<div style="margin-top:4px;opacity:.75">…y ' + (bad.length-6) + ' más.</div>' : '') +
+  /* v71 · cada conflicto dice qué implica y lleva a su bloque («Ir al bloque»: cambia de día, lo abre y lo marca); los tipos presentes se explican una vez */
+  const tipos = {}, tit = t => String(t || '').replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, '').trim();
+  bad.forEach(x => { tipos[jpTipoConflicto(x.a)] = 1; });
+  box.innerHTML = '<div class="alert ' + (dang ? 'danger' : 'warn') + ' jp71-conf"><span class="ic">' + (dang ? '🚨' : '⚠️') + '</span><div>' +
+    '<b>' + bad.length + (bad.length === 1 ? ' conflicto detectado' : ' conflictos detectados') + (dang ? ' · ' + dang + (dang === 1 ? ' crítico' : ' críticos') : '') + '</b>' +
+    '<ul class="jp71-cf-que">' + Object.keys(JP_CONFLICTO_QUE).filter(k => tipos[k]).map(k => '<li><b>' + esc(JP_CONFLICTO_QUE[k][0]) + '</b> ' + esc(JP_CONFLICTO_QUE[k][1]) + '</li>').join('') + '</ul>' +
+    '<div class="jp71-cf-l">' + bad.slice(0, 8).map(x => '<div class="jp71-cf-row"><span><b>' + esc(x.d) + '</b> · ' + esc(x.b) + ' — <i>' + esc(tit(x.a.title)) + (x.a.exName ? ' · ' + esc(x.a.exName) : '') + '</i></span>' +
+      '<button type="button" class="jp71-ir" data-jp71ir="' + x.di + '|' + esc(x.bid) + '" title="Abrir el bloque y ver cómo resolverlo">Ir al bloque</button></div>').join('') + '</div>' +
+    (bad.length > 8 ? '<div style="margin-top:4px;opacity:.75">…y ' + (bad.length - 8) + ' más.</div>' : '') +
   '</div></div>';
+}
+/* v71 · tipos de conflicto, en lenguaje del coach */
+var JP_CONFLICTO_QUE = {
+  logistica: ['Logística de salón:', 'el biset o triset usa dos estaciones a la vez (dos máquinas, dos poleas o una estación lejos de la otra) y el alumno tendría que ocupar dos lugares. Adentro del bloque: «Reemplazar compañero» o «Separar en bloques consecutivos».'],
+  prohibido: ['Ejercicio prohibido:', 'figura en los ejercicios a evitar de la ficha. Cambialo con «Cambiar» en su fila.'],
+  antecedente: ['Antecedente de lesión:', 'el ejercicio carga una zona con una lesión cargada en la ficha. Revisá la variante o la carga.'],
+  riesgo: ['Riesgo biomecánico:', 'exige una articulación marcada como sensible en la ficha. Adentro del bloque están las variantes seguras.'],
+  otro: ['Restricción de la ficha:', 'el bloque no respeta una regla cargada en la ficha del alumno.']
+};
+function jpTipoConflicto(a){
+  if(!a) return 'otro';
+  if(a.logistica) return 'logistica';
+  const t = String(a.title || '');
+  if(/PROHIBIDO/i.test(t)) return 'prohibido';
+  if(/ANTECEDENTE/i.test(t)) return 'antecedente';
+  if(/RIESGO/i.test(t) || a.zona) return 'riesgo';
+  return 'otro';
 }
 
 /* ---------- Panel del día ---------- */
@@ -12072,19 +12209,22 @@ function renderExport(){
   }
   const p = plan(ath.id), M = p.meta;
 
+  /* v71 · nombre del mesociclo y rol a lo ancho y en varios renglones si hace falta (se leen enteros; el valor sigue siendo una sola línea de texto) */
   idBox.innerHTML =
-    '<div class="grid g2">' +
-      '<div><label class="lb">Nombre del mesociclo</label><input data-mf="mesoName" value="' + esc(M.mesoName||'') + '"></div>' +
+    '<div><label class="lb" for="expMesoName">Nombre del mesociclo</label><textarea id="expMesoName" class="exp-largo" rows="1" data-mf="mesoName" spellcheck="false">' + esc(M.mesoName||'') + '</textarea></div>' +
+    '<div class="grid g2" style="margin-top:12px">' +
       '<div><label class="lb">Coach (firma)</label><input data-mf="coachName" value="' + esc(M.coachName||'') + '"></div>' +
+      '<div><label class="lb" for="expCoachPhone">WhatsApp del coach</label><input id="expCoachPhone" data-mf="coachPhone" inputmode="tel" autocomplete="off" value="' + esc(M.coachPhone||'') + '" placeholder="Ej: 5491122334455"></div>' +
     '</div>' +
-    '<div style="margin-top:12px"><label class="lb">Rol / especialidad</label><input data-mf="coachRole" value="' + esc(rolPlano(M.coachRole)) + '" placeholder="' + esc(ROL_COACH_DEFECTO) + '"></div>' +
+    '<div id="expWaAviso" class="exp-wa" aria-live="polite">' + jpAvisoWhatsappCoach(M.coachPhone) + '</div>' +
+    '<div style="margin-top:12px"><label class="lb" for="expCoachRole">Rol / especialidad</label><textarea id="expCoachRole" class="exp-largo" rows="1" data-mf="coachRole" spellcheck="false" placeholder="' + esc(ROL_COACH_DEFECTO) + '">' + esc(rolPlano(M.coachRole)) + '</textarea></div>' +
     /* directiva maestra ("Reporte táctico de sesión a WhatsApp") -- número
        que usa "Enviar resumen al coach" del lado del alumno (wa.me/<numero>).
        Placeholder deja explícito el formato esperado (sólo dígitos, código
        de país primero, sin "+"/espacios/guiones) para que el coach no
        cargue un valor que wa.me no sepa interpretar. */
-    '<div style="margin-top:12px"><label class="lb">WhatsApp del coach (para "Enviar resumen de sesión")</label><input data-mf="coachPhone" value="' + esc(M.coachPhone||'') + '" placeholder="Ej: 5491122334455 (sólo dígitos, con código de país)"></div>' +
     '';
+  pintarEntregaCtx(ath);
 
   /* directiva ("Fix de contador real de videos") -- blockExIds() sólo
      cubre bloques CLÁSICOS (tipo 'block'/'superset'/'finisher'), nunca
@@ -12100,6 +12240,30 @@ function renderExport(){
 }
 /* métricas globales del plan para el panel de exportación. Se leen del plan en memoria (lo que el Builder y la Pizarra acaban de editar), no de la copia guardada:
    por eso coinciden en tiempo real con lo que va a compilar. soloStats = true no toca la auditoría (no destilda "forzar descarga"). */
+/* v71 · WhatsApp del coach: sin número (o con un número que wa.me no entiende) el alumno no puede mandarte el resumen de la sesión */
+function jpEstadoWhatsappCoach(tel){
+  const d = String(tel || '').replace(/\D/g, '');
+  if(!d) return 'falta';
+  return d.length >= 10 && d.length <= 15 ? 'ok' : 'raro';
+}
+function jpAvisoWhatsappCoach(tel){
+  const e = jpEstadoWhatsappCoach(tel);
+  if(e === 'ok') return '<span class="ok">Resumen de sesión al ' + esc(String(tel).replace(/\D/g, '')) + ' por WhatsApp</span>';
+  if(e === 'falta') return '<span class="warn"><b>Falta el WhatsApp del coach.</b> El botón «Enviar resumen de sesión» de la app del alumno no va a tener a quién mandarte el resumen. Cargalo con código de país, solo números (ej. 5491122334455).</span>';
+  return '<span class="warn"><b>Revisá el número.</b> Tiene que ir con código de país y solo números (ej. 5491122334455); así como está, WhatsApp no lo reconoce.</span>';
+}
+window.jpEstadoWhatsappCoach = jpEstadoWhatsappCoach;
+/* v71 · la ficha imprimible y el mensaje de entrega salen del plan actual del alumno elegido arriba: se dice de cuál, con su mesociclo, días y semana */
+function pintarEntregaCtx(ath){
+  const box = document.getElementById('expEntregaCtx'); if(!box) return;
+  if(!ath){ box.innerHTML = ''; return; }
+  const p = plan(ath.id), M = p.meta || {};
+  let sem = 1; try{ const ag = (window.CoachGestion && window.CoachGestion.agendaDe) ? window.CoachGestion.agendaDe(ath.id) : null; sem = (ag && ag.semana) || 1; }catch(e){}
+  const dias = (p.dias || []).filter(d => d && (d.bloques || []).length).length;
+  box.innerHTML = 'Ficha y mensaje del plan actual de <b>' + esc(fullName(ath)) + '</b>' +
+    '<span>' + esc(M.mesoName || 'Mesociclo sin nombre') + '</span>' +
+    '<span>Plan de ' + dias + (dias === 1 ? ' día' : ' días') + ' con bloques · semana ' + sem + ' de ' + ((p.meso || []).length || 4) + '</span>';
+}
 function pintarExportStats(ath, soloStats){
   const box = $('#expStats'); if(!box || !ath) return;
   const p = plan(ath.id);
@@ -12122,7 +12286,15 @@ function pintarExportStats(ath, soloStats){
     '<div class="stat"><div class="v">' + blocks + '</div><div class="k">Bloques</div></div>' +
     '<div class="stat"><div class="v">' + totalEjercicios(p) + '</div><div class="k">Ejercicios</div></div>' +
     '<div class="stat teal"><div class="v">' + vids + '</div><div class="k">Con video</div></div>' +
-    '<div class="stat ' + (conf ? 'red' : 'teal') + '"><div class="v">' + conf + '</div><div class="k">Conflictos</div></div>';
+    '<div class="stat jp-st-conf ' + (conf ? 'red' : 'teal') + '"' + (conf ? ' role="button" tabindex="0" data-jp71conf="1" title="Ver los conflictos en el Builder"' : '') + '><div class="v">' + conf + '</div><div class="k">Conflictos</div></div>';
+  /* v71 · qué es cada cosa: los conflictos son del plan contra la ficha (se resuelven en el Builder); las alertas, datos que faltan para compilar bien */
+  const ley = document.getElementById('expLeyenda');
+  if(ley){
+    ley.innerHTML =
+      '<div><b class="c">Conflictos</b> Ejercicios que chocan con las lesiones o restricciones de la ficha o con la logística de salón (dos estaciones a la vez en un biset). No frenan la descarga: se revisan y se corrigen en el Builder.' +
+        (conf ? ' <button type="button" class="exp-ir" data-jp71conf="1">Ver en el Builder</button>' : '') + '</div>' +
+      '<div><b class="a">Alertas antes de compilar</b> Datos que faltan para que la app se vea completa (por ejemplo, un ejercicio sin RIR o un bloque vacío). Frenan la descarga hasta corregirlas o tildar «forzar descarga».</div>';
+  }
   pintarHealthCheck(p, !!soloStats);
 }
 /* directiva ("Health Check / Auditoría Pre-Compilación") -- validación
@@ -12135,11 +12307,14 @@ function pintarExportStats(ath, soloStats){
    check que no grita de más que uno que el coach termina ignorando. */
 const RX_HC_DOSIS = /\d+\s*(?:x|×|sets?|series?|reps?|rondas?|rounds?)\b/i;
 const RX_HC_WARMCOOL = /calentamiento|warm.?up|movilidad|cool.?down|accessory|accesorio|enfriamiento/i;
-function pizarraHealthCheck(p){
-  const issues = [];
+function pizarraHealthCheck(p){ return pizarraHealthCheckDet(p).map(x => x.txt); }
+/* v71 · la misma auditoría, con el día y el bloque de cada alerta (para «Ir al bloque») */
+function pizarraHealthCheckDet(p){
+  const det = [];
   p.dias.forEach((d, di) => {
     d.bloques.forEach((b, bi) => {
       const nDia = di + 1, nBloque = bi + 1;
+      const issues = { push: t => det.push({ txt: t, dia: di, bid: b.id }) };
       const etiqueta = 'Día ' + nDia + ' · Bloque ' + nBloque + (b.titulo ? ' (' + b.titulo + ')' : '');
       if(b.tipo === 'block'){
         if(!String(b.reps || '').trim()) issues.push(etiqueta + ': ejercicio sin reps cargadas');
@@ -12165,12 +12340,12 @@ function pizarraHealthCheck(p){
       }
     });
   });
-  return issues;
+  return det;
 }
 let jpExportForzado = false;
 function pintarHealthCheck(p, soloSiCambio){
   const host = document.getElementById('expHealth'); if(!host) return;
-  const issues = pizarraHealthCheck(p);
+  const det = pizarraHealthCheckDet(p), issues = det.map(x => x.txt);
   const firma = issues.join('|');
   if(soloSiCambio && host.dataset.sig === firma) return;      /* refresco en vivo: si las alertas son las mismas no se repinta (se conserva "forzar descarga") */
   host.dataset.sig = firma;
@@ -12181,7 +12356,7 @@ function pintarHealthCheck(p, soloSiCambio){
   }
   host.innerHTML = '<div class="exp-health-warn">' +
     '<div class="exp-health-h">⚠️ ' + issues.length + ' alerta(s) antes de compilar</div>' +
-    issues.slice(0, 6).map(t => '<div class="exp-health-row">⚠️ ' + esc(t) + '</div>').join('') +
+    det.slice(0, 6).map(x => '<div class="exp-health-row"><span>' + esc(x.txt) + '</span><button type="button" class="exp-ir" data-jp71ir="' + x.dia + '|' + esc(x.bid) + '" title="Abrir ese bloque en el Builder">Ir al bloque</button></div>').join('') +
     (issues.length > 6 ? '<div class="exp-health-row">…y ' + (issues.length - 6) + ' más</div>' : '') +
     '<label class="chk" style="margin-top:8px"><input type="checkbox" id="expForzar"> Entiendo las alertas, forzar descarga igual</label>' +
   '</div>';
@@ -12380,7 +12555,10 @@ function init(){
   $('#expIdentity').addEventListener('input', e => {
     const f = e.target.dataset.mf; if(!f) return;
     const a = getAth($('#expAth').value); if(!a) return;
+    if(e.target.tagName === 'TEXTAREA' && /\n/.test(e.target.value)) e.target.value = e.target.value.replace(/\s*\n+\s*/g, ' ');
     plan(a.id).meta[f] = e.target.value; save();
+    if(f === 'coachPhone'){ const w = document.getElementById('expWaAviso'); if(w) w.innerHTML = jpAvisoWhatsappCoach(e.target.value); pintarExportStats(a, true); }
+    if(f === 'mesoName') pintarEntregaCtx(a);
   });
   $('#btnExport').addEventListener('click', () => {
     const a = getAth($('#expAth').value);
@@ -19437,11 +19615,14 @@ body{overflow-x:hidden}
       const b = document.createElement('button');
       b.className = 'btn teal'; b.id = 'btnWa2'; b.innerHTML = '💬 Mensaje de entrega';
       const s = document.createElement('div'); s.className = 'spacer';
-      et.appendChild(s); et.appendChild(b);
-      b.addEventListener('click', openWA);
       const pr = document.createElement('button');
       pr.className = 'btn'; pr.id = 'btnPrint2'; pr.innerHTML = '📄 Ficha imprimible';
-      et.appendChild(pr); pr.addEventListener('click', imprimirFicha);
+      /* v71 · van en el paso «Entrega al alumno» de la tarjeta de compilación (si no está, quedan en la barra como antes) */
+      const ent = document.querySelector('#expEntrega .exp-entrega-bt');
+      if(ent){ ent.appendChild(pr); ent.appendChild(b); }
+      else { et.appendChild(s); et.appendChild(b); et.appendChild(pr); }
+      b.addEventListener('click', openWA);
+      pr.addEventListener('click', imprimirFicha);
     }
 
     /* eventos de los modales */
@@ -22697,7 +22878,8 @@ body.man-mode .gs-fab{right:318px}
     card.innerHTML =
       '<div class="wk-hero"><span class="ic">📌</span><div style="min-width:0">' +
         '<h4>Explicación Técnica del Mesociclo</h4>' +
-        '<p><b style="color:var(--txt)">Objetivo del bloque:</b> ' + esc(p.meta.mesoObjetivo) + ' — ' + esc(p.meta.mesoTexto || '') + '</p>' +
+        (typeof window.jpExplicacionMesoHTML === 'function' ? window.jpExplicacionMesoHTML(p.meta.mesoObjetivo, p.meta.mesoTexto) :
+        '<p><b style="color:var(--txt)">Objetivo del bloque:</b> ' + esc(p.meta.mesoObjetivo) + ' — ' + esc(p.meta.mesoTexto || '') + '</p>') +
         '<div class="meso-grid">' + (p.meso || []).map((w, i) =>
           '<div class="meso-card ' + (i === 2 ? 's3' : (i === 3 ? 's4' : '')) + '" style="' + (sem === i+1 ? 'box-shadow:0 0 0 2px rgba(210,121,63,.45)' : '') + '">' +
             '<div class="sn">' + (w.icon || '') + ' ' + esc(w.name || ('Semana ' + (i+1))) + (sem === i+1 ? ' <span style="font-size:9px;color:var(--gold)">● ACTIVA</span>' : '') + '</div>' +
@@ -31713,8 +31895,9 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
     const html = '<span class="vc-h">🎬 Videos reconocidos en la biblioteca</span>' +
       lista.map(x => {
         const principal = x.ex
-          ? '<button type="button" class="vc ok' + (x.override ? ' override' : '') + '" data-vcok="' + esc(x.ex.id) + '" title="Ver el video vinculado">' +
-              '<img src="' + ytThumb(x.ex.videoId) + '" alt="">▶ <b>' + esc(x.ex && x.ex.es && (x.override || nrm(x.ex.es) === nrm(x.nombre) || nrm(x.ex.en) === nrm(x.nombre)) ? x.ex.es : x.nombre) + '</b> (Video vinculado' + (x.override ? (x.manual ? ', manual' : ', override') : '') + ')</button>'
+          ? '<button type="button" class="vc ok' + (x.override ? ' override' : '') + '" data-vcok="' + esc(x.ex.id) + '" title="Ver el video vinculado' + (x.override ? (x.manual ? ' (agregado a mano)' : ' (elegido por vos)') : '') + '">' +
+              /* v71 · sin el «(Video vinculado)» repetido en cada chip: el ▶ verde ya lo dice; solo se marca si el video lo eligió el coach */
+              '<img src="' + ytThumb(x.ex.videoId) + '" alt="">▶ <b>' + esc(x.ex && x.ex.es && (x.override || nrm(x.ex.es) === nrm(x.nombre) || nrm(x.ex.en) === nrm(x.nombre)) ? x.ex.es : x.nombre) + '</b>' + (x.override ? '<small class="vc-tag">' + (x.manual ? 'manual' : 'elegido') + '</small>' : '') + '</button>'
           : '<button type="button" class="vc no" data-vcno="' + esc(x.nombre) + '"' +
               (x.ficha ? ' data-vcex="' + esc(x.ficha.id) + '"' : '') +
               ' title="' + esc('Vincular un video a ' + (x.letra ? x.letra + '. ' : '') + x.nombre + ' sin salir del Builder') + '">[ ⚠️ VINCULAR VIDEO MANUALMENTE ]' +
@@ -35491,7 +35674,8 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
         '<button class="btn" type="button" id="jpLoteGo">📦 Recompilar todas las apps</button>' +
         '<div class="hint" id="jpLoteTx"></div>' +
         '<details class="jp-lote-det" id="jpLoteDet"><summary>Estado por alumno</summary><ul id="jpLoteList"></ul></details>';
-      anchor.parentNode.insertBefore(caja, anchor.nextSibling);
+      var paso5 = document.getElementById('expPasoLote');      /* v71: en su paso, después de la entrega al alumno */
+      if(paso5 && paso5.parentNode) paso5.parentNode.insertBefore(caja, paso5.nextSibling); else anchor.parentNode.insertBefore(caja, anchor.nextSibling);
       caja.querySelector('#jpLoteGo').addEventListener('click', lote);
     }
     if(corriendo) return;
@@ -53231,4 +53415,16 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </style>
 <script>
 @@include coach/builder-formato-simple.js@@
+</script>
+<!-- Builder · v71: Builder y Exportar con aire (barras, nombres largos, conflictos, explicación, pasos de Exportar) y reemplazos del alumno editables -->
+<style id="jpBuilderV71">
+@@include coach/estilos/builder-v71.css@@
+/* v75 · Builder y Exportar con aire: fondo en capas, bloque plegado con el título entero, días parejos, alertas visibles, Exportar más legible */
+@@include coach/estilos/builder-v75.css@@
+</style>
+<script>
+@@include coach/builder-v71.js@@
+</script>
+<script>
+@@include coach/builder-reemplazos.js@@
 </script>

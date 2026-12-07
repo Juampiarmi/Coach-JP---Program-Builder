@@ -1,3 +1,4 @@
+import type { Schematic, TacticalSticker } from './lib/visuals'
 export type TemplateId = 'metric' | 'compare' | 'chart' | 'statement' | 'manifesto' | 'diagram' | 'repeat' | 'matrix' | 'pipeline' | 'pyramid' | 'checklist' | 'bookmark' | 'opus' | 'quote' | 'athletic' | 'essay' | 'workout' | 'fix' | 'service' | 'case' | 'myth'
 /** Servicios & Programas Coach JP: especialidad de la placa de conversión */
 export type ServiceSport = 'hypertrophy' | 'crossfit' | 'hyrox' | 'mtb' | 'rugby' | 'hockey' | 'golf' | 'weightlifting' | 'powerlifting' | 'combat'
@@ -146,6 +147,14 @@ export interface CanvasState {
   aspect: AspectId
   headlineFont: HeadlineFont
   headlineScale: number
+  /** Ajuste fino del titular SÓLO en esta placa (%, 100 = auto). headlineScale es el del set. */
+  headlineAdjust?: number
+  /** Esquema / gráfico vectorial de la placa (TacticalDiagrams); null = sin esquema */
+  schematic?: Schematic | null
+  /** Stickers tácticos estampados en la placa (máx. 2) */
+  tacticalStickers?: TacticalSticker[]
+  /** Escala de la bajada en esta placa (%, 100 = auto) */
+  bodyScale?: number
   /** El remate arranca siempre en un renglón nuevo (evita que su primera palabra cuelgue del titular) */
   remateNewLine: boolean
   /** Aire entre titular y remate cuando va en renglón nuevo (% del cuerpo, 0–60) */

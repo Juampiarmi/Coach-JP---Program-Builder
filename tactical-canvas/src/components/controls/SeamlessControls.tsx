@@ -33,9 +33,6 @@ export function SeamlessControls({ state, update, addImage, resolveImage, slideC
 
   return (
     <>
-      <p className="font-mono text-[10px] leading-relaxed tracking-[0.06em] text-steel/80">
-        El carrusel como UNA pieza: lo que cruza el borde de una placa sigue en la próxima, y el ojo quiere deslizar para ver a dónde va.
-      </p>
       <Toggle label="〰 Hilo de marca entre placas" checked={Boolean(state.seamlessThread)} onChange={(seamlessThread) => update({ seamlessThread })} />
       <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
       <div className="flex items-center gap-2">
@@ -53,10 +50,8 @@ export function SeamlessControls({ state, update, addImage, resolveImage, slideC
           </button>
         )}
       </div>
-      <p className="font-mono text-[9px] leading-relaxed text-steel/60">
-        {slideCount > 1
-          ? `La foto se reparte en ${slideCount} franjas (una por placa). Ideal: una imagen horizontal ~${slideCount}:1.25. Usa la capa táctica y el B/N de «Estilo › 02 · Fondo».`
-          : 'Agregá placas: con una sola no hay recorrido que repartir.'}
+      <p className="truncate font-mono text-[9px] text-steel/60" title={slideCount > 1 ? `La foto se reparte en ${slideCount} franjas (una por placa). Usa el velo y el B/N de «Diseño & Foto › Foto de fondo».` : undefined}>
+        {slideCount > 1 ? `Se reparte en ${slideCount} franjas · ideal horizontal ~${slideCount}:1.25` : 'Agregá placas para repartir la panorámica.'}
       </p>
     </>
   )

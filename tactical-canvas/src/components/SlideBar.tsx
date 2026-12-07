@@ -1,4 +1,18 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, type ReactNode } from 'react'
+import { Menu, MenuItem } from './Menu'
+import type { TemplateId } from '../types'
+
+/** Plantillas para «+ PLACA»: una placa vacía con esa plantilla, después de la activa. */
+const ADD_TEMPLATES: { id: TemplateId; label: string; hint: string }[] = [
+  { id: 'statement', label: 'SENTENCIA', hint: 'Titular + remate + bajada' },
+  { id: 'metric', label: 'MÉTRICA', hint: 'Un número protagonista + cajas de datos' },
+  { id: 'myth', label: 'MITO VS FISIOLOGÍA', hint: 'La creencia y el mecanismo real' },
+  { id: 'checklist', label: 'CHECKLIST', hint: '3-4 condiciones que pasan o fallan' },
+  { id: 'quote', label: 'CITA', hint: 'Frase real + autor + regla Coach JP' },
+  { id: 'bookmark', label: 'GUARDADO', hint: 'Cierre con viñetas y CTA' },
+  { id: 'chart', label: 'GRÁFICO', hint: 'Curva, barras o medidor' },
+  { id: 'compare', label: 'A/B', hint: 'Dos tarjetas y un veredicto' },
+]
 
 interface Props {
   count: number
@@ -7,6 +21,8 @@ interface Props {
   onAdd: () => void
   onRemove: () => void
   onRegenerate: () => void
+  /** Agrega una placa vacía con la plantilla elegida después de la activa */
+  onInsert?: (template: TemplateId) => void
   onMove: (dir: -1 | 1) => void
   regenBusy: boolean
   regenNote: string
@@ -15,13 +31,13 @@ interface Props {
   trailing?: ReactNode
 }
 
-/** Tira de placas debajo del lienzo: [ PLACA 1 | PLACA 2 | ... ] + ◀ ▶ + − y ✨ IA en esta placa. */
+/** Tira de placas debajo del lienzo: [ PLACA 1 ← → ⧉ | PLACA 2 | … ] + «+ PLACA ▾», − y ✨ IA en esta placa. */
 /**
  * Barra superior en dos zonas: a la izquierda las pestañas de placas (ocupan todo el espacio
  * libre, nunca se encogen: si no entran, scroll horizontal) y a la derecha las utilidades fijas.
  * Si la fila no alcanza, las utilidades bajan a una segunda línea en vez de aplastar las pestañas.
  */
-export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, onRegenerate, onMove, regenBusy, regenNote, trailing }: Props) {
+export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, onRegenerate, onInsert, onMove, regenBusy, regenNote, trailing }: Props) {
   const tabsRef = useRef<HTMLDivElement>(null)
   // La pestaña activa siempre queda a la vista dentro del scroll.
   useEffect(() => {
@@ -29,7 +45,7 @@ export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, 
   }, [active, count])
   return (
     <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
-      {/* Zona izquierda: las pestañas scrollean; ◀ ▶ + − quedan fijos a la derecha (siempre visibles). */}
+      {/* Zona izquierda: las pestañas scrollean (la activa trae ← → ⧉); «+ PLACA» y − quedan fijos a la derecha. */}
       <div className="flex min-w-[min(100%,480px)] flex-1 items-center rounded-lg border border-line bg-surface-2">
       <div
         ref={tabsRef}
@@ -39,47 +55,62 @@ export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, 
       >
         <span className="shrink-0 px-1 font-mono text-xs text-steel">[</span>
         {Array.from({ length: count }, (_, i) => (
-          <button
-            key={i}
-            type="button"
-            role="tab"
-            onClick={() => onSelect(i)}
-            aria-current={i === active}
-            aria-selected={i === active}
-            className={`shrink-0 rounded-md px-3 py-1.5 font-mono text-xs tracking-wider whitespace-nowrap transition ${
-              i === active ? 'bg-cyan text-carbon' : 'text-steel hover:bg-white/5 hover:text-white'
-            }`}
-          >
-            {count > 1 ? `PLACA ${i + 1}` : 'PLACA'}
-          </button>
+          <Fragment key={i}>
+            <button
+              type="button"
+              role="tab"
+              onClick={() => onSelect(i)}
+              aria-current={i === active}
+              aria-selected={i === active}
+              className={`shrink-0 rounded-md px-3 py-1.5 font-mono text-xs tracking-wider whitespace-nowrap transition ${
+                i === active ? 'bg-cyan text-carbon' : 'text-steel hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              {count > 1 ? `PLACA ${i + 1}` : 'PLACA'}
+            </button>
+            {/* Gestión rápida sobre la placa activa: reordenar y duplicar. */}
+            {i === active && (
+              <span className="flex shrink-0 items-center rounded-md border border-cyan/30" data-testid="slide-tools">
+                {count > 1 && (
+                  <>
+                    <button type="button" onClick={() => onMove(-1)} disabled={i === 0} aria-label="Mover placa a la izquierda" title="Mover a la izquierda" className="shrink-0 rounded px-1.5 py-1 font-mono text-[11px] text-steel transition hover:bg-white/5 hover:text-cyan disabled:opacity-25">
+                      ←
+                    </button>
+                    <button type="button" onClick={() => onMove(1)} disabled={i === count - 1} aria-label="Mover placa a la derecha" title="Mover a la derecha" className="shrink-0 rounded px-1.5 py-1 font-mono text-[11px] text-steel transition hover:bg-white/5 hover:text-cyan disabled:opacity-25">
+                      →
+                    </button>
+                  </>
+                )}
+                <button type="button" onClick={onAdd} aria-label="Duplicar placa" title="Duplicar esta placa" className="shrink-0 rounded px-1.5 py-1 font-mono text-[11px] text-steel transition hover:bg-white/5 hover:text-cyan disabled:opacity-25">
+                  ⧉
+                </button>
+              </span>
+            )}
+          </Fragment>
         ))}
       </div>
       <div className="flex shrink-0 items-center gap-0.5 border-l border-line px-1 py-1">
-        {count > 1 && (
-          <>
-            <button
-              type="button"
-              onClick={() => onMove(-1)}
-              disabled={active === 0}
-              title="Mover la placa activa a la izquierda"
-              className="shrink-0 rounded-md px-1.5 py-1 font-mono text-[10px] text-steel hover:text-cyan disabled:opacity-25"
-            >
-              ◀
-            </button>
-            <button
-              type="button"
-              onClick={() => onMove(1)}
-              disabled={active === count - 1}
-              title="Mover la placa activa a la derecha"
-              className="shrink-0 rounded-md px-1.5 py-1 font-mono text-[10px] text-steel hover:text-cyan disabled:opacity-25"
-            >
-              ▶
-            </button>
-          </>
+        {onInsert ? (
+          <Menu
+            ariaLabel="Agregar placa"
+            align="right"
+            title="Agregar una placa vacía con la plantilla que elijas"
+            buttonClass="shrink-0 rounded-md px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-wider whitespace-nowrap text-steel hover:text-cyan"
+            label="+ PLACA ▾"
+          >
+            {(close) =>
+              ADD_TEMPLATES.map((t) => (
+                <MenuItem key={t.id} hint={t.hint} onSelect={() => (close(), onInsert(t.id))}>
+                  {t.label}
+                </MenuItem>
+              ))
+            }
+          </Menu>
+        ) : (
+          <button type="button" onClick={onAdd} title="Duplicar slide actual" className="shrink-0 rounded-md px-3 py-1.5 font-mono text-xs text-steel hover:text-cyan">
+            +
+          </button>
         )}
-        <button type="button" onClick={onAdd} title="Duplicar slide actual" className="shrink-0 rounded-md px-3 py-1.5 font-mono text-xs text-steel hover:text-cyan">
-          +
-        </button>
         {count > 1 && (
           <button type="button" onClick={onRemove} title="Eliminar slide actual" className="shrink-0 rounded-md px-3 py-1.5 font-mono text-xs text-steel hover:text-fire">
             −

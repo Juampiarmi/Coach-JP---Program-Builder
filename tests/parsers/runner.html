@@ -99,6 +99,12 @@
 <script src="cases-v68.js"></script>
 <script src="cases-v69.js"></script>
 <script src="cases-v70.js"></script>
+<script src="cases-v71.js"></script>
+<script src="cases-v72.js"></script>
+<script src="cases-v73.js"></script>
+<script src="cases-v74.js"></script>
+<script src="cases-v75.js"></script>
+<script src="cases-v76.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3082,6 +3088,11 @@
             .then(function(){ return medirV57(w2, S2, a, r).catch(function(e){ r.v57Error = String(e && e.message || e); }); })
             .then(function(){ return medirV58(w2, S2, a, r).catch(function(e){ r.v58Error = String(e && e.message || e); }); })
             .then(function(){ return medirV59(w2, S2, a, r).catch(function(e){ r.v59Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV71(w2, S2, a, r).catch(function(e){ r.v71Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV72(w2, S2, a, r).catch(function(e){ r.v72Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV73(w2, S2, a, r).catch(function(e){ r.v73Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV74(w2, S2, a, r).catch(function(e){ r.v74Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV75(w2, S2, a, r).catch(function(e){ r.v75Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3812,6 +3823,26 @@
         return o;
       } finally { PC.selectorVersion = pref0; st.mode = modo0; w.COACH_DISCIPLINA = disc0; }
     }
+    if(c.caso === 'builderV75'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v75 || { error: BLD_RES.v75Error || 'sin medidas v75' };
+    }
+    if(c.caso === 'builderV74'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v74 || { error: BLD_RES.v74Error || 'sin medidas v74' };
+    }
+    if(c.caso === 'builderV73'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v73 || { error: BLD_RES.v73Error || 'sin medidas v73' };
+    }
+    if(c.caso === 'builderV72'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v72 || { error: BLD_RES.v72Error || 'sin medidas v72' };
+    }
+    if(c.caso === 'builderV71'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v71 || { error: BLD_RES.v71Error || 'sin medidas v71' };
+    }
     if(c.caso === 'builderV59'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v59 || { error: BLD_RES.v59Error || 'sin medidas v59' };
@@ -3912,6 +3943,115 @@
           parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
         return o;
       } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
+    }
+    if(c.caso === 'v76Superficies'){
+      /* v76: jerarquía de superficies, rótulo sin signos colgados, ACTIVACIÓN con aire, botones del ejercicio parejos,
+         REGISTRO DEL WOD legible con la elección activa clara y cierre con un mismo ritmo. Solo presentación: nada se guarda */
+      var cajas76 = [], o76 = {}, cf76 = d.body.classList.contains('cf-disc'), st76 = w.eval('state'), snap76 = JSON.stringify(st76.loads || {}) + JSON.stringify(st76.contRegs || st76.wodRegs || {});
+      var alfa76 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : (/transparent/.test(c) ? 0 : 1); };
+      var lum76 = function(c){ var n = (c.match(/[\d.]+/g) || []).map(Number); return (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]) / 255; };
+      var px76 = function(v){ return parseFloat(v) || 0; };
+      try{
+        /* 1 · rótulo: mismo texto en el DOM, signos ocultos, la categoría en su renglón (angosto y ancho) */
+        var TX76 = '[ BIOMECÁNICA APLICADA · FUERZA ] ';
+        o76.rotuloLimpio = [200, 420].every(function(an){
+          var tb = poner('<div style="width:' + an + 'px"><div class="wod-board jp-sb-board"><div class="jp-sb-tag">' + TX76 + '<span class="jp-sb-tmin">// 17 MIN</span></div></div></div>'); cajas76.push(tb);
+          var tg = tb.querySelector('.jp-sb-tag'), antes = tg.textContent;
+          w.jpRotulosSinCortes.aplicar(tb); w.jpRotulosSinCortes.aplicar(tb);
+          var g = tg.querySelectorAll('.jp-nw'), pts = tg.querySelectorAll('.jp-pt'), cat = tg.querySelector('.jp-cat');
+          var visible = tg.innerText.replace(/\s+/g, ' ');
+          return cf76 || (tg.textContent === antes && [].map.call(g, function(x){ return x.textContent; }).join('|') === '[ BIOMECÁNICA|APLICADA ·|FUERZA ]' &&
+            pts.length === 3 && [].every.call(pts, function(p){ return cs(p).display === 'none'; }) && !!cat && cat === g[g.length - 1] &&
+            Math.round(R(cat).top) > Math.round(R(g[1]).top) && Math.round(R(g[0]).top) === Math.round(R(g[1]).top) &&
+            visible.indexOf('·') < 0 && visible.indexOf('[') < 0 && visible.indexOf(']') < 0 && visible.indexOf('FUERZA') >= 0);
+        });
+        /* 2 · superficies: bloque con brillo cálido tenue; tarjeta interna en vidrio liviano con borde fino */
+        var sb = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board"><div class="jp-sb-ex">x</div></div></div></div>'); cajas76.push(sb);
+        var bq = sb.querySelector('.block'), ex = sb.querySelector('.jp-sb-ex');
+        o76.superficiesEnCapas = cf76 || (/238, 90, 18/.test(cs(bq).backgroundImage) && /92, 140, 255/.test(cs(bq).backgroundImage) &&
+          /linear-gradient/.test(cs(ex).backgroundImage) && alfa76(cs(ex).borderTopColor) <= .25 && cs(ex).borderTopStyle === 'solid' && !/none/.test(cs(ex).boxShadow));
+        /* 3 · ACTIVACIÓN con aire y textos secundarios legibles */
+        var wa = poner('<details class="jp-warm-acc"><summary><span class="jp-warm-lb">ACTIVACIÓN · 4 EJERCICIOS</span></summary></details>'); cajas76.push(wa);
+        w.jpRotulosSinCortes.aplicar(wa);
+        var vr = poner('<div id="jpVer"><p class="jp-ver-h">Sesión completa: suma 2 complementarios.</p><p class="jp-ver-est">Tiempos estimados: varían con tu energía.</p></div>'); cajas76.push(vr);
+        var vh = vr.querySelector('.jp-ver-h'), ve = vr.querySelector('.jp-ver-est');
+        o76.activacionConAire = cf76 || (R(wa.querySelector('summary')).height >= 58 && lum76(cs(vh).color) >= .65 && lum76(cs(ve).color) >= .45 && px76(cs(ve).fontSize) >= 11.5);
+        /* 4 · Cambiar y video: mismo vidrio, borde, radio y sombra, 44 px */
+        var hd = poner('<div class="jp-sb-board"><div class="jp-sb-subex-head jp-ux-has-vid"><span class="jp-sb-subex-tit">A1</span><button class="jp-cambio-btn" type="button">C</button><button class="jp-ux-vid" type="button"></button></div></div>'); cajas76.push(hd);
+        var bc = hd.querySelector('.jp-cambio-btn'), bv = hd.querySelector('.jp-ux-vid'), a1 = cs(bc), b1 = cs(bv);
+        o76.botonesParejos = cf76 || (a1.backgroundImage === b1.backgroundImage && a1.borderTopColor === b1.borderTopColor && a1.borderTopLeftRadius === b1.borderTopLeftRadius &&
+          px76(a1.borderTopLeftRadius) === 12 && a1.boxShadow === b1.boxShadow && R(bc).height >= 44 && R(bv).height >= 44 && R(bc).width >= 44 && R(bv).width >= 44);
+        /* 5 · REGISTRO DEL WOD: rótulos y campos con contraste; COMPLETADO RX / SCALED de 44 px con la elección activa clara */
+        var wr = poner('<div class="jp-cont-reg"><div class="jp-cont-reg-lb">[ REGISTRO DEL WOD ]</div><label class="jp-cont-f"><span>CARGA UTILIZADA</span><input type="text" placeholder="Ej: KB 16 kg"></label>' +
+          '<div class="jp-cont-rx"><button type="button" class="on">COMPLETADO RX</button><button type="button">SCALED</button></div></div>'); cajas76.push(wr);
+        var lf = wr.querySelector('.jp-cont-f'), inp = wr.querySelector('input'), rx = wr.querySelectorAll('.jp-cont-rx button'), on = cs(rx[0]), off = cs(rx[1]);
+        o76.wodLegible = cf76 || (lum76(cs(lf).color) >= .55 && alfa76(cs(inp).borderTopColor) >= .3 && lum76(cs(inp).color) >= .9 && lum76(cs(inp, '::placeholder').color) >= .3 && R(inp).height >= 44);
+        o76.eleccionActivaClara = cf76 || (R(rx[0]).height >= 44 && R(rx[1]).height >= 44 && on.color === 'rgb(255, 255, 255)' && /238, 90, 18/.test(on.borderTopColor) && /238, 90, 18/.test(on.backgroundImage) &&
+          off.color !== on.color && !/238, 90, 18/.test(off.borderTopColor + off.backgroundImage) && /238, 90, 18/.test(cs(rx[0], '::before').backgroundColor) && !/238, 90, 18/.test(cs(rx[1], '::before').backgroundColor));
+        /* 6 · cierre: story sobria, mismo ritmo de 12 px y la firma más cerca (con lugar para el botón flotante) */
+        var ci = poner('<div><div class="info-card jp-resumen-ses">R</div><button class="story-cta" type="button" data-v76="1">GENERAR STORY CARD</button><button class="jp-close-cta" type="button" data-v76="1">FINALIZAR</button><div class="jp-criterio jp-criterio-dia">C</div></div>'); cajas76.push(ci);
+        var sc = ci.querySelector('.story-cta'), cc = ci.querySelector('.jp-close-cta'); sc.id = 'storyCtaBtn'; cc.id = 'jpCerrarDiaBtn';
+        var mc = d.getElementById('mainContent'), ft = d.querySelector('#mainContent + .site-footer');
+        o76.cierreParejo = cf76 || (px76(cs(ci.querySelector('.jp-resumen-ses')).marginBottom) === 12 && px76(cs(sc).marginTop) === 12 && px76(cs(cc).marginTop) === 12 && px76(cs(ci.querySelector('.jp-criterio')).marginTop) === 12 &&
+          alfa76(cs(sc).borderTopColor) <= .35 && alfa76(cs(sc).backgroundColor) >= .4 && lum76(cs(sc).color) >= .7 &&
+          (!ft || (px76(cs(mc).paddingBottom) >= 100 && px76(cs(ft).marginTop) <= 16 && px76(cs(ft).marginBottom) >= 90)));
+        sc.removeAttribute('id'); cc.removeAttribute('id');
+        o76.nadaGuardado = JSON.stringify(st76.loads || {}) + JSON.stringify(st76.contRegs || st76.wodRegs || {}) === snap76;
+        return o76;
+      } finally { cajas76.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
+    }
+    if(c.caso === 'v75Fondos'){
+      /* v75: fondo en capas en la app del alumno: una sola grilla tenue y abierta, bloque y biset con cuerpo sin tramas propias */
+      var caja75 = null, o75 = {}, cs75 = function(e){ return w.getComputedStyle(e); };
+      try{
+        caja75 = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board"><div class="jp-sb-biset">x</div></div></div></div>');
+        var bg = cs75(w.document.body), blq = caja75.querySelector('.block'), brd = caja75.querySelector('.jp-sb-board'), bis = caja75.querySelector('.jp-sb-biset');
+        var tramas = function(x){ return String(x).split('1px, rgba(0, 0, 0, 0) 1px').length - 1; };
+        o75.grillaUnaYTenue = w.document.body.classList.contains('cf-disc') || (tramas(bg.backgroundImage) === 2 && bg.backgroundImage.indexOf('92, 225, 255, 0.02') >= 0 && bg.backgroundImage.indexOf('92, 225, 255, 0.04)') < 0 && /32px 32px/.test(bg.backgroundSize) && /radial-gradient/.test(bg.backgroundImage));
+        o75.bloqueConCuerpo = /radial-gradient/.test(cs75(blq).backgroundImage) && !/none/.test(cs75(blq).boxShadow) && tramas(cs75(blq).backgroundImage) === 0 && tramas(cs75(brd).backgroundImage) === 0;
+        o75.bisetSinTrama = /238, 90, 18/.test(cs75(bis).backgroundImage) && (cs75(bis).backgroundImage.match(/linear-gradient/g) || []).length >= 2 && tramas(cs75(bis).backgroundImage) === 0;
+      } finally { if(caja75 && caja75.parentNode) caja75.parentNode.removeChild(caja75); }
+      return o75;
+    }
+    if(c.caso === 'v72Biset'){
+      /* v72: biset con profundidad, rótulos que no dejan «· FUERZA ]» suelto, conector y registro armonizados, tips sin naranjas fuera de paleta.
+         Solo presentación: el texto de los rótulos no cambia y nada se guarda */
+      var cajas72 = [], o = {}, st72 = w.eval('state'), snap72 = JSON.stringify(st72.loads || {});
+      var alfa72 = function(c){ var m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return m ? parseFloat(m[1]) : (/transparent/.test(c) ? 0 : 1); };
+      var lum72 = function(c){ var n = (c.match(/[\d.]+/g) || []).map(Number); return (.2126 * n[0] + .7152 * n[1] + .0722 * n[2]) / 255; };
+      try{
+        /* 1 · rótulo del tablero: mismo texto, grupos que no se parten y el corte después del «·» */
+        var TX = '[ BIOMECÁNICA APLICADA · HIPERTROFIA ] ';
+        var tb = poner('<div style="width:200px"><div class="wod-board jp-sb-board"><div class="jp-sb-tag">' + TX + '<span class="jp-sb-tmin">// 13 MIN</span></div></div></div>'); cajas72.push(tb);
+        var tg = tb.querySelector('.jp-sb-tag'), antes = tg.textContent;
+        w.jpRotulosSinCortes.aplicar(tb); w.jpRotulosSinCortes.aplicar(tb);
+        var g = tg.querySelectorAll('.jp-nw'), gs = [].map.call(g, function(x){ return x.textContent; });
+        var top = function(x){ return Math.round(x.getBoundingClientRect().top); };
+        o.rotuloMismoTexto = tg.textContent === antes && gs.join('|') === '[ BIOMECÁNICA|APLICADA ·|HIPERTROFIA ]' && [].every.call(g, function(x){ return cs(x).whiteSpace === 'nowrap'; }) && cs(tg.querySelector('.jp-sb-tmin')).whiteSpace === 'nowrap';
+        o.sinSeparadorSuelto = g.length === 3 && top(g[2]) > top(g[1]) && !/^\s*·/.test(g[2].textContent);
+        /* 2 · Activación: el conteo en su span, sin cambiar el texto; en el celular baja sin el «·» */
+        var wa = poner('<details class="jp-warm-acc"><summary><span class="jp-warm-lb">ACTIVACIÓN · 4 EJERCICIOS</span></summary></details>'); cajas72.push(wa);
+        var wl = wa.querySelector('.jp-warm-lb'); w.jpRotulosSinCortes.aplicar(wa); w.jpRotulosSinCortes.aplicar(wa);
+        var wn = wl.querySelector('.jp-warm-n');
+        o.activacionConteoAparte = !!wn && wl.textContent === 'ACTIVACIÓN · 4 EJERCICIOS' && wl.querySelectorAll('.jp-warm-n').length === 1 && wn.textContent === '· 4 EJERCICIOS' &&
+          (w.innerWidth > 520 || (cs(wn).display === 'block' && cs(wn.querySelector('.jp-sep')).display === 'none'));
+        /* 3 · biset con profundidad y cajas que se despegan; conector suave; registro y tips armonizados */
+        var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas72.push(cb);
+        w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv72b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s'], objective: 'Volumen de pecho.', tips: 'NOTA DEL DÍA: técnica antes que carga.\nPROGRESIÓN: sumá una rep por semana.' }, 0, 'dia1');
+        var bis = cb.querySelector('.jp-sb-biset'), bi = bis ? cs(bis).backgroundImage : '', tit = bis && bis.querySelector('.jp-sb-subex-tit');
+        o.bisetConProfundidad = !!bis && /radial-gradient/.test(bi) && /238, 90, 18/.test(bi) && (bi.match(/linear-gradient/g) || []).length >= 2 && /238, 90, 18/.test(cs(bis).borderTopColor) && alfa72(cs(bis).borderTopColor) <= .2 &&
+          lum72(cs(bis).backgroundColor) < .1 && !/none/.test(cs(bis).boxShadow) && !!tit && alfa72(cs(tit).backgroundColor || 'rgba(0,0,0,0)') >= 0 && /linear-gradient/.test(cs(tit).backgroundImage);
+        var tp = bis && bis.querySelector('.jp-sb-trans-pill');
+        o.conectorSuave = !!tp && alfa72(cs(tp).borderTopColor) <= .35 && /238, 90, 18/.test(cs(tp).borderTopColor) && cs(tp).borderTopStyle === 'solid' && cs(tp).color === 'rgb(255, 138, 76)';
+        var pend = bis && bis.querySelector('.jp-sb-biset-reg .jp-tb-rt:not(.on):not(.nx)'), nx = bis && bis.querySelector('.jp-sb-biset-reg .jp-tb-rt.nx');
+        o.registroArmonizado = !!pend && !/238, 90, 18|92, 225, 255/.test(cs(pend).borderTopColor) && lum72(cs(pend).backgroundColor) < .15 && alfa72(cs(pend.querySelector('.jp-tb-rl')).color) <= .7 &&
+          !!nx && /143, 230, 250/.test(cs(nx.querySelector('.jp-tb-rl')).color);
+        var lb = cb.querySelector('.jp-sb-pauta-lb.jp-lb-tips'), pa = lb && lb.parentNode, fases = cb.querySelectorAll('.jp-sb-pauta .jp-tip-fase.jp-tip-pleg');
+        o.tipsSinNaranjaFueraDePaleta = !!lb && cs(lb).color === 'rgb(255, 138, 76)' && !/255, 85, 0/.test(cs(pa).borderLeftColor) && /245, 197, 24/.test(cs(pa).borderLeftColor) &&
+          [].every.call(fases, function(f){ return !/255, 85, 0/.test(cs(f).borderLeftColor); });
+        o.nadaGuardado = JSON.stringify(st72.loads || {}) === snap72;
+        return o;
+      } finally { cajas72.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
     }
     if(c.caso === 'cierreFlujo'){
       /* v65: placa de la Activación a la vista, bordes del biset simplificados y panel de cierre: marcar el día NO abre WhatsApp,
@@ -4452,6 +4592,357 @@
      la vista previa se descarta al cerrarla y el Builder angosto (375 px) con la mesa en una franja y los menús como hoja inferior. Todo se deshace. */
   /* pasada v45 en el Builder del sandbox: los ejercicios del bloque no son títulos (etiqueta compacta en la dosis, «Dosis» si el título ya los nombra) y el título del bloque pide un título */
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
+  /* pasada v73: paso 1 de memoria — copias de planes de los scripts de carga y bloques abiertos como liberables, con archivo de resguardo ANTES de quitar */
+  /* pasada v75: Builder y Exportar con aire (solo presentación): título entero en el bloque plegado, días parejos, acciones enteras, alertas visibles plegado, explicación legible, fondo en capas, Exportar */
+  async function medirV75(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, cs = function(e, p){ return w2.getComputedStyle(e, p || null); };
+    var EP = /\p{Extended_Pictographic}/u, pl0 = JSON.stringify(S2.plans[a.id]), open0 = w2.open, LARGO = 'Hipertrofia – Biset Press inclinado con mancuernas + Elevaciones laterales en polea baja (13 MIN)';
+    var reglas75 = []; [].forEach.call(d2.styleSheets, function(sh){ try{ (function walk(rs){ [].forEach.call(rs, function(r){ if(r.selectorText){ if(r.selectorText.indexOf(':not(#______)') >= 0) reglas75.push(r.selectorText); } else if(r.cssRules) walk(r.cssRules); }); })(sh.cssRules); }catch(e){} });
+    try{
+      S2.activeId = a.id; S2.ui.day = 0; w2.go('builder'); await espera(120);
+      var bl = S2.plans[a.id].dias[0].bloques[1], tit0 = bl.titulo; bl.titulo = LARGO; w2.renderBuilder(); await espera(120);
+      [].forEach.call(d2.querySelectorAll('#dayPanel .block'), function(b){ if(!b.classList.contains('jp-col')){ var cv = b.querySelector('.jp-cv'); if(cv) cv.click(); } });
+      await espera(120);
+      var btq = d2.querySelector('#dayPanel input.bt[data-b="' + bl.id + '"]'), blk = btq && btq.closest('.block');
+      if(blk && !blk.classList.contains('jp-col')){ blk.querySelector('.jp-cv').click(); await espera(120); btq = d2.querySelector('#dayPanel input.bt[data-b="' + bl.id + '"]'); blk = btq && btq.closest('.block'); }
+      var bt = blk && blk.querySelector('.block-h > .bt'), ic = blk && blk.querySelector('.block-h > .icon-btn:not(.swap-touch)');
+      o.tituloEntero = !!bt && bt.getBoundingClientRect().width >= 600 && !!ic && ic.getBoundingClientRect().top >= bt.getBoundingClientRect().bottom - 2;
+      /* 6 · alertas visibles aunque el bloque esté plegado */
+      var body = blk.querySelector(':scope > .block-body'), al = d2.createElement('div'); al.className = 'alert warn'; al.textContent = 'prueba v75'; body.appendChild(al);
+      var c1 = cs(blk.querySelector('.block-h'), '::after').content; al.className = 'alert danger';
+      var c2 = cs(blk.querySelector('.block-h'), '::after').content; al.remove();
+      var c3 = cs(blk.querySelector('.block-h'), '::after').content;
+      o.alertasVisiblesPlegado = /REVISAR ALERTAS/.test(c1) && /CONFLICTO/.test(c2) && !/REVISAR|CONFLICTO/.test(c3) && !EP.test(c1 + c2);
+      bl.titulo = tit0; w2.renderBuilder(); await espera(120);
+      /* 4 · pestañas de días parejas: las flechas en la esquina, todas del mismo alto */
+      var tabs = [].filter.call(d2.querySelectorAll('#dayTabs .tab:not(.tab-add)'), function(t){ return t.offsetParent; }), on = d2.querySelector('#dayTabs .tab.on .tab-mv');
+      var alt = tabs.map(function(t){ return Math.round(t.getBoundingClientRect().height); }), add = d2.querySelector('#dayTabs .tab.tab-add');
+      o.diasParejos = tabs.length >= 2 && !!on && cs(on).position === 'absolute' && Math.max.apply(null, alt) - Math.min.apply(null, alt) <= 2 && !!add && add.getBoundingClientRect().height >= 44;
+      /* 5 · acciones del día enteras y de 44 px */
+      var acc = [].filter.call(d2.querySelectorAll('.jp-dayactions .btn'), function(b){ return b.offsetParent; });
+      o.accionesEnteras = acc.length >= 3 && acc.every(function(b){ return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44; }) &&
+        acc.some(function(b){ return /ONDULAR/i.test(b.textContent); });
+      /* 7 · explicación técnica legible */
+      var li = d2.querySelector('#mesoCard .jp71-expl-l li');
+      o.explicacionLegible = !li || (parseFloat(cs(li).fontSize) >= 14 && parseFloat(cs(li).lineHeight) / parseFloat(cs(li).fontSize) >= 1.55 && parseFloat(cs(d2.querySelector('#mesoCard .jp71-expl')).maxWidth) <= 78 * 16);
+      /* 1 · fondo en capas y marca de agua casi imperceptible; bloques con cuerpo */
+      var b1 = d2.querySelector('#dayPanel .block');
+      o.fondoEnCapas = /linear-gradient/.test(cs(d2.body).backgroundImage) && /radial-gradient/.test(cs(d2.body).backgroundImage) && parseFloat(cs(d2.body, '::before').opacity) <= .02 &&
+        parseFloat(cs(d2.body, '::after').opacity) <= .04 && !!b1 && /radial-gradient/.test(cs(b1).backgroundImage) && !/none/.test(cs(b1).boxShadow);
+      /* los chips de arriba (semanas, RPE, días, tiempo y series): ninguna regla de v75 los alcanza */
+      var chips = [].slice.call(d2.querySelectorAll('[class*="jpm-"], [class*="jpp-"]'));
+      o.chipsIntactos = reglas75.length > 20 && chips.length > 5 && chips.every(function(ch){ return reglas75.every(function(sel){ var s = sel.replace(/::?(before|after)/g, ''); try{ return !ch.matches(s); }catch(e){ return true; } }); });
+      /* 9 · Exportar */
+      w2.go('exportar'); d2.getElementById('expAth').value = a.id; w2.renderExport(); await espera(150);
+      var tel = d2.getElementById('expCoachPhone'), tel0 = tel ? tel.value : '', dep = [].filter.call(d2.querySelectorAll('#v-exportar .card'), function(c){ return c.querySelector(':scope > ol.steps'); })[0];
+      if(tel){ tel.value = ''; }
+      var tb = tel && cs(tel).borderTopColor, code = dep && dep.querySelector('ol.steps code'), conf = d2.querySelector('#expStats .stat.jp-st-conf');
+      o.exportarClaro = !!conf && /CONFLICTOS/i.test(conf.textContent) && !!tel && /229, 195, 120/.test(tb) && !!dep && cs(dep).position === 'sticky' && !!code && cs(code).color === 'rgb(255, 227, 163)' &&
+        !!d2.querySelector('#expLeyenda > div > b.c') && /238, 90, 18/.test(cs(d2.querySelector('#expLeyenda b.c').parentNode).borderLeftColor) && !!d2.getElementById('expWaAviso') && d2.getElementById('expWaAviso').textContent.length > 20;
+      if(tel) tel.value = tel0;
+      /* 9 · ficha imprimible y mensaje de entrega del alumno elegido */
+      var escrito = '';
+      w2.open = function(){ return { document: { open: function(){}, write: function(h){ escrito += h; }, close: function(){} }, focus: function(){}, print: function(){} }; };
+      var bp = d2.getElementById('btnPrint2'), bw = d2.getElementById('btnWa2');
+      if(bp) bp.click(); await espera(60);
+      if(bw) bw.click(); await espera(80);
+      var mwa = d2.getElementById('mWa'), txtWa = mwa ? [].map.call(mwa.querySelectorAll('textarea, input, .wa-msg, pre, p'), function(x){ return x.value || x.textContent; }).join(' ') : '';
+      o.fichaYMensaje = !!bp && !!bw && bp.getBoundingClientRect().height >= 44 && bw.getBoundingClientRect().height >= 44 && escrito.length > 500 && escrito.indexOf('Ejemplo') >= 0 && !/undefined|NaN/.test(escrito.replace(/<script[\s\S]*?<\/script>/g, '')) &&
+        !!mwa && mwa.classList.contains('on') && /Alumno|Ejemplo/.test(txtWa) && !/undefined/.test(txtWa);
+      if(mwa) mwa.classList.remove('on');
+    } finally {
+      w2.open = open0; S2.plans[a.id] = JSON.parse(pl0);
+      [].forEach.call(d2.querySelectorAll('.modal-bg.on'), function(m){ m.classList.remove('on'); });
+      w2.go('builder'); await espera(60);
+    }
+    r.v75 = o;
+  }
+  /* pasada v74: tips una sola vez en disco (tipsDic) — escritura verificada, lectura compatible, fallback y respaldos; nada fuera de PLANS_KEY cambia */
+  async function medirV74(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, T = w2.JPTips, M = w2.JPMem, LS = w2.localStorage;
+    var PK = w2.eval('PLANS_KEY'), KCF = 'coachjp_plans_crossfit_v1', KJP = 'coachjp_juampi-arminana_progress_v1', VJP = '{"loads":{"Sentadilla":[{"kg":100}]},"v74":1}';
+    var TIP = 'Tip v74 repetido bajar en tres segundos y subir sin rebote controlado', TIP2 = 'Tip v74 unico que aparece una sola vez en todo el plan de prueba';
+    var raw0 = LS.getItem(PK), cf0 = LS.getItem(KCF), jp0 = LS.getItem(KJP), plans0 = JSON.stringify(S2.plans), res0 = w2.JPRes, est0 = T.estado(), aviso0 = w2.eval('_avisoProtegido');
+    var esRef = function(v){ return !!v && typeof v === 'object' && typeof v.$t === 'string'; };
+    var hayRefs = function(x){ var h = false; JSON.stringify(x, function(k, v){ if(k === 'tips' && esRef(v)) h = true; return v; }); return h; };
+    var persistir = function(){ w2.eval('_ultPlans = null'); return w2.eval('jpPersistirEstado()'); };
+    var bl = function(t){ return { tipo: 'list', sportsPizarra: true, titulo: 'Prueba v74', items: ['Remo con barra', '3x8'], tips: t }; };
+    try{
+      w2.eval('_avisoProtegido = true');      /* el aviso de guardado pausado no se abre en las pruebas */
+      if(jp0 == null) LS.setItem(KJP, VJP);
+      var jpAntes = LS.getItem(KJP);
+      S2.plans.ath_v74_a = { dias: [{ bloques: [bl(TIP), bl(TIP2), { tipo: 'list', titulo: 'Cierre', cierre: { tips: TIP } }], bloquesPorSemana: [[bl(TIP)], [bl('corto')]] }] };
+      S2.plans.ath_v74_b = { dias: [{ bloques: [bl(TIP)] }] };
+      var sinTs = function(x){ return JSON.stringify(x, function(k, v){ return k === '_ts' ? undefined : v; }); }, full = sinTs(S2.plans);
+      /* 1 · escritura: el texto repetido va una vez, con versión; la memoria sigue completa */
+      T._reiniciar('ok', false);
+      var rw = persistir(), raw = LS.getItem(PK), dsk = JSON.parse(raw);
+      o.escrituraUnaVez = rw.ok === true && dsk.tipsDicV === 1 && !!dsk.tipsDic && raw.split(TIP).length - 1 === 1 && raw.split(TIP2).length - 1 === 1 &&
+        esRef(dsk.plans.ath_v74_b.dias[0].bloques[0].tips) && esRef(dsk.plans.ath_v74_a.dias[0].bloquesPorSemana[0][0].tips) && dsk.plans.ath_v74_a.dias[0].bloques[1].tips === TIP2 && T.estado().enDisco === true;
+      o.memoriaCompleta = sinTs(S2.plans) === full && !hayRefs(S2.plans) && S2.plans.ath_v74_b.dias[0].bloques[0].tips === TIP;
+      /* 2 · lectura: expandir lo guardado da exactamente los planes en memoria; ahorra espacio */
+      var back = JSON.parse(raw), rl = T.expandir(back, false);
+      o.lecturaIdentica = rl.ok && rl.n >= 4 && rl.conDic && JSON.stringify(back.plans) === JSON.stringify(S2.plans) && back.tipsDic === undefined && back.tipsDicV === undefined &&
+        raw.length < JSON.stringify(back).length;
+      /* 3 · compatibilidad: un guardado viejo sin tipsDic se lee igual que antes */
+      var viejo = { plans: JSON.parse(full), activeId: null, ui: { day: 0 } }, sv = JSON.stringify(viejo), rv = T.leer(viejo, 'prueba');
+      o.compatibleSinDic = rv.ok && rv.n === 0 && !rv.conDic && JSON.stringify(viejo) === sv && !w2.__jpTipsFallo;
+      /* 4 · fallback al leer: falta un texto, texto alterado o versión desconocida → no se acepta y el guardado se pausa */
+      var sinTexto = JSON.parse(raw); sinTexto.tipsDic = {};
+      var alterado = JSON.parse(raw); Object.keys(alterado.tipsDic).forEach(function(h){ alterado.tipsDic[h] += ' (cambiado)'; });
+      var v9 = JSON.parse(raw); v9.tipsDicV = 9;
+      var r1 = T.expandir(sinTexto, false), r2 = T.expandir(alterado, false), r3 = T.expandir(v9, false);
+      var rawAntes = LS.getItem(PK), rf = T.leer({ plans: { x: { dias: [{ bloques: [{ tips: { $t: 'zz9.1' } }] }] } }, tipsDicV: 1, tipsDic: {} }, 'prueba');      /* huella que nadie conoce */
+      var g = w2.eval('jpGuardaEscritura()');
+      S2.plans.ath_v74_b.dias[0].bloques[0].titulo = 'Cambio que no se debe guardar'; var rp = persistir();
+      o.fallbackLecturaProtege = !r1.ok && r1.faltan >= 4 && !r2.ok && !r3.ok && !rf.ok && !!w2.__jpTipsFallo && !!(g && g.protegido) && rp.protegido === true && LS.getItem(PK) === rawAntes;
+      delete w2.__jpTipsFallo; S2.plans.ath_v74_b.dias[0].bloques[0].titulo = 'Prueba v74';
+      /* 5 · fallback al escribir: si algo no cierra (tips sin expandir en memoria) o no hay repetidos, va el formato completo */
+      S2.plans.ath_v74_c = { dias: [{ bloques: [{ tipo: 'list', tips: { $t: 'zzz.1' } }] }] };
+      var rc = persistir(), rawC = JSON.parse(LS.getItem(PK)); delete S2.plans.ath_v74_c;
+      var soloUno = { plans: { u: { dias: [{ bloques: [bl(TIP2)] }] } }, activeId: null };
+      o.fallbackEscrituraCompleto = rc.ok === true && rawC.tipsDic === undefined && rawC.tipsDicV === undefined && rawC.plans.ath_v74_b.dias[0].bloques[0].tips === TIP &&
+        T.comprimir(soloUno, JSON.stringify(soloUno)) === null && T.estado().enDisco === false;
+      /* 6 · primera vez: antes de cambiar el formato se guarda un respaldo (IndexedDB) y recién después se comprime */
+      var motivos = [];
+      w2.JPRes = { guardar: function(m){ motivos.push(m); return Promise.resolve(1); } };
+      T._reiniciar('pend', false);
+      var r6 = persistir(), raw6 = JSON.parse(LS.getItem(PK));
+      await espera(30);
+      var r6b = persistir(), raw6b = JSON.parse(LS.getItem(PK));
+      o.respaldoAntesDeMigrar = r6.ok && raw6.tipsDic === undefined && motivos.join() === 'antes-de-tipsdic' && T.estado().mig === 'ok' && T.estado().respaldo === 'ok' &&
+        r6b.ok && raw6b.tipsDicV === 1 && motivos.length === 1;
+      /* 7 · backups, otra rama y app del alumno con los tips completos */
+      LS.setItem(KCF, raw);
+      var bk = w2.eval('armarBackup()'), oc = bk.otrasRamas && bk.otrasRamas[KCF];
+      var html = '';
+      try{ var pa0 = JSON.stringify(S2.plans[a.id]); var p = S2.plans[a.id]; var b0 = p && p.dias && p.dias[0] && p.dias[0].bloques && p.dias[0].bloques[0]; if(b0){ b0.tips = TIP; html = String(w2.compile(a) || ''); } S2.plans[a.id] = JSON.parse(pa0); }catch(eC){ html = 'error ' + eC.message; }
+      o.backupYAlumnoCompletos = !!oc && !oc.tipsDic && !hayRefs(oc.plans) && oc.plans.ath_v74_b.dias[0].bloques[0].tips === TIP && !hayRefs(bk.plans) && bk.plans.ath_v74_b.dias[0].bloques[0].tips === TIP &&
+        html.indexOf(TIP) >= 0 && html.indexOf('"$t"') < 0 && html.indexOf('tipsDic') < 0;
+      /* 8 · otra pestaña que guardó con tipsDic: se expande antes de fusionar; si no cierra, se ignora */
+      var malo = JSON.parse(raw); malo.tipsDic = {}; malo.plans.ath_v74_b.dias[0].bloques[0].titulo = 'De la otra pestaña';
+      w2.dispatchEvent(new w2.StorageEvent('storage', { key: PK, newValue: JSON.stringify(malo) }));
+      var ignorado = S2.plans.ath_v74_b.dias[0].bloques[0].titulo === 'Prueba v74';
+      w2.dispatchEvent(new w2.StorageEvent('storage', { key: PK, newValue: raw }));
+      o.otraPestanaSegura = ignorado && !hayRefs(S2.plans) && S2.plans.ath_v74_b.dias[0].bloques[0].tips === TIP;
+      /* 9 · panel de memoria: mide los tips completos, dice que van una vez y no sugiere el cambio de formato */
+      var dd = M.desglose(), tx = M.diagnosticoTexto();
+      M.abrir(); await espera(60);
+      var ov = d2.getElementById('jpMemOv'), txt = ov ? ov.textContent : '';
+      o.panelConTipsDic = dd.planes.conDic && dd.planes.dic > 0 && dd.planes.tips > dd.planes.dic && /tipsDic/.test(tx) && tx.indexOf(TIP) < 0 && /una sola vez/.test(txt) && !/Guardar cada tip una sola vez/.test(txt) &&
+        !/\p{Extended_Pictographic}/u.test(txt);
+      M.cerrar();
+      o.progresoPropioIntacto = LS.getItem(KJP) === jpAntes;
+    } finally {
+      w2.JPRes = res0; delete w2.__jpTipsFallo;
+      delete S2.plans.ath_v74_a; delete S2.plans.ath_v74_b; delete S2.plans.ath_v74_c;
+      if(raw0 != null) LS.setItem(PK, raw0); else LS.removeItem(PK);
+      if(cf0 != null) LS.setItem(KCF, cf0); else LS.removeItem(KCF);
+      if(jp0 != null) LS.setItem(KJP, jp0); else LS.removeItem(KJP);
+      w2.eval('_ultPlans = null'); T._reiniciar(est0.mig, est0.enDisco); w2.eval('_avisoProtegido = ' + (aviso0 ? 'true' : 'false'));
+      var ov2 = d2.getElementById('jpMemOv'); if(ov2) ov2.remove();
+    }
+    o.planesRestaurados = JSON.stringify(S2.plans) === plans0;
+    r.v74 = o;
+  }
+  async function medirV73(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, M = w2.JPMem, LS = w2.localStorage;
+    var K1 = 'jp_backup_plan_ath_x73_2026-11-012048', K2 = 'jp_backup_plan_ath_x73_2026-11-012125', KA = 'coachjp_bld_abiertos', KP = 'coachjp_prueba-v73_progress_v1';
+    var V1 = JSON.stringify({ dias: [{ bloques: [{ titulo: 'Copia vieja 1' }] }] }), V2 = JSON.stringify({ dias: [{ bloques: [{ titulo: 'Copia vieja 2' }] }] }), VA = JSON.stringify({ 'a|0': { b1: 1 } }), VP = '{"loads":{}}';
+    var ab0 = LS.getItem(KA), lib0 = LS.getItem('coachjp_lib_v1'), pl0 = LS.getItem('coachjp_plans_sports_v1'), dl0 = w2.download, bajadas = [];
+    var cat = function(an, id){ return an.cats.filter(function(c){ return c.id === id; })[0]; };
+    try{
+      LS.setItem(K1, V1); LS.setItem(K2, V2); LS.setItem(KA, VA); LS.setItem(KP, VP);
+      var an = M.analizar(), cp = cat(an, 'copiasPlan'), ua = cat(an, 'uiAbiertos'), pv = cat(an, 'previas'), pa = M.porApp();
+      o.copiasComoLiberables = !!cp && !cp.prot && !cp.sel && cp.n === 2 && cp.fechas.join() === '2026-11-01' && !!ua && !ua.prot && !ua.sel && ua.n === 1 &&
+        cat(an, 'ajenas').b === 0 && pa.ajenas === 0 && M.mayores(30).some(function(x){ return x.k === K1 && /plan anterior/.test(x.nombre); }) && pv.quienes.indexOf('prueba-v73') >= 0;
+      var rg = M.resguardo(['copiasPlan', 'uiAbiertos', 'datos', 'otros']), js = JSON.parse(rg.texto);
+      o.resguardoExacto = rg.n === 3 && js._meta.app === 'coach_jp_memoria_liberada' && js.claves[K1] === V1 && js.claves[K2] === V2 && js.claves[KA] === VA && !js.claves['coachjp_lib_v1'] && !js.claves['coachjp_plans_sports_v1'];
+      /* desde el panel: primero baja el archivo, después libera; si la descarga falla no se quita nada */
+      w2.download = function(){ throw new Error('sin descarga'); };
+      M.abrir(); await espera(60);
+      var ov = d2.getElementById('jpMemOv'), marcar = function(id){ var c = ov.querySelector('[data-jpmemck="' + id + '"]'); if(c){ c.checked = true; c.dispatchEvent(new w2.Event('change', { bubbles: true })); } };
+      [].forEach.call(ov.querySelectorAll('[data-jpmemck]'), function(c){ c.checked = false; });
+      marcar('copiasPlan'); marcar('uiAbiertos'); ov.querySelector('[data-jpmem="liberar"]').click(); await espera(60);
+      o.sinDescargaNoLibera = LS.getItem(K1) === V1 && LS.getItem(K2) === V2 && LS.getItem(KA) === VA;
+      w2.download = function(n, t, m){ bajadas.push({ n: n, t: t, k1: LS.getItem(K1) }); };
+      ov = d2.getElementById('jpMemOv'); [].forEach.call(ov.querySelectorAll('[data-jpmemck]'), function(c){ c.checked = false; });
+      marcar('copiasPlan'); marcar('uiAbiertos'); ov.querySelector('[data-jpmem="liberar"]').click(); await espera(60);
+      var bj = bajadas[0], bjs = bj && JSON.parse(bj.t);
+      o.descargaAntesDeLiberar = bajadas.length === 1 && /^coach_jp_memoria_liberada_.*\.json$/.test(bj.n) && bj.k1 === V1 && bjs.claves[K1] === V1 && bjs.claves[KA] === VA &&
+        LS.getItem(K1) == null && LS.getItem(K2) == null && LS.getItem(KA) == null;
+      o.planesYPreviasIntactos = LS.getItem('coachjp_lib_v1') === lib0 && LS.getItem('coachjp_plans_sports_v1') === pl0 && LS.getItem(KP) === VP;
+      ov = d2.getElementById('jpMemOv');
+      o.panelConBackupYNota = !!ov && !!ov.querySelector('[data-jpmem="backup"]') && ov.querySelector('[data-jpmem="backup"]').getBoundingClientRect().height >= 44 && /se descarga un archivo con lo que se quita/.test(ov.textContent) &&
+        /Incluye: [^.]*prueba-v73/.test(ov.textContent) && !/\p{Extended_Pictographic}/u.test(ov.textContent);
+      M.cerrar();
+    } finally {
+      w2.download = dl0; [K1, K2, KP].forEach(function(k){ LS.removeItem(k); });
+      if(ab0 != null) LS.setItem(KA, ab0); else LS.removeItem(KA);
+      var ov2 = d2.getElementById('jpMemOv'); if(ov2) ov2.remove();
+    }
+    r.v73 = o;
+  }
+  /* pasada v72: diagnóstico de memoria por app (solo lectura): Tactical Canvas, GEA y otras páginas del mismo sitio aparte, tips repetidos medidos y diagnóstico copiable sin contenido */
+  async function medirV72(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, M = w2.JPMem, LS = w2.localStorage;
+    var foto = function(){ var k = []; for(var i = 0; i < LS.length; i++) k.push(LS.key(i)); return k.sort().map(function(x){ return x + '=' + (LS.getItem(x) || '').length; }).join('|'); };
+    var k0 = foto(), relleno = function(n){ return new Array(n + 1).join('x'); }, TIP = 'Tip v72 repetido: bajá en tres segundos y subí sin rebote.';
+    var FALSAS = { 'jp-tactical-canvas:photo-bank': JSON.stringify({ photos: [{ id: 'p1', thumb: 'data:image/jpeg;base64,' + relleno(60000) }] }), 'gea-canvas:v1': JSON.stringify({ state: { projects: [relleno(30000)] } }), 'otra-pagina:datos': relleno(10000) };
+    var cat = function(an, id){ return an.cats.filter(function(c){ return c.id === id; })[0]; };
+    try{
+      var dA = M.desglose();
+      Object.keys(FALSAS).forEach(function(k){ LS.setItem(k, FALSAS[k]); });
+      var bl = { tipo: 'list', sportsPizarra: true, titulo: 'Prueba', items: ['Remo con barra', '3x8'], tips: TIP };
+      LS.setItem('coachjp_plans_prueba72', JSON.stringify({ plans: { x1: { dias: [{ bloques: [bl] }] }, x2: { dias: [{ bloques: [bl] }] } } }));
+      var an = M.analizar(), pa = M.porApp(), dB = M.desglose(), t1 = dB.planes.tips - dA.planes.tips, u1 = dB.planes.tipsUnicos - dA.planes.tipsUnicos;
+      o.otrasAppsAparte = cat(an, 'apps').prot && cat(an, 'apps').b >= 90000 && cat(an, 'apps').n === 2 && cat(an, 'ajenas').prot && cat(an, 'ajenas').b >= 10000 && cat(an, 'otros').prot &&
+        pa.canvas >= 60000 && pa.gea >= 30000 && pa.ajenas >= 10000 && pa.builder > 0 && M.mayores(10).some(function(x){ return x.nombre === 'Tactical Canvas · photo-bank'; });
+      o.tipsRepetidosMedidos = t1 > 0 && Math.abs(t1 - 2 * u1) <= 2;
+      M.liberar(['apps', 'ajenas', 'otros', 'datos', 'rescate']);
+      o.nuncaLasLibera = Object.keys(FALSAS).every(function(k){ return LS.getItem(k) === FALSAS[k]; });
+      var tx = M.diagnosticoTexto();
+      o.diagnosticoSinContenido = /Por app:/.test(tx) && /Tactical Canvas/.test(tx) && /jp-tactical-canvas:photo-bank/.test(tx) && tx.indexOf(TIP) < 0 && tx.indexOf('Ejemplo') < 0 && tx.indexOf('xxxx') < 0;
+      M.abrir(); await espera(60);
+      var ov = d2.getElementById('jpMemOv'), cp = ov && ov.querySelector('[data-jpmem="copiar"]');
+      o.panelDeQuienEs = !!ov && !!ov.querySelector('.jpmem-diag') && !!ov.querySelector('[data-jpmem-app="canvas"]') && !!ov.querySelector('[data-jpmem-app="gea"]') && /Distintos hay/.test(ov.textContent) &&
+        !!cp && cp.getBoundingClientRect().height >= 44 && !/\p{Extended_Pictographic}/u.test(ov.textContent);
+      M.cerrar();
+    } finally {
+      Object.keys(FALSAS).forEach(function(k){ LS.removeItem(k); }); LS.removeItem('coachjp_plans_prueba72');
+      var ov2 = d2.getElementById('jpMemOv'); if(ov2) ov2.remove();
+    }
+    o.sinCambiosGuardados = foto() === k0;
+    r.v72 = o;
+  }
+  /* pasada v71: Builder y Exportar más claros + reemplazos del alumno ejercicio por ejercicio (S.altAjustes.porAlumno: solo lo cambiado, solo si se usa) */
+  async function medirV71(w2, S2, a, r){
+    var d2 = w2.document, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, o = {}, Q = w2.JPQ, R = w2.JPR, L = S2.exercises;
+    var EP = /\p{Extended_Pictographic}/u, nm = function(x){ return (x || []).map(function(e){ return e.es; }); };
+    var P = function(){ return JSON.stringify(S2.plans, function(k, v){ return k === '_ts' ? undefined : v; }); };
+    var aj0 = S2.altAjustes, act0 = S2.activeId, b2 = { id: 'ath_v71_otro', nombre: 'Otra', apellido: 'Alumna', genero: 'M', freq: 3, nivel: 'Intermedio', createdAt: Date.now() };
+    delete S2.altAjustes; S2.athletes.push(b2); S2.activeId = a.id;
+    var planAntes = P();
+    try{
+      /* 1 · reemplazos por alumno: la lista de la app, quitar / primero / sumar / volver / restablecer, alcance alumno o todos */
+      var EJ = 'Remo con barra', base = nm(Q.alternativasAlumno(EJ, a, L)), todas = nm(Q.alternativas(EJ, L, 'M'));
+      var planR = { dias: [{ bloques: [{ tipo: 'list', sportsPizarra: true, titulo: 'Espalda', category: 'strength', items: [EJ, '4x8-10 | RIR 2'] }] }] };
+      var compilada = function(ath){ return nm(Q.alternativasPlan(planR, ath)[EJ]); };
+      o.listaDeLaAppIgualALaCompilada = base.length >= 2 && base.length <= 4 && compilada(a).join('|') === base.join('|');
+      R.alcance('alumno');
+      R.quitar(EJ, base[0]);
+      var A = S2.altAjustes, pa = A && A.porAlumno, k = Q.claveEj(EJ, L);
+      o.soloLoCambiadoDelAlumno = !!A && A.v === 1 && Object.keys(A).sort().join(',') === 'nunca,porAlumno,porEjercicio,v' && Object.keys(A.porEjercicio).length === 0 && A.nunca.length === 0 &&
+        Object.keys(pa).join(',') === a.id && Object.keys(pa[a.id]).join(',') === k && Object.keys(pa[a.id][k]).sort().join(',') === 'agregar,ocultar,ts' &&
+        pa[a.id][k].ocultar.join('|') === base[0] && pa[a.id][k].agregar.length === 0;
+      var trasQuitar = nm(Q.alternativasAlumno(EJ, a, L));
+      o.quitarSacaDeLaApp = trasQuitar.indexOf(base[0]) < 0 && compilada(a).join('|') === trasQuitar.join('|');
+      o.otroAlumnoSinCambios = nm(Q.alternativasAlumno(EJ, b2, L)).join('|') === base.join('|') && compilada(b2).join('|') === base.join('|');
+      var ult = trasQuitar[trasQuitar.length - 1];
+      R.primero(EJ, ult);
+      o.primeroArriba = nm(Q.alternativasAlumno(EJ, a, L))[0] === ult && S2.altAjustes.porAlumno[a.id][k].agregar[0] === ult;
+      var extra = todas.filter(function(n){ return base.indexOf(n) < 0; })[0] || 'Remo con mancuerna a una mano';
+      R.sumar(EJ, extra);
+      o.sumarOtra = nm(Q.alternativasAlumno(EJ, a, L)).indexOf(extra) >= 0 && nm(Q.alternativasAlumno(EJ, a, L)).length <= 4;
+      R.volver(EJ, base[0]);
+      o.volverAOfrecer = S2.altAjustes.porAlumno[a.id][k].ocultar.length === 0;
+      R.restablecer(EJ);
+      o.restablecerBorraLaClave = !S2.altAjustes && nm(Q.alternativasAlumno(EJ, a, L)).join('|') === base.join('|');
+      /* alcance «todos»: van a los ajustes generales de v57 (sin porAlumno) y valen para cualquier alumno */
+      R.alcance('todos'); R.quitar(EJ, base[0]);
+      var G = S2.altAjustes;
+      o.todosUsaLosAjustesGenerales = !!G && !G.porAlumno && Object.keys(G).sort().join(',') === 'nunca,porEjercicio,v' && !!G.porEjercicio[k] &&
+        nm(Q.alternativasAlumno(EJ, b2, L)).indexOf(base[0]) < 0 && nm(Q.alternativasAlumno(EJ, a, L)).indexOf(base[0]) < 0;
+      /* lo elegido para un alumno gana sobre lo quitado para todos, sin tocar a los demás */
+      R.alcance('alumno'); R.sumar(EJ, base[0]);
+      o.alumnoGanaSobreTodos = nm(Q.alternativasAlumno(EJ, a, L)).indexOf(base[0]) >= 0 && nm(Q.alternativasAlumno(EJ, b2, L)).indexOf(base[0]) < 0;
+      R.restablecer(EJ); R.alcance('todos'); R.restablecer(EJ); R.alcance('alumno');
+      o.todoVuelveSinClave = !S2.altAjustes;
+      /* 2 · el botón en el bloque y el panel (sin emojis, Esc cierra, el plan no cambia) */
+      var dia = w2.curDay(), mk = function(t, items){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.titulo = t; b.category = 'strength'; b.items = items; return b; };
+      dia.bloques = [ mk('Hipertrofia – Espalda', ['Remo con barra (Barbell Row)', '4x8-10 | RIR 2', 'Rest 120s']),
+        mk('Hipertrofia – Biset', ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-20 | RIR 1', 'Rest 90s']) ];
+      w2.renderBuilder(); await espera(450);
+      [].forEach.call(d2.querySelectorAll('#dayPanel .block.jp-col .jp-cv'), function(c){ c.click(); }); await espera(350); R.montar();
+      var PA = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, planB = PA(), bts = [].slice.call(d2.querySelectorAll('#dayPanel .jpm-acc > .jpr-abrir'));
+      o.botonEnCadaBloque = bts.length === 2 && bts.every(function(x){ return /Reemplazos del alumno/.test(x.textContent) && !!x.querySelector('svg') && Math.abs(x.getBoundingClientRect().height - x.parentNode.querySelector('.jpm-b').getBoundingClientRect().height) < 1 && !EP.test(x.textContent); });
+      bts[1].click(); await espera(150);
+      var ov = d2.getElementById('jpRepOv'), secs = ov ? ov.querySelectorAll('.jpr-ej') : [];
+      o.panelPorEjercicio = !!ov && secs.length === 2 && [].every.call(secs, function(s){ return s.querySelectorAll('.jpr-it').length >= 1 && s.querySelectorAll('.jpr-it').length <= 4 && !!s.querySelector('input.jpr-q'); }) &&
+        /En la app · \d de 4/.test(ov.textContent) && /Solo Alumno/.test(ov.textContent) && /Todos los alumnos/.test(ov.textContent) && !EP.test(ov.textContent.replace(/[\u21BA]/g, ''));
+      var s1 = secs[0], k1 = s1.getAttribute('data-k'), n1 = s1.querySelector('.jpr-it b').textContent;
+      s1.querySelector('[data-jpr="quitar"]').click(); await espera(80);
+      var s1b = d2.querySelector('#jpRepOv .jpr-ej[data-k="' + k1 + '"]');
+      o.quitarDesdeElPanel = !!s1b && [].map.call(s1b.querySelectorAll('.jpr-it b'), function(x){ return x.textContent; }).indexOf(n1) < 0 && !!s1b.querySelector('[data-jpr="volver"]') && !!s1b.querySelector('[data-jpr="restablecer"]') &&
+        (S2.altAjustes.porAlumno[a.id][Q.claveEj(k1, L)].ocultar || []).indexOf(n1) >= 0;
+      var inp = s1b.querySelector('input.jpr-q'); inp.value = 'remo'; inp.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(60);
+      var r1 = d2.querySelector('#jpRepOv .jpr-ej[data-k="' + k1 + '"] .jpr-res [data-jpr="sumar"]'), rn = r1 && r1.getAttribute('data-n');
+      if(r1) r1.click(); await espera(80);
+      o.buscarYSumarDeLaBiblioteca = !!rn && nm(Q.alternativasAlumno(k1, a, L)).indexOf(rn) >= 0;
+      d2.querySelector('#jpRepOv .jpr-ej[data-k="' + k1 + '"] [data-jpr="restablecer"]').click(); await espera(60);
+      o.restablecerDesdeElPanel = !S2.altAjustes;
+      d2.body.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await espera(60);
+      o.cierraConEsc = !d2.getElementById('jpRepOv');
+      o.planIntacto = PA() === planB;
+      /* 3 · bloque sin redundancias: un solo «Cambiar» por ejercicio, sin «(Video vinculado)», acciones del día sin cortar */
+      var bl = d2.querySelectorAll('#dayPanel .block')[0], vis = function(e){ return !!e && !!e.offsetParent && w2.getComputedStyle(e).display !== 'none'; };
+      o.unSoloCambiar = !!bl.querySelector('.jpm-swap') && ![].some.call(bl.querySelectorAll('[data-swaptouch], .gs-ex-bar [data-gsex="cambiar"]'), vis);
+      o.sinVideoVinculadoRepetido = !/Video vinculado/i.test(d2.getElementById('dayPanel').textContent);
+      var acts = [].filter.call(d2.querySelectorAll('#dayPanel .jp-dayactions > button'), vis);
+      o.accionesDelDiaEnteras = [].every.call(acts, function(x){ return x.scrollWidth <= x.clientWidth + 1; }) &&
+        [].every.call(d2.querySelectorAll('#dayTabs .tab'), function(x){ return !vis(x) || x.scrollWidth <= x.clientWidth + 1; });
+      /* 4 · conflictos: qué implica cada tipo e «Ir al bloque» (cambia de día, abre y marca el bloque) */
+      var pol = L.filter(function(e){ try{ return w2.jpEsPolea(w2.jpEstacion(e)); }catch(x){ return false; } }).slice(0, 2);
+      var dias = S2.plans[a.id].dias, d1 = dias[1];
+      var bc = mk('Hipertrofia – Biset brazos', ['A1. ' + (pol[0] || {}).es, '3x10-12 | RIR 1', 'A2. ' + (pol[1] || {}).es, '3x10-12 | RIR 1', 'Rest 75s']);
+      var bloq1 = d1.bloques; d1.bloques = [bc];
+      try{
+        w2.renderGlobalAlerts();
+        var ap = d2.getElementById('alertsPanel'), ir = ap.querySelector('[data-jp71ir="1|' + bc.id + '"]');
+        o.conflictoExplicado = pol.length === 2 && !!ap.querySelector('.jp71-conf') && /1 conflicto detectado/.test(ap.textContent) && /Logística de salón:/.test(ap.querySelector('.jp71-cf-que').textContent) && !!ir;
+        if(ir) ir.click(); await espera(500);
+        var tab = d2.querySelector('#dayTabs .tab[data-day="1"]'), mb = d2.querySelector('#dayPanel .block.jp71-marca');
+        o.irAlBloque = !!tab && tab.classList.contains('on') && !!mb && !!mb.querySelector('[data-b="' + bc.id + '"]');
+        /* Exportar: la misma auditoría con día y bloque; las cadenas de siempre no cambian */
+        var pp = { dias: [ { bloques: [ { id: 'hb1', tipo: 'list', sportsPizarra: true, titulo: 'Hipertrofia', category: 'strength', items: ['Remo con barra', '4 series x 8-10'] } ] }, { bloques: [ { id: 'hb2', tipo: 'list', sportsPizarra: true, titulo: 'Vacío', category: 'strength', items: [] } ] } ] };
+        var det = w2.pizarraHealthCheckDet(pp), txt = w2.pizarraHealthCheck(pp);
+        o.auditoriaConDiaYBloque = det.length === 2 && det[0].dia === 0 && det[0].bid === 'hb1' && det[1].dia === 1 && det[1].bid === 'hb2' &&
+          txt[0] === 'Día 1 · Bloque 1 (Hipertrofia): ejercicio(s) sin RIR' && txt[1] === 'Día 2 · Bloque 1 (Vacío): bloque vacío, sin ejercicios cargados';
+        o.whatsappDelCoach = ['falta', 'ok', 'raro', 'ok', 'falta'].join() === ['', '5491122334455', '1234', '+54 9 11 2233-4455', null].map(w2.jpEstadoWhatsappCoach).join();
+        var M = S2.plans[a.id].meta, tel0 = M.coachPhone, mn0 = M.mesoName;
+        M.coachPhone = ''; M.mesoName = 'Bodybuilding · Masculino · 3 días · Desarrollo-Intermedio · Bloque de prueba largo';
+        w2.go('exportar'); d2.getElementById('expAth').value = a.id; w2.renderExport(); await espera(150);
+        var ex = d2.getElementById('v-exportar'), pasos = [].map.call(ex.querySelectorAll('.exp-paso'), function(x){ return x.getAttribute('data-paso') + ':' + x.querySelector('b').textContent; });
+        o.exportarEnPasos = pasos.join('|') === '1:Alumno y firma|2:Revisión antes de compilar|3:Descarga individual|4:Entrega al alumno|5:Compilación masiva';
+        var wa = d2.getElementById('expWaAviso'), mnEl = d2.getElementById('expMesoName'), rol = d2.getElementById('expCoachRole');
+        o.avisoSinWhatsapp = !!wa && /Falta el WhatsApp del coach/.test(wa.textContent) && !!wa.querySelector('.warn');
+        o.camposLargosEnteros = !!mnEl && mnEl.tagName === 'TEXTAREA' && mnEl.value === M.mesoName && mnEl.scrollHeight <= mnEl.clientHeight + 2 && !!rol && rol.tagName === 'TEXTAREA';
+        var ley = d2.getElementById('expLeyenda'), st = ex.querySelector('#expStats .stat[data-jp71conf]');
+        o.conflictosVsAlertas = !!ley && /Conflictos/.test(ley.textContent) && /Alertas antes de compilar/.test(ley.textContent) && !!st && !!ley.querySelector('[data-jp71conf]');
+        var ent = d2.getElementById('expEntrega');
+        o.entregaDelPlanActual = !!ent && /Bloque de prueba largo/.test(d2.getElementById('expEntregaCtx').textContent) && new RegExp(w2.eval('fullName')(a)).test(ent.textContent) &&
+          !!ent.querySelector('#btnWa2') && !!ent.querySelector('#btnPrint2');
+        var code = ex.querySelector('.steps code'), cc = code && w2.getComputedStyle(code);
+        var lum = function(s){ var n = (s.match(/[\d.]+/g) || []).map(Number); var f = function(c){ c /= 255; return c <= .03928 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4); }; return .2126 * f(n[0]) + .7152 * f(n[1]) + .0722 * f(n[2]); };
+        o.deployLegible = !!cc && (lum(cc.color) + .05) / (lum(cc.backgroundColor) + .05) >= 7;
+        o.exportarSinEmojisNuevos = !EP.test((wa.textContent || '') + ley.textContent + ent.textContent + pasos.join(''));
+        M.coachPhone = tel0; M.mesoName = mn0;
+      } finally { d1.bloques = bloq1; }
+      w2.go('builder'); await espera(100);
+    } finally {
+      if(aj0) S2.altAjustes = aj0; else delete S2.altAjustes;
+      S2.athletes = S2.athletes.filter(function(x){ return x.id !== b2.id; }); delete S2.plans[b2.id]; S2.activeId = act0; R.alcance('alumno');
+      var ov2 = d2.getElementById('jpRepOv'); if(ov2) ov2.remove();
+    }
+    /* 5 · explicación técnica del mesociclo: objetivo arriba, perfil de bajada, tres ideas con rótulo y el resto plegado */
+    var ex = d2.createElement('div');
+    ex.innerHTML = w2.jpExplicacionMesoHTML('Hipertrofia', 'Masculino · 3 días · Intermedio. Volumen semanal en series efectivas: pecho 9, espalda 10. Progresión: S1 base, S2 +2,5 %. Descanso de 90 a 120 s. Semana 4 de descarga. Técnica antes que carga.');
+    var lis = ex.querySelectorAll('.jp71-expl > .jp71-expl-l > li'), mas = ex.querySelector('details.jp71-expl-mas');
+    o.explicacionEscaneable = /Hipertrofia/.test(ex.querySelector('.jp71-expl-obj b').textContent) && /Masculino · 3 días/.test(ex.querySelector('.jp71-expl-obj em').textContent) &&
+      lis.length === 3 && lis[0].querySelector('b').textContent === 'Volumen semanal en series efectivas' && /S2 \+2,5 %/.test(lis[1].textContent) &&
+      !!mas && !mas.open && /2 más/.test(mas.querySelector('summary').textContent) && mas.querySelectorAll('li').length === 2 && w2.jpExplicacionMesoHTML('', '') === '';
+    r.v71 = o;
+  }
   /* pasada v59: copias de rescate en IndexedDB y videos de la entrada en calor */
   async function medirV59(w2, S2, a, r){
     var o = {}, LS = w2.localStorage, espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
@@ -4943,7 +5434,7 @@
         o.planHojaInferior = cs(pop).position === 'fixed' && pr.left >= 0 && pr.right <= 376 && pr.bottom <= w2.innerHeight && pr.height > 100;
         pb.click(); await espera(100);
         var bh = d2.querySelector('#dayPanel .block-h'), sp = bh && bh.querySelector(':scope > .spacer'), bt = bh && bh.querySelector(':scope > input.bt');
-        o.bloqueComodo = !!sp && cs(sp).flexBasis === '100%' && !!bt && bt.getBoundingClientRect().width >= 300 && [].every.call(bh.querySelectorAll('.icon-btn'), function(b){ return b.getBoundingClientRect().height >= 39; });
+        o.bloqueComodo = !!sp && cs(sp).flexBasis === '100%' && !!bt && bt.getBoundingClientRect().width >= 300 && [].every.call(bh.querySelectorAll('.icon-btn'), function(b){ return !b.offsetParent || b.getBoundingClientRect().height >= 39; });      /* v71: los ocultos (sustitución 1 toque, repetida con «Cambiar») no cuentan */
         var inp = d2.querySelector('#dayPanel input, #dayPanel textarea'); o.camposSinZoom = !!inp && parseFloat(cs(inp).fontSize) >= 16;
       } finally { fe.style.width = ancho0; w2.renderBuilder(); await espera(300); }
       o.planIntacto = P() === inicio;

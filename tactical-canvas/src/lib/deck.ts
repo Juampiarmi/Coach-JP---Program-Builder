@@ -3,6 +3,7 @@ import type { Discipline } from './ai'
 import { ctaSlide, trimSlide, type DoctorFix } from './retentionDoctor'
 import { cleanSlideLanguage } from './language'
 import type { CanvasState } from '../types'
+import { MAX_STICKERS } from './visuals'
 
 /** Set activo de Tactical Canvas: tipo, claves que se propagan entre placas y operaciones puras. */
 
@@ -53,10 +54,100 @@ export interface Deck {
   packDay?: string
   /** Proyecto de la biblioteca al que pertenece este set (sus ediciones se guardan en él) */
   projectId?: string
+  /** Carrusel del Catálogo Coach JP abierto tal cual: con la primera edición pasa a «Mis proyectos» */
+  catalogId?: string
+  /** Huella del set al abrirlo desde el catálogo (si cambia, hubo edición) */
+  catalogSig?: string
 }
 
+/** Huella corta de un contenido (djb2): detectar cambios sin guardar copias enteras. */
+export function sig(value: unknown): string {
+  const s = JSON.stringify(value) ?? ''
+  let h = 5381
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0
+  return `${(h >>> 0).toString(36)}-${s.length.toString(36)}`
+}
+
+/** Huella del contenido editable de un set (placas + caption; no la placa seleccionada). */
+export const deckSig = (d: { slides: CanvasState[]; caption?: string }) => sig({ s: d.slides, c: d.caption ?? '' })
+
+/** ¿El set es un carrusel del catálogo todavía sin editar? */
+export const isUneditedCatalog = (d: Deck) => Boolean(d.catalogId && !d.projectId && d.catalogSig === deckSig(d))
+
+
+/**
+ * PLACA EN BLANCO: todos los textos vacíos (titular, bajada, cita, cajas, remate de barra y los textos
+ * de cada plantilla). Es la base de «+ NUEVO EN BLANCO», de lo que genera la IA, del importador de
+ * guiones y del Banco de Contenido: nunca se cuela texto de ejemplo ni de otro proyecto.
+ */
+export const BLANK_TEXT: Partial<CanvasState> = {
+  schematic: null,
+  tacticalStickers: [],
+  tag: '',
+  headlineA: '',
+  headlineB: '',
+  body: '',
+  kicker: '',
+  citeMain: '',
+  citeSub: '',
+  dataChips: [],
+  metricValue: '',
+  metricLabel: '',
+  cardA: { label: '', value: '', caption: '', accent: 'gray' },
+  cardB: { label: '', value: '', caption: '', accent: 'cyan' },
+  verdict: '',
+  diagramData: null,
+  structData: null,
+  bookmarkData: null,
+  opusBlocks: [],
+  athleticRows: [],
+  athleticCta: '',
+  essayParas: [],
+  workoutRows: [],
+  workoutNote: '',
+  fixWrongText: '',
+  fixRightText: '',
+  quoteText: '',
+  quoteAuthor: '',
+  quoteRole: '',
+  quoteSource: '',
+  quoteEmphasis: '',
+  quoteRule: '',
+  repeatPhrase: '',
+  mythText: '',
+  truthText: '',
+  caseAthlete: '',
+  caseDiscipline: '',
+  caseLimit: '',
+  caseProtocol: '',
+  caseResult: '',
+  headlineAdjust: undefined,
+  bodyScale: undefined,
+  nudge: undefined,
+}
+
+/** Placa vacía con la plantilla pedida (por defecto Sentencia: una portada limpia). */
+export function blankSlide(template: CanvasState['template'] = 'statement', from?: Partial<CanvasState>): CanvasState {
+  return { ...DEFAULT_STATE, ...BLANK_TEXT, ...(from ?? {}), template } as CanvasState
+}
+
+/** Lo que una placa nueva hereda de la placa activa: formato, tipografía, tema y fondo (nunca textos). */
+export function inheritedStyle(s: CanvasState): Partial<CanvasState> {
+  const out: Partial<CanvasState> = {}
+  for (const k of [...GLOBAL_KEYS, ...BG_KEYS, ...STYLE_KEYS]) Object.assign(out, { [k]: s[k] })
+  return out
+}
+
+/** Set en blanco: una portada limpia, sin proyecto ni día del plan vinculados. */
+export const BLANK_DECK: Deck = { slides: [blankSlide('statement')], active: 0, caption: '' }
 
 export const DEFAULT_DECK: Deck = { slides: [DEFAULT_STATE], active: 0, caption: '' }
+
+/** El set en pantalla no tiene nada propio (es el de ejemplo o uno en blanco): no hay borrador que guardar. */
+export function isPristine(slides: CanvasState[]): boolean {
+  const json = JSON.stringify(slides)
+  return json === JSON.stringify(DEFAULT_DECK.slides) || json === JSON.stringify(BLANK_DECK.slides)
+}
 /** Caption de respaldo para el ZIP cuando no hubo generación con IA: gancho, puntos y CTA. */
 export function fallbackCaption(slides: CanvasState[]) {
   const clean = (t: string) => t.replace(/\*/g, '').replace(/\s+/g, ' ').trim()
@@ -95,6 +186,11 @@ export function applyFixes(d: Deck, fixes: DoctorFix[]): Deck {
     } else if (f.kind === 'swap') patch = { template: f.to }
     else if (f.kind === 'contrast') patch = { bgOverlay: f.overlay, bgGradient: true }
     else if (f.kind === 'lang') patch = cleanSlideLanguage(slides[i])
+    else if (f.kind === 'sticker') {
+      // El sticker pasa al pie del bloque: va en el flujo del texto, nunca lo pisa ni sale del margen.
+      const list = slides[i].tacticalStickers ?? []
+      patch = { tacticalStickers: list.map((x, j) => (j === f.index ? { ...x, pos: 'block-foot' as const } : x)) }
+    } else if (f.kind === 'stickers-max') patch = { tacticalStickers: (slides[i].tacticalStickers ?? []).slice(0, MAX_STICKERS) }
     slides = slides.map((s, j) => (j === i ? { ...s, ...patch } : s))
   }
   // Lo recortado no se pierde: pasa al caption, donde se lee con calma.

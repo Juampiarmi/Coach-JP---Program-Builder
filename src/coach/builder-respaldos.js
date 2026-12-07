@@ -75,7 +75,7 @@
   }
   /* ---------- UI: aviso con «Deshacer» después de fusionar y lista en la configuración de la nube ---------- */
   function cuando(id){ var d = new Date(id); return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }
-  var MOT = { fusion: 'Antes de fusionar', reemplazo: 'Antes de reemplazar con la nube', 'antes-de-restaurar': 'Antes de restaurar un respaldo' };
+  var MOT = { fusion: 'Antes de fusionar', reemplazo: 'Antes de reemplazar con la nube', 'antes-de-restaurar': 'Antes de restaurar un respaldo', 'antes-de-tipsdic': 'Antes de guardar los tips una sola vez' };
   function avisoFusion(id, conflictos){
     var v = D.getElementById('jpResAviso'); if(v) v.remove();
     v = D.createElement('div'); v.id = 'jpResAviso'; v.className = 'jpres-aviso'; v.setAttribute('role', 'status');

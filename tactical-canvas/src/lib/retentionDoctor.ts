@@ -5,6 +5,7 @@ import { aiTells } from './language'
 import { rendersChips } from './templateFields'
 import { citeFromMatch, citationKey, parseCitation, type CitationStatus } from './paperVerify'
 import type { CanvasState, TemplateId } from '../types'
+import { MAX_STICKERS, schematicText, stickerLabel, type StickerAudit } from './visuals'
 
 /**
  * DOCTOR DE RETENCIÓN: auditoría local e instantánea (sin IA) del carrusel completo antes de exportar.
@@ -23,6 +24,10 @@ export type DoctorFix =
   | { kind: 'lang'; slide: number }
   /** Reemplaza una cita por los datos reales del paper en todas las placas que la usan */
   | { kind: 'cite'; slide: number; from: string; to: string }
+  /** Mueve un sticker táctico al pie del bloque (en el flujo del texto) */
+  | { kind: 'sticker'; slide: number; index: number }
+  /** Deja los stickers de la placa en el tope permitido */
+  | { kind: 'stickers-max'; slide: number }
 
 export interface Finding {
   id: string
@@ -65,6 +70,11 @@ const MIN_CONTRAST = 4.5
 
 const words = (t: string | undefined | null) => (t ?? '').replace(/[*_[\]]/g, ' ').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
 
+/** Plantillas que dibujan el esquema vectorial (las de póster, cita y Opus Athletic no). */
+export const rendersSchematic = (t: TemplateId) => !['repeat', 'quote', 'manifesto', 'athletic'].includes(t)
+/** Plantillas que estampan stickers tácticos (Opus Athletic tiene su composición propia). */
+export const rendersStickers = (t: TemplateId) => t !== 'athletic'
+
 /** Texto que el lector tiene que leer en la placa, por plantilla (titular + cuerpo). */
 export function slideCopy(s: CanvasState): { headline: string; body: string[] } {
   const headline = s.template === 'repeat' ? s.repeatPhrase : s.template === 'quote' ? s.quoteText : `${s.headlineA} ${s.headlineB}`
@@ -85,7 +95,8 @@ export function slideCopy(s: CanvasState): { headline: string; body: string[] } 
       case 'pipeline':
         return [s.body, ...(sd?.pipeline.steps.map((x) => `${x.title} ${x.desc}`) ?? [])]
       case 'pyramid':
-        return [s.body, ...(sd?.pyramid.levels.map((x) => `${x.name} ${x.desc}`) ?? [])]
+        // Con esquema vectorial, la pirámide propia no se dibuja (manda la del esquema).
+        return s.schematic ? [s.body] : [s.body, ...(sd?.pyramid.levels.map((x) => `${x.name} ${x.desc}`) ?? [])]
       case 'checklist':
         return [s.body, ...(sd?.checklist.items.map((x) => `${x.text} ${x.detail}`) ?? [])]
       case 'bookmark':
@@ -114,7 +125,9 @@ export function slideCopy(s: CanvasState): { headline: string; body: string[] } 
     }
   })()
   // Las cajas de datos cuentan sólo donde la plantilla las dibuja (en Cita o Manifiesto quedan ocultas).
-  return { headline, body: [...body, ...(rendersChips(s.template) ? (s.dataChips ?? []) : [])].filter((t) => t && t.trim()) }
+  // El esquema vectorial también se lee: su rótulo y sus etiquetas suman al conteo.
+  const schematic = rendersSchematic(s.template) ? schematicText(s.schematic) : []
+  return { headline, body: [...body, ...(rendersChips(s.template) ? (s.dataChips ?? []) : []), ...schematic].filter((t) => t && t.trim()) }
 }
 
 // Imperativos con pronombre enclítico incluidos: «guardalo», «compartilo», «mandame».
@@ -195,7 +208,13 @@ const NO_CITE: TemplateId[] = ['manifesto', 'repeat', 'quote']
  * no tiene foto o todavía no se midió: en ese caso se usa el fondo liso de la paleta).
  * `citation(cite)` devuelve el resultado del verificador de papers para esa cita (null = sin dato).
  */
-export function diagnose(slides: CanvasState[], photoLuma: (i: number) => PhotoLuma | null, citation?: (citeMain: string) => CitationStatus | null): DoctorReport {
+export function diagnose(
+  slides: CanvasState[],
+  photoLuma: (i: number) => PhotoLuma | null,
+  citation?: (citeMain: string) => CitationStatus | null,
+  /** Medición real de los stickers de la placa i en el lienzo (null = todavía no se vio en pantalla) */
+  stickerAudit?: (i: number) => StickerAudit[] | null,
+): DoctorReport {
   const findings: Finding[] = []
   const n = slides.length
   const stats: SlideStat[] = slides.map((s, i) => {
@@ -298,6 +317,39 @@ export function diagnose(slides: CanvasState[], photoLuma: (i: number) => PhotoL
       }
     })
   }
+
+  // Stickers tácticos: ninguno pisa texto legible ni sale del margen seguro (4:5 y 9:16).
+  slides.forEach((s, i) => {
+    const list = rendersStickers(s.template) ? (s.tacticalStickers ?? []) : []
+    if (!list.length) return
+    if (list.length > MAX_STICKERS) {
+      findings.push({
+        id: `stickers-max-${i}`,
+        slide: i,
+        severity: 'warn',
+        title: `Demasiados stickers en la placa ${i + 1} (${list.length})`,
+        detail: `Más de ${MAX_STICKERS} sellos compiten con el titular: el ojo no sabe qué mirar primero.`,
+        fix: { kind: 'stickers-max', slide: i },
+        fixLabel: `Dejar ${MAX_STICKERS}`,
+      })
+    }
+    for (const a of stickerAudit?.(i) ?? []) {
+      if (!a.overlap && !a.outOfSafe) continue
+      const st = list[a.index]
+      if (!st) continue
+      const what = a.overlap ? 'pisa texto' : `sale del margen seguro${s.aspect === 'story' ? ' (UI de Instagram)' : ''}`
+      findings.push({
+        id: `sticker-${i}-${a.index}`,
+        slide: i,
+        severity: 'critical',
+        title: `Sticker «${stickerLabel(st.kind)}» ${what} en la placa ${i + 1}`,
+        detail: a.overlap
+          ? 'Un sello encima de una línea de texto la vuelve ilegible en el celular. Movelo a otra posición o al pie del bloque.'
+          : 'Fuera de la zona segura se corta en el feed o lo tapa la interfaz de Instagram en historias.',
+        ...(st.pos === 'block-foot' ? {} : { fix: { kind: 'sticker', slide: i, index: a.index } as DoctorFix, fixLabel: 'Mover al pie del bloque' }),
+      })
+    }
+  })
 
   if (n > 1 && !hasCta(slides[n - 1])) {
     findings.push({

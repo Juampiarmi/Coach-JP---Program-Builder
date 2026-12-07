@@ -32,6 +32,8 @@ import { WeeklyPlan } from './WeeklyPlan'
 import { detectQuoteIntent } from '../lib/quoteIntent'
 import { PILLARS, type PillarId } from '../lib/pillars'
 import { usePersistentState } from '../hooks/usePersistentState'
+import { SECTIONS, sectionLabel, type SectionId } from '../lib/sections'
+import { resolveSection } from '../lib/ai/models'
 import { AiSettingsModal } from './AiSettingsModal'
 
 interface Props {
@@ -65,6 +67,8 @@ interface GenPrefs {
   pillar?: PillarId
   /** [ ❝ CITA CÉLEBRE ]: fuerza la plantilla 14 · Cita táctica aunque el texto no nombre a nadie */
   quote?: boolean
+  /** Sección temática (modelos estructurales del catálogo para la IA); auto = la que sugiere el tema */
+  section?: SectionId | 'auto'
   /** Sector de la pestaña: plan semanal científico o generador libre con idea propia */
   sector?: Sector
 }
@@ -157,7 +161,9 @@ export function AiGenerator({ onResult, onBurst, onLoadDay }: Props) {
   // Cita célebre: forzada con el chip o detectada (figura icónica / pedido explícito) → plantilla 14.
   const detectedQuote = topic.trim() ? detectQuoteIntent(topic) : null
   const quoteIntent = mode.quote ? (detectedQuote ?? { author: '', reason: 'explicit' as const }) : detectedQuote
-  const editorial = { inputMode, goal, tone, pillar: mode.pillar, quote: quoteIntent }
+  // Sección: sus carruseles modelo viajan como few-shot de layout (qué esquema y qué sticker por placa).
+  const section = resolveSection(topic, mode.section)
+  const editorial = { inputMode, goal, tone, pillar: mode.pillar, quote: quoteIntent, section }
   // Lo que va a hacer el planner con lo escrito: objetivo (detectado en AUTO) y formato efectivo.
   const detectedGoal = topic.trim() ? detectGoal(topic, goal) : null
   const effectiveMode = topic.trim() ? resolveFormat(topic, mode.mode, editorial) : mode.mode
@@ -493,6 +499,23 @@ export function AiGenerator({ onResult, onBurst, onLoadDay }: Props) {
               )
             })}
           </div>
+          <label className="mt-2 flex items-center gap-2">
+            <span className="shrink-0 font-mono text-[9px] tracking-[0.14em] text-steel/70 uppercase">Sección · modelos</span>
+            <select
+              aria-label="Sección temática"
+              value={mode.section ?? 'auto'}
+              onChange={(e) => setMode({ ...mode, section: e.target.value as SectionId | 'auto' })}
+              title="Los carruseles modelo de la sección guían a la IA: qué esquema, gráfico y sticker usar en cada placa"
+              className="tc-input min-w-0 flex-1 py-1 text-[11px]"
+            >
+              <option value="auto">AUTO · {topic.trim() ? sectionLabel(section) : 'según el tema'}</option>
+              {SECTIONS.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.icon} {x.label}
+                </option>
+              ))}
+            </select>
+          </label>
           <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg border border-line bg-surface-2 p-0.5">
             {MODES.map((m) => (
               <button

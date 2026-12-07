@@ -476,7 +476,7 @@ function splitQuoteLoose(block: string): Partial<CanvasState> | null {
 }
 
 /** Una sola frase → premisa + golpe: 2ª oración, o tras la última coma / dos puntos, o el último ~40 %. */
-function splitSentence(s: string): [string, string] {
+export function splitSentence(s: string): [string, string] {
   const t = s.trim()
   // Corte de oración sólo si después viene espacio + palabra nueva y el token no es una abreviatura
   // («col.», «vs.», «etc.», «Dr.», iniciales o números).
