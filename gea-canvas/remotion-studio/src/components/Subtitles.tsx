@@ -76,7 +76,7 @@ export const Subtitles: React.FC<{ cues: Cue[]; tm: VozTiming; layout: Layout }>
 
 /** Sello visible mientras la locución sea la voz guía (para no publicar un borrador por error). */
 export const GuideStamp: React.FC<{ tm: VozTiming }> = ({ tm }) => {
-  if (tm.source === 'elevenlabs') return null;
+  if (tm.source.startsWith('elevenlabs')) return null;
   return (
     <div
       style={{

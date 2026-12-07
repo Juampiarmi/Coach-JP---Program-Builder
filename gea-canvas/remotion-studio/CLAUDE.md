@@ -77,11 +77,13 @@ npm run render:reel && npm run render:feed      # SOLO después de "Aprobado, re
 ## Notas del entorno
 
 - **ElevenLabs:** la key va en `ELEVENLABS_API_KEY`. En la nube de Claude la inyecta el proxy. La key necesita el permiso **Text to Speech**. Para listar voces hace falta además `voices_read`.
-- **Voice ID de Ceci:** todavía no está guardado en el repo. Cuando el usuario lo pase, anotarlo acá.
+- **Voice ID de Ceci:** `3EKawlp63V9vf7ncyWEH`. Las credenciales locales van en `.env` (ignorado; plantilla en `.env.example`). En la nube, el proxy reemplaza el header `xi-api-key` por la key guardada en el entorno; si esa key no tiene permiso, el usuario puede pasar el `.mp3` ya generado.
+- **Voz desde un `.mp3` entregado:** se copia a `public/voz-ceci-verano.mp3` y se corre `npm run alinear` (`scripts/alinear-voz.py`). Detecta las pausas reales y las empareja con la puntuación del guion; no usa modelos de IA porque Whisper y Hugging Face están bloqueados en la nube. Hay que revisar en el log que cada corte caiga en su frase.
+- **Vista previa liviana:** `npm run preview:reel` arma `out/promo-verano-preview.mp4` en 540×960 con CRF 28. Se puede hacer cuando el usuario la pide; el render final en 1080p sigue necesitando el "Aprobado, renderizá".
 - **Chromium en la nube:** `remotion.config.ts` usa el Chromium preinstalado (`/opt/pw-browsers/…`) si existe, porque `remotion.media` está bloqueado.
 
 ## Campañas
 
 | Campaña | Composiciones | Estado |
 |---|---|---|
-| Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | Borrador con voz guía. Falta la voz de Ceci y la aprobación. |
+| Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | Borrador con la voz real de Ceci (39.24 s + 1.5 s). Hay vista previa en 540p. Falta la aprobación para el render en 1080p. |
