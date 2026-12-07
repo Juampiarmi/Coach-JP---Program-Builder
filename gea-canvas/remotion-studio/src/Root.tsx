@@ -1,14 +1,18 @@
 import React from 'react';
 import { CalculateMetadataFunction, Composition, staticFile } from 'remotion';
 import { GeaVerano, VeranoProps } from './GeaVerano';
+import { CorteSatProps, GeaCorteSat } from './GeaCorteSat';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
-const withVoice: CalculateMetadataFunction<VeranoProps> = async ({ props }) => {
-  const res = await fetch(staticFile('voz-ceci-verano.json'));
-  const timing = (await res.json()) as VozTiming;
-  return { durationInFrames: durationFrames(timing), props: { ...props, timing } };
-};
+const voiceFrom =
+  <P extends { timing: VozTiming | null }>(file: string): CalculateMetadataFunction<P> =>
+  async ({ props }) => {
+    const res = await fetch(staticFile(file));
+    const timing = (await res.json()) as VozTiming;
+    return { durationInFrames: durationFrames(timing), props: { ...props, timing } };
+  };
+const withVoice = voiceFrom<VeranoProps>('voz-ceci-verano.json');
 
 const defaults = { timing: null, musicVolume: 0.32, duckTo: 0.28 };
 
@@ -33,6 +37,17 @@ export const Root: React.FC = () => (
       durationInFrames={30 * 40}
       defaultProps={{ format: 'feed' as const, ...defaults }}
       calculateMetadata={withVoice}
+    />
+    {/* Aviso: corte de tránsito por obras de la SAT (Reel/Story) */}
+    <Composition
+      id="GeaCorteSat"
+      component={GeaCorteSat}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={30 * 20}
+      defaultProps={{ ...defaults, musicVolume: 0.26 } as CorteSatProps}
+      calculateMetadata={voiceFrom<CorteSatProps>('voz-ceci-corte-sat.json')}
     />
   </>
 );

@@ -31,7 +31,7 @@ const res = await fetch(
     body: JSON.stringify({
       text,
       model_id: 'eleven_multilingual_v2',
-      voice_settings: { stability: 0.4, similarity_boost: 0.75 },
+      voice_settings: { stability: Number(process.env.ELEVEN_STABILITY ?? 0.4), similarity_boost: 0.75 },
     }),
   },
 );

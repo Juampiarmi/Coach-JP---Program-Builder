@@ -134,6 +134,7 @@ npm run studio                                  # http://localhost:3000
 npx remotion still src/index.ts GeaVeranoReel out/s.png --frame=300 --scale=0.5
 npm run preview:reel                            # Fase 1: out/promo-verano-preview.mp4
 npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, renderizá"
+npm run preview:sat / npm run render:sat        # aviso corte SAT
 ```
 
 ## Notas del entorno (nube de Claude)
@@ -148,4 +149,5 @@ npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, r
 
 | Campaña | Composiciones | Estado |
 |---|---|---|
-| Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | v3: 15 tomas reales sin repetir planos, entre ellas la Smart TV, el aire con el sillón y dos clips de cervezas. Se sacó la foto genérica del vapor. Voz de Ceci (39.24 s + 1.5 s). Hay vista previa en 540p. Falta la aprobación. |
+| Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
+| Aviso corte SAT | `GeaCorteSat` (1080×1920) | Borrador con voz guía y mapa vectorial animado (`components/MapaCorte.tsx`). Falta el mp3 de Ceci (`public/voz-ceci-corte-sat.mp3` + `npm run alinear`) y la aprobación. Final: `npm run render:sat`. |
