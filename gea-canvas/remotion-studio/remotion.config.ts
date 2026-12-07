@@ -10,7 +10,9 @@ Config.setOverwriteOutput(true);
 
 // H.264 High@L4.2 en la etapa de codificación (libx264)
 Config.overrideFfmpegCommand(({ type, args }) => {
-  if (type !== 'stitcher' || !args.includes('libx264')) return args;
+  // Remotion codifica en el "pre-stitcher" (ffmpeg en paralelo al render) o en el "stitcher": se cubren los dos.
+  if (!args.includes('libx264')) return args;
+  void type;
   const out = [...args];
   out.splice(out.length - 1, 0, '-profile:v', 'high', '-level:v', '4.2');
   return out;
