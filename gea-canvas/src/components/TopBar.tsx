@@ -1,5 +1,5 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Zap, Clapperboard, Download, Grid3x3, Images, Loader2, RefreshCcw, Redo2, Settings, Smartphone, Undo2 } from 'lucide-react';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
 import { useAiUi } from '@/lib/ai/settings';
@@ -78,6 +78,12 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
   // el Reel se exporta cuando hay algo que se mueve o suena (video, voz, música, cámara o animaciones)
   const canReel = page.span === 1 && hasMotion(project, page) && !!reelMime();
   const [reelOpen, setReelOpen] = useState(false);
+  // el Director IA pide exportar desde su panel
+  useEffect(() => {
+    const on = () => canReel && setReelOpen(true);
+    window.addEventListener('gea:export-reel', on);
+    return () => window.removeEventListener('gea:export-reel', on);
+  }, [canReel]);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-night/90 px-3 backdrop-blur md:gap-3 md:px-4">

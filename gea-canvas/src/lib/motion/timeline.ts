@@ -13,6 +13,8 @@ import { decodeBlob, synthMusic, videoAudioBuffer, voiceSegments, type MixPlan, 
 
 export const ANIM_DUR = 0.8;
 export const MAX_REEL = 90;
+/** Cierre después de la última palabra de la voz (segundos). */
+export const OUTRO = 1.5;
 
 export const audioOf = (p: Project): ProjectAudio => ({ ...defaultAudio(), ...p.audio });
 
@@ -42,9 +44,10 @@ export function reelDuration(p: Project, page: Page, videoDuration?: number) {
   const a = audioOf(p);
   const animEnd = Math.max(0, ...page.layers.filter((l) => (l.anim ?? 'none') !== 'none').map((l) => (l.animDelay ?? 0) + ANIM_DUR));
   let d = a.duration;
-  // con video de fondo, el Reel dura lo que el clip (o el tramo recortado); si la voz es más larga, el clip hace loop
+  // con video de fondo, el Reel dura lo que el clip (o el tramo recortado)…
   if (page.background.kind === 'video' && videoDuration) d = videoSpan(page, videoDuration);
-  if (a.voice) d = Math.max(page.background.kind === 'video' && videoDuration ? d : 0, a.voiceOffset + a.voice.duration + 0.9);
+  // …pero si hay locución manda la voz: termina 1,5 s después de la última palabra (el clip hace loop o se corta)
+  if (a.voice) d = a.voiceOffset + a.voice.duration + OUTRO;
   return Math.min(MAX_REEL, Math.max(3, d, animEnd + 1.2));
 }
 

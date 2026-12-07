@@ -11,6 +11,7 @@ import { exitPreview, refreshDuration, usePlayback } from '@/lib/motion/player';
 import { audioOf, hasSubtitles, reelCues } from '@/lib/motion/timeline';
 import { transcribeVideoAudio } from '@/lib/ai/transcribeAI';
 import { VideoAudio, VideoTrim } from '../VideoEditor';
+import { DirectorPanel } from '../DirectorPanel';
 import { ANIMS, CAMERAS, MUSIC, SUB_STYLES, type AnimKey, type CameraKey, type MusicKey, type SubStyle } from '@/lib/types';
 import { useCurrent, usePage, useStudio } from '@/store/studio';
 import { ErrorNote } from '../ErrorNote';
@@ -271,6 +272,8 @@ export function ReelPanel() {
 
   return (
     <div>
+      <DirectorPanel />
+
       {/* 1 · guion + voz */}
       <section className="border-b border-line px-4 pb-4 pt-5">
         <div className="mb-1 flex items-center gap-2">
@@ -500,7 +503,7 @@ export function ReelPanel() {
             </div>
           )}
           {a.voice || isVideo ? (
-            <p className="text-[11px] text-white/50">Duración del Reel: {fmt(duration)} (la marca {isVideo ? 'el clip o la voz, la más larga' : 'la voz'}).</p>
+            <p className="text-[11px] text-white/50">Duración del Reel: {fmt(duration)} (la marca {a.voice ? 'la voz + 1,5 s de cierre' : 'el clip recortado'}).</p>
           ) : (
             <Slider label="Duración del Reel" value={a.duration} min={3} max={90} step={1} onStart={checkpoint} onChange={(d) => setAudio({ duration: d }, { history: false })} format={(v) => `${Math.round(v)} s`} />
           )}
