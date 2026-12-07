@@ -5,7 +5,7 @@ import { normalizeSchematic, type Schematic, type SchematicIcon, type SchematicI
 /**
  * TACTICAL DIAGRAMS: gráficos, esquemas e ilustraciones vectoriales minimalistas con la estética
  * Coach JP (trazo fino técnico, HUD / blueprint: blanco, gris pizarra y un solo acento). Todo es SVG
- * con viewBox de 1000 de ancho: escala perfecto en la vista previa y en el PNG 4K.
+ * con viewBox de 1000 de ancho: escala perfecto en la vista previa y en el PNG 2K.
  */
 
 export const DIAGRAM_ACCENT = { orange: '#F97316', cyan: '#38BDF8' } as const

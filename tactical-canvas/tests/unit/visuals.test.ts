@@ -33,7 +33,7 @@ describe('TacticalDiagrams · render SVG', () => {
       expect(out).toMatch(/^<svg data-part="schematic"/)
       expect(out).toContain(`data-schematic="${k.id}"`)
       expect(out).toContain(`viewBox="0 0 1000 ${diagramHeight(s)}"`)
-      // Ningún bitmap: escala perfecto en el PNG 4K.
+      // Ningún bitmap: escala perfecto en el PNG 2K.
       expect(out).not.toMatch(/<image|<img|data:image/)
       for (const it of s.items.filter((i) => i.label)) expect(out).toContain(it.label)
       expect(out).toContain('#F97316')
