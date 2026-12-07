@@ -150,4 +150,4 @@ npm run preview:sat / npm run render:sat        # aviso corte SAT
 | Campaña | Composiciones | Estado |
 |---|---|---|
 | Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
-| Aviso corte SAT | `GeaCorteSat` (1080×1920) | Borrador con la voz real de Ceci (21.89 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`) y mapa vectorial animado (`components/MapaCorte.tsx`). Hay vista previa en 540p. Falta la aprobación. Final: `npm run render:sat`. |
+| Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
