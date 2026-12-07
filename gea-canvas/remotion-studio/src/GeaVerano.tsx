@@ -3,8 +3,8 @@ import { AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame, useVideo
 import { GEA, LAYOUTS } from './brand';
 import { atF, buildCues, FPS, speechSpans, VozTiming } from './timing';
 import { AMENITIES, ESCENAS, PILDORA, ROOM_SERVICE, SUBTITULOS } from './guion/verano';
-import { NeonSweep, NightGrade, Shot, ShotSpec } from './components/Shot';
-import { AmenityRow, NeonBadge, NeonLogo, OpenPill, RoomServicePlate } from './components/Stickers';
+import { Grain, NeonSweep, NightGrade, Shot, ShotSpec } from './components/Shot';
+import { AmenityGrid, AnchoredLogo, NeonBadge, NeonLogo, OpenPill, RoomServicePlate } from './components/Stickers';
 import { GuideStamp, Subtitles } from './components/Subtitles';
 import { FontGate } from './components/FontGate';
 
@@ -21,38 +21,39 @@ const Verano: React.FC<VeranoProps & { tm: VozTiming }> = ({ format, tm, musicVo
   const L = LAYOUTS[format];
 
   const plan = useMemo(() => {
-    const s2 = atF(tm, ESCENAS.suite);
-    const s3 = atF(tm, ESCENAS.gastro);
-    const s4 = atF(tm, ESCENAS.cierre);
-    const jac = atF(tm, 'yacusi');
-    const tv = atF(tm, 'esmart');
-    const dos = atF(tm, 'en una suite');
-    const logo = atF(tm, 'Privacidad');
-    const cafe = atF(tm, 'café');
-    const paso = atF(tm, 'sin dar un paso');
-    const pagas = atF(tm, 'y pagás');
+    const A = (w: string, from = 0) => atF(tm, w, from);
+    const s2 = A(ESCENAS.suite);
+    const s3 = A(ESCENAS.gastro);
+    const s4 = A(ESCENAS.cierre);
+    const logo = A('Vení');
+    const g = tm.text.indexOf(ESCENAS.gastro);
+    // 13 tomas, una por frase, cortadas en las pausas de Ceci (2–4 s cada una, sin repetir clips)
     const shots: ShotSpec[] = [
-      // Escena 1 · gancho y acceso: puerta con el isotipo → la suite se revela
-      { src: 'gea-ingreso-puerta-cama.mp4', from: 0, to: s2, inSec: 0, outSec: 6.0, zoom: [1.04, 1.14] },
+      // Escena 1 · gancho y acceso
+      { src: 'gea-fachada-cocheras.jpg', from: 0, to: A('que preocupar'), zoom: [1.04, 1.12], tilt: [1.5, -1.5], origin: '50% 40%', tone: 'hue-rotate(-8deg)' },
+      { src: 'gea-ingreso-puerta-cama.mp4', from: A('que preocupar'), to: A('Ingreso'), inSec: 0, outSec: 2.7, zoom: [1.04, 1.1] },
+      { src: 'gea-cochera-privada.jpg', from: A('Ingreso'), to: s2, zoom: [1.03, 1.11], origin: '62% 35%' },
       // Escena 2 · suite & confort
-      { src: 'gea-suite-cama-bano.mp4', from: s2, to: jac, inSec: 0, outSec: 3.0, zoom: [1.12, 1.22], pan: [2, -2] },
-      { src: 'gea-jacuzzi-sillon.mp4', from: jac, to: tv, inSec: 2.0, outSec: 6.0, zoom: [1.06, 1.16] },
-      { src: 'gea-ingreso-puerta-cama.mp4', from: tv, to: dos, inSec: 4.0, outSec: 6.0, zoom: [1.1, 1.24] },
-      { src: 'gea-jacuzzi-sillon.mp4', from: dos, to: s3, inSec: 6.0, outSec: 10.0, zoom: [1.04, 1.14], pan: [-2, 2] },
-      // Escena 3 · gastronomía 24 hs (fondo suave detrás de la placa)
-      { src: 'gea-suite-cama-bano.mp4', from: s3, to: cafe, inSec: 3.5, outSec: 8.4, zoom: [1.1, 1.2], blur: 7, dim: 0.35 },
-      { src: 'gea-jacuzzi-sillon.mp4', from: cafe, to: paso, inSec: 0, outSec: 4.5, zoom: [1.12, 1.2], blur: 7, dim: 0.35 },
-      { src: 'gea-ingreso-puerta-cama.mp4', from: paso, to: s4, inSec: 3.4, outSec: 6.0, zoom: [1.1, 1.22], blur: 6, dim: 0.35 },
+      { src: 'gea-suite-cama-bano.mp4', from: s2, to: A('yacusi'), inSec: 5.8, outSec: 8.4, zoom: [1.08, 1.14], pan: [-1.5, 1.5] },
+      { src: 'gea-jacuzzi-sillon.mp4', from: A('yacusi'), to: A('en una suite'), inSec: 0, outSec: 4.5, zoom: [1.04, 1.1] },
+      { src: 'gea-suite-cama-bano.mp4', from: A('en una suite'), to: s3, inSec: 0, outSec: 3.0, zoom: [1.1, 1.18], pan: [1.5, -1.5] },
+      // Escena 3 · gastronomía 24 hs (la placa entra con "Servicio"; detrás, tomas suaves)
+      { src: 'gea-room-service-espumante.jpg', from: s3, to: A('Servicio'), zoom: [1.28, 1.36], origin: '64% 62%' },
+      { src: 'gea-suite-cama-bano.mp4', from: A('Servicio'), to: A('cervezas', g), inSec: 3.0, outSec: 5.6, zoom: [1.1, 1.16], blur: 6, dim: 0.3 },
+      { src: 'gea-jacuzzi-sillon.mp4', from: A('cervezas', g), to: A('café', g), inSec: 5.5, outSec: 10, zoom: [1.06, 1.12], blur: 6, dim: 0.3 },
+      { src: 'gea-bano-secadores.jpg', from: A('café', g), to: A('sin dar'), zoom: [1.04, 1.1], origin: '60% 40%', blur: 6, dim: 0.3 },
+      { src: 'gea-ingreso-puerta-cama.mp4', from: A('sin dar'), to: s4, inSec: 3.2, outSec: 6.0, zoom: [1.08, 1.16], blur: 6, dim: 0.3 },
       // Escena 4 · pagos y cierre
-      { src: 'gea-ingreso-puerta-cama.mp4', from: s4, to: pagas, inSec: 0, outSec: 2.7, zoom: [1.15, 1.3], blur: 3, dim: 0.3 },
-      { src: 'gea-jacuzzi-sillon.mp4', from: pagas, to: logo, inSec: 5.5, outSec: 10.0, zoom: [1.1, 1.2], blur: 4, dim: 0.35 },
+      { src: 'gea-room-service-espumante.jpg', from: s4, to: A('y pagás'), zoom: [1.0, 1.06], position: '25% 50%', dim: 0.15 },
+      { src: 'gea-cochera-privada.jpg', from: A('y pagás'), to: A('Privacidad'), zoom: [1.75, 1.85], origin: '12% 100%', dim: 0.1 },
+      { src: 'gea-privacidad-vapor.jpg', from: A('Privacidad'), to: logo + 12, zoom: [1.04, 1.1] },
     ];
     return {
       s2, s3, s4, logo, shots,
-      amen: AMENITIES.map((a) => ({ icon: a.icon, label: a.label, at: atF(tm, a.anchor) })),
-      rs: ROOM_SERVICE.map((r) => ({ label: r.label, at: atF(tm, r.anchor, tm.text.indexOf(ESCENAS.gastro)) })),
-      rsStart: atF(tm, 'Servicio a la habitación'),
-      pill: PILDORA.map((p) => ({ text: p.text, at: atF(tm, p.anchor) })),
+      amen: AMENITIES.map((a) => ({ icon: a.icon, label: a.label, at: A(a.anchor) })),
+      rs: ROOM_SERVICE.map((r) => ({ label: r.label, at: A(r.anchor, g) })),
+      rsStart: A('Servicio a la habitación'),
+      pill: PILDORA.map((p) => ({ text: p.text, at: A(p.anchor) })),
       cues: buildCues(tm, SUBTITULOS),
     };
   }, [tm]);
@@ -81,8 +82,8 @@ const Verano: React.FC<VeranoProps & { tm: VozTiming }> = ({ format, tm, musicVo
     };
   }, [tm, F, musicVolume, duckTo]);
 
-  const top = L.top;
-  const center: React.CSSProperties = { position: 'absolute', left: 0, right: 0, display: 'flex', justifyContent: 'center' };
+  // Grilla: todo centrado en el eje de la zona segura (en Reel se descuenta la columna de botones)
+  const axis: React.CSSProperties = { position: 'absolute', left: L.left, right: L.right, display: 'flex', justifyContent: 'center' };
 
   return (
     <FontGate>
@@ -96,30 +97,36 @@ const Verano: React.FC<VeranoProps & { tm: VozTiming }> = ({ format, tm, musicVo
           <NeonSweep key={f} at={f} />
         ))}
 
+        {/* Isotipo fijo: ancla superior de la grilla hasta que entra el logo grande */}
+        <div style={{ ...axis, top: L.top }}>
+          <AnchoredLogo end={plan.logo} width={L.kind === 'reel' ? 150 : 130} />
+        </div>
+
         {/* Escena 1 */}
-        <div style={{ ...center, top }}>
-          <NeonBadge start={12} end={plan.s2} text="COCHERA PRIVADA · SIN RESERVAS" scale={L.kind === 'reel' ? 0.92 : 0.84} />
+        <div style={{ ...axis, top: L.badgeTop }}>
+          <NeonBadge start={15} end={plan.s2} text="COCHERA PRIVADA · SIN RESERVAS" scale={L.kind === 'reel' ? 0.92 : 0.86} />
         </div>
 
         {/* Escena 2 */}
-        <div style={{ ...center, top: top + (L.kind === 'reel' ? 10 : 0) }}>
-          <AmenityRow items={plan.amen} end={plan.s3} scale={L.scale} compact={L.kind === 'feed'} />
+        <div style={{ ...axis, top: L.stickerTop }}>
+          <AmenityGrid items={plan.amen} end={plan.s3} scale={L.scale} />
         </div>
 
         {/* Escena 3 */}
-        <div style={{ ...center, top: L.kind === 'reel' ? 470 : 190 }}>
+        <div style={{ ...axis, top: L.plateTop }}>
           <RoomServicePlate start={plan.rsStart - 6} end={plan.s4} items={plan.rs} scale={L.scale} />
         </div>
 
         {/* Escena 4 */}
-        <div style={{ ...center, top }}>
-          <OpenPill parts={plan.pill} end={F} scale={L.kind === 'reel' ? 0.84 : 0.86} />
+        <div style={{ ...axis, top: L.stickerTop }}>
+          <OpenPill parts={plan.pill} end={F} scale={L.kind === 'reel' ? 0.86 : 0.9} />
         </div>
-        <div style={{ ...center, top: L.kind === 'reel' ? 700 : 430 }}>
-          <NeonLogo start={plan.logo} width={L.kind === 'reel' ? 560 : 480} tagline="HOTEL · SAN MIGUEL DE TUCUMÁN" />
+        <div style={{ ...axis, top: L.logoTop }}>
+          <NeonLogo start={plan.logo} width={L.kind === 'reel' ? 540 : 460} tagline="SAN MIGUEL DE TUCUMÁN" />
         </div>
 
         <Subtitles cues={plan.cues} tm={tm} layout={L} />
+        <Grain />
         <GuideStamp tm={tm} />
 
         <Audio src={staticFile(VOZ)} />
@@ -138,7 +145,7 @@ const EndBackdrop: React.FC<{ from: number }> = ({ from }) => {
     <AbsoluteFill
       style={{
         opacity: o,
-        background: `radial-gradient(ellipse at 50% 42%, rgba(255,46,147,0.16), ${GEA.wine} 45%, ${GEA.night} 85%)`,
+        background: `radial-gradient(ellipse at 50% 42%, rgba(255,46,147,0.12), ${GEA.wine} 50%, ${GEA.night} 85%)`,
       }}
     />
   );
