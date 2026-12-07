@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 
 const [, , argVoice, argText = 'guion/promo-verano.txt', argOut = 'public/voz-ceci-verano'] = process.argv;
 const voiceId = (argVoice || process.env.ELEVEN_VOICE_ID || '').trim();
-const key = (process.env.ELEVENLABS_API_KEY || process.env.XI_API_KEY || 'proxy-injected').trim();
+const key = (process.env.ELEVEN_API_KEY || process.env.ELEVENLABS_API_KEY || process.env.XI_API_KEY || 'proxy-injected').trim();
 if (!voiceId) {
   console.error('Falta el Voice ID de Ceci: ELEVEN_VOICE_ID=... npm run voz  (o npm run voz -- <voice_id>)');
   process.exit(1);
