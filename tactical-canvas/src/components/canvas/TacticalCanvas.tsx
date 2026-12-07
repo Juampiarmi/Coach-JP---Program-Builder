@@ -120,7 +120,7 @@ function useAutoFit(deps: unknown, startFit = 1, spreadOn = false) {
 /**
  * Encuadre de la foto en píxeles del lienzo (sin transforms): la caja se agranda con el
  * zoom y se desplaza dentro del sobrante; object-position recorre el recorte del cover.
- * Al ser geometría explícita, html-to-image la reproduce idéntica en el PNG 4x.
+ * Al ser geometría explícita, html-to-image la reproduce idéntica en el PNG 2K.
  */
 function bgGeometry(state: CanvasState, w: number, h: number) {
   const z = Math.min(1.6, Math.max(1, state.bgZoom / 100))

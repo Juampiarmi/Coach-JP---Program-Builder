@@ -52,7 +52,10 @@ funciona sin conexión.
 - **Formatos**: 4:5 Feed (1080×1350) y 9:16 Story (1080×1920). En Story todo queda dentro
   de la zona segura central de 1080×1420, con 250 px libres arriba y abajo; la vista previa
   muestra esas franjas como guía.
-- **Exportación**: PNG con `pixelRatio: 3`, o sea 3240×4050 (feed) o 3240×5760 (story).
+- **Exportación**: `pixelRatio: 2` (el doble de lo que muestra Instagram): 2160×2700 (feed) o 2160×3840 (story).
+  Dos formatos en el menú ⬇ Exportar: **IG / WhatsApp (PNG 2K · Óptimo)**, sin pérdida y siempre < 5 MB
+  (si una foto muy compleja lo pasa, se entrega como JPEG 95 %), y **Ligero (JPG 95 %)** para mandar
+  carruseles enteros por WhatsApp. Ninguna placa se acerca al límite de 16 MB de WhatsApp.
   En iOS el ratio se ajusta solo para no pasarse del límite de canvas de Safari. En el
   celular también aparece un botón **Compartir** que manda el archivo directo a
   Instagram o WhatsApp.

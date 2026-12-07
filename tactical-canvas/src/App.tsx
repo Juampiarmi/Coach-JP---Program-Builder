@@ -17,7 +17,8 @@ import { harmonizeChart } from './lib/chartPillar'
 import { deriveBookmarkPoints, resolveBookmark } from './lib/bookmark'
 import { DEFAULT_AI_SETTINGS, regenerateSlide, type AiSettings, type Discipline, type EditorialTone } from './lib/ai'
 import { ASPECTS } from './lib/brand'
-import { canShareFiles, downloadBlob, renderPng, shareBlobs, slugify } from './lib/exporter'
+import { canShareFiles, downloadBlob, EXPORT_FORMATS, renderPng, shareBlobs, slugify, type ExportFormat } from './lib/exporter'
+import { withExt } from './lib/exportBudget'
 import { zipFiles } from './lib/zip'
 import { remixToStories } from './lib/remix'
 import { diagnose, SCORE_COLOR, type DoctorFix } from './lib/retentionDoctor'
@@ -122,6 +123,9 @@ export default function App() {
   const report = diagnose(slides, (i) => luma(photoId(slides[i])), citations.get)
   const [doctorOpen, setDoctorOpen] = usePersistentState<{ open: boolean }>('jp-tactical-canvas:doctor', { open: true })
   const doctorRef = useRef<HTMLDivElement>(null)
+  // Formato de exportación: PNG 2K óptimo (< 5 MB) o JPG 95 % liviano para WhatsApp.
+  const [exportPref, setExportPref] = usePersistentState<{ format: ExportFormat }>('jp-tactical-canvas:export', { format: 'png' })
+  const exportFormat: ExportFormat = exportPref.format === 'jpg' ? 'jpg' : 'png'
   const [panelTab, setPanelTab] = usePersistentState<{ tab: PanelTab }>('jp-tactical-canvas:panel-tab', { tab: 'text' })
   // Una sola vez: la foto global de versiones anteriores pasa a ser la foto propia de cada placa
   // existente (se ven igual que antes, pero desde ahora cada una se cambia por separado).
@@ -188,7 +192,7 @@ export default function App() {
   }, [deck.discipline])
 
 
-  /** Recorre la secuencia y renderiza cada placa a 4x con nombre numerado (prefix = carpeta del ZIP). */
+  /** Recorre la secuencia y renderiza cada placa en 2K con nombre numerado (prefix = carpeta del ZIP). */
   const renderAll = async (aspect: AspectId = state.aspect, prefix = '', label = 'RENDER') => {
     const { w, h } = ASPECTS[aspect]
     const files: { blob: Blob; name: string }[] = []
@@ -199,9 +203,9 @@ export default function App() {
       if (!canvasRef.current) continue
       // Cada placa tiene su propia foto: se espera a que esté decodificada antes de rasterizar.
       await Promise.all([...canvasRef.current.querySelectorAll('img')].map((img) => img.decode().catch(() => undefined)))
-      const { blob } = await renderPng(canvasRef.current, w, h)
+      const { blob, ext } = await renderPng(canvasRef.current, w, h, exportFormat)
       const s = slides[i]
-      files.push({ blob, name: `${prefix}coachjp_${String(i + 1).padStart(2, '0')}_${s.template}_${slugify(`${s.headlineA} ${s.headlineB}`)}.png` })
+      files.push({ blob, name: withExt(`${prefix}coachjp_${String(i + 1).padStart(2, '0')}_${s.template}_${slugify(`${s.headlineA} ${s.headlineB}`)}`, ext) })
     }
     return files
   }
@@ -430,7 +434,7 @@ export default function App() {
     </>
   )
 
-  const exportPng = useExportPng(canvasRef, state)
+  const exportPng = useExportPng(canvasRef, state, exportFormat)
 
   /** Panel lateral en 3 pestañas: contenido · diseño & foto · carrusel & caption. */
   const tab = normalizeTab(panelTab.tab)
@@ -462,6 +466,21 @@ export default function App() {
           </div>
           <div className="space-y-2 border-b border-line px-4 py-3">
             <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-cyan uppercase">Formato y exportación</p>
+            <div role="radiogroup" aria-label="Calidad de exportación" className="grid grid-cols-2 gap-1 rounded-lg border border-line p-1">
+              {(Object.keys(EXPORT_FORMATS) as ExportFormat[]).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  role="radio"
+                  aria-checked={exportFormat === f}
+                  title={EXPORT_FORMATS[f].hint}
+                  onClick={() => setExportPref({ format: f })}
+                  className={`rounded-md px-1.5 py-1.5 font-mono text-[9.5px] leading-tight font-semibold tracking-[0.04em] transition ${exportFormat === f ? 'bg-cyan text-carbon' : 'text-steel hover:text-white'}`}
+                >
+                  {EXPORT_FORMATS[f].label}
+                </button>
+              ))}
+            </div>
             <div className="grid grid-cols-2 gap-1.5">
               {state.aspect === 'feed' ? (
                 <button
@@ -478,7 +497,7 @@ export default function App() {
                 </button>
               )}
               <button type="button" onClick={() => void exportPng.run('download')} disabled={exportPng.status === 'busy'} className="rounded-lg bg-fire px-2 py-2 font-mono text-[10px] font-bold tracking-[0.08em] text-carbon transition hover:brightness-110 disabled:opacity-60">
-                ⬇ PNG 4K · ESTA PLACA
+                ⬇ {exportFormat === 'jpg' ? 'JPG' : 'PNG 2K'} · ESTA PLACA
               </button>
               <button type="button" onClick={() => runBatch('zip')} disabled={Boolean(exporting)} className="rounded-lg border border-fire/60 px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.08em] text-fire transition hover:bg-fire/10 disabled:opacity-50">
                 ⬇ ZIP COMPLETO
@@ -583,7 +602,13 @@ export default function App() {
       >
         {(close) => (
           <>
-            <MenuItem onSelect={() => (close(), void exportPng.run('download'))} disabled={exportPng.status === 'busy'} hint="Placa activa en alta resolución">
+            {(Object.keys(EXPORT_FORMATS) as ExportFormat[]).map((f) => (
+              <MenuItem key={f} radio checked={exportFormat === f} onSelect={() => setExportPref({ format: f })} hint={EXPORT_FORMATS[f].hint}>
+                {EXPORT_FORMATS[f].label}
+              </MenuItem>
+            ))}
+            <div className="my-1 border-t border-line" role="separator" />
+            <MenuItem onSelect={() => (close(), void exportPng.run('download'))} disabled={exportPng.status === 'busy'} hint={exportFormat === 'jpg' ? 'Placa activa · 2160 px · JPG 95 %' : 'Placa activa · 2160 px · PNG < 5 MB'}>
               {exportPng.label}
             </MenuItem>
             {exportPng.shareable && (
