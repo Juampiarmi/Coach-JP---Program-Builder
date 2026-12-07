@@ -27,26 +27,28 @@ const Verano: React.FC<VeranoProps & { tm: VozTiming }> = ({ format, tm, musicVo
     const s4 = A(ESCENAS.cierre);
     const logo = A('Vení');
     const g = tm.text.indexOf(ESCENAS.gastro);
-    // 13 tomas, una por frase, cortadas en las pausas de Ceci (2–4 s cada una, sin repetir clips)
+    // 15 tomas reales, una por frase, cortadas en las pausas de Ceci, sin repetir planos
+    const tvCut = A('esmart') + 10; // "yacusi" y "esmart TV" van pegados: la TV entra a mitad de la palabra
     const shots: ShotSpec[] = [
       // Escena 1 · gancho y acceso
       { src: 'gea-fachada-cocheras.jpg', from: 0, to: A('que preocupar'), zoom: [1.04, 1.12], tilt: [1.5, -1.5], origin: '50% 40%', tone: 'hue-rotate(-8deg)' },
       { src: 'gea-ingreso-puerta-cama.mp4', from: A('que preocupar'), to: A('Ingreso'), inSec: 0, outSec: 2.7, zoom: [1.04, 1.1] },
       { src: 'gea-cochera-privada.jpg', from: A('Ingreso'), to: s2, zoom: [1.03, 1.11], origin: '62% 35%' },
-      // Escena 2 · suite & confort
-      { src: 'gea-suite-cama-bano.mp4', from: s2, to: A('yacusi'), inSec: 5.8, outSec: 8.4, zoom: [1.08, 1.14], pan: [-1.5, 1.5] },
-      { src: 'gea-jacuzzi-sillon.mp4', from: A('yacusi'), to: A('en una suite'), inSec: 0, outSec: 4.5, zoom: [1.04, 1.1] },
+      // Escena 2 · suite & confort (los íconos van abajo para dejar ver aire y TV)
+      { src: 'gea-suite-cama-aire-sillon.jpg', from: s2, to: A('yacusi'), zoom: [1.04, 1.12], origin: '0% 25%' },
+      { src: 'gea-jacuzzi-sillon.mp4', from: A('yacusi'), to: tvCut, inSec: 0.5, outSec: 2.0, zoom: [1.06, 1.1] },
+      { src: 'gea-smart-tv-mesa-espumante.jpg', from: tvCut, to: A('en una suite'), zoom: [1.12, 1.2], origin: '52% 30%' },
       { src: 'gea-suite-cama-bano.mp4', from: A('en una suite'), to: s3, inSec: 0, outSec: 3.0, zoom: [1.1, 1.18], pan: [1.5, -1.5] },
-      // Escena 3 · gastronomía 24 hs (la placa entra con "Servicio"; detrás, tomas suaves)
-      { src: 'gea-room-service-espumante.jpg', from: s3, to: A('Servicio'), zoom: [1.28, 1.36], origin: '64% 62%' },
-      { src: 'gea-suite-cama-bano.mp4', from: A('Servicio'), to: A('cervezas', g), inSec: 3.0, outSec: 5.6, zoom: [1.1, 1.16], blur: 6, dim: 0.3 },
-      { src: 'gea-jacuzzi-sillon.mp4', from: A('cervezas', g), to: A('café', g), inSec: 5.5, outSec: 10, zoom: [1.06, 1.12], blur: 6, dim: 0.3 },
-      { src: 'gea-bano-secadores.jpg', from: A('café', g), to: A('sin dar'), zoom: [1.04, 1.1], origin: '60% 40%', blur: 6, dim: 0.3 },
-      { src: 'gea-ingreso-puerta-cama.mp4', from: A('sin dar'), to: s4, inSec: 3.2, outSec: 6.0, zoom: [1.08, 1.16], blur: 6, dim: 0.3 },
+      // Escena 3 · gastronomía 24 hs (placa arriba, producto visible abajo)
+      { src: 'gea-room-service-espumante.jpg', from: s3, to: A('Servicio'), zoom: [1.06, 1.14], origin: '62% 60%' },
+      { src: 'gea-cervezas-bano-toallas.mp4', from: A('Servicio'), to: A('cervezas', g), inSec: 0, outSec: 2.85, zoom: [1.04, 1.1], dim: 0.1 },
+      { src: 'gea-cervezas-corona.mp4', from: A('cervezas', g), to: A('café', g), inSec: 0, outSec: 2.18, zoom: [1.04, 1.12], dim: 0.1 },
+      { src: 'gea-suite-cama-bano.mp4', from: A('café', g), to: A('sin dar'), inSec: 3.0, outSec: 5.6, zoom: [1.1, 1.16], dim: 0.15 },
+      { src: 'gea-bano-secadores.jpg', from: A('sin dar'), to: s4, zoom: [1.04, 1.1], origin: '65% 35%', dim: 0.15 },
       // Escena 4 · pagos y cierre
-      { src: 'gea-room-service-espumante.jpg', from: s4, to: A('y pagás'), zoom: [1.0, 1.06], position: '25% 50%', dim: 0.15 },
-      { src: 'gea-cochera-privada.jpg', from: A('y pagás'), to: A('Privacidad'), zoom: [1.75, 1.85], origin: '12% 100%', dim: 0.1 },
-      { src: 'gea-privacidad-vapor.jpg', from: A('Privacidad'), to: logo + 12, zoom: [1.04, 1.1] },
+      { src: 'gea-jacuzzi-sillon.mp4', from: s4, to: A('y pagás'), inSec: 5.5, outSec: 10, zoom: [1.04, 1.12], pan: [-1.5, 1.5], dim: 0.1 },
+      { src: 'gea-suite-cama-bano.mp4', from: A('y pagás'), to: A('Privacidad'), inSec: 5.8, outSec: 8.4, zoom: [1.08, 1.14], dim: 0.1 },
+      { src: 'gea-ingreso-puerta-cama.mp4', from: A('Privacidad'), to: logo + 12, inSec: 3.2, outSec: 6.0, zoom: [1.06, 1.14] },
     ];
     return {
       s2, s3, s4, logo, shots,
@@ -108,7 +110,7 @@ const Verano: React.FC<VeranoProps & { tm: VozTiming }> = ({ format, tm, musicVo
         </div>
 
         {/* Escena 2 */}
-        <div style={{ ...axis, top: L.stickerTop }}>
+        <div style={{ ...axis, top: L.gridTop }}>
           <AmenityGrid items={plan.amen} end={plan.s3} scale={L.scale} />
         </div>
 

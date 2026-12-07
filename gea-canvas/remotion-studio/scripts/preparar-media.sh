@@ -11,7 +11,7 @@ for f in "$RAW"/*.{mp4,mov,m4v,webm}; do
   out="public/media/$(basename "${f%.*}").mp4"
   [[ -f "$out" && "$out" -nt "$f" ]] && continue
   echo "→ $out"
-  ffmpeg -v error -y -i "$f" -an -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -g 12 -movflags +faststart "$out"
+  ffmpeg -v error -y -i "$f" -an -c:v libx264 -preset veryfast -crf 18 -pix_fmt yuv420p -r 30 -g 12 -movflags +faststart "$out"
 done
 for f in "$RAW"/*.{jpg,jpeg,png,webp}; do cp -u "$f" public/media/; done
 ls -1 public/media

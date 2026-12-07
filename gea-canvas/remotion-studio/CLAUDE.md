@@ -19,6 +19,7 @@ En esta carpeta trabajás como **Director Creativo, Motion Designer y Remotion E
   3. **Placa glassmorphism GEA** que cubra exactamente esa zona, integrada como si fuera diseño original.
 
   La señalética real del hotel (números de cochera con el isotipo) **no** es texto viejo: se conserva. Revisá cada limpieza en una captura antes de usarla.
+- **Solo material real del hotel:** nada de fotos de banco ni genéricas. Si una toma no es de GEA, se reemplaza por una real.
 - **Cero repetición y cobertura total:**
   - Una toma nueva cada 2–4 s, cortada en las pausas de la voz, con Ken Burns sutil: zoom de 1.03→1.10 y paneos de ±1.5 %.
   - Si una foto tiene que volver a aparecer, va con un encuadre claramente distinto.
@@ -32,7 +33,7 @@ En esta carpeta trabajás como **Director Creativo, Motion Designer y Remotion E
 - **Grilla unificada:**
   - El eje es el centro de la zona segura. En el Reel se descuenta la columna de botones.
   - El isotipo GEA queda fijo y anclado en `top` hasta el cierre.
-  - Debajo del isotipo, en `stickerTop`, van íconos y píldora. El badge va en `badgeTop`, la placa en `plateTop` y el logo grande del cierre en `logoTop`.
+  - Debajo del isotipo, en `stickerTop`, va la píldora. Los íconos van en `gridTop`, abajo y apoyados sobre la banda de subtítulos, para no tapar la TV ni el aire. El badge va en `badgeTop`, la placa en `plateTop` (arriba, así se ve el producto debajo) y el logo grande del cierre en `logoTop`.
   - Placas glassmorphism con padding generoso (más de 28 px). Íconos con trazo uniforme (`strokeWidth` 3), centrados sobre su etiqueta.
   - Los subtítulos van en **una sola banda fija** apoyada en `bottom`.
   - **Cero superposiciones**: ni entre elementos ni con la señalética real de la foto. Verificalo en las capturas.
@@ -147,4 +148,4 @@ npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, r
 
 | Campaña | Composiciones | Estado |
 |---|---|---|
-| Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | v2: 14 tomas (13 cortes) con fotos limpias, grilla nueva, voz de Ceci (39.24 s + 1.5 s). Hay vista previa en 540p. Falta la aprobación. |
+| Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | v3: 15 tomas reales sin repetir planos, entre ellas la Smart TV, el aire con el sillón y dos clips de cervezas. Se sacó la foto genérica del vapor. Voz de Ceci (39.24 s + 1.5 s). Hay vista previa en 540p. Falta la aprobación. |

@@ -51,13 +51,14 @@ export type Layout = {
   right: number;
   stickerTop: number; // primer y para íconos y píldora (debajo del isotipo)
   badgeTop: number; // badge de la escena 1 (más abajo para no pisar la señalética real de la cochera)
-  plateTop: number; // y de la placa de room service
+  gridTop: number; // íconos de confort: abajo, apoyados sobre la banda de subtítulos (no tapan TV ni aire)
+  plateTop: number; // y de la placa de room service (arriba: deja ver el producto debajo)
   logoTop: number; // y del isotipo grande del cierre
   subSize: number;
   scale: number; // escala general de stickers
 };
 
 export const LAYOUTS: Record<'reel' | 'feed', Layout> = {
-  reel: { kind: 'reel', w: 1080, h: 1920, top: 220, bottom: 320, left: 80, right: 120, stickerTop: 330, badgeTop: 560, plateTop: 520, logoTop: 720, subSize: 48, scale: 1 },
-  feed: { kind: 'feed', w: 1080, h: 1350, top: 80, bottom: 80, left: 80, right: 80, stickerTop: 175, badgeTop: 280, plateTop: 215, logoTop: 450, subSize: 48, scale: 0.86 },
+  reel: { kind: 'reel', w: 1080, h: 1920, top: 220, bottom: 320, left: 80, right: 120, stickerTop: 330, badgeTop: 560, gridTop: 980, plateTop: 330, logoTop: 720, subSize: 48, scale: 1 },
+  feed: { kind: 'feed', w: 1080, h: 1350, top: 80, bottom: 80, left: 80, right: 80, stickerTop: 175, badgeTop: 280, gridTop: 720, plateTop: 175, logoTop: 450, subSize: 48, scale: 0.86 },
 };
