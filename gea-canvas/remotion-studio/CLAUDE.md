@@ -53,7 +53,7 @@ En esta carpeta trabajás como **Director Creativo, Motion Designer y Remotion E
   - Superficies: glass con borde definido de 1.5 px.
   - Acentos: rosa neón `#FF2E93`, verde operativo `#10B981` (solo para "abierto") y blanco puro.
 - **Tipografía:**
-  - Mínimo **28 px** en cualquier texto o etiqueta.
+  - Mínimo **32 px** en cualquier texto o etiqueta, para lectura instantánea en el celular (las piezas anteriores a `GeaChatQaReel` usaban 28 px).
   - Subtítulos a **48 px en negrita** (Manrope 800), sincronizados palabra por palabra.
   - Syncopate para titulares y badges.
 - **Anti-banding:**
@@ -87,6 +87,30 @@ Se corre con `npm run render:reel` / `npm run render:feed`:
   - AAC-LC estéreo, 48 kHz, 320 kbps.
   - Normalizado a **-14 LUFS** con pico de **-1.5 dBFS** (loudnorm de dos pasadas, sin tocar el video).
   - Sale como `out/<pieza>-master.mp4`.
+
+## Plantilla `GeaChatQaReel` · preguntas frecuentes en chat
+
+Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las fotos de las suites se reservan para los Reels comerciales).
+
+- **Para una cápsula nueva:** agregá un objeto en `src/guion/chatQa.ts` (`CAPSULAS`) con sus `qa` (`q` del cliente y `a` del hotel, con las palabras clave entre `**asteriscos**`) y el texto de la píldora de `cierre`. Después cambiá `CAPSULA_DEFAULT` en `src/GeaChatQa.tsx` o registrá otra composición en `Root.tsx` con esa cápsula en las props.
+- **Duración automática** (`chatPlan`): 0.45 s de entrada, lectura de la pregunta (0.45 s + 16 ms por carácter), "escribiendo…" de 0.6 s, lectura de la respuesta (1 s + 20 ms por carácter) y 2.5 s de cierre. Con 3 preguntas cortas da unos 17 s; si una cápsula pasa los 18 s, acortá los textos o dejala en 2 preguntas.
+- **Fondo de marca** (`BrandBackdrop` en `components/Chat.tsx`), con tres capas en paralaje lento:
+  1. Pizarra o mármol negro mate (`public/fondo-gea-pizarra.png`, generado con `npm run fondo`).
+  2. Portal en arco y columnas con trazo de 2 px.
+  3. Isotipo GEA en marca de agua al 3.5 %.
+
+  Encima va el micro-grano. Sin halos sueltos.
+- **Interfaz:**
+  - Encabezado glass en `top` (isotipo, "Hotel GEA · Tucumán" y "● En línea 24 hs", que pasa a "escribiendo…" mientras el hotel escribe).
+  - Burbuja del cliente a la izquierda: `#18181B` con borde `#27272A`.
+  - Burbuja de Hotel GEA a la derecha: glass `#1F0D18` con borde rosa sutil, mini isotipo y negritas.
+  - Texto de las burbujas a 34 px.
+  - La conversación arranca arriba y, cuando se llena, hace scroll suave hacia arriba (filas que crecen con `grid 0fr → 1fr`). Nunca baja de los 320 px inferiores y nunca entra en los 120 px de la derecha.
+- **Cierre:** el chat se desvanece y aparecen el isotipo nítido (sin glow) y la píldora verde.
+- **Audio:**
+  - `musica-chill.mp3` a 0.30, con fundidos.
+  - SFX originales (`npm run fondo`): `sfx-enviado.wav` para cada pregunta y `sfx-recibido.wav` para cada respuesta, a 0.5.
+- **Comandos:** `npm run preview:chat` (borrador en 540p) y `npm run render:chat` (final, solo tras "Aprobado, renderizá").
 
 ---
 
@@ -135,6 +159,8 @@ npx remotion still src/index.ts GeaVeranoReel out/s.png --frame=300 --scale=0.5
 npm run preview:reel                            # Fase 1: out/promo-verano-preview.mp4
 npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, renderizá"
 npm run preview:sat / npm run render:sat        # aviso corte SAT
+npm run preview:chat / npm run render:chat      # plantilla de chat (GeaChatQaReel)
+npm run fondo                                   # fondo de pizarra + SFX de chat
 ```
 
 ## Notas del entorno (nube de Claude)
@@ -151,3 +177,4 @@ npm run preview:sat / npm run render:sat        # aviso corte SAT
 |---|---|---|
 | Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
+| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Borrador en 540p (`out/chat-qa-preview.mp4`, 17.1 s). Falta la aprobación. Final: `npm run render:chat`. |

@@ -2,6 +2,7 @@ import React from 'react';
 import { CalculateMetadataFunction, Composition, staticFile } from 'remotion';
 import { GeaVerano, VeranoProps } from './GeaVerano';
 import { CorteSatProps, GeaCorteSat } from './GeaCorteSat';
+import { CAPSULA_DEFAULT, chatDuration, ChatQaProps, GeaChatQa } from './GeaChatQa';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -48,6 +49,17 @@ export const Root: React.FC = () => (
       durationInFrames={30 * 20}
       defaultProps={{ ...defaults, musicVolume: 0.26 } as CorteSatProps}
       calculateMetadata={voiceFrom<CorteSatProps>('voz-ceci-corte-sat.json')}
+    />
+    {/* Plantilla de preguntas frecuentes en chat (sin voz, sin fotos) */}
+    <Composition
+      id="GeaChatQaReel"
+      component={GeaChatQa}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={chatDuration(CAPSULA_DEFAULT)}
+      defaultProps={{ capsula: CAPSULA_DEFAULT, musicVolume: 0.3, sfxVolume: 0.5 } as ChatQaProps}
+      calculateMetadata={({ props }) => ({ durationInFrames: chatDuration(props.capsula) })}
     />
   </>
 );
