@@ -2,9 +2,15 @@ import React from 'react';
 import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { FONT, GEA, LOGO_PATHS, LOGO_VIEWBOX, neonBox, neonText, SPRING, STAGGER } from '../brand';
 
-/** Entrada física suave (0 → 1), sin rebote. */
-export const enter = (f: number, fps: number, durationInFrames = 18) =>
-  f <= 0 ? 0 : spring({ frame: f, fps, config: SPRING, durationInFrames });
+/**
+ * Entrada física suave (0 → 1), sin rebote. El resorte se acerca a 1 de forma asintótica y su cola dura segundos:
+ * pasado el 99.5 % se fija en 1 exacto, para que nada quede vibrando por debajo del píxel ni alterne recortes.
+ */
+export const enter = (f: number, fps: number, durationInFrames = 18) => {
+  if (f <= 0) return 0;
+  const v = spring({ frame: f, fps, config: SPRING, durationInFrames });
+  return v >= 0.995 ? 1 : v;
+};
 
 /** Encendido neón suave (ease-out cúbico, sin parpadeos bruscos). */
 export const glowOn = (f: number, n = 14) =>

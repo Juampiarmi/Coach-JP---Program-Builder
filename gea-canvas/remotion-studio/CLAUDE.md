@@ -42,6 +42,13 @@ En esta carpeta trabajás como **Director Creativo, Motion Designer y Remotion E
   - Resortes amortiguados sin rebote (`SPRING`, con `overshootClamping`) y salidas con ease-in cúbico.
   - *Stagger* de 3 frames (100 ms) entre tarjeta, ícono y texto.
   - Crossfade de 300 ms en cada corte.
+  - **Cero temblequeo de subpíxel:**
+    - `enter()` fija el resorte en 1 exacto pasado el 99.5 %, porque la cola asintótica dura segundos.
+    - Un elemento quieto va sin `transform` (`none`); en movimiento, `translate3d` con píxeles enteros.
+    - Las filas que crecen con `grid fr` pasan a `auto` y `overflow: visible` al llegar a 1.
+    - Ningún borde ni sombra puede quedar justo en el límite de un contenedor con `overflow: hidden` (dejá margen).
+    - Evitá `backdrop-filter` en elementos que quedan quietos sobre un fondo en movimiento.
+    - Se verifica renderizando la secuencia de cuadros (`--sequence`) y comparando cuadros consecutivos: en un tramo quieto, ningún píxel puede variar más que el grano (unos 16 niveles).
 - **Lectura:**
   - Velo oscuro arriba y abajo (`NightGrade`).
   - Superficies glass ahumadas detrás de todo texto, para que se lea sobre cualquier foto, clara u oscura.
@@ -143,7 +150,7 @@ Video informativo de 15–26 s, 1080×1920, **sin locución y sin fotos** (las f
 - **Interfaz:**
   - Encabezado glass en `top` (isotipo, "Hotel GEA · Tucumán" y "● En línea 24 hs", que pasa a "escribiendo…" mientras el hotel escribe).
   - Burbuja del cliente a la izquierda: `#18181B` con borde `#27272A`.
-  - Burbuja de Hotel GEA a la derecha: glass `#1F0D18` con borde rosa sutil, mini isotipo y negritas.
+  - Burbuja de Hotel GEA a la derecha: `#1F0D18` al 90 % con borde rosa sutil, mini isotipo y negritas (sin `backdrop-filter`).
   - Texto de las burbujas a 34 px.
   - La conversación arranca arriba y, cuando se llena, hace scroll suave hacia arriba (filas que crecen con `grid 0fr → 1fr`). Nunca baja de los 320 px inferiores y nunca entra en los 120 px de la derecha.
   - Los mensajes viejos se desvanecen al subir: una máscara cubre los 150 px superiores del contenedor (`FADE`). Ese mismo alto va como `paddingTop`, así los mensajes recién llegados nunca caen en la zona del fundido.
@@ -224,4 +231,4 @@ npm run musica                                  # música estándar R&B/lounge �
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
 | Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Entregada con `musica-chill` (`out/gea-chat-qa-master.mp4`). **Borrador v3 con la música estándar R&B/lounge** (`out/chat-qa-preview.mp4`, mezcla -18.7 LUFS). Falta aprobar el render final nuevo. |
 | Chat Q&A · parte 2 (turnos, ingreso, motos) | `GeaChatQaParte2` (1080×1920) | Borrador en 540p (`out/chat-qa-parte2-preview.mp4`, 17.3 s, mezcla -18.5 LUFS) con música R&B/lounge y contador 1/3. Falta la aprobación. Final: `npm run render:chat2`. |
-| Chat Q&A · Reel unificado (reservas, turnos, ingresos, pagos) | `GeaChatQaReel` (1080×1920) | **Final entregado** (`out/gea-chat-qa-completo-master.mp4`, no se versiona): 24.9 s, High@L4.2, BT.709, 12.8 Mbps, -14.0 LUFS, pico -2.0 dBFS. |
+| Chat Q&A · Reel unificado (reservas, turnos, ingresos, pagos) | `GeaChatQaReel` (1080×1920) | **Final v2 entregado** (`out/gea-chat-qa-completo-master.mp4`, no se versiona), con el temblequeo de los globos corregido: 24.9 s, High@L4.2, BT.709, 12.8 Mbps, -14.0 LUFS, pico -2.0 dBFS. |

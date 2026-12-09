@@ -7,7 +7,7 @@ import { enter } from './Stickers';
 export const CHAT = {
   clientBg: '#18181B',
   clientLine: '#27272A',
-  hotelBg: 'rgba(31,13,24,0.86)', // #1F0D18 glass
+  hotelBg: 'rgba(31,13,24,0.9)', // #1F0D18 glass
   hotelLine: 'rgba(255,46,147,0.55)',
   text: '#F4F4F5',
   size: 34,
@@ -161,8 +161,8 @@ const Rich: React.FC<{ text: string }> = ({ text }) => (
  * suben con un scroll suave en lugar de saltar.
  */
 const Row: React.FC<{ p: number; side: 'left' | 'right'; children: React.ReactNode }> = ({ p, side, children }) => (
-  <div style={{ display: 'grid', gridTemplateRows: `${p}fr`, flex: 'none' }}>
-    <div style={{ minHeight: 0, overflow: p < 1 ? 'hidden' : 'visible', display: 'flex', justifyContent: side === 'left' ? 'flex-start' : 'flex-end', paddingTop: 26 }}>
+  <div style={{ display: 'grid', gridTemplateRows: p >= 1 ? 'auto' : `${p.toFixed(4)}fr`, flex: 'none' }}>
+    <div style={{ minHeight: 0, overflow: p >= 1 ? 'visible' : 'hidden', display: 'flex', justifyContent: side === 'left' ? 'flex-start' : 'flex-end', paddingTop: 26 }}>
       {children}
     </div>
   </div>
@@ -198,7 +198,8 @@ export const ChatMessage: React.FC<{ m: ChatMsg }> = ({ m }) => {
     vis *= out;
     if (frame > m.until + 5) return null;
   }
-  const t = `translateY(${(1 - vis) * 22}px) scale(${0.94 + 0.06 * vis})`;
+  // quieto = sin transformación; en movimiento, desplazamiento en píxeles enteros por GPU
+  const t = vis >= 1 ? 'none' : `translate3d(0, ${Math.round((1 - vis) * 22)}px, 0) scale(${(0.94 + 0.06 * vis).toFixed(4)})`;
   const origin = side === 'left' ? 'bottom left' : 'bottom right';
 
   if (m.kind === 'typing') {
@@ -228,7 +229,8 @@ export const ChatMessage: React.FC<{ m: ChatMsg }> = ({ m }) => {
           ...bubbleBase('right'),
           background: CHAT.hotelBg,
           border: `1.5px solid ${CHAT.hotelLine}`,
-          backdropFilter: 'blur(18px)',
+          // sin backdrop-filter: con el fondo al 86 % casi no se veía y creaba una capa con redondeo propio
+          // que hacía titilar el borde inferior por subpíxel
           color: 'rgba(255,255,255,0.88)',
           opacity: vis,
           transform: t,

@@ -108,7 +108,7 @@ export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitl
             WebkitMaskImage: `linear-gradient(180deg, transparent 0px, transparent 46px, rgba(0,0,0,0.18) 92px, rgba(0,0,0,0.6) 122px, #000 ${FADE}px)`,
           }}
         >
-          <div style={{ flex: '0 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', paddingTop: FADE - 26 }}>
+          <div style={{ flex: '0 1 auto', minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', paddingTop: FADE - 26, paddingBottom: 28 }}>
             {plan.msgs.map((m, i) => (
               <ChatMessage key={i} m={m} />
             ))}
