@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { AbsoluteFill, Audio, Easing, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
-import { LAYOUTS } from './brand';
+import { LAYOUTS, MUSICA } from './brand';
 import { FPS } from './timing';
 import { Capsula, CAPSULAS } from './guion/chatQa';
 import { BrandBackdrop, ChatHeader, ChatMessage, ChatMsg, ClosingPill, HookCard, plain, ProgressBar } from './components/Chat';
@@ -136,7 +136,7 @@ export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitl
           </div>
         )}
         <Grain />
-        <Audio src={staticFile('musica-chill.mp3')} volume={music} />
+        <Audio src={staticFile(MUSICA)} volume={music} />
         {plan.sfx.map((s, i) => (
           <Sequence key={i} from={s.at} durationInFrames={FPS}>
             <Audio src={staticFile(s.file)} volume={sfxVolume} />

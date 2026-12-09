@@ -62,3 +62,10 @@ export const LAYOUTS: Record<'reel' | 'feed', Layout> = {
   reel: { kind: 'reel', w: 1080, h: 1920, top: 220, bottom: 320, left: 80, right: 120, stickerTop: 330, badgeTop: 560, gridTop: 980, plateTop: 330, logoTop: 720, subSize: 48, scale: 1 },
   feed: { kind: 'feed', w: 1080, h: 1350, top: 80, bottom: 80, left: 80, right: 80, stickerTop: 175, badgeTop: 280, gridTop: 720, plateTop: 175, logoTop: 450, subSize: 48, scale: 0.86 },
 };
+
+/**
+ * Música de fondo estándar de GEA (desde GeaChatQaReel): R&B instrumental oscuro / lounge nocturno, 80 BPM,
+ * original (scripts/musica-lounge.py, `npm run musica`). El archivo ya viene a -19 LUFS: usar volumen 1.0
+ * (o menos, si hay voz encima). musica-chill.mp3 queda solo para las piezas ya entregadas.
+ */
+export const MUSICA = 'musica-lounge-rnb.mp3';

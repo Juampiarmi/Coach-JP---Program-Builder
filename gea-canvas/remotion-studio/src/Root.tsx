@@ -58,7 +58,7 @@ export const Root: React.FC = () => (
       height={1920}
       fps={FPS}
       durationInFrames={chatDuration(CAPSULA_DEFAULT)}
-      defaultProps={{ capsula: CAPSULA_DEFAULT, ...HOOK_DEFAULT, musicVolume: 0.3, sfxVolume: 0.5 } as ChatQaProps}
+      defaultProps={{ capsula: CAPSULA_DEFAULT, ...HOOK_DEFAULT, musicVolume: 1.0, sfxVolume: 0.45 } as ChatQaProps}
       calculateMetadata={({ props }) => ({ durationInFrames: chatDuration(props.capsula) })}
     />
   </>

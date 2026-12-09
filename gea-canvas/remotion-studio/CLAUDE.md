@@ -88,6 +88,25 @@ Se corre con `npm run render:reel` / `npm run render:feed`:
   - Normalizado a **-14 LUFS** con pico de **-1.5 dBFS** (loudnorm de dos pasadas, sin tocar el video). Si el resultado queda a más de 0.2 LU de -14, cosa que pasa en piezas cortas con SFX picudos, se corrige con la ganancia exacta y un limitador a -2 dB sobre un WAV intermedio. El AAC se codifica una sola vez.
   - Sale como `out/<pieza>-master.mp4`.
 
+## Música estándar de GEA
+
+Desde `GeaChatQaReel`, todas las piezas nuevas usan **`public/musica-lounge-rnb.mp3`** (constante `MUSICA` en `src/brand.ts`). `musica-chill.mp3` queda solo para las piezas ya entregadas.
+
+- **Estilo:** R&B instrumental oscuro / lounge nocturno sensual / slow downtempo. Lento, atmosférico, cálido y moderno. Nada de sintetizadores estridentes ni sonido de "video corporativo".
+- **El track** es original, sintetizado con `scripts/musica-lounge.py` (`npm run musica`):
+  - 80 BPM, en Fa menor, 60 s.
+  - Rhodes FM cálido con trémolo estéreo, sobre acordes neo-soul: Fm9 · Dbmaj9 · Bbm9 · C7(b9 b13).
+  - Sub-bajo profundo con armónicos, para que se oiga en el parlante del celular, y glissando corto entre notas.
+  - Bombo profundo con "knock", snare/clap suave con reverb y hi-hats con swing de semicorcheas.
+  - Pad atmosférico, aire de vinilo casi imperceptible, sidechain suave contra el bombo y reverb de sala por convolución.
+  - Intro de un compás (3 s): el groove entra rápido en los Reels cortos.
+  - Necesita `numpy` y `scipy` (`pip install scipy`).
+- **Mezcla:**
+  - El mp3 sale normalizado a **-19 LUFS** (pico de -3 dBTP). En piezas sin voz se usa a volumen 1.0, así la cama queda entre -18 y -20 LUFS y los SFX (pop de burbuja a 0.45) se escuchan claros por encima, sin saturar.
+  - Con locución, bajala a 0.3–0.4 y aplicá el auto-ducking de `musicVolumeFn`.
+  - La masterización final sube toda la mezcla a -14 LUFS para Instagram y conserva el balance música/SFX.
+- **Revisión sin oídos:** antes de entregar un track nuevo, mirá el espectrograma y el reparto de energía por bandas. Si casi todo cae por debajo de 120 Hz, en el celular se escucha vacío.
+
 ## Plantilla `GeaChatQaReel` · preguntas frecuentes en chat
 
 Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las fotos de las suites se reservan para los Reels comerciales).
@@ -121,8 +140,8 @@ Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las f
   - Los mensajes viejos se desvanecen al subir: una máscara cubre los 150 px superiores del contenedor (`FADE`). Ese mismo alto va como `paddingTop`, así los mensajes recién llegados nunca caen en la zona del fundido.
 - **Cierre:** el chat se desvanece y aparecen el isotipo nítido (sin glow) y la píldora verde.
 - **Audio:**
-  - `musica-chill.mp3` a 0.30, con fundidos.
-  - SFX originales (`npm run fondo`): `sfx-enviado.wav` para cada pregunta y `sfx-recibido.wav` para cada respuesta, a 0.5.
+  - Música estándar `musica-lounge-rnb.mp3` (-19 LUFS) a 1.0, con fundidos. La mezcla del borrador da unos -18.7 LUFS.
+  - SFX originales (`npm run fondo`): `sfx-enviado.wav` para cada pregunta y `sfx-recibido.wav` para cada respuesta, a 0.45.
 - **Comandos:** `npm run preview:chat` (borrador en 540p) y `npm run render:chat` (final, solo tras "Aprobado, renderizá").
 
 ---
@@ -149,7 +168,8 @@ gea-canvas/
     │   ├── alinear-voz.py        tiempos desde un mp3 ya grabado (pausas ↔ puntuación)
     │   ├── voz-guia.py           voz guía temporal (espeak-ng) con sello BORRADOR
     │   ├── limpiar-fotos.py      inpainting de textos viejos (OpenCV)
-    │   ├── musica-chill.py       música nocturna original sintetizada
+    │   ├── musica-lounge.py      música estándar: R&B / lounge nocturno (80 BPM)
+    │   ├── musica-chill.py       música de las piezas anteriores (legado)
     │   ├── preparar-media.sh     media-raw → public/media
     │   └── masterizar-audio.sh   -14 LUFS / -1.5 dBTP / AAC 320k 48k
     ├── public/                   voz, música, grano.png (public/media no se versiona)
@@ -174,6 +194,7 @@ npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, r
 npm run preview:sat / npm run render:sat        # aviso corte SAT
 npm run preview:chat / npm run render:chat      # plantilla de chat (GeaChatQaReel)
 npm run fondo                                   # fondo de pizarra + SFX de chat
+npm run musica                                  # música estándar R&B/lounge → public/musica-lounge-rnb.mp3 (-19 LUFS)
 ```
 
 ## Notas del entorno (nube de Claude)
@@ -190,4 +211,4 @@ npm run fondo                                   # fondo de pizarra + SFX de chat
 |---|---|---|
 | Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
-| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | **Final entregado** (`out/gea-chat-qa-master.mp4`, no se versiona): 19.1 s, High@L4.2, BT.709, 12.8 Mbps, -14.2 LUFS, pico -1.8 dBFS. |
+| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Entregada con `musica-chill` (`out/gea-chat-qa-master.mp4`). **Borrador v3 con la música estándar R&B/lounge** (`out/chat-qa-preview.mp4`, mezcla -18.7 LUFS). Falta aprobar el render final nuevo. |
