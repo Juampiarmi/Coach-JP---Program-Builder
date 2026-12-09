@@ -85,7 +85,7 @@ Se corre con `npm run render:reel` / `npm run render:feed`:
   - 13 Mbps, preset slow, con el micro-grano activo.
 - **Audio (`scripts/masterizar-audio.sh`):**
   - AAC-LC estéreo, 48 kHz, 320 kbps.
-  - Normalizado a **-14 LUFS** con pico de **-1.5 dBFS** (loudnorm de dos pasadas, sin tocar el video).
+  - Normalizado a **-14 LUFS** con pico de **-1.5 dBFS** (loudnorm de dos pasadas, sin tocar el video). Si el resultado queda a más de 0.2 LU de -14, cosa que pasa en piezas cortas con SFX picudos, se corrige con la ganancia exacta y un limitador a -2 dB sobre un WAV intermedio. El AAC se codifica una sola vez.
   - Sale como `out/<pieza>-master.mp4`.
 
 ## Plantilla `GeaChatQaReel` · preguntas frecuentes en chat
@@ -190,4 +190,4 @@ npm run fondo                                   # fondo de pizarra + SFX de chat
 |---|---|---|
 | Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
-| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Borrador v2 en 540p con gancho de portada, barra de progreso y fundido superior (`out/chat-qa-preview.mp4`, 19.1 s). Falta la aprobación. Final: `npm run render:chat`. |
+| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | **Final entregado** (`out/gea-chat-qa-master.mp4`, no se versiona): 19.1 s, High@L4.2, BT.709, 12.8 Mbps, -14.2 LUFS, pico -1.8 dBFS. |
