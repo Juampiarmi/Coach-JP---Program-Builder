@@ -51,7 +51,7 @@ export const Root: React.FC = () => (
       defaultProps={{ ...defaults, musicVolume: 0.26 } as CorteSatProps}
       calculateMetadata={voiceFrom<CorteSatProps>('voz-ceci-corte-sat.json')}
     />
-    {/* Plantilla de preguntas frecuentes en chat (sin voz, sin fotos) */}
+    {/* Preguntas frecuentes en chat (sin voz, sin fotos). GeaChatQaReel = Reel unificado de 4 preguntas */}
     <Composition
       id="GeaChatQaReel"
       component={GeaChatQa}
@@ -60,6 +60,17 @@ export const Root: React.FC = () => (
       fps={FPS}
       durationInFrames={chatDuration(CAPSULA_DEFAULT)}
       defaultProps={{ capsula: CAPSULA_DEFAULT, ...HOOK_DEFAULT, musicVolume: 1.0, sfxVolume: 0.45 } as ChatQaProps}
+      calculateMetadata={({ props }) => ({ durationInFrames: chatDuration(props.capsula) })}
+    />
+    {/* Parte 1 (entregada): reservas, pagos y room service */}
+    <Composition
+      id="GeaChatQaParte1"
+      component={GeaChatQa}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={chatDuration(CAPSULAS.reservasPagosRoomService)}
+      defaultProps={{ capsula: CAPSULAS.reservasPagosRoomService, ...GANCHOS.parte1, musicVolume: 1.0, sfxVolume: 0.45 } as ChatQaProps}
       calculateMetadata={({ props }) => ({ durationInFrames: chatDuration(props.capsula) })}
     />
     {/* Parte 2: turnos e ingreso */}

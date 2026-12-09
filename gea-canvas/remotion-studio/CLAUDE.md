@@ -109,12 +109,17 @@ Desde `GeaChatQaReel`, todas las piezas nuevas usan **`public/musica-lounge-rnb.
 
 ## Plantilla `GeaChatQaReel` · preguntas frecuentes en chat
 
-Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las fotos de las suites se reservan para los Reels comerciales).
+Video informativo de 15–26 s, 1080×1920, **sin locución y sin fotos** (las fotos de las suites se reservan para los Reels comerciales).
 
 - **Para una cápsula nueva:**
   1. En `src/guion/chatQa.ts`, agregá un objeto en `CAPSULAS` con sus `qa` (`q` del cliente y `a` del hotel, con las palabras clave entre `**asteriscos**`) y el texto de la píldora de `cierre`.
   2. En el mismo archivo, agregá su gancho en `GANCHOS`.
   3. En `Root.tsx`, registrá una composición con esa cápsula y ese gancho en las props (ver `GeaChatQaParte2`).
+  - **Ajustes de ritmo por cápsula** (opcionales): `hookSeconds` (gancho, 2.2 s por defecto), `typingSeconds` ("escribiendo…", 0.6 s por defecto) y `readExtraSeconds` (lectura extra después de cada respuesta). La cápsula `completo`, de 4 preguntas, usa 2.0, 0.4 y 0.8 → 24.9 s.
+  - **Composiciones:**
+    - `GeaChatQaReel`: Reel unificado de 4 preguntas (`npm run preview:chat` / `render:chat`, sale como `gea-chat-qa-completo`).
+    - `GeaChatQaParte1`: la parte 1 ya entregada (`preview:chat1` / `render:chat1`, sale como `gea-chat-qa`).
+    - `GeaChatQaParte2`: la parte 2 (`preview:chat2` / `render:chat2`).
   4. En `package.json`, sumá sus scripts `preview:` y `render:`.
 - **Gancho de portada (0 → 2.2 s, `HookCard`):** antes del chat, para frenar el scroll. Es una tarjeta glass centrada con:
   - Una píldora rosa (`hookKicker`).
@@ -122,7 +127,7 @@ Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las f
   - La bajada en gris claro (`hookSubtitle`).
 
   Las líneas arquitectónicas del fondo se dibujan con `spring`. A los 2.2 s la tarjeta sube y se contrae mientras entra el encabezado del chat. Los tres textos son props de la composición; los valores por defecto están en `HOOK_DEFAULT` (por ejemplo, "Especial Fiestas · Todo lo que necesitás saber").
-- **Progreso:** tres tramos tipo historia debajo del encabezado; cada tramo se llena mientras dura su pregunta. Además, a la derecha del encabezado va un contador `1/3 · 2/3 · 3/3` en una píldora rosa a 32 px.
+- **Progreso:** un tramo por pregunta, tipo historia, debajo del encabezado; cada tramo se llena mientras dura su pregunta. Además, a la derecha del encabezado va un contador (`1/3`… o `1/4`…) en una píldora rosa a 32 px.
 - **Duración automática** (`chatPlan`), en este orden:
   1. 2.2 s de gancho y 0.27 s de entrada del chat.
   2. Por cada pregunta: lectura de la pregunta (0.45 s + 16 ms por carácter), "escribiendo…" de 0.6 s y lectura de la respuesta (1 s + 20 ms por carácter).
@@ -196,7 +201,8 @@ npx remotion still src/index.ts GeaVeranoReel out/s.png --frame=300 --scale=0.5
 npm run preview:reel                            # Fase 1: out/promo-verano-preview.mp4
 npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, renderizá"
 npm run preview:sat / npm run render:sat        # aviso corte SAT
-npm run preview:chat / npm run render:chat      # chat parte 1 (GeaChatQaReel)
+npm run preview:chat / npm run render:chat      # chat unificado de 4 preguntas (GeaChatQaReel)
+npm run preview:chat1 / npm run render:chat1    # chat parte 1 (GeaChatQaParte1)
 npm run preview:chat2 / npm run render:chat2    # chat parte 2 (GeaChatQaParte2)
 npm run fondo                                   # fondo de pizarra + SFX de chat
 npm run musica                                  # música estándar R&B/lounge → public/musica-lounge-rnb.mp3 (-19 LUFS)
@@ -218,3 +224,4 @@ npm run musica                                  # música estándar R&B/lounge �
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
 | Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Entregada con `musica-chill` (`out/gea-chat-qa-master.mp4`). **Borrador v3 con la música estándar R&B/lounge** (`out/chat-qa-preview.mp4`, mezcla -18.7 LUFS). Falta aprobar el render final nuevo. |
 | Chat Q&A · parte 2 (turnos, ingreso, motos) | `GeaChatQaParte2` (1080×1920) | Borrador en 540p (`out/chat-qa-parte2-preview.mp4`, 17.3 s, mezcla -18.5 LUFS) con música R&B/lounge y contador 1/3. Falta la aprobación. Final: `npm run render:chat2`. |
+| Chat Q&A · Reel unificado (reservas, turnos, ingresos, pagos) | `GeaChatQaReel` (1080×1920) | Borrador en 540p (`out/chat-qa-completo-preview.mp4`, 24.9 s, mezcla -18.7 LUFS). Falta la aprobación. Final: `npm run render:chat`. |

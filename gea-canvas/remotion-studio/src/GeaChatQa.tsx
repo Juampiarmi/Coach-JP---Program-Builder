@@ -23,10 +23,11 @@ export type ChatQaProps = {
   sfxVolume: number;
 };
 
-const HOOK = Math.round(2.2 * FPS); // portada de gancho; a los 2.2 s se va hacia arriba
-const LEAD = HOOK + 8; // el encabezado del chat entra mientras sale la portada
+// portada de gancho (por defecto 2.2 s; cada cápsula puede pedir otra duración con `hookSeconds`)
+const hookOf = (c: Capsula) => Math.round((c.hookSeconds ?? 2.2) * FPS);
 const FADE = 150; // franja superior donde se desvanecen los mensajes viejos al subir
-const TYPING = Math.round(0.6 * FPS); // "escribiendo…" de 0.6 s
+// "escribiendo…": 0.6 s por defecto; las cápsulas largas lo bajan con `typingSeconds` (0.4 s en la de 4 preguntas)
+const typingOf = (c: Capsula) => Math.round((c.typingSeconds ?? 0.6) * FPS);
 const CLOSING = Math.round(2.5 * FPS); // placa final
 /** Tiempo de lectura: base + por carácter (calibrado para 15–18 s con 3 preguntas). */
 const readQ = (s: string) => Math.round((0.45 + 0.016 * plain(s).length) * FPS);
@@ -36,7 +37,9 @@ export function chatPlan(c: Capsula) {
   const msgs: ChatMsg[] = [];
   const sfx: { at: number; file: string }[] = [];
   const typing: [number, number][] = [];
-  let t = LEAD;
+  const HOOK = hookOf(c);
+  const TYPING = typingOf(c);
+  let t = HOOK + 8; // el encabezado del chat entra mientras sale la portada
   for (const { q, a } of c.qa) {
     msgs.push({ kind: 'client', text: q, at: t });
     sfx.push({ at: t, file: 'sfx-enviado.wav' });
@@ -46,16 +49,16 @@ export function chatPlan(c: Capsula) {
     t += TYPING;
     msgs.push({ kind: 'hotel', text: a, at: t });
     sfx.push({ at: t, file: 'sfx-recibido.wav' });
-    t += readA(a);
+    t += readA(a) + Math.round((c.readExtraSeconds ?? 0) * FPS);
   }
   const starts = msgs.filter((m) => m.kind === 'client').map((m) => m.at);
   const progress = starts.map((a, i) => [a, starts[i + 1] ?? t] as [number, number]);
-  return { msgs, sfx, typing, progress, closeAt: t, total: t + CLOSING };
+  return { msgs, sfx, typing, progress, hook: HOOK, closeAt: t, total: t + CLOSING };
 }
 
 export const chatDuration = (c: Capsula) => chatPlan(c).total;
-export const CAPSULA_DEFAULT = CAPSULAS.reservasPagosRoomService;
-export const HOOK_DEFAULT = GANCHOS.parte1;
+export const CAPSULA_DEFAULT = CAPSULAS.completo;
+export const HOOK_DEFAULT = GANCHOS.completo;
 
 export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitle, hookSubtitle, musicVolume, sfxVolume }) => {
   const frame = useCurrentFrame();
@@ -68,6 +71,7 @@ export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitl
   const headerH = 132;
   const progressTop = L.top + headerH + 18;
   const chatTop = progressTop + 8;
+  const HOOK = plan.hook;
   const showChat = interpolate(frame, [HOOK + 4, HOOK + 16], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   const music = (f: number) => Math.min(1, f / FPS, Math.max(0, (F - 1 - f) / (1.4 * FPS))) * musicVolume;
   return (
