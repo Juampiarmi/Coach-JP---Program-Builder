@@ -26,4 +26,36 @@ export const CAPSULAS: Record<string, Capsula> = {
     ],
     cierre: ['Abierto 24 hs', '365 días', 'Privacidad total'],
   },
+  turnosIngreso: {
+    id: 'turnosIngreso',
+    qa: [
+      {
+        q: 'Hola! ¿Se puede alquilar por 1 hora?',
+        a: 'El turno mínimo es de **2 horas**, y después podés ir sumando **de a 1 hora de forma ilimitada** ⏱️',
+      },
+      {
+        q: '¿Solo se puede entrar en auto?',
+        a: '¡Para nada! Podés venir en **auto, moto o caminando** 🚶‍♂️🏍️',
+      },
+      {
+        q: '¿Y si voy en moto dónde la dejo?',
+        a: 'Tenemos un **espacio reservado y seguro** para guardar motos **totalmente sin cargo** 🔒',
+      },
+    ],
+    cierre: ['Abierto 24 hs', '365 días', 'Privacidad total'],
+  },
+};
+
+/** Ganchos de portada por cápsula (hookKicker / hookTitle / hookSubtitle). */
+export const GANCHOS = {
+  parte1: {
+    hookKicker: 'PREGUNTAS FRECUENTES · GEA',
+    hookTitle: '3 cosas que tenés que saber antes de venir',
+    hookSubtitle: 'Lo que más nos consultan por mensaje',
+  },
+  parte2: {
+    hookKicker: 'PREGUNTAS FRECUENTES · PARTE 2',
+    hookTitle: 'Dudas clave antes de venir a Hotel GEA',
+    hookSubtitle: 'Turnos, horarios y cómo podés ingresar',
+  },
 };

@@ -69,7 +69,7 @@ export const BrandBackdrop: React.FC = () => {
 };
 
 /* ─────────────── Encabezado del chat ─────────────── */
-export const ChatHeader: React.FC<{ typing: boolean; opacity: number; start?: number }> = ({ typing, opacity, start = 2 }) => {
+export const ChatHeader: React.FC<{ typing: boolean; opacity: number; start?: number; step?: number; steps?: number }> = ({ typing, opacity, start = 2, step = 0, steps = 0 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = enter(frame - start, fps, 18);
@@ -113,9 +113,32 @@ export const ChatHeader: React.FC<{ typing: boolean; opacity: number; start?: nu
           {typing ? 'escribiendo…' : 'En línea 24 hs'}
         </div>
       </div>
+      {steps > 0 && step > 0 && <StepCounter step={step} steps={steps} />}
     </div>
   );
 };
+
+/** Contador de pregunta (1/3, 2/3, 3/3): el número nuevo sube suave al cambiar. */
+const StepCounter: React.FC<{ step: number; steps: number }> = ({ step, steps }) => (
+  <div
+    style={{
+      marginLeft: 'auto',
+      flex: 'none',
+      padding: '10px 22px',
+      borderRadius: 999,
+      border: `2px solid ${GEA.neon}`,
+      background: 'rgba(255,46,147,0.10)',
+      fontFamily: FONT.body,
+      fontWeight: 800,
+      fontSize: 32,
+      color: '#fff',
+      fontVariantNumeric: 'tabular-nums',
+    }}
+  >
+    {step}
+    <span style={{ color: 'rgba(255,255,255,0.55)' }}>/{steps}</span>
+  </div>
+);
 
 /* ─────────────── Texto con **negritas** ─────────────── */
 export const plain = (s: string) => s.replace(/\*\*/g, '');

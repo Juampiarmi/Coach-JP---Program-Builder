@@ -7,7 +7,7 @@ import React from 'react';
 import { AbsoluteFill, Audio, Easing, interpolate, Sequence, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { LAYOUTS, MUSICA } from './brand';
 import { FPS } from './timing';
-import { Capsula, CAPSULAS } from './guion/chatQa';
+import { Capsula, CAPSULAS, GANCHOS } from './guion/chatQa';
 import { BrandBackdrop, ChatHeader, ChatMessage, ChatMsg, ClosingPill, HookCard, plain, ProgressBar } from './components/Chat';
 import { LogoMark } from './components/Stickers';
 import { Grain } from './components/Shot';
@@ -55,11 +55,7 @@ export function chatPlan(c: Capsula) {
 
 export const chatDuration = (c: Capsula) => chatPlan(c).total;
 export const CAPSULA_DEFAULT = CAPSULAS.reservasPagosRoomService;
-export const HOOK_DEFAULT = {
-  hookKicker: 'PREGUNTAS FRECUENTES · GEA',
-  hookTitle: '3 cosas que tenés que saber antes de venir',
-  hookSubtitle: 'Lo que más nos consultan por mensaje',
-};
+export const HOOK_DEFAULT = GANCHOS.parte1;
 
 export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitle, hookSubtitle, musicVolume, sfxVolume }) => {
   const frame = useCurrentFrame();
@@ -67,6 +63,7 @@ export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitl
   const L = LAYOUTS.reel;
   const plan = chatPlan(capsula);
   const isTyping = plan.typing.some(([a, b]) => frame >= a && frame < b);
+  const step = plan.progress.filter(([a]) => frame >= a).length; // 1/3, 2/3, 3/3
   const close = interpolate(frame, [plan.closeAt, plan.closeAt + 12], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
   const headerH = 132;
   const progressTop = L.top + headerH + 18;
@@ -79,7 +76,7 @@ export const GeaChatQa: React.FC<ChatQaProps> = ({ capsula, hookKicker, hookTitl
         <BrandBackdrop />
         {/* encabezado dentro de la zona segura */}
         <div style={{ position: 'absolute', top: L.top, left: L.left, right: L.right }}>
-          <ChatHeader typing={isTyping} opacity={1 - close} start={HOOK + 4} />
+          <ChatHeader typing={isTyping} opacity={1 - close} start={HOOK + 4} step={step} steps={plan.progress.length} />
         </div>
         <div style={{ position: 'absolute', top: progressTop, left: L.left + 30, right: L.right + 30 }}>
           <ProgressBar spans={plan.progress} opacity={showChat * (1 - close)} />

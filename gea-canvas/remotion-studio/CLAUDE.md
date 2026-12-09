@@ -111,14 +111,18 @@ Desde `GeaChatQaReel`, todas las piezas nuevas usan **`public/musica-lounge-rnb.
 
 Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las fotos de las suites se reservan para los Reels comerciales).
 
-- **Para una cápsula nueva:** agregá un objeto en `src/guion/chatQa.ts` (`CAPSULAS`) con sus `qa` (`q` del cliente y `a` del hotel, con las palabras clave entre `**asteriscos**`) y el texto de la píldora de `cierre`. Después cambiá `CAPSULA_DEFAULT` en `src/GeaChatQa.tsx` o registrá otra composición en `Root.tsx` con esa cápsula en las props.
+- **Para una cápsula nueva:**
+  1. En `src/guion/chatQa.ts`, agregá un objeto en `CAPSULAS` con sus `qa` (`q` del cliente y `a` del hotel, con las palabras clave entre `**asteriscos**`) y el texto de la píldora de `cierre`.
+  2. En el mismo archivo, agregá su gancho en `GANCHOS`.
+  3. En `Root.tsx`, registrá una composición con esa cápsula y ese gancho en las props (ver `GeaChatQaParte2`).
+  4. En `package.json`, sumá sus scripts `preview:` y `render:`.
 - **Gancho de portada (0 → 2.2 s, `HookCard`):** antes del chat, para frenar el scroll. Es una tarjeta glass centrada con:
   - Una píldora rosa (`hookKicker`).
   - El titular a 64 px en negrita (`hookTitle`). Si arranca con un número, el número va en rosa.
   - La bajada en gris claro (`hookSubtitle`).
 
   Las líneas arquitectónicas del fondo se dibujan con `spring`. A los 2.2 s la tarjeta sube y se contrae mientras entra el encabezado del chat. Los tres textos son props de la composición; los valores por defecto están en `HOOK_DEFAULT` (por ejemplo, "Especial Fiestas · Todo lo que necesitás saber").
-- **Barra de progreso:** tres tramos tipo historia, debajo del encabezado. Cada tramo se llena mientras dura su pregunta.
+- **Progreso:** tres tramos tipo historia debajo del encabezado; cada tramo se llena mientras dura su pregunta. Además, a la derecha del encabezado va un contador `1/3 · 2/3 · 3/3` en una píldora rosa a 32 px.
 - **Duración automática** (`chatPlan`), en este orden:
   1. 2.2 s de gancho y 0.27 s de entrada del chat.
   2. Por cada pregunta: lectura de la pregunta (0.45 s + 16 ms por carácter), "escribiendo…" de 0.6 s y lectura de la respuesta (1 s + 20 ms por carácter).
@@ -192,7 +196,8 @@ npx remotion still src/index.ts GeaVeranoReel out/s.png --frame=300 --scale=0.5
 npm run preview:reel                            # Fase 1: out/promo-verano-preview.mp4
 npm run render:reel && npm run render:feed      # Fase 2: SOLO tras "Aprobado, renderizá"
 npm run preview:sat / npm run render:sat        # aviso corte SAT
-npm run preview:chat / npm run render:chat      # plantilla de chat (GeaChatQaReel)
+npm run preview:chat / npm run render:chat      # chat parte 1 (GeaChatQaReel)
+npm run preview:chat2 / npm run render:chat2    # chat parte 2 (GeaChatQaParte2)
 npm run fondo                                   # fondo de pizarra + SFX de chat
 npm run musica                                  # música estándar R&B/lounge → public/musica-lounge-rnb.mp3 (-19 LUFS)
 ```
@@ -212,3 +217,4 @@ npm run musica                                  # música estándar R&B/lounge �
 | Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
 | Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Entregada con `musica-chill` (`out/gea-chat-qa-master.mp4`). **Borrador v3 con la música estándar R&B/lounge** (`out/chat-qa-preview.mp4`, mezcla -18.7 LUFS). Falta aprobar el render final nuevo. |
+| Chat Q&A · parte 2 (turnos, ingreso, motos) | `GeaChatQaParte2` (1080×1920) | Borrador en 540p (`out/chat-qa-parte2-preview.mp4`, 17.3 s, mezcla -18.5 LUFS) con música R&B/lounge y contador 1/3. Falta la aprobación. Final: `npm run render:chat2`. |
