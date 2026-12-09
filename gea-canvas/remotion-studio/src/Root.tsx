@@ -2,7 +2,7 @@ import React from 'react';
 import { CalculateMetadataFunction, Composition, staticFile } from 'remotion';
 import { GeaVerano, VeranoProps } from './GeaVerano';
 import { CorteSatProps, GeaCorteSat } from './GeaCorteSat';
-import { CAPSULA_DEFAULT, chatDuration, ChatQaProps, GeaChatQa } from './GeaChatQa';
+import { CAPSULA_DEFAULT, chatDuration, ChatQaProps, GeaChatQa, HOOK_DEFAULT } from './GeaChatQa';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -58,7 +58,7 @@ export const Root: React.FC = () => (
       height={1920}
       fps={FPS}
       durationInFrames={chatDuration(CAPSULA_DEFAULT)}
-      defaultProps={{ capsula: CAPSULA_DEFAULT, musicVolume: 0.3, sfxVolume: 0.5 } as ChatQaProps}
+      defaultProps={{ capsula: CAPSULA_DEFAULT, ...HOOK_DEFAULT, musicVolume: 0.3, sfxVolume: 0.5 } as ChatQaProps}
       calculateMetadata={({ props }) => ({ durationInFrames: chatDuration(props.capsula) })}
     />
   </>

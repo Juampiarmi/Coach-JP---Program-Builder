@@ -33,6 +33,8 @@ export const BrandBackdrop: React.FC = () => {
   const k = frame / Math.max(1, durationInFrames - 1); // 0 → 1 en toda la pieza
   const ease = Easing.inOut(Easing.sin)(k);
   const line = 'rgba(255,255,255,0.06)';
+  const { fps } = useVideoConfig();
+  const draw = (d: number) => ({ pathLength: 1, strokeDasharray: 1, strokeDashoffset: 1 - enter(frame - d, fps, 34) });
   return (
     <AbsoluteFill style={{ background: GEA.night, overflow: 'hidden' }}>
       {/* capa 1 · piedra (la más lenta) */}
@@ -50,11 +52,11 @@ export const BrandBackdrop: React.FC = () => {
         stroke={line}
         strokeWidth={2}
       >
-        <path d="M150 0V2100M930 0V2100" />
-        <path d="M250 2100V820a290 290 0 0 1 580 0V2100" />
-        <path d="M282 2100V826a258 258 0 0 1 516 0V2100" />
-        <path d="M0 1880H1080M150 300H930" />
-        <path d="M150 1880l780 0M540 530v-230" stroke="rgba(255,46,147,0.10)" />
+        <path d="M150 0V2100M930 0V2100" {...draw(0)} />
+        <path d="M250 2100V820a290 290 0 0 1 580 0V2100" {...draw(4)} />
+        <path d="M282 2100V826a258 258 0 0 1 516 0V2100" {...draw(8)} />
+        <path d="M0 1880H1080M150 300H930" {...draw(6)} />
+        <path d="M150 1880l780 0M540 530v-230" stroke="rgba(255,46,147,0.10)" {...draw(12)} />
       </svg>
       {/* capa 3 · isotipo GEA en marca de agua (la más rápida, en sentido contrario) */}
       <div style={{ position: 'absolute', left: 90 + 30 * ease, top: 1150 + 170 * ease, transform: 'rotate(-6deg)' }}>
@@ -67,11 +69,12 @@ export const BrandBackdrop: React.FC = () => {
 };
 
 /* ─────────────── Encabezado del chat ─────────────── */
-export const ChatHeader: React.FC<{ typing: boolean; opacity: number }> = ({ typing, opacity }) => {
+export const ChatHeader: React.FC<{ typing: boolean; opacity: number; start?: number }> = ({ typing, opacity, start = 2 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const p = enter(frame - 2, fps, 18);
+  const p = enter(frame - start, fps, 18);
   const pulse = 0.6 + 0.4 * Math.sin((frame / fps) * Math.PI * 1.6);
+  if (frame < start) return null;
   return (
     <div
       style={{
@@ -251,6 +254,116 @@ export const ClosingPill: React.FC<{ parts: string[]; start: number }> = ({ part
             {k > 0 && <span style={{ color: 'rgba(255,255,255,0.45)', margin: '0 12px 0 0' }}>·</span>}
             {pt}
           </span>
+        );
+      })}
+    </div>
+  );
+};
+
+/* ─────────────── Gancho de portada (0 → 2.2 s) ─────────────── */
+export const HookCard: React.FC<{ kicker: string; title: string; subtitle: string; exitAt: number }> = ({ kicker, title, subtitle, exitAt }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const card = enter(frame - 3, fps, 18);
+  const k = enter(frame - 3 - STAGGER_HOOK, fps);
+  const t = enter(frame - 3 - 2 * STAGGER_HOOK, fps);
+  const sub = enter(frame - 3 - 3 * STAGGER_HOOK, fps);
+  const line = interpolate(frame, [10, 34], [0, 100], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) });
+  // salida: se desplaza y se contrae hacia arriba
+  const out = interpolate(frame, [exitAt, exitAt + 14], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.inOut(Easing.cubic) });
+  if (out >= 1) return null;
+  // el "3" (o cualquier número inicial) va en rosa
+  const m = title.match(/^(\d+)(\s.*)$/);
+  return (
+    <div
+      style={{
+        width: 880,
+        opacity: card * (1 - out),
+        transform: `translateY(${(1 - card) * 40 - 300 * out}px) scale(${(0.96 + 0.04 * card) * (1 - 0.18 * out)})`,
+        transformOrigin: 'top center',
+        padding: '56px 56px 60px',
+        borderRadius: 44,
+        position: 'relative',
+        overflow: 'hidden',
+        background: 'linear-gradient(160deg, rgba(36,14,28,0.72), rgba(12,8,12,0.7))',
+        border: `1.5px solid ${GEA.glassLine}`,
+        backdropFilter: 'blur(22px) saturate(1.15)',
+        boxShadow: '0 30px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.1)',
+      }}
+    >
+      <div style={{ position: 'absolute', top: 0, left: 0, height: 4, width: `${line}%`, background: GEA.neon }} />
+      <div
+        style={{
+          opacity: k,
+          transform: `translateY(${(1 - k) * 12}px)`,
+          display: 'inline-flex',
+          padding: '14px 26px',
+          borderRadius: 999,
+          border: `2px solid ${GEA.neon}`,
+          background: 'rgba(255,46,147,0.10)',
+          fontFamily: FONT.body,
+          fontWeight: 800,
+          fontSize: 32,
+          letterSpacing: '0.12em',
+          color: '#fff',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        {kicker}
+      </div>
+      <div
+        style={{
+          opacity: t,
+          transform: `translateY(${(1 - t) * 16}px)`,
+          marginTop: 34,
+          fontFamily: FONT.body,
+          fontWeight: 800,
+          fontSize: 64,
+          lineHeight: 1.1,
+          letterSpacing: '-0.01em',
+          color: '#fff',
+          textWrap: 'balance',
+        }}
+      >
+        {m ? (
+          <>
+            <span style={{ color: GEA.neon }}>{m[1]}</span>
+            {m[2]}
+          </>
+        ) : (
+          title
+        )}
+      </div>
+      <div
+        style={{
+          opacity: sub,
+          transform: `translateY(${(1 - sub) * 12}px)`,
+          marginTop: 24,
+          fontFamily: FONT.body,
+          fontWeight: 500,
+          fontSize: 32,
+          lineHeight: 1.3,
+          color: 'rgba(228,228,231,0.78)',
+        }}
+      >
+        {subtitle}
+      </div>
+    </div>
+  );
+};
+const STAGGER_HOOK = 3;
+
+/* ─────────────── Progreso de la cápsula (tramos tipo historia) ─────────────── */
+export const ProgressBar: React.FC<{ spans: [number, number][]; opacity: number }> = ({ spans, opacity }) => {
+  const frame = useCurrentFrame();
+  return (
+    <div style={{ display: 'flex', gap: 12, opacity }}>
+      {spans.map(([a, b], i) => {
+        const fill = interpolate(frame, [a, b], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+        return (
+          <div key={i} style={{ flex: 1, height: 8, borderRadius: 99, background: 'rgba(255,255,255,0.14)', overflow: 'hidden' }}>
+            <div style={{ width: `${fill * 100}%`, height: '100%', borderRadius: 99, background: GEA.neon }} />
+          </div>
         );
       })}
     </div>

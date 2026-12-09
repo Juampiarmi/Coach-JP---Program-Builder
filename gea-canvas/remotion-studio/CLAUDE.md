@@ -93,7 +93,19 @@ Se corre con `npm run render:reel` / `npm run render:feed`:
 Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las fotos de las suites se reservan para los Reels comerciales).
 
 - **Para una cápsula nueva:** agregá un objeto en `src/guion/chatQa.ts` (`CAPSULAS`) con sus `qa` (`q` del cliente y `a` del hotel, con las palabras clave entre `**asteriscos**`) y el texto de la píldora de `cierre`. Después cambiá `CAPSULA_DEFAULT` en `src/GeaChatQa.tsx` o registrá otra composición en `Root.tsx` con esa cápsula en las props.
-- **Duración automática** (`chatPlan`): 0.45 s de entrada, lectura de la pregunta (0.45 s + 16 ms por carácter), "escribiendo…" de 0.6 s, lectura de la respuesta (1 s + 20 ms por carácter) y 2.5 s de cierre. Con 3 preguntas cortas da unos 17 s; si una cápsula pasa los 18 s, acortá los textos o dejala en 2 preguntas.
+- **Gancho de portada (0 → 2.2 s, `HookCard`):** antes del chat, para frenar el scroll. Es una tarjeta glass centrada con:
+  - Una píldora rosa (`hookKicker`).
+  - El titular a 64 px en negrita (`hookTitle`). Si arranca con un número, el número va en rosa.
+  - La bajada en gris claro (`hookSubtitle`).
+
+  Las líneas arquitectónicas del fondo se dibujan con `spring`. A los 2.2 s la tarjeta sube y se contrae mientras entra el encabezado del chat. Los tres textos son props de la composición; los valores por defecto están en `HOOK_DEFAULT` (por ejemplo, "Especial Fiestas · Todo lo que necesitás saber").
+- **Barra de progreso:** tres tramos tipo historia, debajo del encabezado. Cada tramo se llena mientras dura su pregunta.
+- **Duración automática** (`chatPlan`), en este orden:
+  1. 2.2 s de gancho y 0.27 s de entrada del chat.
+  2. Por cada pregunta: lectura de la pregunta (0.45 s + 16 ms por carácter), "escribiendo…" de 0.6 s y lectura de la respuesta (1 s + 20 ms por carácter).
+  3. 2.5 s de cierre.
+
+  Con 3 preguntas cortas da unos 19 s. Para quedar en 18 s o menos, acortá las respuestas o dejá la cápsula en 2 preguntas.
 - **Fondo de marca** (`BrandBackdrop` en `components/Chat.tsx`), con tres capas en paralaje lento:
   1. Pizarra o mármol negro mate (`public/fondo-gea-pizarra.png`, generado con `npm run fondo`).
   2. Portal en arco y columnas con trazo de 2 px.
@@ -106,6 +118,7 @@ Video informativo de 15–18 s, 1080×1920, **sin locución y sin fotos** (las f
   - Burbuja de Hotel GEA a la derecha: glass `#1F0D18` con borde rosa sutil, mini isotipo y negritas.
   - Texto de las burbujas a 34 px.
   - La conversación arranca arriba y, cuando se llena, hace scroll suave hacia arriba (filas que crecen con `grid 0fr → 1fr`). Nunca baja de los 320 px inferiores y nunca entra en los 120 px de la derecha.
+  - Los mensajes viejos se desvanecen al subir: una máscara cubre los 150 px superiores del contenedor (`FADE`). Ese mismo alto va como `paddingTop`, así los mensajes recién llegados nunca caen en la zona del fundido.
 - **Cierre:** el chat se desvanece y aparecen el isotipo nítido (sin glow) y la píldora verde.
 - **Audio:**
   - `musica-chill.mp3` a 0.30, con fundidos.
@@ -177,4 +190,4 @@ npm run fondo                                   # fondo de pizarra + SFX de chat
 |---|---|---|
 | Promo Verano Integral | `GeaVeranoReel`, `GeaVeranoFeed` | **Final entregado** (`out/gea-verano-{reel,feed}-master.mp4`, no se versionan): High@L4.2, BT.709, 12.5 Mbps, -14.1 LUFS, pico -2.0 dBFS. |
 | Aviso corte SAT | `GeaCorteSat` (1080×1920) | **Final entregado** (`out/gea-aviso-corte-sat-master.mp4`, no se versiona) con la toma v4 de Ceci (21.47 s + 1.5 s, alineada con `npm run alinear -- public/voz-ceci-corte-sat.mp3 guion/aviso-corte-sat.txt public/voz-ceci-corte-sat.json`): High@L4.2, BT.709, 12.5 Mbps, -14.4 LUFS, pico -2.0 dBFS. |
-| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Borrador en 540p (`out/chat-qa-preview.mp4`, 17.1 s). Falta la aprobación. Final: `npm run render:chat`. |
+| Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Borrador v2 en 540p con gancho de portada, barra de progreso y fundido superior (`out/chat-qa-preview.mp4`, 19.1 s). Falta la aprobación. Final: `npm run render:chat`. |
