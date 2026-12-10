@@ -107,6 +107,7 @@
 <script src="cases-v76.js"></script>
 <script src="cases-v77.js"></script>
 <script src="cases-v78.js"></script>
+<script src="cases-v79.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3974,6 +3975,10 @@
         return { sinInventar: !/RPE [0-9]|RIR|TEMPO|2011/i.test(n78), rirDecimal: /RPE 8,5/.test(d78) && /8,5 de 10/.test(d78) && w.jpRpeDeRir('0 / Fallo técnico') === '10' && w.jpRpeDeRir('1-2') === '8-9', tempoEscrito: /31X0/i.test(t78) && !/RPE [0-9]|2011/.test(t78), texto: [n78, d78, t78] };
       } finally { cj78.forEach(function(x){ x.remove(); }); }
     }
+    if(c.caso === 'builderV79'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v79 || { error: BLD_RES.v77Error || 'sin medidas v79' };
+    }
     if(c.caso === 'builderV78'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v78 || { error: BLD_RES.v77Error || 'sin medidas v78' };
@@ -4720,6 +4725,35 @@
     } catch(e78){ o78.error = String(e78 && e78.message || e78); }
     finally { S2.plans[a.id] = JSON.parse(pl0); w2.renderBuilder(); }
     r.v78 = o78;
+    /* v79: Ondular con la forma que escribe el auto-formato */
+    var o79 = {};
+    try{
+      var OB = w2.jpOndularBloque, on = function(l, wk, ej){ return OB([ej || 'Press banca', l], wk, false)[1]; };
+      o79.descarga = on('4 Series: 8 reps | RIR 2', 3) === '3 Series: 8 reps | RIR 3-4' && on('4 Series: 8-10 reps | Tempo 3010 | RIR 1-2', 3) === '3 Series: 8-10 reps | Tempo 3010 | RIR 3-4' && on('4 sets: 8 reps @ RIR 2', 3) === '3 sets: 8 reps | RIR 3-4';
+      o79.igualQueCorto = [1, 2, 3].every(function(k){ return ['RIR 2', 'RIR 1-2', 'RIR 0', 'Tempo 3010 | RIR 1 | 80 kg'].every(function(x){ return on('4 Series: 8 reps | ' + x, k) === on('4x8 | ' + x, k).replace(/^(\d)x8/, '$1 Series: 8 reps'); }); });
+      o79.conKilos = on('4 Series: 8 reps | RIR 2 | 80 kg', 1) === '4 Series: 8 reps | 82.5 kg | RIR 1' && on('4 Series: 8 reps | RIR 2 | 80 kg', 3) === '3 Series: 8 reps | 67.5 kg | RIR 3-4';
+      o79.sinRirNoInventa = on('4 Series: 8 reps', 1) === '4 Series: 8 reps' && on('4 Series: 8 reps', 2) === '4 Series: 8 reps' && on('4 Series: 8 reps', 3) === '3 Series: 8 reps';
+      o79.pisoUnaSerie = on('2 Series: 10 reps', 3) === '1 Serie: 10 reps' && on('1 Serie: 20 min', 3) === '1 Serie: 20 min';
+      o79.escalera = on('5 Series: 20-18-16-14-12 reps', 3) === '4 Series: 20-18-16-14 reps' && on('4 Series: 4-6-8-10 reps', 3) === '3 Series: 4-6-8 reps';
+      o79.otrasUnidades = on('3 Series: 30 seg', 3) === '2 Series: 30 seg' && on('6 Series: 400 m', 3) === '5 Series: 400 m' && on('3 Series: al fallo', 3) === '2 Series: al fallo';
+      o79.tramos = on('1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off) | RIR 1', 3) === '1x3 (Aclimatación) + 1x6 (Top Set) + 1x8 (Back-off) | RIR 3-4' && on('1x20 | RIR 2', 3) === '1x20 | RIR 3-4' && on('2x8 + 2x6 + 2x4 | RIR 2', 3) === '1x8 + 2x6 + 2x4 | RIR 3-4';
+      o79.postural = on('3 Series: 15 reps | RIR 1', 2, 'Face pull con soga en polea alta') === '3 Series: 15 reps | RIR 1' && on('3 Series: 15 reps | RIR 1', 2) === '3 Series: 15 reps | RIR 1-0';
+      o79.noToca = J(OB(['A1. Press banca', 'Rest 90s', 'Nota: Pausa 2s abajo', '3 Sets:', '[DROPSET] última serie'], 3, false)) === J(['A1. Press banca', 'Rest 90s', 'Nota: Pausa 2s abajo', '3 Sets:', '[DROPSET] última serie']);
+      var S1 = w2.jpAutoFormat.procesarTexto('Press banca 4x8 rir 2 descanso 2 min\nCurl martillo 3x12 + Remo 3x10 rir 1').lineas, bo = mk('Fuerza', S1.slice());
+      S2.plans[a.id].dias.forEach(function(d, i){ if(i) d.bloques = []; }); dia().bloques = [bo];
+      w2.ondularMesocicloAutomatico({ silencioso: true }); bo = dia().bloques[0];
+      var sem1 = J(bo.weekItems);
+      o79.recorrido = J(bo.weekItems[3]) === J(['Press banca', '3 Series: 8 reps | RIR 3-4', 'Rest 120s', 'A1. Curl martillo', '2 Series: 12 reps', 'A2. Remo', '2 Series: 10 reps | RIR 3-4']);
+      o79.s1Intacta = J(bo.items) === J(S1);
+      o79.coherente = w2.jpMesoCoherencia(S2.plans[a.id]).problemas.length === 0;
+      w2.ondularMesocicloAutomatico({ silencioso: true }); o79.dosVecesIgual = J(dia().bloques[0].weekItems) === sem1;
+      /* un plan ondulado con la versión anterior (S4 sin descargar) queda como está al abrirlo, recorrer semanas y guardar */
+      dia().bloques[0].weekItems[3] = ['Press banca', '4 Series: 8 reps | RIR 2', 'Rest 120s']; var viejo = J(dia().bloques);
+      for(var q = 0; q < 4; q++) await semana(q); w2.save(); o79.guardadoIntacto = J(dia().bloques) === viejo;
+      if(!o79.recorrido) o79.texto = J(bo.weekItems);
+    } catch(e79){ o79.error = String(e79 && e79.message || e79); }
+    finally { S2.plans[a.id] = JSON.parse(pl0); S2.ui.week = 0; w2.renderBuilder(); }
+    r.v79 = o79;
   }
   /* pasada v75: Builder y Exportar con aire (solo presentación): título entero en el bloque plegado, días parejos, acciones enteras, alertas visibles plegado, explicación legible, fondo en capas, Exportar */
   async function medirV75(w2, S2, a, r){

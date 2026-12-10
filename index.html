@@ -7968,6 +7968,8 @@ function resolverExSportsBase(nombreCrudo, estricto){
    "4 sets x 10-12 reps"/"3 series de 12"/"4 rondas x 8", no sólo
    "4x6-8" pegado. */
 const RX_DOSIS_SPORTS = /(\d+)\s*(?:x|×|sets?\s*(?:x|de)?|series?\s*(?:x|de)?|rondas?\s*(?:x|de)?)\s*(\d+(?:\s*-\s*\d+)?)/i;
+/* v79 · la forma que escribe el auto-formato: «4 Series: 8 reps», «5 Series: 20-18-16 reps», «3 Series: al fallo», «3 Sets: 30 seg» (los dos puntos no entran en RX_DOSIS_SPORTS) */
+const RX_DOSIS_SERIES = /(\d+)(\s*)(series?|sets?)(\s*:\s*)(?=\d|al\s+fallo\b)/i;
 function parsearDosisSports(linea){
   const t = String(linea || '');
   const out = {};
@@ -7998,7 +8000,7 @@ function parsearDosisSports(linea){
    después agregar UNA sola al final" -- nunca puede quedar una mención
    vieja compitiendo con la nueva, sea cual sea el origen del texto. */
 function aplicarRirSports(texto, rirLabel){
-  const limpio = String(texto || '').replace(/\s*\|?\s*\brir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
+  const limpio = String(texto || '').replace(/\s*[|@]?\s*\brir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
   return limpio.replace(/\s+$/, '') + ' | ' + rirLabel;
 }
 /* v45 · al proyectar S1 → S2–S4, una carga computada al final de la línea («… | 80 kg») acompaña a la semana: S2 +2,5 %, S3 +5 %, S4 −15 % (descarga),
@@ -8038,6 +8040,8 @@ function ondularLineaSportsBase(linea, wk){
     const nuevo = Math.max(1, parseInt(mRondas[1], 10) - 1);
     return t.slice(0, mRondas.index) + String(nuevo) + t.slice(mRondas.index + mRondas[1].length);
   }
+  const mSer = t.match(RX_DOSIS_SERIES);
+  if(mSer) return ondularLineaSeries(t, mSer, wk, rirLabel);
   const mSub = t.match(/^(A\d+[.)]\s*.+?:\s*)([\s\S]*)$/i);
   if(mSub && !RX_DOSIS_SPORTS.test(mSub[2])){
     /* sub-ejercicio de circuito SIN su propio "NxM" (el conteo vive en
@@ -8058,9 +8062,35 @@ function ondularLineaSportsBase(linea, wk){
     const resto = out.slice(m.index), esc = resto.match(/^(\d+)(\s*(?:x|×)\s*)(\d+(?:\s*[-–]\s*\d+){2,})/i);
     const pasos = esc ? esc[3].split(/\s*[-–]\s*/) : null;
     if(pasos && pasos.length === viejosSets && nuevoSets < viejosSets) out = out.slice(0, m.index) + nuevoSets + esc[2] + pasos.slice(0, nuevoSets).join('-') + resto.slice(esc[0].length);
+    else if(viejosSets === 1) out = out.slice(0, m.index) + jpDescargarTramos(resto);
     else out = out.slice(0, m.index) + String(nuevoSets) + out.slice(m.index + m[1].length);
   }
   return aplicarRirSports(out, rirLabel);
+}
+/* v79 · «4 Series: 8 reps | RIR 2» (auto-formato) se ondula igual que «4x8 | RIR 2»: en S4 una serie menos (piso 1; una escalera pierde su último escalón) y el RIR de la semana.
+   Sin RIR escrito no se agrega ninguno (misma regla que el auto-formato desde v78): solo cambia la cantidad de series. */
+function ondularLineaSeries(t, m, wk, rirLabel){
+  let out = t;
+  if(wk === 3){
+    const viejas = parseInt(m[1], 10), nuevas = Math.max(1, viejas - 1);
+    if(nuevas < viejas){
+      let resto = t.slice(m.index + m[0].length);
+      const esc = resto.match(/^\d+(?:\s*[-–]\s*\d+){2,}/), pasos = esc ? esc[0].split(/\s*[-–]\s*/) : null;
+      if(pasos && pasos.length === viejas) resto = pasos.slice(0, nuevas).join('-') + resto.slice(esc[0].length);
+      out = t.slice(0, m.index) + nuevas + m[2] + (nuevas === 1 ? m[3].replace(/s$/i, '') : m[3]) + m[4] + resto;
+    }
+  }
+  return /\brir\s*\d/i.test(out) ? aplicarRirSports(out, rirLabel) : out;
+}
+/* v79 · esquema por tramos que arranca con una serie («1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off)»): en la descarga la serie sale del último tramo que tenga más de una;
+   si todos son de una, sale el último. Un «1x20» suelto queda igual. */
+function jpDescargarTramos(resto){
+  const corte = resto.indexOf('|'), cab = corte < 0 ? resto : resto.slice(0, corte), cola = corte < 0 ? '' : ' ' + resto.slice(corte);
+  const tr = cab.trim().split(/\s*\+\s*/);
+  if(tr.length < 2 || !tr.every(function(x){ return /^\d+\s*(?:x|×)\s*\d/i.test(x); })) return resto;
+  let k = tr.length - 1; while(k >= 0 && parseInt(tr[k], 10) < 2) k--;
+  if(k >= 0) tr[k] = tr[k].replace(/^\d+/, function(n){ return String(+n - 1); }); else tr.pop();
+  return tr.join(' + ') + cola;
 }
 /* directiva crítica ("Motor de Ondulación Recursiva S1-S4") -- el bug
    real reportado ("no impacta en los bloques") era que esta función sólo
@@ -8129,7 +8159,7 @@ function jpOndularBloque(items, wk, estructurado){
   let nombre = '';
   return items.map(function(linea){
     const t = String(linea || '');
-    if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+    if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && !RX_DOSIS_SERIES.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
     let out = estructurado ? ondularLineaEstructurada(t, wk) : ondularLineaSports(t, wk);
     const r1 = t.match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
     if(!estructurado && r1 && (wk === 1 || wk === 2) && /\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i.test(out)){
@@ -8157,7 +8187,7 @@ window.jpOndularBloque = jpOndularBloque;
 function jpMesoCoherencia(p){
   const out = { semanas: Array.isArray(p && p.meso) ? p.meso.length : 0, bloques: 0, problemas: [] };
   if(!p) return out;
-  const setsDe = function(l){ const m = String(l || '').match(RX_DOSIS_SPORTS); return m ? parseInt(m[1], 10) : null; };
+  const setsDe = function(l){ const m = String(l || '').match(RX_DOSIS_SERIES) || String(l || '').match(RX_DOSIS_SPORTS); return m ? parseInt(m[1], 10) : null; };
   const rirLo = function(l){ const m = String(l || '').match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i); return m ? Math.min(+m[1], m[2] != null ? +m[2] : +m[1]) : null; };
   (p.dias || []).forEach(function(d, di){
     (d.bloques || []).forEach(function(b, bi){
@@ -8173,7 +8203,7 @@ function jpMesoCoherencia(p){
         let nombre = '';
         ls.forEach(function(l, li){
           const t = String(l || '');
-          if(!/\d\s*(?:x|×)\s*\d/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+          if(!/\d\s*(?:x|×)\s*\d/i.test(t) && !RX_DOSIS_SERIES.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
           const esc = t.match(/(\d+)\s*(?:x|×)\s*(\d+(?:\s*[-–]\s*\d+){2,})/i);
           if(esc && esc[2].split(/\s*[-–]\s*/).length !== parseInt(esc[1], 10)) out.problemas.push({ tipo: 'escalera', donde: donde, semana: k + 1, detalle: t });
           if(k > 0 && k < 3 && JP_RX_POSTURAL.test(nombre + ' ' + t) && rirLo(t) === 0) out.problemas.push({ tipo: 'postural', donde: donde, semana: k + 1, detalle: t });
