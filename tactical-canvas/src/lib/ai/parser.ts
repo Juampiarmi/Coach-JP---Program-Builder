@@ -17,6 +17,7 @@ import { cleanSlideLanguage, deAI } from '../language'
 import { CATALOG_INCLUDES, SERVICE_BY_ID } from '../services'
 import { type Discipline, type GenMode } from './config'
 import { schematicFromRaw, stickersFromRaw } from '../visuals'
+import { polishQuoteSlide } from '../quoteFacts'
 
 // ---------------------------------------------------------------------------
 // Normalización defensiva: la salida del modelo nunca se usa sin validar.
@@ -629,7 +630,7 @@ export function enforceSubstance(p: Partial<CanvasState>, single: boolean): Part
  * último caso, su titular como frase (sin fuente: el panel lo marca para verificar).
  */
 export function enforceQuote(slides: Partial<CanvasState>[], q: QuoteIntent): Partial<CanvasState>[] {
-  if (slides.some((p) => p.template === 'quote' && p.quoteText)) return slides
+  if (slides.some((p) => p.template === 'quote' && p.quoteText)) return slides.map(polishQuoteSlide)
   const i = Math.max(0, slides.findIndex((p) => p.quoteText && p.quoteAuthor))
   const p = slides[i]
   const fromHead = `${p.headlineA ?? ''} ${p.headlineB ?? ''}`.replace(/\*/g, '').replace(/\s+/g, ' ').trim()
@@ -643,7 +644,7 @@ export function enforceQuote(slides: Partial<CanvasState>[], q: QuoteIntent): Pa
     quoteSource: p.quoteText ? (p.quoteSource ?? '') : '',
     quoteEmphasis: p.quoteText ? (p.quoteEmphasis ?? '') : (p.headlineB ?? '').replace(/\*/g, '').trim(),
   }
-  return slides.map((x, j) => (j === i ? fixed : x))
+  return slides.map((x, j) => (j === i ? polishQuoteSlide(fixed) : x))
 }
 
 export function parseGeneration(payload: unknown, mode: GenMode, ctx: SlideContext = {}): GenerationResult {
@@ -664,6 +665,8 @@ export function parseGeneration(payload: unknown, mode: GenMode, ctx: SlideConte
   const format = mode === 'auto' ? (slides.length === 1 ? 'single' : declared === 'single' ? 'carousel' : declared) : mode
   slides = slides.map((p) => enforceSubstance(p, format === 'single'))
   if (ctx.quote) slides = enforceQuote(slides, ctx.quote)
+  // Placa de cita: tag de mindset, logro real en el rol y sin fuentes vagas.
+  slides = slides.map(polishQuoteSlide)
   // Blindaje de lenguaje: las muletillas de IA que se colaron se reemplazan por lenguaje de sala.
   slides = slides.map((p) => cleanSlideLanguage(p))
   const caption = deAI(cleanCaption(str(root.caption)))

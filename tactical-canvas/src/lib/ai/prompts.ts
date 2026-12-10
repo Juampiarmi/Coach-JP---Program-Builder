@@ -7,6 +7,7 @@ import { DEFAULT_AUTHOR } from '../brand'
 import { JsonRepairError } from '../safeJson'
 import type { QuoteIntent } from '../quoteIntent'
 import { sectionLayoutRule } from './models'
+import { QUOTE_TAGS } from '../quoteFacts'
 import { type Discipline, type GenMode, type EditorialGoal, type ResolvedGoal, type EditorialOptions, type EditorialTone } from './config'
 
 export const DISCIPLINE_RULE: Record<Discipline, string> = {
@@ -125,9 +126,14 @@ export function quoteRule(q: QuoteIntent, single: boolean) {
   const who = q.author ? `de ${q.author.toUpperCase()}` : `de una figura pertinente al tema (ej: ${QUOTE_ROSTER})`
   return `CITA CÉLEBRE (manda sobre objetivo, pilar y secuencias):
 - ${single ? 'EXACTAMENTE 1 placa' : 'La placa 1'} con templateId "cita" (nunca "manifiesto" ni "sentencia").
-- "cita.quote": UNA frase REAL y documentada ${who}, fiel al original, ≤ 22 palabras. Nunca inventes ni «mejores» la frase («Somos lo que hacemos repetidamente…» es de Will Durant, no de Aristóteles).
-- "cita.regla": la mentalidad del autor como UNA regla de sala para hoy, imperativo con voseo, ≤ 10 palabras (ej: Jordan → «ANOTÁ LA SERIE QUE FALLASTE: ES DATO, NO DERROTA»).
-- "text.parrafo": ≤ 24 palabras con una situación real (cumplir la sesión sin ganas, registrar cargas, dormir). Prohibido repetir la cita con otras palabras o bajadas de autoayuda.
+- "cita.quote": UNA frase TEXTUAL y verificable ${who}, ≤ 22 palabras: lo que dijo o escribió, no una paráfrasis ni un resumen de su filosofía. Si no recordás una frase textual de esa persona, elegí otra que sí lo sea. Nunca inventes ni «mejores» la frase («Somos lo que hacemos repetidamente…» es de Will Durant, no de Aristóteles).
+- "cita.source": medio, libro o evento + año cuando se conozca (ej «Entrevista TyC Sports, 2019», «"Mamba Mentality", 2018», «Discurso de Stanford, 2005»). Prohibido «Entrevista oficial», «Declaraciones» o «Redes sociales»: si no sabés la fuente concreta, "".
+- "cita.role": logro REAL y concreto con número o título (ej «8× Balón de Oro · Campeón del Mundo», «6× Mr. Olympia», «5× campeón de la NBA», «Emperador romano · "Meditaciones"»). Prohibido lo genérico: «Jugador de fútbol», «Atleta», «Deportista», «Filósofo».
+- "text.tagSuperior": un tag de MINDSET acorde a la cita: «${QUOTE_TAGS.join('», «')}». Prohibidos los tags técnicos (BIOMECÁNICA APLICADA, FISIOLOGÍA, HIPERTROFIA, BIOENERGÉTICA) en la placa de cita.
+- "cita.regla": la cita bajada a UNA regla de entrenamiento de hoy, imperativo con voseo argentino directo, ≤ 10 palabras, en MAYÚSCULAS. Nada de tono de traducción literaria ni de autoayuda.
+  Bien: «ANOTÁ LA SERIE QUE FALLASTE: ES DATO, NO DERROTA» · «CUMPLÍ EL BLOQUE AUNQUE NO TENGAS GANAS» · «SUBÍ 2,5 KG CUANDO COMPLETES TODAS LAS REPS».
+  Mal: «EL ÉXITO ES LA SUMA DE PEQUEÑOS ESFUERZOS» · «NUNCA DEJES DE SOÑAR».
+- "text.parrafo" (contexto, ≤ 24 palabras): la situación de sala donde se aplica, con voseo y concreta. Bien: «La diferencia entre el amateur y el que progresa no es el día que tiene ganas: es el día que cumple el bloque igual y anota los kilos.» Prohibido repetir la cita con otras palabras o bajadas de autoayuda.
 - "text.titleWhite" / "text.titleAccent": la frase partida en premisa / remate.${single ? '' : '\n- El resto de las placas aplica la regla al entrenamiento.'}`
 }
 
@@ -231,7 +237,8 @@ export function expandBriefInput(text: string, goal: ResolvedGoal) {
 }
 
 export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discipline = 'general', editorial?: EditorialOptions) {
-  const focus = DISCIPLINE_RULE[discipline]
+  // Con cita célebre, los tags técnicos sugeridos por el pilar no aplican (la placa es de mindset).
+  const focus = editorial?.quote ? DISCIPLINE_RULE[discipline].replace(/\s*Tags sugeridos:.*$/, '') : DISCIPLINE_RULE[discipline]
   const text = topic.trim()
   const head =
     editorial?.inputMode === 'brief'

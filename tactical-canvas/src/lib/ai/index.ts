@@ -4,6 +4,7 @@ import type { CanvasState, ServiceMode, ServiceSport, TemplateId } from '../../t
  * Los prompts viven en ./prompts, el parseo de la respuesta en ./parser y los clientes de cada
  * proveedor en ./providers; esta es la API pública de siempre (`import … from '../lib/ai'`).
  */
+import { figureAchievement, isGenericRole, isGenericSource } from '../quoteFacts'
 import { detectStructuredCopy, guardMapped, mapLocally, type MappedBlock } from '../copyMapping'
 import { JsonRepairError, safeParseJson } from '../safeJson'
 import { deAI } from '../language'
@@ -518,7 +519,9 @@ ${focus ? `${focus}
 ` : ''}REGLAS INQUEBRANTABLES:
 - Sólo frases que la persona DIJO O ESCRIBIÓ de verdad, con una fuente concreta y verificable (entrevista, libro, discurso, documental, comercial) y su año.
 - Prohibidas las frases apócrifas o de atribución dudosa (muchas «frases famosas» circulan con el autor equivocado). Ante la mínima duda, no la incluyas.
-- Si el original no está en español, "quote" es una traducción fiel al español rioplatense neutro (sin adornos) y "original" el texto exacto en su idioma.
+- Cita TEXTUAL, no paráfrasis. Si el original no está en español, "quote" es una traducción fiel al español rioplatense neutro (sin adornos) y "original" el texto exacto en su idioma.
+- "role": logro real y concreto con número o título («8× Balón de Oro · Campeón del Mundo», «6× Mr. Olympia», «2× campeón olímpico de maratón»); nunca «Jugador de fútbol», «Atleta» o «Deportista».
+- "source": medio, libro o evento + año («Entrevista TyC Sports, 2019», «"Mamba Mentality", 2018»); nunca «Entrevista oficial» o «Declaraciones».
 - Frases cortas a medianas (máx 220 caracteres). Nada de autoayuda vacía.
 - Si no tenés certeza de ninguna, devolvé "quotes": [].
 Forma exacta: { "quotes": [ { "quote": string, "original": string, "author": string (nombre y apellido), "role": string (rol corto en español, ej «Bicampeón olímpico de maratón»), "source": string (dónde y cuándo lo dijo) } ] }`
@@ -532,6 +535,9 @@ Forma exacta: { "quotes": [ { "quote": string, "original": string, "author": str
       role: str(first(q.role, q.rol)),
       source: str(first(q.source, q.fuente)),
     }))
+    // Rol genérico → el logro real de la figura (o vacío); fuente vaga → no se ofrece.
+    .map((q) => ({ ...q, role: isGenericRole(q.role) ? (figureAchievement(q.author) ?? '') : q.role }))
+    .filter((q) => !isGenericSource(q.source))
     // Sin autor o sin fuente concreta no se ofrece: es la defensa contra las citas inventadas.
     .filter((q) => q.quote && q.author && q.source.length >= 6)
     .slice(0, 3)

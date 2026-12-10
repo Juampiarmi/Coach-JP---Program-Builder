@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadAiSettings, RateLimitError, suggestQuotes, type Discipline, type FamousQuote } from '../../lib/ai'
 import type { CanvasState } from '../../types'
 import { cleanQuote } from '../canvas/templates/QuoteTemplate'
-import { autoEmphasis } from '../../lib/quoteIntent'
+import { autoEmphasis, detectQuoteIntent } from '../../lib/quoteIntent'
 import { Field, TextArea, TextInput } from './primitives'
 
 interface Props {
@@ -13,13 +13,15 @@ interface Props {
   topic: string
 }
 
-const pill =
-  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[10px] font-semibold tracking-[0.1em] transition disabled:opacity-40'
-
 /** Editor de la placa 14 · Cita célebre: frase, autor, rol y buscador de citas reales con fuente. */
 export function QuoteEditor({ state, update, discipline, topic }: Props) {
-  const [theme, setTheme] = useState('')
-  const [person, setPerson] = useState('')
+  // Búsqueda precompletada con el autor de la placa (o el tema del set); se puede reescribir.
+  const suggested = (state.quoteAuthor ?? '').trim() || topic.trim()
+  const [query, setQuery] = useState(suggested)
+  const [touched, setTouched] = useState(false)
+  useEffect(() => {
+    if (!touched) setQuery(suggested)
+  }, [suggested, touched])
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [options, setOptions] = useState<FamousQuote[]>([])
@@ -34,7 +36,10 @@ export function QuoteEditor({ state, update, discipline, topic }: Props) {
     setBusy(true)
     setNote('')
     try {
-      setOptions(await suggestQuotes(loadAiSettings(), { theme: theme || topic, person, discipline }, abort.current.signal, (s) => setNote(s ?? '')))
+      // Si la búsqueda nombra a una figura conocida, las 3 citas son de esa persona.
+      const q = query.trim() || topic
+      const person = detectQuoteIntent(q)?.author || (q === (state.quoteAuthor ?? '').trim() ? q : '')
+      setOptions(await suggestQuotes(loadAiSettings(), { theme: q, person, discipline }, abort.current.signal, (s) => setNote(s ?? '')))
       setNote('')
     } catch (err) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -79,19 +84,33 @@ export function QuoteEditor({ state, update, discipline, topic }: Props) {
       )}
 
       <div className="space-y-2 rounded-lg border border-line bg-surface-2/60 p-2.5">
-        <p className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">✦ Buscar cita real con IA</p>
-        <div className="grid grid-cols-2 gap-2">
-          <TextInput value={theme} onChange={setTheme} placeholder={topic ? `Tema: ${topic.slice(0, 24)}` : 'Tema: fracaso, disciplina…'} />
-          <TextInput value={person} onChange={setPerson} placeholder="Persona (opcional)" />
-        </div>
-        <button
-          type="button"
-          onClick={search}
-          aria-busy={busy}
-          className={`${pill} ${busy ? 'border-gold/60 bg-gold/10 text-gold' : 'border-gold/40 text-gold hover:bg-gold/10'}`}
+        <p className="font-mono text-[10px] tracking-[0.12em] text-steel uppercase">+ Buscar cita real con IA</p>
+        <form
+          className="flex items-stretch gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault()
+            void search()
+          }}
         >
-          {busy ? '[ BUSCANDO CITAS… · CANCELAR ]' : '[ ✦ SUGERIR 3 CITAS CON FUENTE ]'}
-        </button>
+          <input
+            className="tc-input min-w-0 flex-1 py-1.5 text-[12px]"
+            aria-label="Tema o autor de la cita"
+            value={query}
+            onChange={(e) => {
+              setTouched(true)
+              setQuery(e.target.value)
+            }}
+            placeholder="Autor o tema: Messi, fracaso, disciplina…"
+          />
+          <button
+            type="submit"
+            aria-busy={busy}
+            className={`shrink-0 rounded-lg px-3 font-mono text-[11px] font-bold tracking-[0.06em] whitespace-nowrap transition ${busy ? 'border border-gold/60 bg-gold/10 text-gold' : 'bg-gold text-carbon hover:brightness-110'}`}
+          >
+            {busy ? '✕ Cancelar' : '🔍 Buscar'}
+          </button>
+        </form>
+        <p className="font-mono text-[9px] text-steel/70">3 citas textuales con fuente y año, y el logro real del autor.</p>
         {note && <p className={`font-mono text-[10px] leading-relaxed ${busy ? 'animate-pulse text-gold/90' : 'text-fire'}`}>{note}</p>}
         {options.map((q, i) => {
           const on = state.quoteText === q.quote && state.quoteAuthor === q.author
