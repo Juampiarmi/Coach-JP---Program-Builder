@@ -1,0 +1,36 @@
+/* ============================================================
+   CASOS · v78: Tempo y RIR solo si el coach los escribe, y tal cual los escribió
+   ============================================================ */
+window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
+  { id: 'v78.af.01', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8\nCurl martillo 3x12\nPlancha 3x30s\nCinta 20 min',
+    expect: ['Sentadilla', '4 Series: 8 reps', 'Curl martillo', '3 Series: 12 reps', 'Plank RKC', '3 Series: 30 seg', 'Cinta', '1 Serie: 20 min'],
+    nota: 'Sin Tempo ni RIR escritos no aparece ninguno: ni 2011, ni Isométrico, ni continuo, ni RIR 0 / 1' },
+  { id: 'v78.af.02', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8 tempo 31X0',
+    expect: ['Sentadilla', '4 Series: 8 reps | Tempo 31X0'], nota: 'Solo Tempo: no se suma un RIR' },
+  { id: 'v78.af.03', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8 RIR 2-1',
+    expect: ['Sentadilla', '4 Series: 8 reps | RIR 2-1'], nota: 'Solo RIR: no se suma un Tempo' },
+  { id: 'v78.af.04', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8 RIR 1 a 2\nHack squat 4x8 RIR 1,5\nCurl martillo 3x12 2 en reserva\nPress banca 4x6 RIR 0 / Fallo técnico',
+    expect: ['Sentadilla', '4 Series: 8 reps | RIR 1-2', 'Hack squat', '4 Series: 8 reps | RIR 1,5', 'Curl martillo', '3 Series: 12 reps | RIR 2', 'Press banca', '4 Series: 6 reps | RIR 0 / Fallo técnico'],
+    nota: 'El RIR escrito se respeta entero (antes: «Sentadilla a 2», «,5» en el nombre y «Fallo técnico» como segundo ejercicio)' },
+  { id: 'v78.af.05', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8 3010\nPlank RKC 3x30s | Tempo Isométrico | RIR 0\nHack squat 4x8 tempo controlado',
+    expect: ['Sentadilla', '4 Series: 8 reps | Tempo 3010', 'Plank RKC', '3 Series: 30 seg | Tempo Isométrico | RIR 0', 'Hack squat', '4 Series: 8 reps', 'Nota: Tempo controlado'],
+    nota: 'Tempo sin la palabra, en palabras o como indicación: nunca se cambia por 2011' },
+  { id: 'v78.af.06', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Press banca 3x10 RIR 2 tempo 3010 + Remo 3x10',
+    expect: ['A1. Press banca', '3 Series: 10 reps | Tempo 3010 | RIR 2', 'A2. Remo', '3 Series: 10 reps'],
+    nota: 'Biset: lo que se escribió en una estación no pasa a la otra que ya trae su dosis' },
+  { id: 'v78.af.07', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Press banca + Remo 3x10 tempo 2010 RIR 2',
+    expect: ['A1. Press banca', '3 Series: 10 reps | Tempo 2010 | RIR 2', 'A2. Remo', '3 Series: 10 reps | Tempo 2010 | RIR 2'],
+    nota: 'Biset con una sola dosis para los dos: se comparte' },
+  { id: 'v78.af.08', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Curl martillo 3x12 80 kg\nrir 2\ntempo 3010',
+    expect: ['Curl martillo', '3 Series: 12 reps | Tempo 3010 | RIR 2 | 80 kg'], nota: 'Tempo y RIR en renglones sueltos se suman a la dosis; la carga queda al final' },
+  { id: 'v78.idem.01', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', modo: 'idempotente', input: 'Sentadilla 4x8 RIR 1 a 2\nHack squat 4x8 RIR 1,5\nPlancha 3x30s\nCinta 20 min tempo continuo\nPress banca 4x6 RIR 0 / Fallo técnico',
+    nota: 'Aplicarlo dos veces da lo mismo: nada aparece en la segunda pasada' },
+  { id: 'v78.dc.01', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'dosis', input: '4x8 | RIR 1,5 | 80 kg',
+    expect: { sets: 4, reps: '8', rir: '1,5' }, modo: 'subset', nota: 'El lector de dosis no recorta «RIR 1,5» a «1»' },
+  { id: 'v78.bld.01', area: 'Builder · Tempo y RIR (v78)', fn: 'v42', input: { caso: 'builderV78' },
+    expect: { vacioSigueVacio: true, escritoIntacto: true, botonCompleta: true, iaSoloLoEscrito: true, iaRespeta: true }, modo: 'subset',
+    nota: 'Bloque clásico con el Tempo vacío: el pase automático no lo completa (solo el botón «Auditar esquema»); si la IA agrega Tempo, RIR o Rest que la entrada no nombra, se descartan' },
+  { id: 'v78.alu.01', area: 'Alumno · Tempo y RIR (v78)', fn: 'v42', input: { caso: 'v78Alumno' },
+    expect: { sinInventar: true, rirDecimal: true, tempoEscrito: true }, modo: 'subset',
+    nota: 'La app no muestra Tempo ni RPE si no están escritos; «RIR 1,5» se lee entero (RPE 8,5)' }
+]);

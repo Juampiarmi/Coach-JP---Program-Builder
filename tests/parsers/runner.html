@@ -106,6 +106,7 @@
 <script src="cases-v75.js"></script>
 <script src="cases-v76.js"></script>
 <script src="cases-v77.js"></script>
+<script src="cases-v78.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3965,6 +3966,18 @@
         return o77;
       } finally { TV.rest = rest0; cj77.forEach(function(x){ x.remove(); }); }
     }
+    if(c.caso === 'v78Alumno'){
+      /* v78: sin Tempo ni RIR escritos la app no muestra ninguno; con decimales, el valor entero */
+      var cj78 = [], lee78 = function(items){ var x = bloque(items); cj78.push(x); return x.textContent.split(' ').join(' '); };
+      try{
+        var n78 = lee78(['Press banca', '4 Series: 8 reps']), d78 = lee78(['Press banca', '4 Series: 8 reps | RIR 1,5']), t78 = lee78(['Press banca', '4 Series: 8 reps | Tempo 31X0']);
+        return { sinInventar: !/RPE [0-9]|RIR|TEMPO|2011/i.test(n78), rirDecimal: /RPE 8,5/.test(d78) && /8,5 de 10/.test(d78) && w.jpRpeDeRir('0 / Fallo técnico') === '10' && w.jpRpeDeRir('1-2') === '8-9', tempoEscrito: /31X0/i.test(t78) && !/RPE [0-9]|2011/.test(t78), texto: [n78, d78, t78] };
+      } finally { cj78.forEach(function(x){ x.remove(); }); }
+    }
+    if(c.caso === 'builderV78'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v78 || { error: BLD_RES.v77Error || 'sin medidas v78' };
+    }
     if(c.caso === 'builderV77'){
       if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
       return BLD_RES.v77 || { error: BLD_RES.v77Error || 'sin medidas v77' };
@@ -4692,6 +4705,21 @@
       o.filas = d2.querySelectorAll('#dayPanel .jpg7[data-b7]').length === 2 && !!d2.querySelector('#dayPanel .jpg7.dia') && [].every.call(d2.querySelectorAll('#dayPanel .jpg7 > button'), function(x){ return !x.offsetParent || x.getBoundingClientRect().height >= 44; });
     } finally { w2.copiarTexto = cp0; try{ w2.JPG.cerrarVentana(); }catch(e){} S2.plans[a.id] = JSON.parse(pl0); S2.ui.week = 0; w2.renderBuilder(); }
     r.v77 = o;
+    /* v78: el pase automático no completa un Tempo vacío en los bloques clásicos (biset y bloque recto); el botón sí, y lo escrito no se toca */
+    var o78 = {};
+    try{
+      var ids = (S2.exercises || []).slice(0, 2).map(function(e){ return e.id; }), cl = w2.newBlock('block'), ss = w2.newBlock('superset');
+      cl.titulo = 'Clasico'; cl.exId = ids[0]; cl.efSets = 3; cl.reps = '10'; cl.tempo = '';
+      ss.titulo = 'Biset'; ss.efSets = 3; ss.ejercicios = [{ exId: ids[0], reps: '10', tempo: '31X0' }, { exId: ids[1], reps: '12', tempo: '' }];
+      dia().bloques = [cl, ss]; w2.jpAuditarEsquema(true);
+      o78.vacioSigueVacio = cl.tempo === '' && ss.ejercicios[1].tempo === ''; o78.escritoIntacto = ss.ejercicios[0].tempo === '31X0' && cl.reps === '10';
+      w2.jpAuditarEsquema(false); o78.botonCompleta = cl.tempo === '2011' && ss.ejercicios[0].tempo === '31X0';
+      var AF = w2.jpAutoFormat.soloLoEscrito;
+      o78.iaSoloLoEscrito = J(AF('hacé remo cuatro por diez', ['Remo', '4x10 | Tempo 2011 | RIR 1', 'Rest 90s'])) === J(['Remo', '4x10']);
+      o78.iaRespeta = J(AF('remo 4x10 con 2 en reserva, tempo 3010 y 60s de descanso', ['Remo', '4x10 | Tempo 3010 | RIR 2', 'Rest 60s'])) === J(['Remo', '4x10 | Tempo 3010 | RIR 2', 'Rest 60s']);
+    } catch(e78){ o78.error = String(e78 && e78.message || e78); }
+    finally { S2.plans[a.id] = JSON.parse(pl0); w2.renderBuilder(); }
+    r.v78 = o78;
   }
   /* pasada v75: Builder y Exportar con aire (solo presentación): título entero en el bloque plegado, días parejos, acciones enteras, alertas visibles plegado, explicación legible, fondo en capas, Exportar */
   async function medirV75(w2, S2, a, r){

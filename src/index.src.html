@@ -6804,7 +6804,7 @@ function jpDosisCanon(texto){
   }
   if(desde >= 0) tapar(desde, hasta - desde);
   /* 3 · RIR / RPE (RPE -> RIR = 10 - RPE) */
-  if((m = r.match(/(?:@\s*)?\brir\s*[:=]?\s*(\d+(?:\s*[-–]\s*\d+)?)/i))){
+  if((m = r.match(/(?:@\s*)?\brir\s*[:=]?\s*(\d+(?:[.,]\d)?(?:\s*[-–]\s*\d+(?:[.,]\d)?)?)/i))){
     out.rir = m[1].replace(/\s+/g, '').replace('–', '-'); tapar(m.index, m[0].length);
   }
   if((m = r.match(/(?:@\s*)?\brpe\s*[:=]?\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)/i))){
@@ -7998,7 +7998,7 @@ function parsearDosisSports(linea){
    después agregar UNA sola al final" -- nunca puede quedar una mención
    vieja compitiendo con la nueva, sea cual sea el origen del texto. */
 function aplicarRirSports(texto, rirLabel){
-  const limpio = String(texto || '').replace(/\s*\|?\s*\brir\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
+  const limpio = String(texto || '').replace(/\s*\|?\s*\brir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
   return limpio.replace(/\s+$/, '') + ' | ' + rirLabel;
 }
 /* v45 · al proyectar S1 → S2–S4, una carga computada al final de la línea («… | 80 kg») acompaña a la semana: S2 +2,5 %, S3 +5 %, S4 −15 % (descarga),
@@ -32605,12 +32605,12 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
             if(!(parseInt(b.efSets, 10) > 0)){ b.efSets = 4; n++; }
             if(!String(b.reps || '').trim()){ b.reps = '8-12'; n++; }
           }
-          if(!String(b.tempo || '').trim()){ b.tempo = '2011'; n++; }
+          if(!silencioso && !String(b.tempo || '').trim()){ b.tempo = '2011'; n++; }      /* v78: el pase automático no inventa un Tempo que el coach dejó vacío; el botón «Auditar esquema» sí completa */
         } else if(b.tipo === 'superset'){
           if(!silencioso && !(parseInt(b.efSets, 10) > 0)){ b.efSets = 3; n++; }
           (b.ejercicios || []).forEach(e => {
             if(!silencioso && !String(e.reps || '').trim()){ e.reps = '10-12'; n++; }
-            if(!String(e.tempo || '').trim()){ e.tempo = '2011'; n++; }
+            if(!silencioso && !String(e.tempo || '').trim()){ e.tempo = '2011'; n++; }
           });
         } else if(b.tipo === 'finisher'){
           if(!silencioso) (b.fin || []).forEach(e => { if(!String(e.repsRange || '').trim()){ e.repsRange = '15-20'; n++; } });
@@ -43566,8 +43566,19 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{1,4}(?:-\d{1,4})?)\s*(?:cal(?:or[ií]as?)?)(?![a-záéíóú])/gi, '$1cal')
       .replace(/@\s*([5-9](?:[.,]5)?|10)(?!\s*[\d.,%]|\s*(?:kg|lb|rir|rpe))(?![a-z])/gi, ' RPE $1 ');
   }
+  /* v78 · lo que el coach sí escribe se respeta tal cual: «RIR 1 a 2», «RIR 1,5», «RIR 0 / Fallo técnico», «2 en reserva», «4x8 3010», «Tempo isométrico / continuo» */
+  var RX_RIR_TXT = /(?:@\s*)?\brir\s*[:=]?\s*(\d(?:[.,]\d)?(?:\s*(?:[-–]|\ba\b)\s*\d(?:[.,]\d)?)?)(?!\d)(?:\s*\/\s*(fallo(?:\s+t[eé]cnico)?))?/i;
+  var RX_TEMPO_TXT = /\btempo\s*[:=]?\s*(isom[eé]tric[oa]|continuo)(?![a-záéíóú])/i;
+  function campos(t){
+    return String(t || '').replace(/(\brir\s*[:=]?\s*\d(?:\s*(?:[-–]|a)\s*\d)?)\s+(?:reps?\s+)?(?:en|de)\s+reserva\b/gi, '$1')
+      .replace(/\b(\d(?:\s*(?:[-–]|a)\s*\d)?)\s*(?:reps?\s+|repeticiones\s+)?(?:en|de)\s+reserva\b/gi, 'RIR $1')
+      .replace(/(\brir\s*[:=]?\s*\d(?:[.,]\d)?(?:\s*(?:[-–]|a)\s*\d(?:[.,]\d)?)?)\s*\/\s*(?=fallo)/gi, '$1/')      /* sin espacios: «/» no separa en biset */
+      .replace(/(\d\s*[x×]\s*\d+(?:\s*[-–]\s*\d+)?(?:\s*reps?)?\s+|\|\s*)([1-6][0-4][0-4xX][0-4])(?=\s*(?:\||$|rir|rpe|rest|descanso))/gi, function(x, a, v){ return /00$/.test(v) ? x : a + 'Tempo ' + v; });
+  }
   function parsePart(texto){
-    texto = escritura(texto);
+    texto = escritura(campos(texto));
+    var __ri = RX_RIR_TXT.exec(texto); if(__ri) texto = texto.replace(__ri[0], ' ');
+    var __te = RX_TEMPO_TXT.exec(texto); if(__te) texto = texto.replace(__te[0], ' ');
     var __fa = RX_FALLO.exec(texto); if(__fa) texto = texto.replace(__fa[0], ' ');
     var __cn = (typeof jpDosisCanon === 'function') ? jpDosisCanon(' ' + String(texto || '').replace(/^\s*(?:[-*]|\d+[.)])\s+/, '') + ' ') : null;    var r = ' ' + String(texto || '').replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '') + ' ', m, d = {};
     /* descanso: solo con palabra clave (los "30 segundos de plancha" son tiempo bajo tensión, no descanso) */
@@ -43618,12 +43629,13 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     else if(!d.reps && (m = r.match(/(?:\bx\s*|\s)(\d{1,2})\s*$/i)) && /[a-záéíóú]{3}/i.test(r.replace(m[0], ''))){ d.reps = m[1]; r = r.replace(m[0], ' '); }
     r = r.replace(/\b(?:entre\s+(?:sets?|series?|rondas?)|al\s+final|de\s+reserva|x\b)/gi, ' ').replace(/\b(?:biset|bi-set|superserie|superset|super\s+set)\b\s*[:\-–]?/gi, ' ');
     r = r.replace(/\b(?:tempo|rir|rpe|rest|descanso)\b/gi, ' ');      /* etiquetas vacías ("4 Reps | Tempo | RIR"): nunca son parte del nombre */
+    if(__ri) d.rir = __ri[1].replace(/\s*(?:[-–]|\ba\b)\s*/i, '-') + (__ri[2] ? ' / ' + cap1(__ri[2]) : '');
+    if(__te) d.tempo = cap1(__te[1]);
     if(__fa){ d.sets = parseInt(__fa[1], 10); d.reps = 'al fallo'; d.fallo = true; delete d.tramos; }
     d.nombre = r.replace(/\([^)]*\)/g, ' ').replace(/[()]/g, ' ').replace(/\s*\u00d7\s*$/, '').replace(/\s+/g, ' ').replace(/^[\s\-–•*:,.;|@]+|[\s\-–•*:,.;|@]+$/g, '').replace(/^(?:de|con|x)\s+/i, '').replace(/\s+(?:de|con|x|a)$/i, '').trim();
     return d;
   }
 
-  var CON_PCT = false;      /* la línea trae su carga en % (la nota va debajo): no se le agrega un RIR */
   function defaults(d, nombre, esBiset){
     var iso = RX_ISO.test(nombre) || (d.tiempo && /plan|plank|hollow|iso/i.test(nombre));
     var cont = RX_CONT.test(nombre);
@@ -43634,10 +43646,9 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if(!o.reps){ o.reps = o.esTiempo ? '30' : '10-12'; if(o.esTiempo && !o.unit) o.unit = 'seg'; }
     if(o.esTiempo && !o.unit) o.unit = 'seg';
     o.fallo = !!d.fallo;
-    var sinCampos = o.unit === 'm' || o.unit === 'cal' || (o.unit === 'min' && !cont && !iso);      /* v77: distancia, calorías o minutos corridos no llevan tempo ni RIR inventados */
-    if(o.tempo === undefined) o.tempo = sinCampos ? '' : (iso || (o.esTiempo && (cont || iso))) ? (iso ? 'Isométrico' : 'continuo') : '2011';
-    if(o.rir === undefined) o.rir = (sinCampos || o.fallo || CON_PCT) ? '' : (core || cont || iso) ? '0' : '1';
-    o.restDef = (core || iso) ? 45 : ((RX_PESADO.test(nombre) && !RX_NO_PESADO.test(nombre)) ? 90 : 60);
+    /* v78: Tempo y RIR salen solo si el coach los escribió (antes se completaban con «Tempo 2011 | RIR 1», «Isométrico», «continuo» o «RIR 0» según el ejercicio) */
+    if(o.tempo === undefined) o.tempo = '';
+    if(o.rir === undefined) o.rir = '';
     return o;
   }
   function lineaDosis(o){
@@ -43682,13 +43693,13 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if((m = /\s*(?:\bcon\s+)?\bpausa\s+(?:de\s+)?([1-9])\s*(?:segundos?|segs?|seg|s|")(?![a-záéíóú])((?:\s+(?:abajo|arriba|en\s+(?:el|la)\s+[a-záéíóúñ]+))?)(?!\s*entre)/i.exec(t))){ t = t.replace(m[0], ' '); notas.push('Pausa ' + m[1] + 's' + m[2]); }
     if((m = /\s*(?:@\s*|\bal?\s+|\|\s*)(\d{2,3}(?:\s*[-–]\s*\d{2,3})?)\s*%(?:\s*(?:del?\s+)?(?:1\s*)?RM\b)?/i.exec(t)) && t.indexOf('+') < 0){ t = t.replace(m[0], ' '); notas.push('Carga al ' + m[1].replace(/\s+/g, '') + '%' + (/RM/i.test(m[0]) ? ' del 1RM' : '')); }
     if((m = RX_FALLO.exec(t)) && !/fallo/i.test(m[2])){ t = t.replace(m[0], m[1] + ' series al fallo'); notas.push('Máximas repeticiones por serie' + (/amrap/i.test(m[2]) ? ' (AMRAP)' : '')); }
+    if((m = /\s*\|?\s*\btempo\s*[:=]?\s*((?:controlado|controlada|lento|explosivo|libre|constante|normal)(?:\s+(?:abajo|arriba|al\s+(?:subir|bajar)))?)(?![a-záéíóú])/i.exec(t))){ t = t.replace(m[0], ' '); notas.push('Tempo ' + m[1]); }
     if(!notas.length) return [raw];
     return [pre + t.replace(/\s+/g, ' ').replace(/\s*\|\s*$/, '').trim()].concat(notas.map(function(n){ return 'Nota: ' + cap1(n); }));
   }
-  function traePct(lineas, i){ for(var j = i + 1; j < lineas.length && j < i + 5; j++){ var t = lineas[j].trim(); if(/^nota:\s*carga al \d/i.test(t)) return true; if(!RX_REST_LINE.test(t) && !/^nota:/i.test(t)) return false; } return false; }
   function expandirLineas(lineas){
     var out = [];
-    lineas = [].concat.apply([], lineas.map(separarNotas)).map(function(l){ return RX_TECNICA.test(l) ? l : l.replace(/^\s*([A-F]\d{1,2})(?:\s*[.):]\s*|\s+[-–]\s+|\s+)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, function(x, a){ return a.toUpperCase() + '. '; }); });
+    lineas = [].concat.apply([], lineas.map(function(l){ return RX_TECNICA.test(l) || !/\d/.test(l) ? l : campos(l); }).map(separarNotas)).map(function(l){ return RX_TECNICA.test(l) ? l : l.replace(/^\s*([A-F]\d{1,2})(?:\s*[.):]\s*|\s+[-–]\s+|\s+)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, function(x, a){ return a.toUpperCase() + '. '; }); });
     lineas.forEach(function(raw){
       var t = raw.trim();
       if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); return; }
@@ -43721,16 +43732,17 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   /* "Tempo 3010" / "RIR 2" sueltos ajustan o agregan el campo en la línea de dosis (Tempo siempre antes que RIR) */
   function setCampoDosis(l, campo, v){
-    var rx = campo === 'RIR' ? /RIR [\d-]+/ : /Tempo \S+/;
+    var rx = campo === 'RIR' ? /RIR [^|]*[^|\s]/ : /Tempo [^|]*[^|\s]/;
     if(rx.test(l)) return l.replace(rx, campo + ' ' + v);
     if(campo === 'Tempo' && /\|\s*RIR /.test(l)) return l.replace(/\s*\|\s*RIR /, ' | Tempo ' + v + ' | RIR ');
-    return l + ' | ' + campo + ' ' + v;
+    var kg = (/\s*\|\s*[\d.]+ kg$/.exec(l) || [''])[0];      /* la carga va siempre al final */
+    return l.slice(0, l.length - kg.length) + ' | ' + campo + ' ' + v + kg;
   }
 
   /* ---------- una línea natural -> líneas canónicas (o null si hace falta IA) ---------- */
   function formatearLinea(linea, opts){
     opts = opts || {};
-    var t = String(linea || '').trim();
+    var t = campos(linea).trim();
     var __pre = '', __mpre = t.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
     if(__mpre){ __pre = __mpre[1].toUpperCase() + '. '; t = __mpre[2]; }
     var cnT = (typeof jpDosisCanon === 'function') ? jpDosisCanon(t) : null;
@@ -43758,9 +43770,12 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if(!okNombres || !algunaDosis) return null;
     /* herencia entre estaciones: sets del que los trae; reps solo si la estación no trae tiempo/reps propios */
     var conSets = ds.filter(function(d){ return d.sets; })[0], conReps = ds.filter(function(d){ return d.reps && !d.tiempo; })[0];
-    ds.forEach(function(d){
+    /* v78: Tempo y RIR se comparten solo con la estación que no trae su propia dosis («Press + Remo 3x10 RIR 2») o si lo aclara («RIR 2 cada uno») */
+    var propia = ds.map(function(d){ return !!(d.sets && d.reps); }), compartida = ds.some(function(d){ return d.compartida; });
+    ds.forEach(function(d, iD){
       if(!d.sets && conSets){ d.sets = conSets.sets; if(!d.lado && conSets.lado && !d.tiempo) d.lado = conSets.lado; }
       if(!d.reps && conReps) { d.reps = conReps.reps; }
+      if(propia[iD] && !compartida) return;
       if(!d.tempo){ var ct = ds.filter(function(x){ return x.tempo; })[0]; if(ct && !RX_ISO.test(d.nombre) && !RX_CONT.test(d.nombre)) d.tempo = ct.tempo; }
       if(d.rir === undefined) { var cr = ds.filter(function(x){ return x.rir !== undefined; })[0]; if(cr && ds.length > 1 && !RX_CORE.test(d.nombre) && !RX_ISO.test(d.nombre)) d.rir = cr.rir; }
     });
@@ -43784,9 +43799,9 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if(d.nombre || !(d.sets || d.reps)) return null;
     var o = defaults(d, nombrePrevio || '', false);
     /* v77: «20-18-16-14 reps» queda como la escribió el coach (antes se abría en «1x20 + 1x18 + …») */
-    if(d.tramos && !/[x×+]/.test(linea) && /\d+(?:\s*[-–]\s*\d+){2,}/.test(linea)) return { dosis: d.sets + ' Series: ' + d.reps + ' reps' + (d.tempo ? ' | Tempo ' + d.tempo : '') + (d.rir ? ' | RIR ' + d.rir : ''), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
-    if(d.tramos) return { dosis: lineaTramos(d.tramos, d.tempo, d.rir), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
-    return { dosis: lineaDosis(o), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
+    if(d.tramos && !/[x×+]/.test(linea) && /\d+(?:\s*[-–]\s*\d+){2,}/.test(linea)) return { dosis: d.sets + ' Series: ' + d.reps + ' reps' + (d.tempo ? ' | Tempo ' + d.tempo : '') + (d.rir ? ' | RIR ' + d.rir : ''), rest: d.rest, restLabel: d.restLabel };
+    if(d.tramos) return { dosis: lineaTramos(d.tramos, d.tempo, d.rir), rest: d.rest, restLabel: d.restLabel };
+    return { dosis: lineaDosis(o), rest: d.rest, restLabel: d.restLabel };
   }
 
   /* ---------- texto completo ---------- */
@@ -43795,7 +43810,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     /* v77: antes se agregaba un «Rest» por tipo de ejercicio (90 / 60 / 45 s) al cerrar cada dosis sin descanso; ahora la ausencia se respeta tal cual */
     var out = [], ia = [], i, nombrePrevio = '', cambios = 0, placeholders = 0;
     for(i = 0; i < lineas.length; i++){
-      var raw = lineas[i], t = raw.trim(); CON_PCT = traePct(lineas, i);
+      var raw = lineas[i], t = raw.trim();
       if(!t){ out.push(''); continue; }
       if(RX_PLACEHOLDER.test(t)){ placeholders++; out.push(raw); continue; }
       if(RX_REST_LINE.test(t)){
@@ -43877,7 +43892,6 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       /* redacción libre: lo resuelve la IA (nivel 2) */
       ia.push({ idx: out.length, texto: t }); out.push(raw);
     }
-    CON_PCT = false;
     if(!cambios && out.join('\n') !== String(texto || '').split(/\r?\n/).join('\n')) cambios++;
     return { lineas: out, ia: ia, cambios: cambios, placeholders: placeholders };
   }
@@ -43907,16 +43921,25 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       '- Usar la nomenclatura exacta de ejercicios de fitness/fuerza en inglés o español formal (ej. Lat Pulldown Neutro, Bulgarian Split Squat, Plank RKC).\n' +
       '- Estructura obligatoria:\n' +
       '  Línea 1: Nombre (o "A1. Nombre" si es biset)\n' +
-      '  Línea 2: Series x Reps | Tempo | RIR\n' +
+      '  Línea 2: Series x Reps, y solo si la entrada los indica: | Tempo | RIR\n' +
       '  Línea 3: (Si hay A2) "A2. Nombre"\n' +
-      '  Línea 4: Series x Reps | Tempo | RIR\n' +
+      '  Línea 4: Series x Reps, y solo si la entrada los indica: | Tempo | RIR\n' +
       '  Línea Final (SOLO si la entrada indica un descanso; si no lo indica, omitila): Rest Xs\n' +
-      '- Tempo y RIR (o RPE convertido a RIR) van siempre como campos separados por | en la línea de dosis, nunca pegados al nombre del ejercicio.\n' +
-      '- Si hay una progresión de cargas (ej. 2x8, 2x6, 2x4) escribila como "2x8 + 2x6 + 2x4 | Tempo 3010 | RIR 1".\n' +
+      '- Tempo, RIR (o RPE convertido a RIR) y Rest: copiá el valor exacto de la entrada. Si la entrada no los indica, NO los agregues ni los deduzcas. Cuando están, van como campos separados por | en la línea de dosis, nunca pegados al nombre del ejercicio.\n' +
+      '- Si hay una progresión de cargas (ej. 2x8, 2x6, 2x4) escribila como "2x8 + 2x6 + 2x4".\n' +
       '- Un solo "Rest" por ejercicio o biset (con el valor exacto de la entrada): nunca dos líneas Rest seguidas.\n' +
       '- Devolvé EXCLUSIVAMENTE las líneas estructuradas, sin código Markdown, sin explicaciones ni saludos.';
     var out = await window.CoachAI.generarTexto(prompt, 'Sos un formateador estricto de prescripciones de entrenamiento. Respondés únicamente con las líneas pedidas, en texto plano.', { maxTokens: 400, plain: true });
-    return normalizarSalidaIA(out);
+    return soloLoEscrito(texto, normalizarSalidaIA(out));
+  }
+  /* v78: aunque la IA los agregue, Tempo, RIR y Rest quedan solo si la entrada los nombra */
+  function soloLoEscrito(entrada, lineas){
+    var e = String(entrada || ''), tempo = /\btempo\b|\b[1-6][0-4][0-4xX][0-4]\b|\d-\d-[\dxX]-\d/i.test(e), rir = /\brir\b|\brpe\b|reserva|fallo|@\s*\d/i.test(e), rest = /\brest\b|descans|pausa|recupera/i.test(e);
+    return lineas.filter(function(l){ return rest || !/^Rest\b/i.test(l); }).map(function(l){
+      if(!tempo) l = l.replace(/\s*\|\s*Tempo [^|]*/gi, function(x){ return /\s$/.test(x) ? ' ' : ''; });
+      if(!rir) l = l.replace(/\s*\|\s*RIR [^|]*/gi, function(x){ return /\s$/.test(x) ? ' ' : ''; });
+      return l.trim();
+    });
   }
 
   /* ---------- WOD / METCON: el auto-formato de fuerza NO se aplica ----------
@@ -44038,7 +44061,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   window.autoFormatBlock = autoFormatBlock;
   window.checkVideoMatches = checkVideoMatches;
-  window.jpAutoFormat = { procesarTexto: procesarTexto, formatearLinea: formatearLinea, formatearWod: formatearWod, esWodBloque: esWodBloque };
+  window.jpAutoFormat = { procesarTexto: procesarTexto, formatearLinea: formatearLinea, formatearWod: formatearWod, esWodBloque: esWodBloque, soloLoEscrito: soloLoEscrito };
 
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('[data-autofmt]');
