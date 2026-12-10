@@ -5,6 +5,8 @@ import { ControlPanel, type PanelTab } from './components/controls/ControlPanel'
 import { normalizeTab, PanelTabs } from './components/PanelTabs'
 import { FOCUS_EVENT } from './components/controls/primitives'
 import { ScriptImporter } from './components/ScriptImporter'
+import { AiStudio, type StudioResultMeta } from './components/AiStudio'
+import { kitPatch } from './lib/brandKits'
 import { EditBar } from './components/EditBar'
 import { bankResult, CONTENT_BANK } from './data/contentBank'
 import type { GenerationResult } from './lib/ai/parser'
@@ -44,7 +46,7 @@ import { useProjects } from './hooks/useProjects'
 import { useWeeklyPlan } from './hooks/useWeeklyPlan'
 import { useCitationChecks } from './hooks/useCitationChecks'
 import { usePhotoBank } from './hooks/usePhotoBank'
-import { applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS, isPristine, sig } from './lib/deck'
+import { applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS, isBlank, isPristine, sig } from './lib/deck'
 import { measureStickers } from './lib/stickerMeasure'
 import type { StickerAudit } from './lib/visuals'
 import { rendersStickers } from './lib/retentionDoctor'
@@ -162,6 +164,12 @@ export default function App() {
   const [exportPref, setExportPref] = usePersistentState<{ format: ExportFormat }>('jp-tactical-canvas:export', { format: 'png' })
   const exportFormat: ExportFormat = exportPref.format === 'jpg' ? 'jpg' : 'png'
   const [panelTab, setPanelTab] = usePersistentState<{ tab: PanelTab }>('jp-tactical-canvas:panel-tab', { tab: 'text' })
+  // Estudio: ✨ Generar con IA (configurador paso a paso) o ✏️ Editar lienzo (pestañas del panel).
+  const [studioState, setStudioState] = usePersistentState<{ studio: 'create' | 'edit' }>('jp-tactical-canvas:studio', { studio: 'edit' })
+  const studio = studioState.studio
+  const setStudio = (s: 'create' | 'edit') => setStudioState({ studio: s })
+  // Set en blanco: bienvenida sobre el lienzo hasta que el usuario elige cómo empezar.
+  const [writing, setWriting] = useState(false)
   // Una sola vez: la foto global de versiones anteriores pasa a ser la foto propia de cada placa
   // existente (se ven igual que antes, pero desde ahora cada una se cambia por separado).
   const migrated = useRef(false)
@@ -399,11 +407,12 @@ export default function App() {
    * CLICK-TO-FOCUS: abre la pestaña del campo, despliega su sección y lo enfoca con un destello.
    * Las secciones plegadas escuchan FOCUS_EVENT (ver Section · focusKeys).
    */
-  const focusField = (tab: PanelTab, key: string) => {
+  const focusField = (tab: PanelTab, key: string, also: string[] = []) => {
+    setStudio('edit')
     setPanelTab({ tab })
     setDrawerOpen(true)
     window.setTimeout(() => {
-      window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: key }))
+      for (const k of [key, ...also]) window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: k }))
       window.setTimeout(() => {
         const el = document.querySelector<HTMLElement>(`[data-field="${key}"]`)
         if (!el) return
@@ -447,14 +456,27 @@ export default function App() {
   const [createOpen, setCreateOpen] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   /** Un set que llega de afuera (IA, guion pegado, banco): borrador del trabajo suelto, base en blanco y al estudio. */
-  const applyExternal = (r: GenerationResult, meta: { topic: string; discipline: Discipline; catalogId?: string }) => {
+  const applyExternal = (r: GenerationResult, meta: { topic: string; discipline: Discipline; catalogId?: string }, usePhotos = true) => {
     saveDraftIfNeeded()
-    applyGeneration(r, { ...meta, photoId: photos.take(`${meta.topic} ${r.slides.map((x) => `${x.tag ?? ''} ${x.headlineA ?? ''} ${x.headlineB ?? ''}`).join(' ')}`, meta.discipline) })
+    const photoId = usePhotos ? photos.take(`${meta.topic} ${r.slides.map((x) => `${x.tag ?? ''} ${x.headlineA ?? ''} ${x.headlineB ?? ''}`).join(' ')}`, meta.discipline) : null
+    applyGeneration(r, { ...meta, photoId })
     setCreateOpen(false)
     setImportOpen(false)
   }
+  /** Estudio de IA: set generado + estética elegida (sin pisar los tags de la IA) y directo a editar. */
+  const applyStudio = (r: GenerationResult, meta: StudioResultMeta) => {
+    applyExternal(r, { topic: meta.topic, discipline: meta.discipline }, meta.usePhotos)
+    const patch = kitPatch(meta.kit, false)
+    // Con fotos del banco, el fondo de foto se respeta (la estética sólo cambia tipografía y acentos).
+    if (meta.usePhotos && photos.bank.photos.length) delete patch.bgStyle
+    applyKit(patch)
+    setWriting(false)
+    setStudio('edit')
+    setPanelTab({ tab: 'text' })
+  }
   /** + NUEVO EN BLANCO: el trabajo suelto queda como borrador y arranca una portada limpia, sin vínculos. */
   const newBlank = () => {
+    setWriting(false)
     projectActions.newSet()
     setCreateOpen(false)
     setPanelTab({ tab: 'text' })
@@ -525,8 +547,37 @@ export default function App() {
 
   /** Panel lateral en 3 pestañas: contenido · diseño & foto · carrusel & caption. */
   const tab = normalizeTab(panelTab.tab)
-  const panel = (
+  const studioSwitch = (
+    <div role="tablist" aria-label="Estudio" className="grid grid-cols-2 gap-1 border-b border-line bg-carbon/60 px-2 py-2">
+      {(
+        [
+          ['create', '✨ GENERAR CON IA'],
+          ['edit', '✏️ EDITAR LIENZO'],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={studio === id}
+          onClick={() => setStudio(id)}
+          className={`rounded-lg px-2 py-2 font-mono text-[11px] font-bold tracking-[0.1em] whitespace-nowrap transition ${
+            studio === id ? (id === 'create' ? 'bg-fire text-carbon' : 'bg-cyan text-carbon') : 'border border-line text-steel hover:text-white'
+          }`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  )
+  const panel = studio === 'create' ? (
     <>
+      {studioSwitch}
+      <AiStudio onResult={applyStudio} photoCount={photos.bank.photos.length} />
+    </>
+  ) : (
+    <>
+      {studioSwitch}
       <PanelTabs tab={tab} onChange={(t) => setPanelTab({ tab: t })} score={report.score} />
       {tab === 'text' && controls('text')}
       {tab === 'style' && controls('style')}
@@ -722,6 +773,60 @@ export default function App() {
     </>
   )
 
+  /** Acciones rápidas al pie de la placa activa: lo que más se usa en el día a día. */
+  const quickActions = (
+    <div className="scrollbar-none flex items-center gap-1.5 overflow-x-auto" role="group" aria-label="Acciones rápidas" data-testid="quick-actions">
+      {(
+        [
+          ['🎨 Plantilla', () => focusField('style', 'template')],
+          ['🖼 Foto', () => focusField('style', 'bg')],
+          ['📐 Esquema / Sticker', () => focusField('style', 'schematic', ['stickers'])],
+        ] as const
+      ).map(([label, onClick]) => (
+        <button key={label} type="button" onClick={onClick} className="shrink-0 rounded-lg border border-line px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-steel transition hover:border-cyan/50 hover:text-cyan">
+          [ {label} ]
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={regenerateActive}
+        title="Re-escribe sólo esta placa con IA (el resto del set queda igual)"
+        className="shrink-0 rounded-lg border border-fire/50 px-3 py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-fire transition hover:bg-fire/10"
+      >
+        {regen.busy ? '[ ✨ REESCRIBIENDO… · CANCELAR ]' : '[ ✨ Reescribir esta placa ]'}
+      </button>
+    </div>
+  )
+
+  /** Set en blanco: 3 caminos claros sobre el lienzo vacío. */
+  const onboarding =
+    isBlank(deck.slides) && !writing && !exporting ? (
+      <div className="absolute inset-0 z-20 flex items-center justify-center bg-carbon/70 p-4 backdrop-blur-[2px]" data-testid="empty-onboarding">
+        <div className="w-full max-w-sm space-y-2.5 rounded-2xl border border-line bg-surface/95 p-5 shadow-2xl">
+          <p className="text-center font-mono text-[11px] font-semibold tracking-[0.16em] text-steel">¿CÓMO QUERÉS EMPEZAR?</p>
+          <button type="button" onClick={() => setStudio('create')} className="w-full rounded-xl bg-fire px-4 py-3.5 text-left font-mono text-[13px] font-bold tracking-[0.08em] text-carbon transition hover:brightness-110">
+            ✨ Crear con IA
+            <span className="block text-[10px] font-medium tracking-normal opacity-80">Tema, enfoque y estética → carrusel listo para editar</span>
+          </button>
+          <button type="button" onClick={() => openLibrary('catalog')} className="w-full rounded-xl border border-gold/50 px-4 py-3 text-left font-mono text-[13px] font-bold tracking-[0.08em] text-gold transition hover:bg-gold/10">
+            📚 Elegir del Catálogo
+            <span className="block text-[10px] font-medium tracking-normal text-steel">14 carruseles modelo, con 100 en el Doctor</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setWriting(true)
+              focusField('text', 'headlineA')
+            }}
+            className="w-full rounded-xl border border-line px-4 py-3 text-left font-mono text-[13px] font-bold tracking-[0.08em] text-white transition hover:border-cyan/50"
+          >
+            ✍️ Empezar a escribir
+            <span className="block text-[10px] font-medium tracking-normal text-steel">Portada en blanco, el titular con el cursor listo</span>
+          </button>
+        </div>
+      </div>
+    ) : null
+
   const preview = (gutter: number) => (
     <Preview
       state={canvasState}
@@ -762,8 +867,12 @@ export default function App() {
             {formatSwitch}
             <div className="flex shrink-0 items-center justify-end gap-1.5">{toolsRight}</div>
           </div>
-          <div className="min-h-0 flex-1 p-6 pb-3">{preview(16)}</div>
+          <div className="relative min-h-0 flex-1 p-6 pb-3">
+            {preview(16)}
+            {onboarding}
+          </div>
           <div className="space-y-2 border-t border-line bg-carbon/60 px-5 py-2.5">
+            {!exporting && quickActions}
             {!exporting && <EditBar state={state} update={update} />}
             {slideBar()}
           </div>
@@ -785,8 +894,12 @@ export default function App() {
         {formatSwitch}
         {toolsRight}
       </div>
-      <main className="tc-grid-bg min-h-0 flex-1 px-4 pt-3 pb-3">{preview(4)}</main>
+      <main className="tc-grid-bg relative min-h-0 flex-1 px-4 pt-3 pb-3">
+        {preview(4)}
+        {onboarding}
+      </main>
       <div className="space-y-2 border-t border-line px-4 py-2">
+        {!exporting && quickActions}
         {!exporting && <EditBar state={state} update={update} />}
         {slideBar()}
       </div>

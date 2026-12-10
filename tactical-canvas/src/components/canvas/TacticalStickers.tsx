@@ -15,7 +15,7 @@ export function StickerMark({ sticker, s, swap = false, index }: { sticker: Tact
   const hex = stickerHex(swapColor(sticker.color, swap))
   const group = STICKER_CATALOG.find((x) => x.id === sticker.kind)?.group ?? 'sello'
   const base: CSSProperties = { display: 'inline-flex', flexShrink: 0, textShadow: 'none', lineHeight: 1 }
-  const data = { 'data-sticker': index ?? 0, 'data-sticker-kind': sticker.kind }
+  const data = { 'data-sticker': index ?? 0, 'data-sticker-kind': sticker.kind, 'data-part': 'sticker' }
   const sw = Math.max(2, 3 * s)
 
   if (group === 'sello') {
@@ -127,7 +127,7 @@ export function AnchoredStickers({ list, s, swap, top, bottom, side }: { list: T
   const corner = (pos: 'top-right' | 'bottom-corner') => list.map((x, i) => ({ x, i })).filter(({ x }) => x.pos === pos)
   const tr = corner('top-right')
   const br = corner('bottom-corner')
-  const box = (style: CSSProperties) => ({ position: 'absolute' as const, zIndex: 2, right: side, display: 'flex', gap: 14 * s, alignItems: 'center', pointerEvents: 'none' as const, ...style })
+  const box = (style: CSSProperties) => ({ position: 'absolute' as const, zIndex: 2, right: side, display: 'flex', gap: 14 * s, alignItems: 'center', ...style })
   return (
     <>
       {tr.length > 0 && (

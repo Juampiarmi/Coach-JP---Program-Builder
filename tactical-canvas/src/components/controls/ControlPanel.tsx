@@ -245,10 +245,10 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
           index="01"
           title={state.template === 'statement' ? 'Texto' : `Texto · ${templateLabel}`}
           summary={`${state.headlineA} ${state.headlineB}`}
-          focusKeys={['headlineA', 'headlineB', 'body', 'chips', 'quoteText', 'kicker', 'metric', 'mythText', 'truthText', 'bookmark', 'checklist']}
+          focusKeys={['tag', 'headlineA', 'headlineB', 'body', 'chips', 'quoteText', 'kicker', 'metric', 'mythText', 'truthText', 'bookmark', 'checklist']}
         >
           <Field label="Tag superior">
-            <TextInput value={state.tag} onChange={(tag) => update({ tag })} uppercase placeholder="DISCIPLINA · CATEGORÍA" />
+            <TextInput value={state.tag} onChange={(tag) => update({ tag })} uppercase placeholder="DISCIPLINA · CATEGORÍA" field="tag" />
           </Field>
           <div className="-mt-1 flex gap-1.5 overflow-x-auto pb-1 tc-scroll">
             {(state.template === 'manifesto' ? MANIFESTO_TAGS : TAG_PRESETS).map((p) => (
@@ -799,11 +799,11 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
       )}
 
       {tab === 'style' && (
-        <Section index="01" title="Marca y plantilla" summary={`${templateLabel}`}>
+        <Section index="01" title="Marca y plantilla" summary={`${templateLabel}`} focusKeys={['template']}>
           {brandKit}
           <div>
             <p className="mb-1 font-mono text-[9px] tracking-[0.14em] text-steel/70 uppercase">Plantilla de esta placa</p>
-            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-0.5" data-testid="quick-templates">
+            <div className="grid grid-cols-3 gap-1 rounded-lg border border-line bg-surface-2 p-0.5 outline-none" data-testid="quick-templates" data-field="template" tabIndex={-1}>
               {QUICK_TEMPLATES.map((id) => templateButton(id))}
             </div>
             {!QUICK_TEMPLATES.includes(state.template) && !allTemplates && (
