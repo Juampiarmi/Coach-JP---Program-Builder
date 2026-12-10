@@ -7999,7 +7999,9 @@ function parsearDosisSports(linea){
    valor viejo. Se reescribe a "limpiar TODAS las menciones existentes,
    después agregar UNA sola al final" -- nunca puede quedar una mención
    vieja compitiendo con la nueva, sea cual sea el origen del texto. */
+/* v80 · el RIR de la semana solo reemplaza a uno escrito: si la línea de S1 no trae RIR («4x8», «A1. Dead bug: 10 reps»), Ondular no agrega ninguno */
 function aplicarRirSports(texto, rirLabel){
+  if(!/\brir\s*\d/i.test(String(texto || ''))) return String(texto || '');
   const limpio = String(texto || '').replace(/\s*[|@]?\s*\brir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
   return limpio.replace(/\s+$/, '') + ' | ' + rirLabel;
 }
@@ -8046,7 +8048,7 @@ function ondularLineaSportsBase(linea, wk){
   if(mSub && !RX_DOSIS_SPORTS.test(mSub[2])){
     /* sub-ejercicio de circuito SIN su propio "NxM" (el conteo vive en
        la línea "N rondas" de arriba) -- nunca se toca el nombre
-       (mSub[1], el prefijo "A1. Nombre: "), sólo se suma/reemplaza el
+       (mSub[1], el prefijo "A1. Nombre: "), sólo se reemplaza el
        RIR en lo que sigue. */
     return mSub[1] + aplicarRirSports(mSub[2], rirLabel);
   }
@@ -8068,7 +8070,7 @@ function ondularLineaSportsBase(linea, wk){
   return aplicarRirSports(out, rirLabel);
 }
 /* v79 · «4 Series: 8 reps | RIR 2» (auto-formato) se ondula igual que «4x8 | RIR 2»: en S4 una serie menos (piso 1; una escalera pierde su último escalón) y el RIR de la semana.
-   Sin RIR escrito no se agrega ninguno (misma regla que el auto-formato desde v78): solo cambia la cantidad de series. */
+   Sin RIR escrito solo cambia la cantidad de series (ver aplicarRirSports). */
 function ondularLineaSeries(t, m, wk, rirLabel){
   let out = t;
   if(wk === 3){
@@ -8080,7 +8082,7 @@ function ondularLineaSeries(t, m, wk, rirLabel){
       out = t.slice(0, m.index) + nuevas + m[2] + (nuevas === 1 ? m[3].replace(/s$/i, '') : m[3]) + m[4] + resto;
     }
   }
-  return /\brir\s*\d/i.test(out) ? aplicarRirSports(out, rirLabel) : out;
+  return aplicarRirSports(out, rirLabel);
 }
 /* v79 · esquema por tramos que arranca con una serie («1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off)»): en la descarga la serie sale del último tramo que tenga más de una;
    si todos son de una, sale el último. Un «1x20» suelto queda igual. */
