@@ -158,11 +158,19 @@ for (const width of [375, 430]) {
       await openApp(page, { [`${KEY}:v3`]: THREE })
       for (const tab of [/Crear IA/, /Contenido/, /Diseño/, /Extras/]) {
         await page.getByTestId('mobile-tabbar').getByRole('tab', { name: tab }).click()
-        const ok = await page.evaluate(() => {
+        // Lo que se salga del panel se nombra en el error (texto del elemento que desborda).
+        const overflow = await page.evaluate(() => {
           const panel = document.querySelector('[data-testid="mobile-panel"]') as HTMLElement
-          return document.documentElement.scrollWidth <= document.documentElement.clientWidth && panel.scrollWidth <= panel.clientWidth && document.documentElement.scrollHeight <= innerHeight
+          const right = panel.getBoundingClientRect().right
+          const clipped = (el: Element) => {
+            for (let e = el.parentElement; e && e !== panel; e = e.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(e).overflowX)) return true
+            return false
+          }
+          const offenders = [...panel.querySelectorAll('*')].filter((el) => el.getBoundingClientRect().right > right + 1 && !clipped(el)).map((el) => `${el.tagName} «${(el.textContent ?? '').trim().slice(0, 40)}»`)
+          const page = document.documentElement.scrollWidth > document.documentElement.clientWidth || document.documentElement.scrollHeight > innerHeight ? ['PÁGINA'] : []
+          return [...page, ...offenders]
         })
-        expect(ok, `${width} ${tab}`).toBe(true)
+        expect(overflow, `${width} ${tab}`).toEqual([])
       }
     })
   })

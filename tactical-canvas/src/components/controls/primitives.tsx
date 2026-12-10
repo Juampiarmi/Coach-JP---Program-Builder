@@ -41,7 +41,7 @@ export function Section({
         aria-expanded={open}
         className="flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-white/[.02]"
       >
-        <h2 className="shrink-0 font-mono text-[11px] font-semibold tracking-[0.18em] text-cyan uppercase">
+        <h2 className="min-w-0 truncate font-mono text-[11px] font-semibold tracking-[0.18em] text-cyan uppercase" title={title}>
           [ {index} · {title} ]
         </h2>
         {help && (
@@ -153,7 +153,7 @@ export function Segmented<T extends string>({
   size?: 'sm' | 'md'
 }) {
   return (
-    <div className="flex gap-1 rounded-lg border border-line bg-surface-2 p-0.5">
+    <div className="flex flex-wrap gap-1 rounded-lg border border-line bg-surface-2 p-0.5">
       {options.map((o) => {
         const on = o.value === value
         return (
