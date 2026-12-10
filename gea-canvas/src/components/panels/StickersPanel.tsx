@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { Plus, Sparkles } from 'lucide-react';
+import { Plus, Search, Sparkles } from 'lucide-react';
 import { ACCENTS, type AccentKey } from '@/brand/tokens';
 import { KINDS, PHRASES, PILLARS, kindSpec } from '@/data/library';
 import { TEMPLATES } from '@/data/templates';
@@ -28,6 +28,8 @@ export function StickersPanel({ ready }: { ready: boolean }) {
   const [kindFilter, setKindFilter] = useState<StickerKind | 'all'>('all');
   const [pillar, setPillar] = useState<PillarKey | 'all'>('all');
   const [cat, setCat] = useState<CatalogCat>('formas');
+  const [tab, setTab] = useState<'formatos' | 'recursos' | 'frases' | 'combos'>('formatos');
+  const [query, setQuery] = useState('');
 
   const add = (kind: StickerKind, override?: Partial<StickerProps>) => {
     const spec = kindSpec(kind);
@@ -71,134 +73,182 @@ export function StickersPanel({ ready }: { ready: boolean }) {
     select(ids[ids.length - 1] ?? null);
   };
 
+  const accentRow = (
+    <div className="flex flex-wrap gap-2">
+      {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
+        <button
+          key={k}
+          title={ACCENTS[k].name}
+          aria-label={`Acento ${ACCENTS[k].name}`}
+          onClick={() => {
+            setAccent(k);
+            if (selected) updateProps(selected.id, { accent: k });
+          }}
+          className={`h-8 w-8 rounded-full ring-2 transition ${accent === k ? 'ring-white' : 'ring-white/10 hover:ring-white/40'}`}
+          style={{ background: ACCENTS[k].hex, boxShadow: `0 0 14px ${ACCENTS[k].glow}` }}
+        />
+      ))}
+    </div>
+  );
+
+  const q = query.trim().toLowerCase();
+  const found = q ? phrases.filter((p) => `${p.text} ${p.sub ?? ''} ${p.meta ?? ''}`.toLowerCase().includes(q)) : phrases;
+
   return (
     <div>
-      <Section title="Acento neón">
-        <div className="flex gap-2">
-          {(Object.keys(ACCENTS) as AccentKey[]).map((k) => (
+      <div className="sticky top-0 z-10 border-b border-line bg-carbon/95 px-3 py-2.5 backdrop-blur">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-black/40 p-1 ring-1 ring-white/10" role="tablist">
+          {(
+            [
+              ['formatos', 'Formatos'],
+              ['recursos', 'Íconos & Formas'],
+              ['frases', 'Frases GEA'],
+              ['combos', 'Combos'],
+            ] as const
+          ).map(([k, label]) => (
             <button
               key={k}
-              title={ACCENTS[k].name}
-              onClick={() => {
-                setAccent(k);
-                if (selected) updateProps(selected.id, { accent: k });
-              }}
-              className={`h-8 w-8 rounded-full ring-2 transition ${accent === k ? 'ring-white' : 'ring-white/10 hover:ring-white/40'}`}
-              style={{ background: ACCENTS[k].hex, boxShadow: `0 0 14px ${ACCENTS[k].glow}` }}
-            />
-          ))}
-        </div>
-      </Section>
-
-      <Section title="Formatos de overlay">
-        <div className="grid grid-cols-3 gap-2">
-          {KINDS.filter((k) => !k.hidden).map((k) => (
-            <button
-              key={k.kind}
-              onClick={() => add(k.kind)}
-              title={k.hint}
-              className="group relative flex flex-col items-center rounded-xl bg-black/30 p-1.5 ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-neon/50"
+              role="tab"
+              aria-selected={tab === k}
+              onClick={() => setTab(k)}
+              className={`rounded-lg px-1 py-1.5 text-[10.5px] font-bold leading-tight transition ${tab === k ? 'bg-white text-ink' : 'text-white/60 hover:text-white'}`}
             >
-              <StickerThumb props={{ kind: k.kind, ...k.defaults, accent } as StickerProps} size={84} ready={ready} />
-              <span className="mt-1 text-[10px] font-semibold leading-tight text-white/75">{k.name}</span>
-              <Plus className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white/0 transition group-hover:text-neon" />
+              {label}
             </button>
           ))}
         </div>
-      </Section>
+      </div>
 
-      <Section title="Recursos" right={<span className="text-[10px] text-white/40">{CATALOG.length + 1} vectoriales</span>}>
-        <div className="mb-2 flex flex-wrap gap-1">
-          {(Object.keys(CATALOG_CATS) as CatalogCat[]).map((c) => (
-            <Chip key={c} on={cat === c} onClick={() => setCat(c)}>
-              {CATALOG_CATS[c]}
-            </Chip>
-          ))}
-        </div>
-        <div className="grid grid-cols-4 gap-1.5">
-          {CATALOG.filter((it) => it.cat === cat).map((it) => (
-            <button
-              key={it.id}
-              onClick={() => addLayer({ kind: it.kind, ...kindSpec(it.kind).defaults, accent: it.accent ?? accent, ...it.props } as StickerProps, it.place)}
-              title={it.name}
-              className="flex flex-col items-center rounded-lg bg-black/30 p-1 ring-1 ring-white/10 transition hover:ring-neon/50"
-            >
-              <StickerThumb props={{ kind: it.kind, ...kindSpec(it.kind).defaults, accent: it.accent ?? accent, ...it.props } as StickerProps} size={52} ready={ready} />
-              <span className="mt-0.5 text-center text-[8.5px] leading-tight text-white/60">{it.name}</span>
-            </button>
-          ))}
-        </div>
-        {cat === 'luz' && <p className="mt-2 text-[10.5px] leading-snug text-white/40">Los halos entran con fusión “Trama”: ponelos detrás de textos o fotos (Enviar al fondo) para crear atmósfera nocturna.</p>}
-        {cat === 'senales' && (
-          <button
-            onClick={() => add('frame')}
-            className="mt-2 flex w-full items-center gap-3 rounded-xl bg-black/30 p-2 text-left ring-1 ring-white/10 transition hover:ring-neon/50"
-          >
-            <StickerThumb props={{ ...kindSpec('frame').defaults, kind: 'frame', accent } as StickerProps} size={56} ready={ready} />
-            <span>
-              <span className="block text-[12px] font-semibold text-white">Marco para foto o mapa</span>
-              <span className="block text-[10.5px] leading-snug text-white/45">Ventana con borde neón o vidrio; elegí la imagen en el Inspector.</span>
-            </span>
-          </button>
-        )}
-      </Section>
+      {tab === 'formatos' && (
+        <>
+          <Section title="Acento neón">{accentRow}</Section>
+          <Section title="Formatos de overlay">
+            <div className="grid grid-cols-3 gap-2">
+              {KINDS.filter((k) => !k.hidden).map((k) => (
+                <button
+                  key={k.kind}
+                  onClick={() => add(k.kind)}
+                  title={k.hint}
+                  className="group relative flex flex-col items-center rounded-xl bg-black/30 p-1.5 ring-1 ring-white/10 transition hover:bg-white/[0.06] hover:ring-neon/50"
+                >
+                  <StickerThumb props={{ kind: k.kind, ...k.defaults, accent } as StickerProps} size={84} ready={ready} />
+                  <span className="mt-1 text-[10px] font-semibold leading-tight text-white/75">{k.name}</span>
+                  <Plus className="absolute right-1.5 top-1.5 h-3.5 w-3.5 text-white/0 transition group-hover:text-neon" />
+                </button>
+              ))}
+            </div>
+          </Section>
+        </>
+      )}
 
-      <Section title="Composiciones rápidas">
-        <div className="grid grid-cols-2 gap-2">
-          {TEMPLATES.filter((t) => t.formats.includes(project.format)).map((t) => (
-            <button
-              key={t.id}
-              onClick={() => applyTemplate(t)}
-              className="rounded-xl bg-black/30 p-3 text-left ring-1 ring-white/10 transition hover:ring-neon/50"
-            >
-              <Sparkles className="mb-1 h-3.5 w-3.5 text-neon" />
-              <div className="text-xs font-semibold text-white">{t.name}</div>
-              <div className="mt-0.5 text-[10px] leading-snug text-white/50">{t.desc}</div>
-            </button>
-          ))}
-        </div>
-      </Section>
-
-      <Section
-        title="Biblioteca de frases"
-        right={<span className="text-[10px] text-white/40">{selected ? 'Reemplaza el texto del sticker' : 'Crea un sticker'}</span>}
-      >
-        <div className="mb-2 flex flex-wrap gap-1">
-          <Chip on={kindFilter === 'all'} onClick={() => setKindFilter('all')}>
-            Todas
-          </Chip>
-          {KINDS.filter((k) => !NO_PHRASES.includes(k.kind)).map((k) => (
-            <Chip key={k.kind} on={kindFilter === k.kind} onClick={() => setKindFilter(k.kind)}>
-              {k.name}
-            </Chip>
-          ))}
-        </div>
-        <div className="mb-3 flex flex-wrap gap-1">
-          <Chip on={pillar === 'all'} onClick={() => setPillar('all')}>
-            Todos los pilares
-          </Chip>
-          {(Object.keys(PILLARS) as PillarKey[]).map((p) => (
-            <Chip key={p} on={pillar === p} onClick={() => setPillar(p)}>
-              {PILLARS[p].short}
-            </Chip>
-          ))}
-        </div>
-        <ul className="space-y-1.5">
-          {phrases.map((p) => (
-            <li key={p.text}>
+      {tab === 'recursos' && (
+        <Section title="Íconos & formas" right={<span className="text-[10px] text-white/40">{CATALOG.length + 1} vectoriales</span>}>
+          <div className="mb-3">{accentRow}</div>
+          <div className="mb-2 flex flex-wrap gap-1">
+            {(Object.keys(CATALOG_CATS) as CatalogCat[]).map((c) => (
+              <Chip key={c} on={cat === c} onClick={() => setCat(c)}>
+                {CATALOG_CATS[c]}
+              </Chip>
+            ))}
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {CATALOG.filter((it) => it.cat === cat).map((it) => (
               <button
-                onClick={() => applyPhrase(p)}
-                className="w-full rounded-lg bg-white/[0.03] px-3 py-2 text-left text-[13px] leading-snug text-white/85 ring-1 ring-white/5 transition hover:bg-neon/10 hover:ring-neon/40"
+                key={it.id}
+                onClick={() => addLayer({ kind: it.kind, ...kindSpec(it.kind).defaults, accent: it.accent ?? accent, ...it.props } as StickerProps, it.place)}
+                title={it.name}
+                className="flex flex-col items-center rounded-lg bg-black/30 p-1 ring-1 ring-white/10 transition hover:ring-neon/50"
               >
-                “{p.text}”
-                <span className="mt-0.5 block text-[10px] uppercase tracking-wider text-white/35">
-                  {p.kinds.map((k) => kindSpec(k).name).join(' · ')} — {PILLARS[p.pillar].short}
-                </span>
+                <StickerThumb props={{ kind: it.kind, ...kindSpec(it.kind).defaults, accent: it.accent ?? accent, ...it.props } as StickerProps} size={52} ready={ready} />
+                <span className="mt-0.5 text-center text-[8.5px] leading-tight text-white/60">{it.name}</span>
               </button>
-            </li>
-          ))}
-        </ul>
-      </Section>
+            ))}
+          </div>
+          {cat === 'luz' && <p className="mt-2 text-[10.5px] leading-snug text-white/40">Los halos entran con fusión “Trama”: ponelos detrás de textos o fotos (Enviar al fondo) para crear atmósfera nocturna.</p>}
+          {cat === 'formas' && (
+            <button
+              onClick={() => add('frame')}
+              className="mt-2 flex w-full items-center gap-3 rounded-xl bg-black/30 p-2 text-left ring-1 ring-white/10 transition hover:ring-neon/50"
+            >
+              <StickerThumb props={{ ...kindSpec('frame').defaults, kind: 'frame', accent } as StickerProps} size={56} ready={ready} />
+              <span>
+                <span className="block text-[12px] font-semibold text-white">Marco para foto o mapa</span>
+                <span className="block text-[10.5px] leading-snug text-white/45">Rectángulo, arco, círculo o polaroid. Tocalo dos veces para cargar la foto.</span>
+              </span>
+            </button>
+          )}
+        </Section>
+      )}
+
+      {tab === 'frases' && (
+        <Section title="Frases GEA" right={<span className="text-[10px] text-white/40">{selected && !NO_PHRASES.includes(selected.props.kind) ? 'Reemplaza el texto' : 'Crea un sticker'}</span>}>
+          <div className="relative mb-2">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/35" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Buscar: jacuzzi, lluvia, pernocte…"
+              className="w-full rounded-xl bg-black/40 py-2.5 pl-9 pr-3 text-[13px] text-white ring-1 ring-white/10 placeholder:text-white/30 focus:outline-none focus:ring-neon/60"
+              aria-label="Buscar frases"
+            />
+          </div>
+          <div className="mb-2 flex flex-wrap gap-1">
+            <Chip on={pillar === 'all'} onClick={() => setPillar('all')}>
+              Todos los pilares
+            </Chip>
+            {(Object.keys(PILLARS) as PillarKey[]).map((p) => (
+              <Chip key={p} on={pillar === p} onClick={() => setPillar(p)}>
+                {PILLARS[p].short}
+              </Chip>
+            ))}
+          </div>
+          <div className="mb-3 flex flex-wrap gap-1">
+            <Chip on={kindFilter === 'all'} onClick={() => setKindFilter('all')}>
+              Todos los formatos
+            </Chip>
+            {KINDS.filter((k) => !NO_PHRASES.includes(k.kind) && !k.hidden).map((k) => (
+              <Chip key={k.kind} on={kindFilter === k.kind} onClick={() => setKindFilter(k.kind)}>
+                {k.name}
+              </Chip>
+            ))}
+          </div>
+          {found.length === 0 && <p className="text-[11.5px] text-white/45">Ninguna frase coincide con “{query}”.</p>}
+          <ul className="space-y-1">
+            {found.map((p) => (
+              <li key={p.text}>
+                <button
+                  onClick={() => applyPhrase(p)}
+                  className="w-full rounded-lg bg-white/[0.03] px-3 py-1.5 text-left text-[12.5px] leading-snug text-white/85 ring-1 ring-white/5 transition hover:bg-neon/10 hover:ring-neon/40"
+                >
+                  “{p.text}”
+                  <span className="block text-[9.5px] uppercase tracking-wider text-white/35">{PILLARS[p.pillar].short}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
+
+      {tab === 'combos' && (
+        <Section title="Combos rápidos">
+          <button
+            onClick={() => add('text', { text: 'Escribí tu frase', style: 'glass', look: { bg: 'glass', bgOpacity: 1, radius: 24, borderWidth: 1.5, borderColor: 'white', glow: 0.3, variant: 'glass' } })}
+            className="mb-3 flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 text-sm font-bold text-white shadow-neon"
+          >
+            <Plus className="h-4 w-4" /> Crear sticker libre
+          </button>
+          <div className="grid grid-cols-2 gap-2">
+            {TEMPLATES.filter((t) => t.formats.includes(project.format)).map((t) => (
+              <button key={t.id} onClick={() => applyTemplate(t)} className="rounded-xl bg-black/30 p-3 text-left ring-1 ring-white/10 transition hover:ring-neon/50">
+                <Sparkles className="mb-1 h-3.5 w-3.5 text-neon" />
+                <div className="text-xs font-semibold text-white">{t.name}</div>
+                <div className="mt-0.5 text-[10px] leading-snug text-white/50">{t.desc}</div>
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-[10.5px] text-white/40">El sticker libre es una caja de texto con estilo Pro: doble toque para escribir y cambiá la variante en el Inspector.</p>
+        </Section>
+      )}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ExternalLink, KeyRound, Loader2, ShieldAlert, X } from 'lucide-react';
 import { diagnoseKey, type DiagStep } from '@/lib/ai/copyAI';
 import { cleanKey, looksLikeGeminiKey } from '@/lib/ai/errors';
 import { ErrorNote } from './ErrorNote';
 import { VoiceSettings } from './VoiceSettings';
+import { HotelKitSettings } from './HotelKit';
 import { aiReady, GEMINI_MODELS, IMAGE_MODELS, useAi, useAiUi, type GeminiModel, type ImageModel } from '@/lib/ai/settings';
 import { Btn, Field, Segmented, inputCls } from './ui';
 
@@ -32,6 +33,12 @@ function SettingsDialog() {
       setTest({ state: 'done', steps: [{ label: 'Conexión', ok: false, detail: (e as Error).message }] });
     }
   };
+  // Escape cierra el modal
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
   const allOk = test.steps?.every((s) => s.ok !== false);
 
   const model = GEMINI_MODELS.find((m) => m.id === ai.geminiModel) ?? GEMINI_MODELS[0];
@@ -52,6 +59,7 @@ function SettingsDialog() {
             <b className="text-neon">Falta un paso:</b> {notice}
           </div>
         )}
+        {!notice && <HotelKitSettings />}
         <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-white">
           <KeyRound className="h-4 w-4 text-neon" /> Copys con IA · Google Gemini
         </h3>

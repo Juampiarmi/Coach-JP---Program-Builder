@@ -5,6 +5,7 @@
  */
 import { create } from 'zustand';
 import { useStudio } from '@/store/studio';
+import type { Page } from '@/lib/types';
 import { audioCtx, scheduleMix } from './audio';
 import { prepareMix, reelDuration, videoTimeAt } from './timeline';
 
@@ -59,6 +60,57 @@ function syncVideo(t: number, playing: boolean) {
   else video.pause();
 }
 
+/**
+ * Mantiene el video pegado al reloj de audio sin saltos: si se adelanta o atrasa un poco, corrige con la
+ * velocidad (imperceptible); solo si se va lejos (o pega la vuelta del recorte) hace un seek.
+ */
+export function followClock(v: HTMLVideoElement, page: Page, t: number) {
+  if (!v.duration) return;
+  const sp = page.background.speed ?? 1;
+  const target = videoTimeAt(page, t, v.duration);
+  const diff = v.currentTime - target;
+  if (Math.abs(diff) > 0.45) {
+    v.currentTime = target;
+    v.playbackRate = sp;
+  } else if (Math.abs(diff) > 0.04) v.playbackRate = sp * (1 - Math.max(-0.12, Math.min(0.12, diff * 0.6)));
+  else if (v.playbackRate !== sp) v.playbackRate = sp;
+}
+
+/** En edición, el video de fondo corre en loop dentro del recorte y a la velocidad elegida. */
+export function editLoop() {
+  const { page } = current();
+  if (!video || exportLock || usePlayback.getState().preview || scrubbing || page.background.kind !== 'video' || !video.duration) return;
+  const bg = page.background;
+  const a = Math.max(0, bg.trimStart ?? 0);
+  const b = Math.min(video.duration, bg.trimEnd ?? video.duration);
+  if (video.playbackRate !== (bg.speed ?? 1)) video.playbackRate = bg.speed ?? 1;
+  if (video.currentTime < a - 0.05 || video.currentTime >= b - 0.03) video.currentTime = a;
+  if (video.paused) video.play().catch(() => undefined);
+}
+
+let scrubbing = false;
+let exportLock = false;
+/** Durante la exportación el video queda en manos del grabador (la pizarra no lo toca). */
+export function setExportLock(on: boolean) {
+  exportLock = on;
+  if (!on) editLoop();
+}
+let scrubTimer: ReturnType<typeof setTimeout> | undefined;
+/** Mientras se arrastra un punto de recorte: congela el video en ese cuadro; al soltar, vuelve a reproducir. */
+export function scrubVideo(sec: number) {
+  if (!video) return;
+  scrubbing = true;
+  video.pause();
+  video.currentTime = Math.max(0, Math.min(video.duration || sec, sec));
+  clearTimeout(scrubTimer);
+  scrubTimer = setTimeout(() => {
+    scrubbing = false;
+    const { page } = current();
+    if (video) video.currentTime = Math.max(0, page.background.trimStart ?? 0);
+    editLoop();
+  }, 700);
+}
+
 function stopAudio() {
   mix?.stop();
   mix = null;
@@ -76,7 +128,7 @@ export async function play() {
   const { project } = current();
   let plan;
   try {
-    plan = await prepareMix(project, duration);
+    plan = await prepareMix(project, duration, current().page);
   } catch (e) {
     usePlayback.setState({ error: `No se pudo preparar el audio: ${(e as Error).message}` });
   }
@@ -96,12 +148,9 @@ export async function play() {
       usePlayback.setState({ playing: false, t: duration });
       return;
     }
-    // el video de fondo se reacomoda si se pasa del recorte (loop)
+    // el video de fondo sigue al reloj de audio (recorte, velocidad y loop) sin tirones
     const { page } = current();
-    if (video && page.background.kind === 'video' && video.duration) {
-      const end = Math.min(video.duration, page.background.trimEnd ?? video.duration);
-      if (video.currentTime >= end - 0.03) video.currentTime = page.background.trimStart ?? 0;
-    }
+    if (video && page.background.kind === 'video') followClock(video, page, t);
     usePlayback.setState({ t });
     raf = requestAnimationFrame(tick);
   };
@@ -135,8 +184,5 @@ export function exitPreview() {
   pause();
   usePlayback.setState({ preview: false, t: 0 });
   // en edición el video de fondo vuelve a correr en loop, como antes
-  if (video) {
-    video.playbackRate = 1;
-    video.play().catch(() => undefined);
-  }
+  editLoop();
 }

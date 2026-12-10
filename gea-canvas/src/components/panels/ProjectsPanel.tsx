@@ -5,7 +5,7 @@ import { PILLARS } from '@/data/library';
 import { download } from '@/lib/canvas/export';
 import { dataUrlToMedia, mediaToDataUrl } from '@/lib/media';
 import { FORMATS, type FormatKey, type Project } from '@/lib/types';
-import { useStudio, type Asset } from '@/store/studio';
+import { useStudio, type Asset, type MyTemplate } from '@/store/studio';
 import { Btn, Section, inputCls } from '../ui';
 
 const STATUS: Record<Project['status'], string> = {
@@ -31,6 +31,7 @@ export function ProjectsPanel() {
   const current = projects.find((p) => p.id === currentId);
 
   /** Respaldo JSON con las fotos/videos embebidos, para pasar a otro dispositivo. */
+  const myTemplates = useStudio((s) => s.myTemplates);
   const backup = async () => {
     const media: Record<string, string> = {};
     const ids = [
@@ -39,13 +40,15 @@ export function ProjectsPanel() {
       // voz en off y música propia de los Reels
       ...projects.flatMap((p) => [p.audio?.voice?.mediaId, p.audio?.musicFile?.mediaId]),
       ...assets.map((a) => a.mediaId),
+      // fotos usadas en Mis plantillas
+      ...myTemplates.flatMap((t) => t.pages.flatMap((pg) => [pg.background.mediaId, ...pg.layers.map((l) => l.props.mediaId)])),
     ];
     for (const id of ids)
       if (id && !media[id]) {
         const d = await mediaToDataUrl(id);
         if (d) media[id] = d;
       }
-    const blob = new Blob([JSON.stringify({ app: 'gea-canvas', v: 2, projects, assets, media })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'gea-canvas', v: 3, projects, assets, myTemplates, kit: useStudio.getState().kit, media })], { type: 'application/json' });
     download(blob, `gea-canvas-respaldo-${new Date().toISOString().slice(0, 10)}.json`);
   };
 
@@ -57,6 +60,12 @@ export function ProjectsPanel() {
     for (const p of (data.projects as Project[]).reverse()) importProject(p);
     const have = new Set(useStudio.getState().assets.map((a) => a.mediaId));
     for (const a of (data.assets ?? []) as Asset[]) if (!have.has(a.mediaId)) addAsset(a);
+    if (Array.isArray(data.myTemplates)) useStudio.getState().importMyTemplates(data.myTemplates as MyTemplate[]);
+    // datos fijos del hotel: completa solo los campos vacíos
+    if (data.kit && typeof data.kit === 'object') {
+      const cur = useStudio.getState().kit;
+      useStudio.getState().setKit({ ...data.kit, ...Object.fromEntries(Object.entries(cur).filter(([, v]) => v)) });
+    }
   };
 
   return (

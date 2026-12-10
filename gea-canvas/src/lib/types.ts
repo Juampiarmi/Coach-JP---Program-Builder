@@ -68,7 +68,11 @@ export interface StickerProps {
   icon?: string;
   /** Marco para foto o mapa: imagen (IndexedDB), alto y encuadre. */
   mediaId?: string;
+  /** El marco tiene un video (loop sin sonido) en vez de una foto. */
+  mediaKind?: 'image' | 'video';
   frameH?: number;
+  /** Silueta del marco: rectángulo redondeado, arco boutique, círculo o polaroid oscura (con epígrafe = text). */
+  frameShape?: 'rounded' | 'arch' | 'circle' | 'polaroid';
   imgZoom?: number;
   imgX?: number;
   imgY?: number;
@@ -128,7 +132,7 @@ export const CAMERAS: Record<CameraKey, string> = {
   pulse: 'Pulso neón',
 };
 
-export type FilterKey = 'none' | 'magenta' | 'cyan' | 'amber' | 'dark';
+export type FilterKey = 'none' | 'neon' | 'cine' | 'warm' | 'bw' | 'magenta' | 'cyan' | 'amber' | 'dark';
 
 export interface Background {
   kind: 'none' | 'image' | 'video';
@@ -150,6 +154,12 @@ export interface Background {
   speed?: number;
   /** Movimiento de cámara automático sobre fotos (y videos) en el Reel. */
   camera?: CameraKey;
+  /** Degradados de legibilidad (scrim) arriba y abajo, 0–1. */
+  scrimTop?: number;
+  scrimBottom?: number;
+  /** Audio original del video de fondo (pista 0 del mezclador): volumen 0–1 y silencio rápido. */
+  videoVolume?: number;
+  videoMuted?: boolean;
 }
 
 export type MusicKey = 'none' | 'night' | 'lounge' | 'beat' | 'file';
@@ -178,7 +188,26 @@ export interface ProjectAudio {
   subtitles: boolean;
   /** Duración del Reel cuando no la fija un video o la voz (segundos). */
   duration: number;
+  /** Subtítulos transcritos del audio del video de fondo (segundos del archivo original). */
+  cues?: SubCue[];
+  /** Estilo visual de los subtítulos. */
+  subStyle?: SubStyle;
+  /** Posición vertical dentro de la zona segura: 0 = arriba, 1 = abajo. */
+  subY?: number;
 }
+
+export interface SubCue {
+  start: number;
+  end: number;
+  text: string;
+}
+
+export type SubStyle = 'glass' | 'neon' | 'minimal';
+export const SUB_STYLES: Record<SubStyle, string> = {
+  glass: 'Glass GEA',
+  neon: 'Neón palabra a palabra',
+  minimal: 'Minimalista limpio',
+};
 
 export const defaultAudio = (): ProjectAudio => ({
   voiceVolume: 1,
@@ -239,7 +268,7 @@ export const docSize = (format: FormatKey, span = 1) => ({
 /* ───────── Inspector Pro ───────── */
 
 export type BgKey = 'carbon' | 'burgundy' | 'glass' | 'white' | 'gradient' | 'transparent';
-export type LineColor = 'accent' | 'white' | 'carbon' | 'burgundy';
+export type LineColor = 'accent' | 'white' | 'carbon' | 'burgundy' | 'green';
 export type DotColor = 'pink' | 'green' | 'amber' | 'white';
 
 /**

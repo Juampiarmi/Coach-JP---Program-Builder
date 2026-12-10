@@ -59,12 +59,27 @@ export function Menu({ label, ariaLabel, title, buttonClass, align = 'right', ch
 }
 
 /** Opción de menú: acción simple o interruptor (menuitemcheckbox). */
-export function MenuItem({ onSelect, checked, hint, disabled, children }: { onSelect: () => void; checked?: boolean; hint?: string; disabled?: boolean; children: ReactNode }) {
+export function MenuItem({
+  onSelect,
+  checked,
+  radio,
+  hint,
+  disabled,
+  children,
+}: {
+  onSelect: () => void
+  checked?: boolean
+  /** Opción de un grupo excluyente (menuitemradio): muestra ● en vez de ON/OFF */
+  radio?: boolean
+  hint?: string
+  disabled?: boolean
+  children: ReactNode
+}) {
   const toggle = typeof checked === 'boolean'
   return (
     <button
       type="button"
-      role={toggle ? 'menuitemcheckbox' : 'menuitem'}
+      role={toggle ? (radio ? 'menuitemradio' : 'menuitemcheckbox') : 'menuitem'}
       aria-checked={toggle ? checked : undefined}
       disabled={disabled}
       onClick={onSelect}
@@ -74,7 +89,8 @@ export function MenuItem({ onSelect, checked, hint, disabled, children }: { onSe
         <span>{children}</span>
         {hint && <span className="font-normal tracking-normal text-steel/60 normal-case">{hint}</span>}
       </span>
-      {toggle && <span className={`shrink-0 rounded px-1.5 py-px text-[9px] ${checked ? 'bg-cyan text-carbon' : 'border border-line text-steel/60'}`}>{checked ? 'ON' : 'OFF'}</span>}
+      {toggle && radio && <span className={`grid size-3.5 shrink-0 place-items-center rounded-full border ${checked ? 'border-cyan' : 'border-line'}`}>{checked && <span className="size-1.5 rounded-full bg-cyan" />}</span>}
+      {toggle && !radio && <span className={`shrink-0 rounded px-1.5 py-px text-[9px] ${checked ? 'bg-cyan text-carbon' : 'border border-line text-steel/60'}`}>{checked ? 'ON' : 'OFF'}</span>}
     </button>
   )
 }

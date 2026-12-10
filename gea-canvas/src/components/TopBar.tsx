@@ -1,6 +1,6 @@
 'use client';
-import { useMemo, useState } from 'react';
-import { AlertTriangle, Zap, Clapperboard, Download, Grid3x3, Images, Loader2, Redo2, Settings, Smartphone, Undo2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Zap, Clapperboard, Download, Grid3x3, Images, Loader2, RefreshCcw, Redo2, Settings, Smartphone, Undo2 } from 'lucide-react';
 import { findConflicts, fitIntoSafe } from '@/lib/canvas/safe';
 import { useAiUi } from '@/lib/ai/settings';
 import { hasMotion } from '@/lib/motion/timeline';
@@ -78,6 +78,12 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
   // el Reel se exporta cuando hay algo que se mueve o suena (video, voz, música, cámara o animaciones)
   const canReel = page.span === 1 && hasMotion(project, page) && !!reelMime();
   const [reelOpen, setReelOpen] = useState(false);
+  // el Director IA pide exportar desde su panel
+  useEffect(() => {
+    const on = () => canReel && setReelOpen(true);
+    window.addEventListener('gea:export-reel', on);
+    return () => window.removeEventListener('gea:export-reel', on);
+  }, [canReel]);
 
   return (
     <header className="flex h-14 shrink-0 items-center gap-1.5 border-b border-line bg-night/90 px-3 backdrop-blur md:gap-3 md:px-4">
@@ -88,7 +94,8 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
       <input
         value={project.name}
         onChange={(e) => mutate((p) => (p.name = e.target.value), { history: false })}
-        className="hidden min-w-0 max-w-[220px] flex-1 rounded-md bg-transparent px-2 py-1 text-sm text-white/85 hover:bg-white/5 focus:bg-white/5 focus:outline-none md:block"
+        title={project.name}
+        className="hidden min-w-0 max-w-[220px] flex-1 truncate rounded-md bg-transparent px-2 py-1 text-sm text-white/85 hover:bg-white/5 focus:bg-white/5 focus:outline-none md:block"
         aria-label="Nombre de la pieza"
       />
       <select
@@ -103,6 +110,14 @@ export function TopBar({ media, onExpress }: { media: MediaEl | null; onExpress:
           </option>
         ))}
       </select>
+      <Btn
+        className="hidden !px-2 sm:inline-flex"
+        onClick={() => setFormat(project.format === 'story' || project.format === 'reel' ? 'feed45' : 'story')}
+        title={`Adaptar a ${project.format === 'story' || project.format === 'reel' ? 'Feed 4:5' : 'Story 9:16'}: reubica y reescala los stickers en la zona segura`}
+      >
+        <RefreshCcw className="h-4 w-4" />
+        <span className="hidden xl:inline">{project.format === 'story' || project.format === 'reel' ? 'Adaptar a 4:5' : 'Adaptar a 9:16'}</span>
+      </Btn>
       <div className="ml-auto flex min-w-0 items-center gap-1 sm:gap-1.5">
         <Btn className="!px-2" onClick={undo} disabled={!canUndo} title="Deshacer (Ctrl+Z)">
           <Undo2 className="h-4 w-4" />

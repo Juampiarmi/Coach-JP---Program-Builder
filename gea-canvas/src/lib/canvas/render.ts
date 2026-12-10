@@ -2,13 +2,19 @@
 import { BRAND } from '@/brand/tokens';
 import type { Background, FilterKey, FormatKey, Layer, Page } from '@/lib/types';
 import { BLENDS, FORMATS } from '@/lib/types';
-import { PAD, renderSticker } from './stickers';
+import { PAD, drawCover, frameVideo, frameWindow, renderSticker } from './stickers';
 import { drawConflicts, drawInstagramUI } from './igui';
 
 export type MediaEl = HTMLImageElement | HTMLVideoElement;
 
+/** Presets fotográficos nocturnos (los 5 principales) + tonos neón clásicos. */
+export const PHOTO_FILTERS: FilterKey[] = ['none', 'neon', 'cine', 'warm', 'bw'];
 export const FILTERS: Record<FilterKey, { name: string; swatch: string }> = {
   none: { name: 'Original', swatch: 'linear-gradient(135deg,#666,#bbb)' },
+  neon: { name: 'Neón nocturno', swatch: 'linear-gradient(135deg,#1a0510,#8A0F47 55%,#FF2E88)' },
+  cine: { name: 'Cine oscuro', swatch: 'linear-gradient(135deg,#000,#1d2a33 60%,#56646b)' },
+  warm: { name: 'Cálido íntimo', swatch: 'linear-gradient(135deg,#2a1505,#a8662a 60%,#FFC98A)' },
+  bw: { name: 'B&N editorial', swatch: 'linear-gradient(135deg,#000,#777 55%,#eee)' },
   magenta: { name: 'Magenta neón', swatch: 'linear-gradient(135deg,#3a0820,#FF2E88)' },
   cyan: { name: 'Cyan noche', swatch: 'linear-gradient(135deg,#051a24,#2EF2FF)' },
   amber: { name: 'Warm amber', swatch: 'linear-gradient(135deg,#2a1505,#FFB547)' },
@@ -31,6 +37,9 @@ export function drawBackground(ctx: CanvasRenderingContext2D, bg: Background, W:
       const ey = dh - H;
       const x = -ex / 2 - (bg.offsetX * ex) / 2;
       const y = -ey / 2 - (bg.offsetY * ey) / 2;
+      // fotos y videos HD/4K reescalados con el filtro de mejor calidad (sin serrucho ni moiré)
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(media, x, y, dw, dh);
     }
   } else {
@@ -42,6 +51,31 @@ export function drawBackground(ctx: CanvasRenderingContext2D, bg: Background, W:
     ctx.fillRect(0, 0, W, H);
   }
   applyGrade(ctx, bg.filter, bg.intensity, W, H);
+  drawScrim(ctx, bg, W, H);
+}
+
+/** Degradados de legibilidad: oscurecen el borde superior e inferior para que los textos se lean siempre. */
+export function drawScrim(ctx: CanvasRenderingContext2D, bg: Background, W: number, H: number) {
+  const top = bg.scrimTop ?? 0;
+  const bottom = bg.scrimBottom ?? 0;
+  ctx.save();
+  if (top > 0) {
+    const g = ctx.createLinearGradient(0, 0, 0, H * 0.45);
+    g.addColorStop(0, `rgba(0,0,0,${0.88 * top})`);
+    g.addColorStop(0.45, `rgba(0,0,0,${0.42 * top})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H * 0.45);
+  }
+  if (bottom > 0) {
+    const g = ctx.createLinearGradient(0, H, 0, H * 0.55);
+    g.addColorStop(0, `rgba(0,0,0,${0.9 * bottom})`);
+    g.addColorStop(0.45, `rgba(0,0,0,${0.42 * bottom})`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, H * 0.55, W, H * 0.45);
+  }
+  ctx.restore();
 }
 
 function layer(ctx: CanvasRenderingContext2D, op: GlobalCompositeOperation, alpha: number, fill: string | CanvasGradient, W: number, H: number) {
@@ -73,7 +107,33 @@ function glow(ctx: CanvasRenderingContext2D, W: number, H: number, x: number, y:
 export function applyGrade(ctx: CanvasRenderingContext2D, f: FilterKey, intensity: number, W: number, H: number) {
   const i = intensity;
   if (f === 'none' || i <= 0) return;
-  if (f === 'magenta') {
+  if (f === 'neon') {
+    // tinte magenta/borgoña sutil + contraste alto (sombras más hondas, luces que encienden)
+    layer(ctx, 'saturation', 0.15 * i, '#808080', W, H);
+    layer(ctx, 'soft-light', 0.5 * i, '#000000', W, H);
+    layer(ctx, 'soft-light', 0.45 * i, '#FF2E88', W, H);
+    layer(ctx, 'multiply', 0.3 * i, '#3A0D1E', W, H);
+    glow(ctx, W, H, W * 0.2, H * 0.15, 'rgba(255,46,136,0.85)', 0.22 * i);
+    vignette(ctx, W, H, 0.55 * i);
+  } else if (f === 'cine') {
+    // sombras profundas, tono frío desaturado y viñeta fuerte
+    layer(ctx, 'saturation', 0.45 * i, '#808080', W, H);
+    layer(ctx, 'soft-light', 0.75 * i, '#000000', W, H);
+    layer(ctx, 'multiply', 0.4 * i, '#1A232B', W, H);
+    layer(ctx, 'soft-light', 0.25 * i, '#2A6F7A', W, H);
+    vignette(ctx, W, H, 0.9 * i);
+  } else if (f === 'warm') {
+    // ámbar suave e íntimo, sin quemar los blancos
+    layer(ctx, 'soft-light', 0.55 * i, '#FFB06A', W, H);
+    layer(ctx, 'multiply', 0.18 * i, '#5A3418', W, H);
+    glow(ctx, W, H, W * 0.5, H * 0.35, 'rgba(255,170,90,0.7)', 0.18 * i);
+    vignette(ctx, W, H, 0.45 * i);
+  } else if (f === 'bw') {
+    // blanco y negro editorial con contraste
+    layer(ctx, 'saturation', Math.min(1, 1.0 * i), '#808080', W, H);
+    layer(ctx, 'soft-light', 0.45 * i, '#000000', W, H);
+    vignette(ctx, W, H, 0.5 * i);
+  } else if (f === 'magenta') {
     layer(ctx, 'saturation', 0.25 * i, '#808080', W, H);
     layer(ctx, 'soft-light', 0.75 * i, '#FF2E88', W, H);
     layer(ctx, 'multiply', 0.35 * i, '#3B0A2A', W, H);
@@ -114,6 +174,16 @@ export function drawLayer(ctx: CanvasRenderingContext2D, l: Layer) {
   ctx.translate(l.x, l.y);
   ctx.rotate((l.rotation * Math.PI) / 180);
   ctx.scale(l.scale * (l.sx ?? 1) * (l.flipX ? -1 : 1), l.scale * (l.sy ?? 1) * (l.flipY ? -1 : 1));
+  // marco con video: el cuadro actual va por debajo, recortado por la silueta; el borde (sticker) queda encima
+  const vid = frameVideo(l.props);
+  if (vid && vid.readyState >= 2) {
+    const win = frameWindow(l.props);
+    ctx.save();
+    ctx.translate(-r.w / 2, -r.h / 2);
+    ctx.clip(win.path);
+    drawCover(ctx, vid, vid.videoWidth, vid.videoHeight, l.props, win);
+    ctx.restore();
+  }
   ctx.drawImage(r.canvas, -r.w / 2 - PAD, -r.h / 2 - PAD, r.w + PAD * 2, r.h + PAD * 2);
   ctx.restore();
 }

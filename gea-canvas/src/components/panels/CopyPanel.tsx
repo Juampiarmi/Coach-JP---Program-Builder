@@ -1,16 +1,16 @@
 'use client';
 import { useMemo, useState } from 'react';
 import { CalendarRange, Check, ClipboardCopy, Dices, FileArchive, Loader2, PenLine, Save, Settings, Sparkles, Type, Wand2 } from 'lucide-react';
-import { PILLARS } from '@/data/library';
+import { PILLARS, kindSpec } from '@/data/library';
 import { generateCopyAI } from '@/lib/ai/copyAI';
-import { aiReady, ensureKey, useAi, useAiUi } from '@/lib/ai/settings';
+import { aiReady, useAi, useAiUi } from '@/lib/ai/settings';
 import { describe } from '@/lib/ai/errors';
 import { download, thumbnail } from '@/lib/canvas/export';
 import { loadMediaElement } from '@/lib/media';
 import { OCCASIONS, TONES, type OccasionId } from '@/lib/copy/bank';
 import { captionText, generateCopy, objectivesFor } from '@/lib/copy/engine';
 import { uid } from '@/lib/id';
-import type { CopyPiece, FormatKey, PillarKey, Project, ToneKey } from "@/lib/types";
+import type { CopyPiece, FormatKey, PillarKey, Project, StickerProps, ToneKey } from '@/lib/types';
 import { DAYS, WEEK_SLOTS, addDays, buildWeekProject, nextMonday, weekZip } from '@/lib/week';
 import { useCurrent, useStudio, type WeekPlan } from '@/store/studio';
 import { Btn, Field, Section, Segmented, inputCls } from '../ui';
@@ -23,6 +23,15 @@ const FMTS: { value: Fmt; label: string }[] = [
   { value: 'feed45', label: 'Feed' },
   { value: 'carousel', label: 'Carrusel' },
 ];
+/** Ideas rápidas: completan la consigna y el pilar. */
+const IDEAS: { label: string; brief: string; pillar: PillarKey }[] = [
+  { label: 'Finde de pernocte', brief: 'Finde de pernocte: invitar a quedarse toda la noche del sábado, sin apuro ni reloj', pillar: 'experiencia' },
+  { label: 'Noche de lluvia', brief: 'Hoy llueve en Tucumán: invitar a escaparse de la rutina y refugiarse de a dos', pillar: 'experiencia' },
+  { label: 'Coctelería 24 hs', brief: 'Carta de tragos 24 hs: un trago de autor pedido a la suite, servicio rápido y discreto', pillar: 'calidad' },
+  { label: 'Escapada after office', brief: 'Escapada after office: cortar la semana a la salida del trabajo, ingreso directo y discreto', pillar: 'complicidad' },
+  { label: 'Fecha especial', brief: 'Aniversario o fecha especial: celebrar en una suite con jacuzzi, sin tener que explicar nada', pillar: 'complicidad' },
+];
+
 const fmtLabel = (f: Fmt) => (f === 'feed45' || f === 'feed11' ? 'Feed' : f === 'carousel' ? 'Carrusel' : f === 'reel' ? 'Reel' : 'Story');
 
 export function CopyPanel() {
@@ -63,26 +72,10 @@ export function CopyPanel() {
     if (!useIA) return setPiece(bankPiece(s));
     setBusy('piece');
     try {
-      setPiece(await generateCopyAI({ pillar, tone, format, objectiveId: objectiveId === 'auto' ? undefined : objectiveId, occasion }));
+      setPiece(await generateCopyAI({ pillar, tone, format, objectiveId: objectiveId === 'auto' ? undefined : objectiveId, occasion, brief: brief.trim() || undefined }));
     } catch (e) {
       setPiece(bankPiece(s));
       setNotice(`${describe(e)} Usé el banco de copys de GEA.`);
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  /** "Redactar con Gemini": siempre con IA, usando la consigna puntual y el brief de abajo. */
-  const draftWithGemini = async () => {
-    if (!ensureKey('la redacción con Gemini')) return;
-    setNotice(null);
-    setBusy('draft');
-    try {
-      setSeed(Math.floor(Math.random() * 1e9));
-      setPiece(await generateCopyAI({ pillar, tone, format, objectiveId: objectiveId === 'auto' ? undefined : objectiveId, occasion, brief }));
-      setTimeout(() => document.getElementById('pieza-generada')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-    } catch (e) {
-      setNotice(describe(e));
     } finally {
       setBusy(null);
     }
@@ -101,6 +94,12 @@ export function CopyPanel() {
     }
     setCopied(label);
     setTimeout(() => setCopied(null), 1400);
+  };
+
+  /** Inserta el gancho como titular en la pizarra actual (queda seleccionado para moverlo). */
+  const pasteHook = () => {
+    if (!piece) return;
+    addLayer({ ...kindSpec('text').defaults, kind: 'text', text: piece.hook, accent: PILLARS[piece.pillar].accent, style: 'neon', font: 'body' } as StickerProps);
   };
 
   const edit = (k: keyof CopyPiece, v: string) => piece && setPiece({ ...piece, [k]: k === 'hashtags' ? v.split(/\s+/).filter(Boolean) : v });
@@ -188,7 +187,7 @@ export function CopyPanel() {
       <section className="border-b border-line px-4 pb-4 pt-5">
         <div className="mb-1.5 flex items-center gap-2">
           <Sparkles className="h-4 w-4 text-neon" />
-          <h3 className="font-display text-[10px] font-bold uppercase tracking-[0.22em] text-white">Redactar con Gemini</h3>
+          <h3 className="font-display text-[10px] font-bold uppercase tracking-[0.22em] text-white">Redactar copy</h3>
         </div>
         <textarea
           rows={3}
@@ -197,16 +196,70 @@ export function CopyPanel() {
           placeholder="Consigna puntual (opcional). Ej.: Hoy llueve en Tucumán, invitar a escaparse de la rutina"
           className={`${inputCls} resize-y text-[13px] leading-snug`}
         />
-        <button
-          onClick={draftWithGemini}
-          disabled={!!busy}
-          className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-neon py-3 text-sm font-bold text-white shadow-neon transition hover:brightness-110 disabled:opacity-60"
-        >
-          {busy === 'draft' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-          {busy === 'draft' ? 'Redactando…' : '✨ Redactar con Gemini'}
-        </button>
-        <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">Usa también el pilar, tono, formato y ocasión que elijas abajo.</p>
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {IDEAS.map((it) => (
+            <button
+              key={it.label}
+              onClick={() => {
+                setBrief(it.brief);
+                setPillar(it.pillar);
+                setObjectiveId('auto');
+              }}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 transition ${brief === it.brief ? 'bg-neon/20 text-white ring-neon' : 'bg-white/[0.05] text-white/70 ring-white/10 hover:bg-white/10'}`}
+            >
+              {it.label}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex gap-2">
+          <button
+            onClick={generate}
+            disabled={!!busy}
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-neon py-3 text-sm font-bold text-white shadow-neon transition hover:brightness-110 disabled:opacity-60"
+          >
+            {busy === 'piece' ? <Loader2 className="h-4 w-4 animate-spin" /> : useIA ? <Sparkles className="h-4 w-4" /> : <PenLine className="h-4 w-4" />}
+            {busy === 'piece' ? 'Escribiendo…' : useIA ? 'Generar copy con Gemini' : 'Generar copy'}
+          </button>
+          <Btn onClick={generate} title="Otra variante" disabled={!piece || !!busy}>
+            <Dices className="h-4 w-4" />
+          </Btn>
+        </div>
+        <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">
+          Usa la consigna y el pilar, tono, formato y ocasión de abajo. Motor: {useIA ? 'IA · Gemini' : 'Banco GEA (sin conexión)'}.
+        </p>
+        {notice && <p className="mt-2 rounded-lg bg-amber-400/10 p-2.5 text-[11px] leading-snug text-amber-100 ring-1 ring-amber-300/30">{notice}</p>}
       </section>
+
+      {piece && (
+        <div id="pieza-generada">
+          <Section title="Copy generado" right={<span className="font-tech text-[9px] text-white/30">#{seed.toString(36)}</span>}>
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <Btn variant="primary" onClick={() => copy('caption', captionText(piece))}>
+                  {copied === 'caption' ? <Check className="h-4 w-4" /> : <ClipboardCopy className="h-4 w-4" />} {copied === 'caption' ? 'Copiado' : 'Copiar texto completo'}
+                </Btn>
+                <Btn onClick={pasteHook}>
+                  <Type className="h-4 w-4" /> Pegar gancho en la pizarra
+                </Btn>
+              </div>
+              <Block label="Gancho (hook)" value={piece.hook} onChange={(v) => edit('hook', v)} rows={2} accent />
+              <Block label="Cuerpo" value={piece.body} onChange={(v) => edit('body', v)} rows={4} />
+              <Block label="CTA" value={piece.cta} onChange={(v) => edit('cta', v)} rows={2} />
+              <Block label="Hashtags" value={piece.hashtags.join(' ')} onChange={(v) => edit('hashtags', v)} rows={2} />
+              <details className="rounded-lg bg-white/[0.03] p-2.5 ring-1 ring-white/5">
+                <summary className="cursor-pointer text-[11px] font-semibold text-white/60">Objetivo y dirección visual</summary>
+                <div className="mt-2 space-y-3">
+                  <Block label="Objetivo" value={piece.objective} onChange={(v) => edit('objective', v)} rows={1} />
+                  <Block label="Dirección visual / video" value={piece.visual} onChange={(v) => edit('visual', v)} rows={4} />
+                </div>
+              </details>
+              <Btn className="w-full" onClick={() => setCopy(piece)}>
+                <Save className="h-4 w-4" /> Guardar copy en esta pieza
+              </Btn>
+            </div>
+          </Section>
+        </div>
+      )}
 
       <Section title="Pilar de contenido">
         <div className="grid grid-cols-2 gap-2">
@@ -261,44 +314,8 @@ export function CopyPanel() {
               ))}
             </select>
           </Field>
-          <div className="flex gap-2">
-            <Btn variant="primary" className="flex-1" onClick={generate} disabled={!!busy}>
-              {busy === 'piece' ? <Loader2 className="h-4 w-4 animate-spin" /> : useIA ? <Sparkles className="h-4 w-4" /> : <PenLine className="h-4 w-4" />}
-              {busy === 'piece' ? 'Escribiendo…' : useIA ? 'Generar con IA' : 'Generar pieza'}
-            </Btn>
-            <Btn onClick={generate} title="Otra variante" disabled={!piece || !!busy}>
-              <Dices className="h-4 w-4" />
-            </Btn>
-          </div>
-          {notice && <p className="rounded-lg bg-amber-400/10 p-2.5 text-[11px] leading-snug text-amber-100 ring-1 ring-amber-300/30">{notice}</p>}
         </div>
       </Section>
-
-      {piece && (
-        <div id="pieza-generada">
-        <Section title="Pieza generada" right={<span className="font-tech text-[9px] text-white/30">#{seed.toString(36)}</span>}>
-          <div className="space-y-3">
-            <Block label="1 · Objetivo" value={piece.objective} onChange={(v) => edit('objective', v)} rows={1} />
-            <Block label="2 · Dirección visual / video" value={piece.visual} onChange={(v) => edit('visual', v)} rows={4} />
-            <Block label="3a · Gancho (hook)" value={piece.hook} onChange={(v) => edit('hook', v)} rows={2} accent />
-            <Block label="3b · Cuerpo" value={piece.body} onChange={(v) => edit('body', v)} rows={4} />
-            <Block label="3c · CTA" value={piece.cta} onChange={(v) => edit('cta', v)} rows={2} />
-            <Block label="4 · Hashtags" value={piece.hashtags.join(' ')} onChange={(v) => edit('hashtags', v)} rows={2} />
-            <div className="grid grid-cols-2 gap-2">
-              <Btn onClick={() => copy('caption', captionText(piece))}>
-                {copied === 'caption' ? <Check className="h-4 w-4 text-neon" /> : <ClipboardCopy className="h-4 w-4" />} Copiar caption
-              </Btn>
-              <Btn onClick={() => setCopy(piece)}>
-                <Save className="h-4 w-4" /> Guardar en pieza
-              </Btn>
-              <Btn className="col-span-2" variant="outline" onClick={() => addLayer({ kind: 'text', text: piece.hook, accent: PILLARS[piece.pillar].accent, style: 'neon', font: 'body' })}>
-                <Type className="h-4 w-4" /> Llevar el gancho al canvas
-              </Btn>
-            </div>
-          </div>
-        </Section>
-        </div>
-      )}
 
       <Section title="Planificador semanal" right={week && <span className="text-[10px] text-white/40">{week.source === 'ia' ? 'IA' : 'Banco'} · {TONES[week.tone].name}</span>}>
         <p className="mb-2 text-[11px] leading-snug text-white/50">
