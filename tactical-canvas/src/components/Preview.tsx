@@ -22,10 +22,12 @@ interface Props {
   onNudge?: (target: NudgeTarget, nudge: Nudge | null) => void
   /** Click-to-focus: clic sobre una parte del lienzo */
   onPick?: (hit: CanvasPick) => void
+  /** Arrastre del titular / bloque sobre el lienzo (apagado en el celular) */
+  drag?: boolean
 }
 
 /** Live preview: el lienzo nativo se escala con transform para entrar en el espacio disponible. */
-export function Preview({ state, bgImage, canvasRef, gutter = 24, overlay = false, gridGuide = false, slideCount = 1, slideIndex = 0, onNudge, onPick, resolveImage }: Props) {
+export function Preview({ state, bgImage, canvasRef, gutter = 24, overlay = false, gridGuide = false, slideCount = 1, slideIndex = 0, onNudge, onPick, resolveImage, drag = true }: Props) {
   const { w, h, ratio } = ASPECTS[state.aspect]
   const { ref, scale } = useFitScale(w, h, gutter)
 
@@ -38,7 +40,7 @@ export function Preview({ state, bgImage, canvasRef, gutter = 24, overlay = fals
         >
           <TacticalCanvas ref={canvasRef} state={state} bgImage={bgImage} slideIndex={slideIndex} slideCount={slideCount} resolveImage={resolveImage} />
         </div>
-        {onNudge && !overlay && <CanvasGizmo state={state} canvasRef={canvasRef} scale={scale} onNudge={onNudge} onPick={onPick} />}
+        {onNudge && !overlay && <CanvasGizmo state={state} canvasRef={canvasRef} scale={scale} onNudge={onNudge} onPick={onPick} drag={drag} />}
         {overlay && <GhostOverlay aspect={state.aspect} w={w} h={h} count={slideCount} index={slideIndex} />}
         {state.aspect === 'story' && !overlay && (
           // Guías de zona segura (sólo en pantalla, no se exportan)

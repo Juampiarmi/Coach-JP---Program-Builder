@@ -98,6 +98,8 @@ export function AiStudio({ onResult, photoCount }: Props) {
   const [status, setStatus] = useState<string | null>(null)
   const [error, setError] = useState('')
   const [modal, setModal] = useState(false)
+  // Sin API Key: el modal se abre con un aviso claro (nunca un error genérico).
+  const [keyNotice, setKeyNotice] = useState('')
   const [importOpen, setImportOpen] = useState(false)
   const [offlineN, setOfflineN] = useState(0)
   const abort = useRef<AbortController | null>(null)
@@ -126,7 +128,8 @@ export function AiStudio({ onResult, photoCount }: Props) {
     }
     if (!topic.trim()) return setError('Escribí sobre qué querés crear.')
     if (!hasKey) {
-      setError('Configurá tu API Key (🔑) o probá «Generar sin API».')
+      setError('Falta tu API Key: cargala (🔑) o probá «Generar sin API».')
+      setKeyNotice('🔑 Para generar con IA necesitás tu API Key de OpenAI, Anthropic o Gemini. Pegala acá: se guarda sólo en este navegador. ¿Sin key? Cerrá y usá «⚡ Generar sin API».')
       setModal(true)
       return
     }
@@ -170,7 +173,7 @@ export function AiStudio({ onResult, photoCount }: Props) {
         <h2 className="font-mono text-[12px] font-bold tracking-[0.18em] text-white">[ ✨ GENERAR CON IA ]</h2>
         <button
           type="button"
-          onClick={() => setModal(true)}
+          onClick={() => (setKeyNotice(''), setModal(true))}
           className={`rounded-md border px-2 py-1 font-mono text-[9px] tracking-wider transition ${hasKey ? 'border-line text-steel hover:text-white' : 'border-gold/60 text-gold'}`}
           title="Proveedor y API Key"
         >
@@ -284,6 +287,7 @@ export function AiStudio({ onResult, photoCount }: Props) {
 
       {modal && (
         <AiSettingsModal
+          notice={keyNotice || undefined}
           settings={settings}
           onSave={(s) => {
             setSettings(s)

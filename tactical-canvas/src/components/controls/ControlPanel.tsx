@@ -972,13 +972,13 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
           {state.theme === 'paper' && !PAPER_TEMPLATES.includes(state.template) && (
             <p className="font-mono text-[9px] leading-relaxed text-gold/80">Minimal Paper aplica a Diagrama y Repetición; el resto queda en Táctico Dark.</p>
           )}
-          <div className="flex gap-1.5">
+          <div className="flex flex-wrap gap-1.5">
             <button
               type="button"
               onClick={() => update({ accentSwap: !state.accentSwap })}
               aria-pressed={Boolean(state.accentSwap)}
               title="Alterna naranja ⇄ cian en toda la placa"
-              className={`flex flex-1 items-center justify-center gap-1.5 rounded-md border py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap transition ${
+              className={`flex min-w-[150px] flex-1 items-center justify-center gap-1.5 rounded-md border py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap transition ${
                 state.accentSwap ? 'border-cyan/70 bg-cyan/10 text-cyan' : 'border-fire/60 bg-fire/10 text-fire'
               }`}
             >
@@ -989,7 +989,7 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
                 type="button"
                 onClick={onCopyStyle}
                 title="Replica tipografía, viñeta y paleta de acentos de esta placa en todas las del set"
-                className="flex-1 rounded-md border border-cyan/50 bg-cyan/5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] whitespace-nowrap text-cyan transition hover:bg-cyan/10"
+                className="min-w-[150px] flex-1 rounded-md border border-cyan/50 bg-cyan/5 px-2 py-1.5 font-mono text-[10px] font-semibold tracking-[0.06em] text-cyan transition hover:bg-cyan/10"
               >
                 [ 📋 Copiar estilo a todas las placas ]
               </button>

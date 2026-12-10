@@ -30,7 +30,8 @@ import { remixToStories } from './lib/remix'
 import { diagnose, SCORE_COLOR, type DoctorFix } from './lib/retentionDoctor'
 import { RetentionDoctor } from './components/RetentionDoctor'
 import { WEEKLY_PACK } from './lib/weeklyPack'
-import { deckImageIds } from './lib/projects'
+import { deckImageIds, suggestName } from './lib/projects'
+import { useViewportHeight } from './hooks/useViewportHeight'
 import { ProjectBar } from './components/ProjectBar'
 import { ProjectLibrary } from './components/ProjectLibrary'
 import { FeedGridPreview } from './components/FeedGridPreview'
@@ -66,8 +67,9 @@ export default function App() {
   const canvasState: CanvasState =
     state.template === 'bookmark' && !state.bookmarkData ? { ...state, bookmarkData: resolveBookmark(state, slides, active) } : state
   const canvasRef = useRef<HTMLDivElement>(null)
+  /** Panel inferior con scroll propio (celular): ahí se enfocan los campos tocados en el lienzo. */
+  const mobilePanelRef = useRef<HTMLDivElement>(null)
   const isDesktop = useMediaQuery('(min-width: 1024px)')
-  const [drawerOpen, setDrawerOpen] = useState(false)
   const [exporting, setExporting] = useState<string | null>(null)
   // Deshacer / rehacer: cualquier edición del set (no la selección de placa ni la exportación).
   const history = useUndoHistory(deck, setDeck, {
@@ -288,7 +290,7 @@ export default function App() {
     }
   }
 
-  const runBatch = async (kind: 'png' | 'zip') => {
+  const runBatch = async (kind: 'png' | 'zip' | 'share') => {
     const back = active
     try {
       const files = await renderAll()
@@ -299,7 +301,7 @@ export default function App() {
         const extras = [{ name: 'caption.txt', text: caption.trim() ? caption : fallbackCaption(slides) }]
         const zip = await zipFiles(files, extras)
         downloadBlob(zip, `coachjp_${state.aspect === 'story' ? 'historias' : 'carrusel'}_${slugify(`${first.headlineA} ${first.headlineB}`)}.zip`)
-      } else if (!isDesktop && canShareFiles()) {
+      } else if (kind === 'share' || (!isDesktop && canShareFiles())) {
         try {
           await shareBlobs(files)
         } catch (err) {
@@ -378,8 +380,9 @@ export default function App() {
     window.setTimeout(() => setRegen((r) => (r.busy ? r : { busy: false, note: '' })), 9000)
   }
 
-  const slideBar = (trailing?: ReactNode) => (
+  const slideBar = (trailing?: ReactNode, compact = false) => (
     <SlideBar
+      compact={compact}
       trailing={trailing}
       count={slides.length}
       active={active}
@@ -399,7 +402,6 @@ export default function App() {
   const showDoctor = () => {
     setPanelTab({ tab: 'export' })
     setDoctorOpen({ open: true })
-    setDrawerOpen(true)
     window.setTimeout(() => doctorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80)
   }
 
@@ -410,13 +412,17 @@ export default function App() {
   const focusField = (tab: PanelTab, key: string, also: string[] = []) => {
     setStudio('edit')
     setPanelTab({ tab })
-    setDrawerOpen(true)
     window.setTimeout(() => {
       for (const k of [key, ...also]) window.dispatchEvent(new CustomEvent(FOCUS_EVENT, { detail: k }))
       window.setTimeout(() => {
         const el = document.querySelector<HTMLElement>(`[data-field="${key}"]`)
         if (!el) return
-        el.scrollIntoView({ block: 'center', behavior: 'smooth' })
+        const panelEl = mobilePanelRef.current
+        if (!isDesktop && panelEl?.contains(el)) {
+          // Celular: el campo sube al tope del panel inferior; el lienzo de arriba nunca se mueve.
+          const top = el.getBoundingClientRect().top - panelEl.getBoundingClientRect().top + panelEl.scrollTop - 56
+          panelEl.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
+        } else el.scrollIntoView({ block: 'center', behavior: 'smooth' })
         el.focus({ preventScroll: true })
         el.classList.add('tc-flash')
         window.setTimeout(() => el.classList.remove('tc-flash'), 1200)
@@ -570,15 +576,11 @@ export default function App() {
       ))}
     </div>
   )
-  const panel = studio === 'create' ? (
-    <>
-      {studioSwitch}
-      <AiStudio onResult={applyStudio} photoCount={photos.bank.photos.length} />
-    </>
+  /** Contenido del panel sin el switch de estudio ni las pestañas (en el celular van en la barra inferior). */
+  const panelBody = studio === 'create' ? (
+    <AiStudio onResult={applyStudio} photoCount={photos.bank.photos.length} />
   ) : (
     <>
-      {studioSwitch}
-      <PanelTabs tab={tab} onChange={(t) => setPanelTab({ tab: t })} score={report.score} />
       {tab === 'text' && controls('text')}
       {tab === 'style' && controls('style')}
       {tab === 'export' && (
@@ -627,6 +629,13 @@ export default function App() {
           </div>
         </>
       )}
+    </>
+  )
+  const panel = (
+    <>
+      {studioSwitch}
+      {studio === 'edit' && <PanelTabs tab={tab} onChange={(t) => setPanelTab({ tab: t })} score={report.score} />}
+      {panelBody}
     </>
   )
 
@@ -687,6 +696,57 @@ export default function App() {
     </div>
   )
 
+  /** ⬇ Exportar: descarga 2K / JPG, ZIP y, en el celular, compartir nativo. `compact` = barra móvil. */
+  const exportMenu = (compact = false) => (
+      <Menu
+        ariaLabel="Exportar"
+        buttonClass={`rounded-lg bg-fire font-mono font-bold tracking-[0.1em] whitespace-nowrap text-carbon transition hover:brightness-110 ${compact ? 'min-h-9 px-2.5 text-[11px]' : 'px-3 py-1.5 text-[10px]'}`}
+        label={exportPng.status === 'busy' || exporting ? '⬇ …' : compact ? (exportPng.shareable ? '⬇ 📲' : '⬇') : '⬇ EXPORTAR ▾'}
+      >
+        {(close) => (
+          <>
+            {/* Compartir nativo (iOS Safari / Android Chrome): los archivos van directo a WhatsApp o Instagram. */}
+            {exportPng.shareable && (
+              <>
+                <MenuItem onSelect={() => (close(), void exportPng.run('share'))} disabled={exportPng.status === 'busy'} hint={`Placa activa · ${exportFormat === 'jpg' ? 'JPG' : 'PNG 2K'} · menú de compartir del celular`}>
+                  📲 COMPARTIR PLACA (IG / WHATSAPP)
+                </MenuItem>
+                {slides.length > 1 && (
+                  <MenuItem onSelect={() => (close(), runBatch('share'))} disabled={Boolean(exporting)} hint={`Las ${slides.length} placas juntas`}>
+                    📲 COMPARTIR CARRUSEL COMPLETO
+                  </MenuItem>
+                )}
+                <div className="my-1 border-t border-line" role="separator" />
+              </>
+            )}
+            {(Object.keys(EXPORT_FORMATS) as ExportFormat[]).map((f) => (
+              <MenuItem key={f} radio checked={exportFormat === f} onSelect={() => setExportPref({ format: f })} hint={EXPORT_FORMATS[f].hint}>
+                {EXPORT_FORMATS[f].label}
+              </MenuItem>
+            ))}
+            <div className="my-1 border-t border-line" role="separator" />
+            <MenuItem onSelect={() => (close(), void exportPng.run('download'))} disabled={exportPng.status === 'busy'} hint={exportFormat === 'jpg' ? 'Placa activa · 2160 px · JPG 95 %' : 'Placa activa · 2160 px · PNG < 5 MB'}>
+              {exportPng.label}
+            </MenuItem>
+
+            {slides.length > 1 && (
+              <MenuItem onSelect={() => (close(), runBatch('zip'))} disabled={Boolean(exporting)} hint="Todas las placas + caption.txt">
+                DESCARGAR TODAS (.ZIP)
+              </MenuItem>
+            )}
+            {slides.length > 1 && (
+              <MenuItem onSelect={() => (close(), runBatch('png'))} disabled={Boolean(exporting)} hint="Cada placa por separado (en el celular: compartir)">
+                {slides.length} PNG SUELTOS
+              </MenuItem>
+            )}
+            <MenuItem onSelect={() => (close(), runDual())} disabled={Boolean(exporting)} hint="Un .zip con /feed_4x5/ y /stories_9x16/">
+              FEED + HISTORIAS (.ZIP)
+            </MenuItem>
+          </>
+        )}
+      </Menu>
+  )
+
   /** Derecha: guías de pantalla, doctor y exportar (cada grupo en un solo control). */
   const guidesOn = [overlay, gridGuide, Boolean(state.slideCounter), Boolean(state.accentSwap)].filter(Boolean).length
   const toolsRight = (
@@ -733,43 +793,7 @@ export default function App() {
           {report.score}
         </span>
       </button>
-      <Menu
-        ariaLabel="Exportar"
-        buttonClass="rounded-lg bg-fire px-3 py-1.5 font-mono text-[10px] font-bold tracking-[0.1em] whitespace-nowrap text-carbon transition hover:brightness-110"
-        label={exportPng.status === 'busy' || exporting ? '⬇ EXPORTANDO…' : '⬇ EXPORTAR ▾'}
-      >
-        {(close) => (
-          <>
-            {(Object.keys(EXPORT_FORMATS) as ExportFormat[]).map((f) => (
-              <MenuItem key={f} radio checked={exportFormat === f} onSelect={() => setExportPref({ format: f })} hint={EXPORT_FORMATS[f].hint}>
-                {EXPORT_FORMATS[f].label}
-              </MenuItem>
-            ))}
-            <div className="my-1 border-t border-line" role="separator" />
-            <MenuItem onSelect={() => (close(), void exportPng.run('download'))} disabled={exportPng.status === 'busy'} hint={exportFormat === 'jpg' ? 'Placa activa · 2160 px · JPG 95 %' : 'Placa activa · 2160 px · PNG < 5 MB'}>
-              {exportPng.label}
-            </MenuItem>
-            {exportPng.shareable && (
-              <MenuItem onSelect={() => (close(), void exportPng.run('share'))} hint="Instagram, WhatsApp…">
-                COMPARTIR ESTA PLACA
-              </MenuItem>
-            )}
-            {slides.length > 1 && (
-              <MenuItem onSelect={() => (close(), runBatch('zip'))} disabled={Boolean(exporting)} hint="Todas las placas + caption.txt">
-                DESCARGAR TODAS (.ZIP)
-              </MenuItem>
-            )}
-            {slides.length > 1 && (
-              <MenuItem onSelect={() => (close(), runBatch('png'))} disabled={Boolean(exporting)} hint="Cada placa por separado (en el celular: compartir)">
-                {slides.length} PNG SUELTOS
-              </MenuItem>
-            )}
-            <MenuItem onSelect={() => (close(), runDual())} disabled={Boolean(exporting)} hint="Un .zip con /feed_4x5/ y /stories_9x16/">
-              FEED + HISTORIAS (.ZIP)
-            </MenuItem>
-          </>
-        )}
-      </Menu>
+      {exportMenu()}
     </>
   )
 
@@ -840,8 +864,90 @@ export default function App() {
       slideIndex={active}
       onNudge={exporting ? undefined : nudge}
       onPick={exporting ? undefined : onPick}
+      drag={isDesktop}
     />
   )
+
+  // Aviso breve (guardado con ⌘/Ctrl + S, etc.).
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef(0)
+  const showToast = (t: string) => {
+    setToast(t)
+    window.clearTimeout(toastTimer.current)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+  }
+  /** ⌘/Ctrl + S: el set queda guardado ya (proyecto, plan del día o proyecto nuevo con nombre sugerido). */
+  const saveNow = () => {
+    if (currentProject) return showToast(`✓ «${currentProject.name}» guardado`)
+    if (deck.packDay) return showToast('✓ Guardado en el Plan Semanal')
+    if (isPristine(deck.slides)) return showToast('Todavía no hay cambios para guardar')
+    const name = catalogOpen?.title ?? suggestName(deck)
+    projectActions.saveAs(name)
+    showToast(`✓ Guardado en Mis proyectos como «${name}»`)
+  }
+  // Atajos de escritorio: ← / → cambian de placa y ⌘/Ctrl + S guarda (deshacer / rehacer, arriba).
+  const shortcuts = useRef<(e: KeyboardEvent) => void>(() => undefined)
+  shortcuts.current = (e: KeyboardEvent) => {
+    const k = e.key.toLowerCase()
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && k === 's') {
+      // Siempre se evita el «Guardar página» del navegador (también con el cursor en un campo).
+      e.preventDefault()
+      saveNow()
+      return
+    }
+    const t = e.target as HTMLElement | null
+    if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || exporting) return
+    // Con un modal o menú abierto (visible), las flechas son de ese control.
+    if ([...document.querySelectorAll('[role="dialog"], [role="menu"]')].some((el) => el.getClientRects().length > 0)) return
+    if (e.key === 'ArrowLeft' && active > 0) {
+      e.preventDefault()
+      selectSlide(active - 1)
+    } else if (e.key === 'ArrowRight' && active < slides.length - 1) {
+      e.preventDefault()
+      selectSlide(active + 1)
+    }
+  }
+  useEffect(() => {
+    if (mode !== 'canvas') return
+    const on = (e: KeyboardEvent) => shortcuts.current(e)
+    window.addEventListener('keydown', on)
+    return () => window.removeEventListener('keydown', on)
+  }, [mode])
+
+  // CELULAR: alto visible real (el teclado achica el layout) y swipe horizontal entre placas.
+  const viewportH = useViewportHeight(!isDesktop)
+  const keyboardOpen = !isDesktop && viewportH !== null && window.innerHeight - viewportH > 150
+  const swipe = useRef<{ x: number; y: number; t: number } | null>(null)
+  const onTouchStart = (e: React.TouchEvent) => {
+    swipe.current = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() } : null
+  }
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s0 = swipe.current
+    swipe.current = null
+    const t = e.changedTouches[0]
+    if (!s0 || !t) return
+    const dx = t.clientX - s0.x
+    const dy = t.clientY - s0.y
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - s0.t > 900) return
+    const next = Math.min(slides.length - 1, Math.max(0, active + (dx < 0 ? 1 : -1)))
+    if (next !== active) selectSlide(next)
+  }
+  type MobileTab = 'ai' | PanelTab
+  const mobileTab: MobileTab = studio === 'create' ? 'ai' : tab
+  const setMobileTab = (t: MobileTab) => {
+    if (t === 'ai') return setStudio('create')
+    setStudio('edit')
+    setPanelTab({ tab: t })
+    mobilePanelRef.current?.scrollTo({ top: 0 })
+  }
+  const MOBILE_TABS: [MobileTab, string, string][] = [
+    ['ai', '✨', 'Crear IA'],
+    ['text', '✏️', 'Contenido'],
+    ['style', '🎨', 'Diseño'],
+    ['export', '📐', 'Extras'],
+  ]
+  const mobileSeg = (on: boolean) => `min-h-9 rounded-md px-2.5 font-mono text-[11px] font-semibold transition ${on ? 'bg-cyan text-carbon' : 'text-steel'}`
 
   const canvasUI = isDesktop ? (
       <div className="flex h-dvh overflow-hidden">
@@ -879,57 +985,130 @@ export default function App() {
         </main>
       </div>
   ) : (
-    <div className="flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
-      <header className="flex items-center justify-between gap-2 border-b border-line px-4 py-2.5">
-        <BrandBar />
-        <div className="w-36 shrink-0">
-          <ModeSwitch mode={mode} onChange={setMode} compact />
+    // CELULAR: app nativa en 100dvh sin doble scroll — barra de 48 px, lienzo fijo arriba (swipe entre
+    // placas) y panel de edición con scroll propio + pestañas táctiles al pie.
+    <div
+      className="fixed inset-x-0 top-0 flex flex-col overflow-hidden bg-carbon pt-[env(safe-area-inset-top)]"
+      style={{ height: viewportH ?? '100dvh' }}
+      data-testid="mobile-app"
+    >
+      <header className="relative z-30 flex h-12 shrink-0 items-center gap-1.5 border-b border-line px-2">
+        <div className="flex min-w-0 flex-1 items-center overflow-hidden">{projectBar(true)}</div>
+        <div role="group" aria-label="Formato" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface-2 p-0.5">
+          <button type="button" aria-pressed={state.aspect === 'feed'} onClick={() => update({ aspect: 'feed' })} className={mobileSeg(state.aspect === 'feed')}>
+            4:5
+          </button>
+          <button type="button" aria-pressed={state.aspect === 'story'} onClick={() => update({ aspect: 'story' })} className={mobileSeg(state.aspect === 'story')}>
+            9:16
+          </button>
         </div>
-      </header>
-      <div className="relative z-30 flex items-center gap-2 overflow-x-auto border-b border-line px-4 py-2 scrollbar-none">
-        {/* Fila con scroll horizontal: nada se encoge (si no entra, se desliza). */}
-        <div className="shrink-0">{projectBar(true)}</div>
-        {undoButtons}
-        {newButton}
-        {formatSwitch}
-        {toolsRight}
-      </div>
-      <main className="tc-grid-bg relative min-h-0 flex-1 px-4 pt-3 pb-3">
-        {preview(4)}
-        {onboarding}
-      </main>
-      <div className="space-y-2 border-t border-line px-4 py-2">
-        {!exporting && quickActions}
-        {!exporting && <EditBar state={state} update={update} />}
-        {slideBar()}
-      </div>
-
-      <section
-        className={`flex shrink-0 flex-col border-t border-line bg-carbon transition-[height] duration-300 ease-out ${
-          drawerOpen ? 'h-[58dvh]' : 'h-auto'
-        }`}
-      >
         <button
           type="button"
-          onClick={() => setDrawerOpen((o) => !o)}
-          aria-expanded={drawerOpen}
-          className="flex items-center justify-between px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] font-mono text-[11px] font-semibold tracking-[0.18em] text-cyan"
+          onClick={() => {
+            setMobileTab('export')
+            setDoctorOpen({ open: true })
+          }}
+          title={`Doctor de retención: ${report.score}/100 · ${report.findings.length} hallazgo(s).`}
+          className="min-h-9 shrink-0 rounded-md px-1.5 font-mono text-[11px] font-bold text-carbon"
+          style={{ background: SCORE_COLOR(report.score) }}
         >
-          <span>[ {drawerOpen ? 'CERRAR PANEL' : 'EDITAR PLACA'} ]</span>
-          <svg
-            viewBox="0 0 24 24"
-            className={`size-4 transition-transform ${drawerOpen ? 'rotate-180' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-          >
-            <path d="m6 15 6-6 6 6" />
-          </svg>
+          {report.score}
         </button>
-        {drawerOpen && (
-          <div className="tc-scroll min-h-0 flex-1 overflow-y-auto border-t border-line">
-            {panel}
+        <div className="shrink-0">{exportMenu(true)}</div>
+        <Menu ariaLabel="Más opciones" buttonClass="min-h-9 shrink-0 rounded-md border border-line px-2 font-mono text-[14px] text-steel" label="⋯">
+          {(close) => (
+            <>
+              <MenuItem onSelect={() => (close(), newBlank())} hint="Portada limpia (lo suelto queda como borrador)">
+                + NUEVO EN BLANCO
+              </MenuItem>
+              <MenuItem onSelect={() => (close(), history.undo())} disabled={!history.canUndo}>
+                ↶ DESHACER
+              </MenuItem>
+              <MenuItem onSelect={() => (close(), history.redo())} disabled={!history.canRedo}>
+                ↷ REHACER
+              </MenuItem>
+              <MenuItem onSelect={() => (close(), setCreateOpen(true))} hint="Plan Semanal y generador completo">
+                📅 PLAN SEMANAL / + CREAR
+              </MenuItem>
+              {state.aspect === 'feed' && (
+                <MenuItem onSelect={() => (close(), remix())} hint="Todo el carrusel a historias con stickers">
+                  ⇅ REMIX 9:16
+                </MenuItem>
+              )}
+              <MenuItem onSelect={() => (close(), setFeedGrid(true))}>⊞ GRILLA 3×3 DEL PERFIL</MenuItem>
+              <MenuItem checked={overlay} onSelect={() => setOverlay((o) => !o)}>
+                OVERLAY INSTAGRAM
+              </MenuItem>
+              <MenuItem checked={Boolean(state.slideCounter)} onSelect={() => update({ slideCounter: !state.slideCounter })}>
+                CONTADOR 01/05
+              </MenuItem>
+              <MenuItem onSelect={() => (close(), setMode('video'))}>🎬 TACTICAL VIDEO</MenuItem>
+            </>
+          )}
+        </Menu>
+      </header>
+
+      <section
+        className="tc-grid-bg relative shrink-0 border-b border-line"
+        style={{ height: keyboardOpen ? '34%' : '46%' }}
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        data-testid="mobile-canvas"
+      >
+        <div className="absolute inset-0 px-3 pt-2 pb-6">{preview(2)}</div>
+        {slides.length > 1 && (
+          <div className="absolute inset-x-0 bottom-1.5 z-10 flex items-center justify-center gap-1.5" role="tablist" aria-label="Placas">
+            {slides.map((_, i) => (
+              <button
+                key={i}
+                type="button"
+                role="tab"
+                aria-selected={i === active}
+                aria-label={`Ir a la placa ${i + 1}`}
+                onClick={() => selectSlide(i)}
+                className="flex h-6 items-center px-0.5"
+              >
+                <span className={`block h-1.5 rounded-full transition-all ${i === active ? 'w-5 bg-fire' : 'w-1.5 bg-steel/50'}`} />
+              </button>
+            ))}
           </div>
+        )}
+        {onboarding}
+      </section>
+
+      <section className="flex min-h-0 flex-1 flex-col">
+        <div ref={mobilePanelRef} className="tc-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain" data-testid="mobile-panel">
+          {studio === 'edit' && <div className="sticky top-0 z-20 border-b border-line bg-carbon/95 px-2 py-1.5 backdrop-blur">{slideBar(undefined, true)}</div>}
+          {studio === 'edit' && tab === 'style' && !exporting && (
+            <div className="border-b border-line px-3 py-2">
+              <EditBar state={state} update={update} />
+            </div>
+          )}
+          {panelBody}
+        </div>
+        {!keyboardOpen && (
+          <nav role="tablist" aria-label="Panel móvil" className="grid shrink-0 grid-cols-4 border-t border-line bg-carbon pb-[env(safe-area-inset-bottom)]" data-testid="mobile-tabbar">
+            {MOBILE_TABS.map(([id, icon, label]) => {
+              const on = mobileTab === id
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={on}
+                  onClick={() => setMobileTab(id)}
+                  className={`relative flex min-h-12 flex-col items-center justify-center gap-0.5 font-mono text-[10px] font-semibold tracking-[0.04em] transition ${on ? (id === 'ai' ? 'text-fire' : 'text-cyan') : 'text-steel'}`}
+                >
+                  <span className="text-[16px] leading-none" aria-hidden>
+                    {icon}
+                  </span>
+                  {label}
+                  {on && <span className={`absolute top-0 h-0.5 w-8 ${id === 'ai' ? 'bg-fire' : 'bg-cyan'}`} />}
+                  {id === 'export' && report.score < 100 && <span className="absolute top-1 right-[22%] rounded bg-gold px-1 text-[8px] font-bold text-carbon">{report.score}</span>}
+                </button>
+              )
+            })}
+          </nav>
         )}
       </section>
     </div>
@@ -938,6 +1117,11 @@ export default function App() {
   return (
     <>
       {mode === 'canvas' && canvasUI}
+      {toast && (
+        <div role="status" data-testid="toast" className="pointer-events-none fixed inset-x-0 top-14 z-[60] flex justify-center px-4">
+          <span className="rounded-lg border border-cyan/50 bg-carbon/95 px-3 py-2 font-mono text-[11px] font-semibold tracking-[0.06em] text-cyan shadow-xl">{toast}</span>
+        </div>
+      )}
       {mode === 'canvas' && (
         <CreateDrawer open={createOpen} onClose={() => setCreateOpen(false)}>
           {createFlow}

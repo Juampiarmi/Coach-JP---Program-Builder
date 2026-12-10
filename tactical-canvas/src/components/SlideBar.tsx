@@ -29,6 +29,8 @@ interface Props {
   exporting: string | null
   /** Utilidades extra al final de la zona derecha (swap, overlay, formato) */
   trailing?: ReactNode
+  /** Celular: todo en una sola fila (la tira de placas se desliza) */
+  compact?: boolean
 }
 
 /** Tira de placas debajo del lienzo: [ PLACA 1 ← → ⧉ | PLACA 2 | … ] + «+ PLACA ▾», − y ✨ IA en esta placa. */
@@ -37,16 +39,16 @@ interface Props {
  * libre, nunca se encogen: si no entran, scroll horizontal) y a la derecha las utilidades fijas.
  * Si la fila no alcanza, las utilidades bajan a una segunda línea en vez de aplastar las pestañas.
  */
-export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, onRegenerate, onInsert, onMove, regenBusy, regenNote, trailing }: Props) {
+export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, onRegenerate, onInsert, onMove, regenBusy, regenNote, trailing, compact = false }: Props) {
   const tabsRef = useRef<HTMLDivElement>(null)
   // La pestaña activa siempre queda a la vista dentro del scroll.
   useEffect(() => {
     tabsRef.current?.querySelector<HTMLElement>('[aria-current="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' })
   }, [active, count])
   return (
-    <div className="flex w-full min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+    <div className={`flex w-full min-w-0 items-center ${compact ? 'gap-1.5' : 'flex-wrap gap-x-4 gap-y-2'}`}>
       {/* Zona izquierda: las pestañas scrollean (la activa trae ← → ⧉); «+ PLACA» y − quedan fijos a la derecha. */}
-      <div className="flex min-w-[min(100%,480px)] flex-1 items-center rounded-lg border border-line bg-surface-2">
+      <div className={`flex flex-1 items-center rounded-lg border border-line bg-surface-2 ${compact ? 'min-w-0' : 'min-w-[min(100%,480px)]'}`}>
       <div
         ref={tabsRef}
         role="tablist"
@@ -120,7 +122,7 @@ export function SlideBar({ count, active, onSelect, onAdd, onRemove, exporting, 
       </div>
       </div>
       {/* Zona derecha: utilidades fijas (nunca le quitan ancho a las pestañas: si no entran, bajan). */}
-      <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+      <div className={`ml-auto flex items-center justify-end gap-2 ${compact ? 'shrink-0' : 'min-w-0 flex-wrap'}`}>
       <button
         type="button"
         onClick={onRegenerate}

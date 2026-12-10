@@ -10,6 +10,8 @@ interface Props {
   onNudge: (target: NudgeTarget, nudge: Nudge | null) => void
   /** Clic sin arrastre: qué parte del lienzo se tocó (data-part) y en qué bloque (null = fondo) */
   onPick?: (hit: CanvasPick) => void
+  /** Arrastre / escala del titular y el bloque (en el celular se apaga: el dedo hace swipe y toques) */
+  drag?: boolean
 }
 
 export interface CanvasPick {
@@ -18,6 +20,9 @@ export interface CanvasPick {
 }
 
 const LABEL: Record<NudgeTarget, string> = { headline: 'TITULAR', block: 'BLOQUE' }
+
+/** ¿Dispositivo con hover real? (@media (hover: hover) and (pointer: fine)) */
+const finePointer = () => typeof window === 'undefined' || !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches
 
 /** Rótulo del recuadro de hover: qué se edita con un clic (data-part del lienzo). */
 export function hoverLabel(part: string | null, block: NudgeTarget | null): string {
@@ -64,7 +69,7 @@ function drag(e: RPointerEvent, onMove: (ev: PointerEvent) => void) {
  * bloque central lo selecciona con una caja táctica; arrastrar lo mueve y los nodos de esquina
  * lo escalan. El ajuste se guarda en px del lienzo nativo (`state.nudge`).
  */
-export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick }: Props) {
+export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick, drag: dragOn = true }: Props) {
   const [sel, setSel] = useState<NudgeTarget | null>(null)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
@@ -116,6 +121,7 @@ export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick }: Props)
       }
       window.addEventListener('pointerup', up)
     }
+    if (!dragOn) return
     setSel(t)
     if (!t) return
     const start = current(t)
@@ -136,7 +142,8 @@ export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick }: Props)
   }
 
   const onMove = (e: RPointerEvent) => {
-    if (!onPick || !host || e.buttons) return setHover(null)
+    // Sólo con puntero fino (mouse / trackpad): en pantallas táctiles la placa queda 100 % limpia.
+    if (!onPick || !host || e.buttons || e.pointerType === 'touch' || !finePointer()) return setHover(null)
     const root = canvasRef.current
     if (!root) return
     const hits = document.elementsFromPoint(e.clientX, e.clientY)
@@ -156,7 +163,7 @@ export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick }: Props)
     <div
       ref={setHost}
       className="absolute inset-0"
-      style={{ cursor: sel ? 'move' : onPick ? 'pointer' : 'default', touchAction: 'none' }}
+      style={{ cursor: sel ? 'move' : onPick ? 'pointer' : 'default', touchAction: dragOn ? 'none' : 'manipulation' }}
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerLeave={() => setHover(null)}
