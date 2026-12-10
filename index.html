@@ -6408,7 +6408,7 @@ function insertarEjercicioEnBloque(ta, cursor, exId, blockId){
   /* directiva maestra: plantilla EXACTA pedida, nombre canónico tal cual
      vive en la biblioteca (ex.es) -- garantiza el match determinista con
      resolverVideosBloqueSports()/resolverExSports() al primer intento. */
-  const linea = (ex.es || ex.en || '') + ': 3 sets x 8-12 reps | Tempo 2011 | RIR 2 | Rest 90s';
+  const linea = (ex.es || ex.en || '') + ': 3 sets x 8-12 reps | RIR 2';      /* v77: dosis editable sin tempo ni descanso impuestos */
   const val = ta.value;
   const atEnd = cursor.start == null || cursor.start < 0 || cursor.start > val.length;
   let ins;
@@ -6823,6 +6823,8 @@ function jpDosisCanon(texto){
   var msd = r.match(/\bsin\s+(?:descanso|pausa)\b|\bno\s+rest\b/i);
   if(msd){ out.rest = 0; tapar(msd.index, msd[0].length); }
   var mr = r.match(rxRest);
+  /* v77: «pausa 2s abajo» es una pausa dentro de la repetición, no un descanso de 2 minutos */
+  if(mr && /^pausa/i.test(mr[0]) && /^(?:de\s+)?[1-9]\s*(?:s\b|seg|")(?!\s*entre)/i.test(r.slice(mr.index + mr[0].length))) mr = r.match(/\b(?:rest|descanso)\b\s*[:=\-–]?\s*/i);
   if(mr){
     var ini = mr.index + mr[0].length;
     var cl = r.slice(ini).split(/[|;\n]/)[0];
@@ -8199,6 +8201,21 @@ function jpResumenMeso(p){
   return m.map(function(w, k){ return 'S' + (k + 1) + (w && w.deload ? ' descarga ' : ' ') + String((w && w.rpe) || '').trim(); }).join(' → ');
 }
 window.jpResumenMeso = jpResumenMeso;
+/* v77: ondular es una acción explícita que reescribe S2-S4: si hay semanas con texto distinto al que se proyectaría, se avisa antes cuántas son */
+function jpSemanasAReescribir(p){
+  let n = 0;
+  ((p && p.dias) || []).forEach(d => (d.bloques || []).forEach(b => {
+    if(!(b && b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length) || jpBloqueSinOndular(b)) return;
+    [1, 2, 3].forEach(k => { if(jpSemanaPropia(b, k) && b.weekItems[k].join('\n') !== b.items.join('\n') && b.weekItems[k].join('\n') !== jpOndularBloque(b.items, k, false).join('\n')) n++; });
+  }));
+  return n;
+}
+function jpConfirmarOndular(){
+  const n = jpSemanasAReescribir(plan(S.activeId));
+  if(n && !confirm('Ondular reescribe S2, S3 y S4 desde S1. Hay ' + n + ' semana' + (n === 1 ? '' : 's') + ' de bloque con texto propio que se reemplaza' + (n === 1 ? '' : 'n') + '. ¿Continuar? (Ctrl+Z lo deshace)')) return false;
+  if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Ondular mesociclo');
+  return true;
+}
 /* opts: { dias: [indices de dia a proyectar], estructurado: true, silencioso: true }; devuelve la cantidad de bloques proyectados */
 function ondularMesocicloAutomatico(opts){
   const p = plan(S.activeId); if(!p){ if(!(opts && opts.silencioso)) toast('Seleccioná un alumno/a', 'err'); return 0; }
@@ -8643,6 +8660,73 @@ function itemsPorSemanaSB(b){
   const w = Array.isArray(b.weekItems) ? b.weekItems : [];
   return [b.items || [], Array.isArray(w[1]) ? w[1] : null, Array.isArray(w[2]) ? w[2] : null, Array.isArray(w[3]) ? w[3] : null];
 }
+/* v77 · EDICIÓN AISLADA POR SEMANA (Sports / Bodybuilding). El formato no cambia: S1 sigue en b.items y cada semana propia en b.weekItems[wk] (null = sigue a S1).
+   - cada semana se lee con jpItemsSemana y se escribe con jpEscribirSemana: escribir en S2 toca SOLO S2;
+   - si el bloque ya tiene alguna semana propia, cambiar S1 tampoco arrastra a las que la seguían: antes se fijan con el texto que ya tenían;
+   - leer, cambiar de semana o guardar nunca escribe nada. */
+function jpSemanasPlan(){
+  const p = plan(S.activeId);
+  return (p && Array.isArray(p.meso) && p.meso.length) ? Math.min(4, p.meso.length) : 4;
+}
+function jpSemanaPropia(b, wk){ return !!(wk > 0 && b && b.weekItems && typeof b.weekItems === 'object' && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length); }
+function jpItemsSemana(b, wk){ return jpSemanaPropia(b, wk) ? b.weekItems[wk] : ((b && b.items) || []); }
+/* semana que edita la pizarra de ESTE bloque: la activa del Builder; sin texto en S1 todavía (o en CrossFit, que ya tiene sus bloques por semana) se escribe la base */
+function jpSemanaEdicion(b){
+  if(!b || b.tipo !== 'list' || esPlanCFActivo(plan(S.activeId))) return 0;
+  const wk = (S.ui && typeof S.ui.week === 'number') ? S.ui.week : 0;
+  if(!(wk > 0 && wk < jpSemanasPlan())) return 0;
+  return ((b.items || []).some(l => String(l || '').trim()) || jpSemanaPropia(b, wk)) ? wk : 0;
+}
+function jpLineasSemana(v){ return (Array.isArray(v) ? v : String(v == null ? '' : v).split('\n')).map(s => String(s == null ? '' : s).trim()).filter(Boolean); }
+function jpFijarSemanas(b, texto){
+  let n = 0;
+  for(let k = 1; k < jpSemanasPlan(); k++){
+    if(jpSemanaPropia(b, k)) continue;
+    if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
+    b.weekItems[k] = texto.slice(); n++;
+  }
+  return n;
+}
+function jpEscribirSemana(b, wk, val){
+  if(!b) return false;
+  const lineas = jpLineasSemana(val), base = jpLineasSemana(b.items || []);
+  if(!(wk > 0)){
+    const cambia = lineas.join('\n') !== base.join('\n');
+    if(cambia && base.length && !esPlanCFActivo(plan(S.activeId)) && [1, 2, 3].some(k => jpSemanaPropia(b, k))) jpFijarSemanas(b, base);
+    b.items = lineas; return cambia;
+  }
+  const propia = jpSemanaPropia(b, wk);
+  if(!lineas.length){ if(propia) b.weekItems[wk] = null; return propia; }                       /* semana vaciada: vuelve a seguir a S1 */
+  if(!propia && lineas.join('\n') === base.join('\n')) return false;                            /* un refresco sin cambios no crea una semana propia */
+  if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
+  for(let k = 0; k < wk; k++) if(b.weekItems[k] === undefined) b.weekItems[k] = null;
+  b.weekItems[wk] = lineas; return true;
+}
+/* franja sobre la pizarra: qué semana se está escribiendo y qué hacen las demás */
+function jpFranjaSemana(b, wk){
+  const n = jpSemanasPlan(); if(n < 2 || esPlanCFActivo(plan(S.activeId))) return '';
+  const siguen = [], propias = [];
+  for(let k = 1; k < n; k++) (jpSemanaPropia(b, k) ? propias : siguen).push('S' + (k + 1));
+  const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : (a[0] || '');
+  const act = (S.ui && typeof S.ui.week === 'number' && S.ui.week > 0 && S.ui.week < n) ? S.ui.week : 0;
+  let est, tx, bt = '';
+  if(wk > 0){
+    const prop = jpSemanaPropia(b, wk);
+    est = prop ? 'propia' : 'sigue'; tx = prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
+    if(prop) bt = '<button type="button" data-semseguir="' + b.id + '" data-semwk="' + wk + '" title="Descarta el texto de esta semana y vuelve a usar el de S1">Volver a S1</button>';
+  } else if(act > 0){ est = 'base'; tx = 'Bloque nuevo: lo que escribas es la base de las ' + n + ' semanas'; }
+  else if(propias.length){ est = 'propia'; tx = 'Solo S1: ' + (siguen.length ? lista(propias) + (propias.length > 1 ? ' tienen' : ' tiene') + ' texto propio y ' + lista(siguen) + ' no se arrastra' + (siguen.length > 1 ? 'n' : '') : lista(propias) + ' ya tienen su texto'); }
+  else { est = 'base'; tx = 'Base: ' + lista(siguen) + ' repiten este texto'; if((b.items || []).length) bt = '<button type="button" data-semfijar="' + b.id + '" title="Guarda este texto en cada semana: después, cambiar S1 no toca las demás">Separar semanas</button>'; }
+  return '<div class="jps7 ' + est + '" data-semb="' + b.id + '"><b>S' + ((wk > 0 ? wk : 0) + 1) + '</b><span>' + esc(tx) + '</span>' + bt + '</div>';
+}
+function jpRefrescarFranja(bl, b, wk){
+  const f = bl && bl.querySelector('.jps7'); if(!f) return;
+  const t = document.createElement('div'); t.innerHTML = jpFranjaSemana(b, wk);
+  if(t.firstChild && t.firstChild.outerHTML !== f.outerHTML) f.replaceWith(t.firstChild);
+}
+window.jpItemsSemana = jpItemsSemana; window.jpEscribirSemana = jpEscribirSemana; window.jpSemanaEdicion = jpSemanaEdicion; window.jpSemanaPropia = jpSemanaPropia;
+/* texto que muestra el editor para la semana activa (resúmenes y alertas de solo lectura) */
+window.jpItemsVista = function(b){ try{ return jpItemsSemana(b, jpSemanaEdicion(b)); }catch(e){ return (b && b.items) || []; } };
 function detectadosDeItemsSB(b, arr){
   const warm = esBloqueEntradaCalorSB(b);
   const texto = (warm ? arr : itemsConNombreSB(b.titulo, arr)).join('\n');
@@ -9356,17 +9440,18 @@ function renderDay(){
       '<label class="lb">Movimientos (uno por línea)</label>' +
       '<textarea data-bf="movements" data-b="' + b.id + '" style="min-height:96px" placeholder="12 Kettlebell Swings (Rusas)\n200m en Remo Ergómetro\n20m Caminata del Granjero">' + esc((b.movements||[]).join('\n')) + '</textarea>';
     } else if(b.tipo === 'list'){
-      const cfWk = esBloqueCF ? activeCfWeek() : 0;
+      const cfWk = esBloqueCF ? activeCfWeek() : 0, wkEd = esBloqueCF ? 0 : jpSemanaEdicion(b);
       const cfWkLb = esBloqueCF && cfWk > 0 ? ((pAct.meso[cfWk]||{}).short || ('S'+(cfWk+1))) : '';
       h += '<label class="lb">' + (esBloqueCF ? 'Prescripción de ejercicios (uno por línea · carga en KG, distancia en CM/M)' : esBloqueSportsPizarra ? 'Redacción libre del bloque (ejercicio, series, reps, tempo, dropsets o supersets)' : 'Ítems (uno por línea · formato «Nombre — detalle»)') +
           (cfWkLb ? ' <span class="pill gold" style="margin-left:6px">✎ Editando ' + esc(cfWkLb) + '</span>' : '') +
         '</label>' +
         (esBloqueCF ? cfFmtToolbar(b.id) : esBloqueSportsPizarra ? sbFmtToolbar(b.id) : '') +
-        '<textarea data-bf="items" data-b="' + b.id + '" style="min-height:' + (esBloqueSportsPizarra ? '130' : '96') + 'px" placeholder="' +
+        (esBloqueCF ? '' : jpFranjaSemana(b, wkEd)) +
+        '<textarea data-bf="items" data-b="' + b.id + '"' + (wkEd > 0 ? ' data-wk="' + wkEd + '"' : '') + ' style="min-height:' + (esBloqueSportsPizarra ? '130' : '96') + 'px" placeholder="' +
           (esBloqueCF ? '10 Thrusters — 42.5/30 KG\n10 Pull-ups\n20 Wall Balls\nRemo — 500 M' :
            esBloqueSportsPizarra ? 'Press de banca con barra\n4x6-8 | Tempo 3010 | RIR 2 | Rest 120s\n[DROPSET] última serie al 20% al fallo\n\nA1. Prensa 45°: 3x10-12 | Tempo 2011\nA2. Curl femoral acostado: 3x12-15' :
            'Remo en ergómetro, ritmo suave — 3 min\nFace Pull con cuerda — 2x15') +
-        '">' + esc((b.items||[]).join('\n')) + '</textarea>';
+        '">' + esc(jpItemsSemana(b, wkEd).join('\n')) + '</textarea>';
       if(esBloqueCF){
         const fmtInfo = CF_PARAM[b.cfFmt];
         h += '<div class="fields" style="margin-top:10px">' +
@@ -9379,7 +9464,7 @@ function renderDay(){
             '<div class="f"><label>Regla de descanso</label><select data-bf="cfRest" data-b="' + b.id + '">' +
               [['', 'Sin regla'], ['1:1', '1:1 · descanso = trabajo'], ['1:2', '1:2'], ['2:1', '2:1'], ['libre', 'Libre (as needed)']].map(o => '<option value="' + o[0] + '"' + (o[0] === (b.cfRest || '') ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
             '</select></div>' +
-          '</div>' +
+          '</div>' + (window.JPG ? window.JPG.filaBloque(b) : '') +
           '<details class="cf-acc">' +
             '<summary class="lb">▾ Objetivo del estímulo &amp; Coaching Tips</summary>' +
             '<button type="button" class="btn sm gold" style="margin-top:8px" data-btips="' + b.id + '">⚡ Auto-generar Tips &amp; Pacing con IA</button>' +
@@ -9398,7 +9483,7 @@ function renderDay(){
            que el coach reportó confuso). Mismos campos genéricos de
            siempre (b.objective/b.tips) -- compile()/la app del alumno
            no cambian, sólo cambia DÓNDE se editan. */
-        h += '<details class="cf-acc" style="margin-top:10px">' +
+        h += (window.JPG ? window.JPG.filaBloque(b) : '') + '<details class="cf-acc" style="margin-top:10px">' +
             '<summary class="lb">▾ Objetivo Fisiológico &amp; Coaching Tips del bloque</summary>' +
             /* directiva maestra ("Reubicación y Scope del Generador de IA
                por Bloque Individual") -- el botón vivía como ícono ✨
@@ -9446,6 +9531,7 @@ function renderDay(){
     h += '</div></div>';
   });
 
+  if(window.JPG) h += window.JPG.filaDia();      /* v77: al terminar de escribir el día, objetivos y tips de todos los bloques con Gemini */
   if(cfActiva && d.bloques.length){
     h += renderVaultFooterCF(d);
   }
@@ -9956,7 +10042,7 @@ async function generarTipsPacingIA(bid, btn){
     if(!b){ toast('No se encontró el bloque: actualizá la pantalla y probá de nuevo', 'warn'); return; }
     /* lectura EN VIVO de la Pizarra (lo recién tipeado puede ir un paso adelante del dato guardado) */
     const taVivo = document.querySelector('textarea[data-bf="items"][data-b="' + bid + '"]');
-    if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value); }catch(e){ b.items = taVivo.value.split(/\r?\n/); } }
+    if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value, taVivo.dataset.wk || 0); }catch(e){} }
     const ctxPrev = contextoBloqueIA(b);
     if(!ctxPrev.items.length){ toast('Agregá al menos un movimiento a la Pizarra antes de generar tips con IA', 'warn'); return; }
     if(!jpIAListo('generar tips automáticamente')) return;
@@ -10166,7 +10252,7 @@ async function generarTipsSportsCore(bid, btn, senal, opt){
   }
   /* lectura EN VIVO del textarea del bloque (ediciones manuales, bisets A1/A2 recién tipeados): el dato en memoria puede ir un paso atrás */
   const taVivo = document.querySelector('textarea[data-bf="items"][data-b="' + bid + '"]');
-  if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value); }catch(e){ b.items = taVivo.value.split(/\r?\n/); } }
+  if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value, taVivo.dataset.wk || 0); }catch(e){} }
   const ctx = contextoBloqueIA(b);
   if(!ctx.items.length){ toast('Escribí o vinculá al menos un ejercicio antes de generar tips con IA', 'warn'); return; }
   const ad = contextoAtletaDiaIA();
@@ -10365,7 +10451,11 @@ function addSubEx(bid, exId){
   else if(w === 'good') toast('⭐ Ejercicio prioritario agregado');
   else toast('Ejercicio agregado');
 }
-function setBlockField(b, f, val){
+/* wk (v77): semana que escribe la pizarra (la lleva el propio textarea en data-wk); sin wk se escribe la base */
+/* v77: 0 o vacío = el coach no pautó descanso; solo un bloque viejo que nunca tuvo el dato conserva los 90 s con los que se veía */
+function jpRestBloque(b){ return (b && b.restSeconds !== undefined && b.restSeconds !== null) ? (parseInt(b.restSeconds, 10) || 0) : 90; }
+function setBlockField(b, f, val, wk){
+  if(f === 'items' && wk !== undefined && b && b.tipo === 'list'){ jpEscribirSemana(b, parseInt(wk, 10) || 0, val); return; }
   if(f === 'items' || f === 'movements') b[f] = String(val).split('\n').map(s => s.trim()).filter(Boolean);
   else if(f === 'optional') b.optional = (val === '1' || val === true);
   else if(['approxSets','efSets','restSeconds'].indexOf(f) >= 0) b[f] = parseInt(val,10) || 0;
@@ -10948,12 +11038,14 @@ function bindBuilder(){
     }
     if(t.dataset.bf){
       const b = findBlock(t.dataset.b); if(!b) return;
-      const itemsPrevios = (t.dataset.bf === 'items' && Array.isArray(b.items)) ? b.items.slice() : null;
+      const wkTa = t.dataset.bf === 'items' ? (parseInt(t.dataset.wk, 10) || 0) : 0;      /* v77: el textarea escribe SOLO la semana que muestra */
+      const itemsPrevios = (t.dataset.bf === 'items' && !wkTa && Array.isArray(b.items)) ? b.items.slice() : null;
       /* findBlock() ya resuelve `b` DENTRO de la semana activa (d.bloques
          apunta ahí, ver sincronizarBloquesSemana()) -- así que escribir en
          b.items acá ya escribe en el bloque propio de ESA semana, sin
          ningún desvío especial por campo/disciplina como antes. */
-      setBlockField(b, t.dataset.bf, t.type === 'checkbox' ? t.checked : t.value);
+      setBlockField(b, t.dataset.bf, t.type === 'checkbox' ? t.checked : t.value, t.dataset.bf === 'items' ? wkTa : undefined);
+      if(t.dataset.bf === 'items') jpRefrescarFranja(t.closest('.block'), b, wkTa);
       /* el coach escribió a mano el objetivo o los tips (tecla real, no un volcado de un generador): queda marcado y "Alinear con la ficha" lo respeta */
       if(e.isTrusted && (t.dataset.bf === 'objective' || t.dataset.bf === 'tips')){ b.jpMano = b.jpMano || {}; b.jpMano[t.dataset.bf === 'objective' ? 'o' : 't'] = true; }
       /* FIX (bug introducido en la directiva de independencia de semanas):
@@ -11212,7 +11304,17 @@ function bindBuilder(){
       return;
     }
     if(t.dataset.copiardia){ abrirModalCopiarDia(); return; }
-    if(t.dataset.ondularmeso){ ondularMesocicloAutomatico(); return; }
+    if(t.dataset.ondularmeso){ if(jpConfirmarOndular()) ondularMesocicloAutomatico(); return; }
+    if(t.dataset.semseguir){
+      const bS = findBlock(t.dataset.semseguir), wS = parseInt(t.dataset.semwk, 10) || 0; if(!bS || !jpSemanaPropia(bS, wS)) return;
+      if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('S' + (wS + 1) + ' vuelve a S1');
+      bS.weekItems[wS] = null; save(); renderBuilder(); toast('S' + (wS + 1) + ' vuelve a seguir a S1 en este bloque'); return;
+    }
+    if(t.dataset.semfijar){
+      const bF = findBlock(t.dataset.semfijar); if(!bF) return;
+      if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Separar semanas');
+      jpFijarSemanas(bF, jpLineasSemana(bF.items || [])); save(); renderBuilder(); toast('Semanas separadas: cada una guarda su propio texto'); return;
+    }
     if(t.dataset.migrarpizarra){ migrarBloqueAPizarra(t.dataset.migrarpizarra); return; }
     if(t.dataset.fmtins){
       const ta = panel.querySelector('textarea[data-bf="items"][data-b="' + t.dataset.b + '"]');
@@ -13793,7 +13895,7 @@ function weekDetail(block, weekIdx){
   }
   const setsLabel = block.hasApprox ? (approxSets + ' aprox. + ' + efSets + ' Ef.') : (efSets + ' Ef.');
   const failNote = (wm.fail && block.failCapable) ? ' · última serie a FALLO TÉCNICO CONTROLADO' : '';
-  return { setsLabel: setsLabel, text: block.exerciseName + ' — ' + setsLabel + ' x ' + block.reps + ' (' + wm.rpe + failNote + ') · Tempo ' + block.tempo + ' · Descanso ' + block.restSeconds + 's', efSets: efSets, approxSets: approxSets };
+  return { setsLabel: setsLabel, text: block.exerciseName + ' — ' + setsLabel + ' x ' + block.reps + ' (' + wm.rpe + failNote + ') · Tempo ' + block.tempo + (block.restSeconds > 0 ? ' · Descanso ' + block.restSeconds + 's' : ''), efSets: efSets, approxSets: approxSets };
 }
 function supersetDetail(block, weekIdx){
   const wm = WEEKS_META[weekIdx];
@@ -16099,7 +16201,7 @@ function jpNombreBloqueCorto(b){
 function jpVersionHtml(day){
   const comp = jpBloquesComplementarios(day), ext = state.mode === 'complete';
   const hint = !comp.length ? jpT('app.ver.h.igual')
-    : (ext ? jpT('app.ver.h.ext', { n: comp.length })
+    : (ext ? jpT('app.ver.h.ext', { n: comp.length }).replace(/(s)/g, comp.length === 1 ? '' : 's')
            : jpT('app.ver.h.std', { n: comp.map(jpNombreBloqueCorto).filter(Boolean).slice(0, 3).join(', ') || comp.length }));
   const btn = function(modo, tit, min, on){
     return '<button type="button" class="jp-ver-b' + (on ? ' on' : '') + '" data-ver="' + modo + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + tit + '</b> <i aria-hidden="true">·</i> <span>' + min + '</span></button>';
@@ -21201,8 +21303,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
           if(lineas.length && (block.category === 'strength' || block.category === 'accessory') && filas.indexOf('jp-cf-rest') < 0){
             var segQ = 0;
             for(var qi = 0; qi < lineas.length && !segQ; qi++){ segQ = jpCfParsearDescanso(lineas[qi]) || 0; }
-            if(!(segQ > 0)) segQ = block.category === 'accessory' ? 60 : 90;
-            /* descanso prescrito < 30 s = micro-pausa: sin botón */
+            /* v77: solo con descanso escrito por el coach (antes se ofrecían 90 / 60 s inventados); < 30 s = micro-pausa: sin botón */
             if(segQ >= 30 && !jpCfIntervaloCtx){
               var lbQ = 'Descanso \\u00b7 ' + String(block.title || 'Bloque').replace(/[<>"&]/g, '').slice(0, 28);
               btnRest = '<button type="button" class="jp-cf-quickrest" data-rest-sec="' + segQ + '" data-rest-lb="' + lbQ + '">DESCANSO R&Aacute;PIDO ' + jpCfRestMMSS(segQ) + '</button>';
@@ -21216,8 +21317,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
            descanso sin abrir el cronómetro. Chip de 1 toque que dispara la
            barra flotante de descanso (CoachTV.rest, el MISMO motor que ya
            usa Bodybuilding al tildar una serie), con el descanso prescrito
-           ("Rest 90s" en cualquier línea del bloque) o, si no hay, 90s en
-           fuerza / 60s en accesorio. Si el bloque ya trae su propio botón
+           ("Rest 90s" en cualquier línea del bloque); si el coach no pautó
+           descanso, no hay chip (v77). Si el bloque ya trae su propio botón
            "INICIAR REST" in-situ (línea de descanso explícita), no se
            duplica. WODs/metcon quedan afuera: ahí manda el reloj del WOD. */
 
@@ -21913,7 +22014,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       if(estM && nomPuroE && (estM[1] || titBiset || (actual && actual.tipo === 'biserie'))){
         var letraE = estM[1].toUpperCase();
         if(!actual || actual.tipo !== 'biserie' || (letraE && actual.letra && actual.letra !== letraE) || (estM[2] === '1' && actual.subs.length)){
-          actual = { tipo:'biserie', titulo: titSuper ? 'Superserie' : 'Biset / Triset', subs:[], rondas:3, restSeconds:90, letra: letraE };
+          actual = { tipo:'biserie', titulo: titSuper ? 'Superserie' : 'Biset / Triset', subs:[], rondas:3, restSeconds:0, letra: letraE };
           entries.push(actual);
         }
         if(!actual.letra) actual.letra = letraE;
@@ -21925,7 +22026,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
         return;
       }
       if(subM){
-        if(!actual || actual.tipo !== 'biserie'){ actual = { tipo:'biserie', titulo:'Biset / Triset', subs:[], rondas:3, restSeconds:90 }; entries.push(actual); }
+        if(!actual || actual.tipo !== 'biserie'){ actual = { tipo:'biserie', titulo:'Biset / Triset', subs:[], rondas:3, restSeconds:0 }; entries.push(actual); }
         var resSub = extraerTecnicaSB(subM[3]);
         var dosisSub = parsearDosisSB(resSub.texto);
         var parenM = resSub.texto.match(/\\(([^)]+)\\)/);
@@ -21943,7 +22044,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
         return;
       }
       if(RX_BISET_HEAD_SB.test(linea) && (!actual || actual.tipo !== 'biserie' || actual.subs.length)){
-        actual = { tipo:'biserie', titulo: linea.replace(/^(biset|superset|triset|circuito)\\s*[·:\\-]?\\s*/i, '').trim() || linea, subs:[], rondas:3, restSeconds:90 };
+        actual = { tipo:'biserie', titulo: linea.replace(/^(biset|superset|triset|circuito)\\s*[·:\\-]?\\s*/i, '').trim() || linea, subs:[], rondas:3, restSeconds:0 };
         entries.push(actual);
         return;
       }
@@ -23243,7 +23344,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
         const subsInfo = entry.subs.map(function(sub, si){
           const exIdx = sub.idxOrig != null ? 'e' + sub.idxOrig : 'b' + idx + 's' + si;      /* agrupado por título: conserva la clave de registro que ya tenía */
           /* entre estaciones del mismo biset no hay descanso (A1 -> A2 sin pausa): el Rest real corresponde a la ultima estacion */
-          const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : '');
+          const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : (entry.restSeconds || ''));      /* v77: sin «Rest» escrito queda vacío (antes 90 s fijos) */
           const tmp = document.createElement('div');
           tmp.innerHTML = renderSetRowsNativeSB(weekIdx, dayId, block.id, exIdx, rondasN, sub.unidad, true, sub.tecnica ? { tecnica: sub.tecnica, pct: sub.tecnicaPct, myo: sub.myoInfo } : null, (sub.idxOrig != null ? rirSemanaAnteriorSB(block, weekIdx, sub.idxOrig) : rirSemanaAnteriorSB(block, weekIdx, idx, si)), sub.nombre, sub.unidad === 'reps' || !sub.unidad ? sub.reps : '');
           const rows = Array.prototype.map.call(tmp.querySelectorAll('.jp-set-row-native'), function(r){ return r.outerHTML; });
@@ -35169,6 +35270,8 @@ body.cf-modo .block .block-body > .cf-levels{display:block !important}
     if(seg > 0) return seg;
     var slot = bl ? bl.querySelector('.timer-slot[data-rest]') : null;
     if(slot){ var s = parseInt(slot.dataset.rest, 10); if(s > 0) return s; }
+    /* v77: descanso en 0 o Pizarra sin «Rest» escrito = el coach no pautó descanso: el reloj no arranca solo */
+    if(seg === 0 || (b && Array.isArray(b.items)) || (bl && bl.querySelector('.jp-sb-board'))) return 0;
     try{ return parseInt(state.restSec, 10) || 90; }catch(e){ return 90; }
   }
   function nombreDe(bl, row){
@@ -35276,7 +35379,7 @@ body.cf-modo .block .block-body > .cf-levels{display:block !important}
   window.jpArrancarDescansoRonda = function(bl, caj){
     if(!bl || esCF()) return;
     var lb = (caj && etiquetaRonda(bl, caj.querySelector('.set-row'))) || ('Descanso · ' + nombreDe(bl));
-    arrancar(descansoDe(bl), lb);
+    var segR = descansoDe(bl); if(segR > 0) arrancar(segR, lb);      /* v77: sin descanso pautado no arranca */
   };
   /* directiva ("Reconstrucción total del tracker de series en Sports") --
      mismo puente que jpArrancarDescansoRonda: el nuevo botón de check
@@ -35343,7 +35446,8 @@ body.cf-modo .block .block-body > .cf-levels{display:block !important}
        nunca agrupado) sigue exactamente igual que siempre. */
     if(agrupado(bl)) return;
     var lb = 'Descanso · ' + nombreDe(bl, row);
-    setTimeout(function(){ arrancar(descansoDe(bl), lb, row); }, 90);
+    var segD = descansoDe(bl); if(!(segD > 0)) return;
+    setTimeout(function(){ arrancar(segD, lb, row); }, 90);
   });
   /* al cerrar un bloque de fuerza */
   document.addEventListener('change', function(e){
@@ -35353,7 +35457,8 @@ body.cf-modo .block .block-body > .cf-levels{display:block !important}
     var b = bloqueDe(bl ? bl.dataset.blockId : '');
     if(!b || !(b.isBlock || b.isSuperset || b.isFinisher)) return;
     if(bl.classList.contains('wu-card')) return;
-    setTimeout(function(){ arrancar(descansoDe(bl), 'Descanso de bloque'); }, 120);
+    var segB = descansoDe(bl); if(!(segB > 0)) return;
+    setTimeout(function(){ arrancar(segB, 'Descanso de bloque'); }, 120);
   });
 
   /* el HUD nunca tapa la navegación de la rutina */
@@ -53726,6 +53831,13 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-criterio.jp-criterio-dia{ margin-top:12px !important; }
 /* menos vacío antes de la firma: el contenido conserva sus 112 px para el botón flotante (v31/v63) y el pie deja de sumar 34 px más */
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) #mainContent.main + .site-footer{ margin-top:12px !important; }
+/* =========================================================
+   v77 · DOSIS SIN DESCANSO ESCRITO (solo presentación)
+   «AL FALLO» pegado a la dosis: centrado debajo de «3 SERIES», como parte de la prescripción (antes quedaba suelto a la izquierda).
+========================================================= */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-sb-ex > .jp-dose-bar + .jp-sb-badge-fallo{
+  display:flex !important; width:fit-content !important; margin:0 auto 12px !important;
+}
 </style>
 
 </body>
@@ -54048,7 +54160,7 @@ function buildProgramConfig(ath){
           isBlock: true, exerciseName: nm, exerciseNameEn: nmEn,
           hasApprox: !!b.hasApprox, approxSets: parseInt(b.approxSets,10) || 0,
           efSets: parseInt(b.efSets,10) || 1, reps: b.reps || '', tempo: b.tempo || '',
-          restSeconds: parseInt(b.restSeconds,10) || 90, failCapable: !!b.failCapable,
+          restSeconds: jpRestBloque(b), failCapable: !!b.failCapable,
           metodologia: b.metodologia || ''
         });
         if(b.altNote) out.altNote = b.altNote;
@@ -54064,7 +54176,7 @@ function buildProgramConfig(ath){
         });
         Object.assign(out, {
           isSuperset: true, isTriset: list.length >= 3, exercises: list,
-          efSets: parseInt(b.efSets,10) || 3, restSeconds: parseInt(b.restSeconds,10) || 90,
+          efSets: parseInt(b.efSets,10) || 3, restSeconds: jpRestBloque(b),
           failCapable: !!b.failCapable
         });
         /* trabajo agrupado: el reloj de descanso espera a la ronda completa */
@@ -74608,7 +74720,7 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
     setTimeout(() => btn.classList.remove('vc-scan-anim'), 700);
     /* los vinculos existentes (verdes) quedan intactos: el re-escaneo solo intenta vincular los que figuran "Sin video vinculado" */
     const ta = bl.querySelector('textarea[data-bf="items"], textarea[data-bf="movements"]');
-    if(ta && b.tipo === 'list'){ try{ setBlockField(b, 'items', ta.value); }catch(x){} }
+    if(ta && b.tipo === 'list'){ try{ setBlockField(b, 'items', ta.value, ta.dataset.wk || 0); }catch(x){} }
     chips(bl, b);
     try{ save(); }catch(x){}
     const nOk = bl.querySelectorAll('.vid-chips .vc.ok').length, nNo = bl.querySelectorAll('.vid-chips .vc.no').length;
@@ -74938,10 +75050,8 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
             if(!String(b.reps || '').trim()){ b.reps = '8-12'; n++; }
           }
           if(!String(b.tempo || '').trim()){ b.tempo = '2011'; n++; }
-          if(!(parseInt(b.restSeconds, 10) > 0)){ b.restSeconds = 90; n++; }
         } else if(b.tipo === 'superset'){
           if(!silencioso && !(parseInt(b.efSets, 10) > 0)){ b.efSets = 3; n++; }
-          if(!(parseInt(b.restSeconds, 10) > 0)){ b.restSeconds = 90; n++; }
           (b.ejercicios || []).forEach(e => {
             if(!silencioso && !String(e.reps || '').trim()){ e.reps = '10-12'; n++; }
             if(!String(e.tempo || '').trim()){ e.tempo = '2011'; n++; }
@@ -84079,9 +84189,10 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
           S.ui = S.ui || {};
           S.ui.week = parseInt(s.dataset.wkjump, 10) || 0;
           save();
+          jpRedibujarSemana();      /* v77: la pizarra muestra y escribe la semana elegida */
           pintarBarra();
           var box = document.getElementById('weekBox-' + s.dataset.wkjump);
-          if(box){
+          if(box && !jpEnBloques(e)){
             box.scrollIntoView({ behavior:'smooth', block:'center' });
             box.classList.add('wk-flash');
             setTimeout(function(){ box.classList.remove('wk-flash'); }, 1400);
@@ -84092,6 +84203,20 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
       });
     }
     return b;
+  }
+
+  /* v77: redibuja el día con la semana nueva sin mover al coach del bloque que estaba mirando */
+  function jpRedibujarSemana(){
+    var ref = null, off = 0;
+    [].some.call(document.querySelectorAll('#dayPanel .block'), function(el){ var r = el.getBoundingClientRect(); if(r.bottom > 140){ var i = el.querySelector('[data-b]'); ref = i && i.getAttribute('data-b'); off = r.top; return true; } return false; });
+    var ac = document.activeElement, foco = ac && ac.matches && ac.matches('#dayPanel textarea[data-bf="items"]') ? ac.getAttribute('data-b') : '';
+    try{ renderBuilder(); }catch(e){ console.warn('semana', e); }
+    if(ref && off < window.innerHeight){ var n = document.querySelector('#dayPanel .block [data-b="' + ref + '"]'), bl = n && n.closest('.block'); if(bl) window.scrollBy(0, bl.getBoundingClientRect().top - off); }
+    if(foco){ var ta = document.querySelector('#dayPanel textarea[data-bf="items"][data-b="' + foco + '"]'); if(ta) try{ ta.focus({ preventScroll: true }); }catch(e){} }
+  }
+  /* si hay bloques a la vista, el coach está programando: no se salta a la ficha de la semana */
+  function jpEnBloques(){
+    return [].some.call(document.querySelectorAll('#dayPanel .block'), function(el){ var r = el.getBoundingClientRect(); return r.height > 0 && r.top < window.innerHeight - 60 && r.bottom > 140; });
   }
 
   /* Chip de prescripción por rango dinámico de RIR — refleja la semana
@@ -84148,7 +84273,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Proyectar mesociclo ondulado');
 
     var base = defaultWeeks();
-    var s1 = p.meso[0] || base[0];
+    var s1 = p.meso[0] || base[0], objPrev = p.meso.map(function(w){ return (w && w.objetivo) || ''; });
     p.meso = [
       Object.assign({}, base[0], s1, { phase: s1.phase || base[0].phase }),
       Object.assign({}, base[1], {
@@ -84170,6 +84295,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
         note:'Descarga fisiológica — 40-50% menos series efectivas e intensidad ~60% para disipar la fatiga central y articular.'
       })
     ];
+    p.meso.forEach(function(w, i){ if(objPrev[i]) w.objetivo = objPrev[i]; });      /* v77 */
     save();
     if(typeof renderBuilder === 'function') renderBuilder();
     toast('⚡ Mesociclo ondulado proyectado — S2, S3 y S4 actualizadas');
@@ -85831,7 +85957,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
 
   /* ---------- nombres: diccionario de jerga -> canónico, luego biblioteca ---------- */
   var GENERICOS = ['bicep', 'tricep', 'pecho', 'espalda', 'pierna', 'brazo', 'ejercicio', 'musculo'];
-  var RX_PLACEHOLDER = /^(?:A\d+[.)]\s*)?(?:ejercicio|exercise|nombre(?:\s+del\s+ejercicio)?)(?:\s*\d+)?\s*$/i;
+  var RX_PLACEHOLDER = /^(?:[A-F]\d+[.)]\s*)?(?:ejercicio|exercise|nombre(?:\s+del\s+ejercicio)?)(?:\s*\d+)?\s*$/i;
   var RX_VARIABLES = /\b[XYZWT]\s*(?:sets?|reps?|series)\b|\|\s*Tempo\s*(?:\||$)|\|\s*RIR\s*$|\b\d+\s*Reps\s*\|\s*Tempo\s*\|\s*RIR\b/;
   var DICC = [
     [/^(?:plancha|plank|plancha frontal|plancha rkc|plank rkc|plancha isometrica)$/, 'Plank RKC'],
@@ -85876,7 +86002,17 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
 
   /* ---------- una parte de prescripción -> campos ---------- */
+  /* v77 · formas de escribir que antes se perdían o se leían mal: «3 x fallo», «3xAMRAP», «3 sets of 12», «6x400 m» (metros, no minutos ni reps), «@8» (RPE) */
+  var RX_FALLO = /(\d+)\s*(?:series?|sets?|x|×)\s*(?:x|×|de|a|:|hasta)?\s*(?:(?:al?|el)\s+)?(fallo|amrap|m[aá]x(?:imas?)?(?:\s+reps?)?)(?:\s+t[eé]cnico)?(?![a-záéíóú])/i;
+  function escritura(t){
+    return String(t || '').replace(/\b(sets?|series?|rondas?)\s+of\s+(?=\d)/gi, '$1 de ')
+      .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{2,5}(?:-\d{2,5})?)\s*(m|mts?|metros?)(?![a-záéíóú'])/gi, function(x, a){ return (+/(\d+)\D*$/.exec(a)[1] >= 20) ? a + 'mts' : x; })
+      .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{1,4}(?:-\d{1,4})?)\s*(?:cal(?:or[ií]as?)?)(?![a-záéíóú])/gi, '$1cal')
+      .replace(/@\s*([5-9](?:[.,]5)?|10)(?!\s*[\d.,%]|\s*(?:kg|lb|rir|rpe))(?![a-z])/gi, ' RPE $1 ');
+  }
   function parsePart(texto){
+    texto = escritura(texto);
+    var __fa = RX_FALLO.exec(texto); if(__fa) texto = texto.replace(__fa[0], ' ');
     var __cn = (typeof jpDosisCanon === 'function') ? jpDosisCanon(' ' + String(texto || '').replace(/^\s*(?:[-*]|\d+[.)])\s+/, '') + ' ') : null;    var r = ' ' + String(texto || '').replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '') + ' ', m, d = {};
     /* descanso: solo con palabra clave (los "30 segundos de plancha" son tiempo bajo tensión, no descanso) */
     if(__cn){
@@ -85887,8 +86023,8 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       if(__cn.sets){
         d.sets = __cn.sets; d.reps = __cn.reps;
         if(__cn.tramos.length > 1) d.tramos = __cn.tramos;
-        var __mu = /^(\d+(?:-\d+)*)(s|min|m)$/.exec(String(__cn.reps));
-        if(__mu){ d.reps = __mu[1]; d.unit = __mu[2] === 's' ? 'seg' : 'min'; }
+        var __mu = /^(\d+(?:-\d+)*)(s|min|m|cal)$/.exec(String(__cn.reps));
+        if(__mu){ d.reps = __mu[1]; d.unit = __mu[2] === 's' ? 'seg' : (__mu[2] === 'cal' ? 'cal' : (__mu[2] === 'm' && parseInt(__mu[1], 10) >= 20 ? 'm' : 'min')); }
       }
       r = ' ' + __cn.resto + ' ';
     }
@@ -85926,10 +86062,12 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     else if(!d.reps && (m = r.match(/(?:\bx\s*|\s)(\d{1,2})\s*$/i)) && /[a-záéíóú]{3}/i.test(r.replace(m[0], ''))){ d.reps = m[1]; r = r.replace(m[0], ' '); }
     r = r.replace(/\b(?:entre\s+(?:sets?|series?|rondas?)|al\s+final|de\s+reserva|x\b)/gi, ' ').replace(/\b(?:biset|bi-set|superserie|superset|super\s+set)\b\s*[:\-–]?/gi, ' ');
     r = r.replace(/\b(?:tempo|rir|rpe|rest|descanso)\b/gi, ' ');      /* etiquetas vacías ("4 Reps | Tempo | RIR"): nunca son parte del nombre */
+    if(__fa){ d.sets = parseInt(__fa[1], 10); d.reps = 'al fallo'; d.fallo = true; delete d.tramos; }
     d.nombre = r.replace(/\([^)]*\)/g, ' ').replace(/[()]/g, ' ').replace(/\s*\u00d7\s*$/, '').replace(/\s+/g, ' ').replace(/^[\s\-–•*:,.;|@]+|[\s\-–•*:,.;|@]+$/g, '').replace(/^(?:de|con|x)\s+/i, '').replace(/\s+(?:de|con|x|a)$/i, '').trim();
     return d;
   }
 
+  var CON_PCT = false;      /* la línea trae su carga en % (la nota va debajo): no se le agrega un RIR */
   function defaults(d, nombre, esBiset){
     var iso = RX_ISO.test(nombre) || (d.tiempo && /plan|plank|hollow|iso/i.test(nombre));
     var cont = RX_CONT.test(nombre);
@@ -85939,14 +86077,16 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if(!o.sets) o.sets = (o.esTiempo && cont) ? 1 : (o.esTiempo ? (esBiset ? 3 : 1) : 3);
     if(!o.reps){ o.reps = o.esTiempo ? '30' : '10-12'; if(o.esTiempo && !o.unit) o.unit = 'seg'; }
     if(o.esTiempo && !o.unit) o.unit = 'seg';
-    if(o.tempo === undefined) o.tempo = (iso || (o.esTiempo && (cont || iso))) ? (iso ? 'Isométrico' : 'continuo') : '2011';
-    if(o.rir === undefined) o.rir = (core || cont || iso) ? '0' : '1';
+    o.fallo = !!d.fallo;
+    var sinCampos = o.unit === 'm' || o.unit === 'cal' || (o.unit === 'min' && !cont && !iso);      /* v77: distancia, calorías o minutos corridos no llevan tempo ni RIR inventados */
+    if(o.tempo === undefined) o.tempo = sinCampos ? '' : (iso || (o.esTiempo && (cont || iso))) ? (iso ? 'Isométrico' : 'continuo') : '2011';
+    if(o.rir === undefined) o.rir = (sinCampos || o.fallo || CON_PCT) ? '' : (core || cont || iso) ? '0' : '1';
     o.restDef = (core || iso) ? 45 : ((RX_PESADO.test(nombre) && !RX_NO_PESADO.test(nombre)) ? 90 : 60);
     return o;
   }
   function lineaDosis(o){
-    var reps = o.reps + (o.unit ? ' ' + o.unit : (o.esTiempo ? '' : ' reps')) + (o.lado ? ' ' + o.lado : '');
-    return o.sets + ' ' + (o.sets === 1 ? 'Serie' : 'Series') + ': ' + reps + ' | Tempo ' + o.tempo + ' | RIR ' + o.rir + (o.carga ? ' | ' + o.carga + ' kg' : '');
+    var reps = o.reps + (o.fallo ? '' : (o.unit ? ' ' + o.unit : (o.esTiempo ? '' : ' reps'))) + (o.lado ? ' ' + o.lado : '');
+    return o.sets + ' ' + (o.sets === 1 ? 'Serie' : 'Series') + ': ' + reps + (o.tempo ? ' | Tempo ' + o.tempo : '') + (o.rir !== '' ? ' | RIR ' + o.rir : '') + (o.carga ? ' | ' + o.carga + ' kg' : '');
   }
   /* esquema multi-tramo / pirámide: "1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off) | Tempo 3010 | RIR 1" -- solo lo que escribió el coach */
   function lineaTramos(tramos, tempo, rir){
@@ -85967,7 +86107,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     return t;
   }
   function claseChunk(c){
-    c = String(c).replace(/^A\d+[.)]\s*/i, '').trim();
+    c = String(c).replace(/^[A-F]\d+[.)]\s*/i, '').trim();
     if(RX_REST_LINE.test(c)) return 'rest';
     var p = parsePart(c), dosis = !!(p.sets || p.reps || p.rir !== undefined || p.tempo || p.rest !== undefined);
     if(!p.nombre) return dosis ? 'dose' : 'x';
@@ -85975,8 +86115,24 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   /* "Hack squat / 4 Series: 12 reps | Tempo 2011 | RIR 1 / Rest 90s" -> nombre / dosis (tempo y RIR como campos) / Rest, cada uno en su línea.
      Solo se abre cuando el primer tramo es el ejercicio y todo lo demás es dosis o descanso: "Press 4x10 / Remo 4x10" (biset) no se toca. */
+  /* v77 · lo que no es dosis pasa a su propio renglón «Nota: …» en vez de quedar pegado al nombre (o de perderse):
+     «4x8. Bajá lento y no rebotes», «4x8 pausa 2s abajo», «5x5 @80%» */
+  var RX_CON_DOSIS = /\d\s*[x×]\s*(?:\d|fallo|amrap)|\b\d+\s*(?:series?|sets?|reps?|repeticiones)\b/i;
+  function separarNotas(raw){
+    var t = raw.trim(), pre = '', notas = [], m;
+    if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || !RX_CON_DOSIS.test(t)) return [raw];
+    if((m = /^(?:[A-F]\d+\s*[.):]?\s+|\d+[.)]\s+)/i.exec(t))){ pre = m[0]; t = t.slice(pre.length); }
+    if((m = /^(.*?)\.\s+([A-ZÁÉÍÓÚÑ¿¡].{7,})$/.exec(t)) && RX_CON_DOSIS.test(m[1]) && !RX_CON_DOSIS.test(m[2]) && !/\b(?:rest|descanso|tempo|rir|rpe)\b/i.test(m[2])){ t = m[1]; notas.push(m[2].replace(/\.$/, '')); }
+    if((m = /\s*(?:\bcon\s+)?\bpausa\s+(?:de\s+)?([1-9])\s*(?:segundos?|segs?|seg|s|")(?![a-záéíóú])((?:\s+(?:abajo|arriba|en\s+(?:el|la)\s+[a-záéíóúñ]+))?)(?!\s*entre)/i.exec(t))){ t = t.replace(m[0], ' '); notas.push('Pausa ' + m[1] + 's' + m[2]); }
+    if((m = /\s*(?:@\s*|\bal?\s+|\|\s*)(\d{2,3}(?:\s*[-–]\s*\d{2,3})?)\s*%(?:\s*(?:del?\s+)?(?:1\s*)?RM\b)?/i.exec(t)) && t.indexOf('+') < 0){ t = t.replace(m[0], ' '); notas.push('Carga al ' + m[1].replace(/\s+/g, '') + '%' + (/RM/i.test(m[0]) ? ' del 1RM' : '')); }
+    if((m = RX_FALLO.exec(t)) && !/fallo/i.test(m[2])){ t = t.replace(m[0], m[1] + ' series al fallo'); notas.push('Máximas repeticiones por serie' + (/amrap/i.test(m[2]) ? ' (AMRAP)' : '')); }
+    if(!notas.length) return [raw];
+    return [pre + t.replace(/\s+/g, ' ').replace(/\s*\|\s*$/, '').trim()].concat(notas.map(function(n){ return 'Nota: ' + cap1(n); }));
+  }
+  function traePct(lineas, i){ for(var j = i + 1; j < lineas.length && j < i + 5; j++){ var t = lineas[j].trim(); if(/^nota:\s*carga al \d/i.test(t)) return true; if(!RX_REST_LINE.test(t) && !/^nota:/i.test(t)) return false; } return false; }
   function expandirLineas(lineas){
     var out = [];
+    lineas = [].concat.apply([], lineas.map(separarNotas)).map(function(l){ return RX_TECNICA.test(l) ? l : l.replace(/^\s*([A-F]\d{1,2})(?:\s*[.):]\s*|\s+[-–]\s+|\s+)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, function(x, a){ return a.toUpperCase() + '. '; }); });
     lineas.forEach(function(raw){
       var t = raw.trim();
       if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); return; }
@@ -86019,7 +86175,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   function formatearLinea(linea, opts){
     opts = opts || {};
     var t = String(linea || '').trim();
-    var __pre = '', __mpre = t.match(/^(A\d+)[.)]\s*(.*)$/i);
+    var __pre = '', __mpre = t.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
     if(__mpre){ __pre = __mpre[1].toUpperCase() + '. '; t = __mpre[2]; }
     var cnT = (typeof jpDosisCanon === 'function') ? jpDosisCanon(t) : null;
     if(cnT && cnT.tramos.length > 1 && cnT.corte > 0){
@@ -86038,7 +86194,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     } else {
       partes = t.split(/\s*\+\s*|\s+\/\s+/);
     }
-    partes = partes.map(function(p){ return p.trim(); }).filter(Boolean);
+    partes = partes.map(function(p){ return p.trim().replace(/^[A-F]\d+\s*(?:[.):]\s*|[-–]\s+|\s)\s*(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, ''); }).filter(Boolean);      /* «A1) Press + A2) Remo»: el prefijo se vuelve a poner abajo, una sola vez */
     var ds = partes.map(parsePart);
     /* hay al menos un nombre y un dato de dosis, y ningún nombre largo (redacción libre) */
     var okNombres = ds.every(function(d){ return d.nombre && d.nombre.split(' ').length <= 7 && !/\b(?:hacé|hace|hagan|quiero|tres|cuatro|cinco|seis|siete|ocho|diez|doce|despues|luego|primero|entre|ultima|ultimas)\b/i.test(norm(d.nombre)); });
@@ -86056,14 +86212,13 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     var os = ds.map(function(d){ var c = nombreCanonico(d.nombre); return defaults(d, c.nombre, esBiset); });
     var restExp = ds.map(function(d){ return d.rest; }).filter(function(x){ return x !== undefined; })[0];
     var restLbl = ds.map(function(d){ return d.restLabel; }).filter(Boolean)[0];
-    var rest = restExp !== undefined ? restExp : (esBiset ? (os.every(function(o){ return o.restDef === 45; }) ? 45 : Math.max.apply(null, os.map(function(o){ return o.restDef; }))) : os[0].restDef);
     var out = [];
     os.forEach(function(o, i){
-      out.push(esBiset ? 'A' + (i + 1) + '. ' + o.nombre : o.nombre);
+      out.push(esBiset ? (__pre ? __pre.charAt(0) : 'A') + (i + 1) + '. ' + o.nombre : o.nombre);
       out.push(lineaDosis(o));
     });
-    if(!opts.sinRest) out.push('Rest ' + ((restExp !== undefined && restLbl) ? restLbl : (rest + 's')));
-    if(__pre && out.length && !/^A\d+\. /.test(out[0])) out[0] = __pre + out[0];
+    if(!opts.sinRest && restExp !== undefined) out.push('Rest ' + (restLbl || (restExp + 's')));      /* v77: sin descanso escrito no se inventa ninguno */
+    if(__pre && out.length && !/^[A-F]\d+\. /.test(out[0])) out[0] = __pre + out[0];
     return out;
   }
 
@@ -86072,6 +86227,8 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     var d = parsePart(linea);
     if(d.nombre || !(d.sets || d.reps)) return null;
     var o = defaults(d, nombrePrevio || '', false);
+    /* v77: «20-18-16-14 reps» queda como la escribió el coach (antes se abría en «1x20 + 1x18 + …») */
+    if(d.tramos && !/[x×+]/.test(linea) && /\d+(?:\s*[-–]\s*\d+){2,}/.test(linea)) return { dosis: d.sets + ' Series: ' + d.reps + ' reps' + (d.tempo ? ' | Tempo ' + d.tempo : '') + (d.rir ? ' | RIR ' + d.rir : ''), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
     if(d.tramos) return { dosis: lineaTramos(d.tramos, d.tempo, d.rir), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
     return { dosis: lineaDosis(o), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
   }
@@ -86079,16 +86236,16 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   /* ---------- texto completo ---------- */
   function procesarTexto(texto){
     var lineas = expandirLineas(String(texto || '').split(/\r?\n/));
-    var out = [], ia = [], i, nombrePrevio = '', cambios = 0, restPend = null, placeholders = 0;
-    var cierraRest = function(){ if(restPend){ out.push('Rest ' + restPend + 's'); restPend = null; } };
+    /* v77: antes se agregaba un «Rest» por tipo de ejercicio (90 / 60 / 45 s) al cerrar cada dosis sin descanso; ahora la ausencia se respeta tal cual */
+    var out = [], ia = [], i, nombrePrevio = '', cambios = 0, placeholders = 0;
     for(i = 0; i < lineas.length; i++){
-      var raw = lineas[i], t = raw.trim();
-      if(!t){ cierraRest(); out.push(''); continue; }
-      if(RX_PLACEHOLDER.test(t)){ placeholders++; cierraRest(); out.push(raw); continue; }
+      var raw = lineas[i], t = raw.trim(); CON_PCT = traePct(lineas, i);
+      if(!t){ out.push(''); continue; }
+      if(RX_PLACEHOLDER.test(t)){ placeholders++; out.push(raw); continue; }
       if(RX_REST_LINE.test(t)){
         var rr = parsePart(t);
         if(rr.rest !== undefined){
-          restPend = null; var __rt = 'Rest ' + (rr.restLabel || (rr.rest + 's'));
+          var __rt = 'Rest ' + (rr.restLabel || (rr.rest + 's'));
           /* "Rest" consecutivo (con o sin líneas vacías en el medio) = huérfano: queda uno solo, el último que escribió el coach */
           var __ul = out.length - 1; while(__ul >= 0 && out[__ul] === '') __ul--;
           if(__ul >= 0 && /^Rest /.test(out[__ul])){ out.length = __ul; cambios++; }
@@ -86097,14 +86254,14 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
         else out.push(raw);
         continue;
       }
-      if(RX_TECNICA.test(t) || /^[-•*]\s+\S/.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ cierraRest(); out.push(raw); continue; }
-      var est = t.match(/^(A\d+)[.)]\s*(.*)$/i);
+      if(RX_TECNICA.test(t) || /^[-•*]\s+\S/.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); continue; }
+      var est = t.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
       if(est){
         var pe = parsePart(est[2]);
         if(pe.nombre && !(pe.sets || pe.reps)){
           var grupo = [{ l: est[1].toUpperCase(), n: pe.nombre }], j = i + 1;
           while(j < lineas.length){
-            var mm = lineas[j].trim().match(/^(A\d+)[.)]\s*(.*)$/i); if(!mm) break;
+            var mm = lineas[j].trim().match(/^([A-F]\d+)[.)]\s*(.*)$/i); if(!mm) break;
             var pj = parsePart(mm[2]); if(pj.sets || pj.reps || !pj.nombre) break;
             grupo.push({ l: mm[1].toUpperCase(), n: pj.nombre }); j++;
           }
@@ -86115,13 +86272,11 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
               var cg = nombreCanonico(g.n), og = defaults(Object.assign({}, pdd), cg.nombre, true);
               osG.push(og); out.push(g.l + '. ' + cg.nombre); out.push(lineaDosis(og));
             });
-            var nxt = (lineas[j + 1] || '').trim();
-            if(pdd.rest !== undefined) out.push('Rest ' + pdd.rest + 's');
-            else if(!RX_REST_LINE.test(nxt)) out.push('Rest ' + (osG.every(function(o){ return o.restDef === 45; }) ? 45 : Math.max.apply(null, osG.map(function(o){ return o.restDef; }))) + 's');
+            if(pdd.rest !== undefined) out.push('Rest ' + (pdd.restLabel || (pdd.rest + 's')));
             nombrePrevio = grupo[grupo.length - 1].n; cambios++; i = j; continue;
           }
           var ce = nombreCanonico(pe.nombre); out.push(est[1].toUpperCase() + '. ' + ce.nombre); nombrePrevio = ce.nombre; if(ce.nombre !== est[2].trim()) cambios++; continue; }
-        if(pe.nombre){ var fe = formatearLinea(est[2], { sinRest: true }); if(fe){ out.push(est[1].toUpperCase() + '. ' + fe[0]); fe.slice(1).forEach(function(x){ out.push(x); }); nombrePrevio = fe[0]; cambios++; continue; } }
+        if(pe.nombre){ var fe = formatearLinea(est[1] + '. ' + est[2], { sinRest: true }); if(fe){ out.push(/^[A-F]\d+\. /.test(fe[0]) ? fe[0] : est[1].toUpperCase() + '. ' + fe[0]); fe.slice(1).forEach(function(x){ out.push(x); }); nombrePrevio = fe[0]; cambios++; continue; } }
         out.push(raw); continue;
       }
       /* nombre solo + dosis en la línea siguiente */
@@ -86129,15 +86284,11 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       if(solo){
         out.push(solo.dosis); cambios += (solo.dosis !== t ? 1 : 0);
         if(solo.rest !== undefined) out.push('Rest ' + (solo.restLabel || (solo.rest + 's')));
-        else {
-          var sig = (lineas[i + 1] || '').trim();
-          if(!RX_REST_LINE.test(sig) && !/^A\d+[.)]/i.test(sig)) restPend = solo.restDef;
-        }
         continue;
       }
       if(/\s\+\s|\s\/\s|\b(?:biset|superserie|superset)\b/i.test(t) && !/\d\s*[x×]\s*\d|\bsets?\b|\bseries\b/i.test(t)){
         var sg2 = (lineas[i + 1] || '').trim();
-        if(sg2 && !/^A\d+[.)]/i.test(sg2) && !RX_REST_LINE.test(sg2)){
+        if(sg2 && !/^[A-F]\d+[.)]/i.test(sg2) && !RX_REST_LINE.test(sg2)){
           var pd2 = parsePart(sg2);
           if(!pd2.nombre && (pd2.sets || pd2.reps || pd2.rir !== undefined || pd2.tempo)){ t = t + ' ' + sg2; i++; }
         }
@@ -86158,20 +86309,20 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       }
       if(pt.nombre && !(pt.sets || pt.reps) && t.split(' ').length <= 8 && !/[:]/.test(t) && !(pt.rir !== undefined || pt.tempo || pt.rest !== undefined)){
         /* nombre de ejercicio solo: se canoniza y se espera su dosis en la línea que sigue */
-        var cn = nombreCanonico(pt.nombre); cierraRest(); out.push(cn.nombre); nombrePrevio = cn.nombre; if(cn.nombre !== t) cambios++; continue;
+        var cn = nombreCanonico(pt.nombre); out.push(cn.nombre); nombrePrevio = cn.nombre; if(cn.nombre !== t) cambios++; continue;
       }
       var f = formatearLinea(t, {});
       if(f){
-        cierraRest();
         /* "Rest" ya escrito debajo: no se duplica el automático */
         var sg = (lineas[i + 1] || '').trim();
         if(RX_REST_LINE.test(sg) && /^Rest /.test(f[f.length - 1])) f.pop();
-        f.forEach(function(x){ out.push(x); }); nombrePrevio = f[0].replace(/^A\d+\.\s*/, ''); cambios++; continue;
+        f.forEach(function(x){ out.push(x); }); nombrePrevio = f[0].replace(/^[A-F]\d+\.\s*/, ''); cambios++; continue;
       }
       /* redacción libre: lo resuelve la IA (nivel 2) */
       ia.push({ idx: out.length, texto: t }); out.push(raw);
     }
-    cierraRest();
+    CON_PCT = false;
+    if(!cambios && out.join('\n') !== String(texto || '').split(/\r?\n/).join('\n')) cambios++;
     return { lineas: out, ia: ia, cambios: cambios, placeholders: placeholders };
   }
 
@@ -86185,7 +86336,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     /* las líneas de dosis que devuelve la IA ("4x10-12 | Tempo 2011 | RIR 2") pasan por el mismo formateador canónico */
     var prev = '';
     return ls.map(function(l){
-      var a = l.match(/^(A\d+)[.)]\s*(.*)$/i);
+      var a = l.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
       if(a){ prev = a[2]; return a[1].toUpperCase() + '. ' + nombreCanonico(a[2]).nombre; }
       var ds = formatearDosisSola(l, prev);
       if(ds){ var rr = parsePart(l).rest; return rr !== undefined && !/\|/.test(l) ? 'Rest ' + rr + 's' : ds.dosis + (rr !== undefined ? '\nRest ' + rr + 's' : ''); }
@@ -86203,10 +86354,10 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       '  Línea 2: Series x Reps | Tempo | RIR\n' +
       '  Línea 3: (Si hay A2) "A2. Nombre"\n' +
       '  Línea 4: Series x Reps | Tempo | RIR\n' +
-      '  Línea Final: Rest Xs\n' +
+      '  Línea Final (SOLO si la entrada indica un descanso; si no lo indica, omitila): Rest Xs\n' +
       '- Tempo y RIR (o RPE convertido a RIR) van siempre como campos separados por | en la línea de dosis, nunca pegados al nombre del ejercicio.\n' +
       '- Si hay una progresión de cargas (ej. 2x8, 2x6, 2x4) escribila como "2x8 + 2x6 + 2x4 | Tempo 3010 | RIR 1".\n' +
-      '- Un solo "Rest" por ejercicio o biset: nunca dos líneas Rest seguidas.\n' +
+      '- Un solo "Rest" por ejercicio o biset (con el valor exacto de la entrada): nunca dos líneas Rest seguidas.\n' +
       '- Devolvé EXCLUSIVAMENTE las líneas estructuradas, sin código Markdown, sin explicaciones ni saludos.';
     var out = await window.CoachAI.generarTexto(prompt, 'Sos un formateador estricto de prescripciones de entrenamiento. Respondés únicamente con las líneas pedidas, en texto plano.', { maxTokens: 400, plain: true });
     return normalizarSalidaIA(out);
@@ -92860,7 +93011,7 @@ JP_I18N.add('en', {
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Cambiar ejercicio');
     ta.value = reemplazarLinea(ta.value, idx, nuevo);
     ta.dispatchEvent(new Event('input', { bubbles: true }));                /* mismo camino que tipear: revincula video, alertas y formato */
-    try{ var b = findBlock(bid); if(b && typeof setBlockField === 'function') setBlockField(b, 'items', ta.value); }catch(er){}
+    try{ var b = findBlock(bid); if(b && typeof setBlockField === 'function') setBlockField(b, 'items', ta.value, ta.dataset.wk || 0); }catch(er){}
     toast('🔄 Ejercicio cambiado: ' + ex.es + (ex.videoId ? ' · video vinculado' : ' · sin video en la biblioteca'));
     marcarObsoleto(ta);
     if(recalc && hayClaveIA()){
@@ -99588,7 +99739,7 @@ html body:not(#_):not(#__) .jp-badge{ display:none !important; }
       }catch(eTi){}
     } else return false;
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function'){ try{ CoachUndo.vigilar('Sugerencia del día'); }catch(eU){} }
-    b.items = items;
+    if(a.tipo === 'serie' && typeof jpEscribirSemana === 'function') jpEscribirSemana(b, 0, items); else b.items = items;      /* v77: cambiar la dosis de S1 no arrastra a las semanas con texto propio */
     try{ if(typeof jpSyncTituloPizarra === 'function' && a.tipo === 'estacion') jpSyncTituloPizarra(b, prev); }catch(eS){}
     return true;
   }
@@ -100051,8 +100202,9 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block.jp-col > .block
   function resumenBloque(b){
     if(!b) return '';
     var est = [], rest = '', rir = '', rirs = [], nombres = 0, letras = 0;
-    if(Array.isArray(b.items) && b.items.length){
-      b.items.forEach(function(l){
+    var its = typeof window.jpItemsVista === 'function' ? window.jpItemsVista(b) : b.items;      /* v77: el renglón plegado muestra la semana que se está editando */
+    if(Array.isArray(its) && its.length){
+      its.forEach(function(l){
         var t = plano(l); if(!t) return;
         var d = dosis(t);
         if(/^(?:rest|descanso|pausa)\b/i.test(t)){ if(d.rest) rest = d.restLabel ? d.restLabel.replace(/s$/, ' s') : segs(d.rest); return; }
@@ -100566,6 +100718,14 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
     try{ if(typeof window.jpSyncTituloPizarra === 'function') window.jpSyncTituloPizarra(b, prev); }catch(e){}
   }
   function guardarYDibujar(){ try{ window.save(); }catch(e){} try{ window.renderBuilder(); }catch(e){} }
+  /* v77 · el texto propio de S2–S4 acompaña a la estructura: se une o se separa igual que S1 (antes quedaba el texto viejo en esas semanas) */
+  function propia(b, k){ return !!(b && b.weekItems && Array.isArray(b.weekItems[k]) && b.weekItems[k].length); }
+  function deSemana(b, k){ return propia(b, k) ? b.weekItems[k] : (b.items || []); }
+  function juntar(a, c, L){
+    var ea = estaciones(a), eb = estaciones(c), items = [];
+    ea.est.concat(eb.est).forEach(function(e, k){ items.push(L + (k + 1) + '. ' + e.nombre); e.lineas.forEach(function(x){ items.push(x); }); });
+    return items.concat(ea.resto.length ? ea.resto : eb.resto);
+  }
   function unir(id){
     var d = dia(), b = d && window.findBlock(id); if(!b) return false;
     var i = d.bloques.indexOf(b), s = d.bloques[i + 1];
@@ -100573,10 +100733,10 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
     var ea = estaciones(b.items), eb = estaciones(s.items), todas = ea.est.concat(eb.est);
     if(todas.length < 2 || todas.length > 4){ aviso('Un biset / triset junta de 2 a 4 ejercicios (quedarían ' + todas.length + ')', 'warn'); return false; }
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Unir bloques en ' + (todas.length === 2 ? 'biset' : todas.length === 3 ? 'triset' : 'circuito'));
-    var L = letraDe(b.items, i), items = [];
-    todas.forEach(function(e, k){ items.push(L + (k + 1) + '. ' + e.nombre); e.lineas.forEach(function(x){ items.push(x); }); });
-    items = items.concat(ea.resto.length ? ea.resto : eb.resto);
+    var L = letraDe(b.items, i), items = juntar(b.items, s.items, L);
+    var sem = [null, 1, 2, 3].map(function(k){ return k && (propia(b, k) || propia(s, k)) ? juntar(deSemana(b, k), deSemana(s, k), L) : null; });
     ponerItems(b, items);
+    if(sem.some(Boolean)) b.weekItems = sem;
     if(plano(s.tips)) b.tips = (plano(b.tips) ? String(b.tips).replace(/\s+$/, '') + '\n' : '') + String(s.tips).trim();
     d.bloques.splice(i + 1, 1);
     guardarYDibujar();
@@ -100588,11 +100748,19 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
     var i = d.bloques.indexOf(b), ea = estaciones(b.items);
     if(ea.est.length < 2) return false;
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Separar ' + (b.titulo || 'bloque'));
-    var nuevos = [];
+    var nuevos = [], N = ea.est.length, sem = ea.est.map(function(){ return [null, null, null, null]; }), haySem = false;
+    [1, 2, 3].forEach(function(k){
+      if(!propia(b, k)) return;
+      haySem = true;
+      var ew = estaciones(b.weekItems[k]); if(!ew.est.length){ sem[0][k] = b.weekItems[k].slice(); return; }
+      ew.est.forEach(function(e, j){ var q = Math.min(j, N - 1); sem[q][k] = (sem[q][k] || []).concat([e.nombre], e.lineas); });
+      sem.forEach(function(x){ if(x[k]) x[k] = x[k].concat(ew.resto); });
+    });
     ea.est.forEach(function(e, k){
       var items = [e.nombre].concat(e.lineas).concat(ea.resto);
-      if(k === 0){ ponerItems(b, items); return; }
+      if(k === 0){ ponerItems(b, items); if(haySem) b.weekItems = sem[0]; return; }
       var nb = window.newBlock('list'); nb.sportsPizarra = !!b.sportsPizarra; nb.category = b.category; nb.titulo = e.nombre; nb.items = items;
+      if(haySem) nb.weekItems = sem[k];
       if(b.modalidad) nb.modalidad = b.modalidad;
       nuevos.push(nb);
     });
@@ -100683,7 +100851,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
   var ATAJOS = [
     ['?', 'Abre o cierra esta hoja de atajos'], ['Ctrl + K', 'Paleta de comandos del Builder: saltar a un día, una semana, un alumno o correr una acción (en las demás vistas sigue siendo la búsqueda global)'], ['Ctrl + S', 'Guarda en el acto'], ['Ctrl + D', 'Duplica el bloque donde está el foco'],
     ['Alt + ↑ / Alt + ↓', 'Sube o baja el bloque donde está el foco'], ['Alt + 1 … 4', 'Cambia a la semana S1 … S4'],
-    ['/', 'En el texto de un bloque: plantillas (biset, triset, pirámide, multi-serie, myo-reps)'], ['Ctrl + Enter', 'En el importador rápido: importa directo'], ['Esc', 'Cierra menús y ventanas']
+    ['/', 'En el texto de un bloque: plantillas (biset, triset, pirámide, multi-serie, myo-reps)'], ['Ctrl + Enter', 'Salta al campo siguiente: texto del bloque → objetivo → tips → bloque siguiente (con Shift vuelve). En el importador rápido importa directo'], ['Ctrl + V', 'Una respuesta de Gemini con OBJETIVO y TIPS se separa sola en cada campo'], ['Esc', 'Cierra menús y ventanas']
   ];
   function ayuda(ab){
     var o = document.getElementById('jpbAtajos');
@@ -100901,7 +101069,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpbMesa .jpp-ind .jpp-dot{ disp
         var t = plano(l); if(!t) return;
         if(RX_RESTO.test(t)){ conResto = true; return; }
         var d = dosis(t);
-        if(d.sets && d.reps){ dosisN++; if(!d.rir && !/\bRPE\b/i.test(t)) sinRir++; if(d.rest) conResto = true; return; }
+        if(d.sets && d.reps){ dosisN++; if(!d.rir && !/\bRPE\b/i.test(t)) sinRir++; if(d.rest !== undefined) conResto = true; return; }
         if(!RX_META.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t)){ if(/^[A-F]\d+[.)]\s/i.test(t)) letras++; nombres.push(t.replace(RX_PREF, '')); }
       });
       if(dosisN && !conResto && b.category !== 'warmup') add('aviso', 'descanso', 'Sin descanso indicado');
@@ -103913,6 +104081,71 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #v-expo
 @media (min-width:1100px){
   html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #v-exportar .card:has(> ol.steps){ position:sticky; top:84px; align-self:start; }
 }
+/* v77 · semana que se edita (S1…S4 aisladas) e ida y vuelta con Gemini */
+/* =========================================================
+   v77 · SEMANA QUE SE EDITA + IDA Y VUELTA CON GEMINI
+     1 · franja sobre la pizarra: qué semana se escribe (S1…S4) y si tiene texto propio
+     2 · fila «Copiar para Gemini / Pegar respuesta» del bloque y del día
+     3 · ventana para pegar la respuesta, con vista previa
+   Objetivos táctiles de 44 px; en el celular los botones se reparten el ancho.
+========================================================= */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .block-body:has(> textarea[data-bf="items"]) > .jps7{ order:0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .block-body:has(> textarea[data-bf="items"]) > .jpg7{ order:8; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7{
+  display:flex; align-items:center; gap:10px; width:100%; box-sizing:border-box; min-height:44px; margin:6px 0 8px; padding:0 6px 0 12px;
+  border-radius:12px; border:1px solid rgba(92,225,255,.16); background:rgba(92,225,255,.045); color:#B9C7E6; font:500 .8rem/1.35 Inter,system-ui,sans-serif;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7 > b{ flex:0 0 auto; color:#8FE6FA; font:700 .95rem/1 'Chakra Petch',sans-serif; letter-spacing:.04em; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7 > span{ flex:1 1 auto; min-width:0; padding:7px 0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7.propia{ border-color:rgba(238,90,18,.42); background:rgba(238,90,18,.08); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7.propia > b{ color:#FF8A4C; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7 > button,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > button{
+  flex:0 0 auto; min-height:44px; padding:0 14px; border-radius:10px; border:1px solid rgba(92,225,255,.28); background:rgba(0,2,10,.35); color:#DCE8FF;
+  font:600 .8rem/1.15 'Chakra Petch',sans-serif; letter-spacing:.02em; text-transform:none; cursor:pointer; white-space:nowrap;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7 > button{ border-color:transparent; background:transparent; color:#8FE6FA; text-decoration:underline; text-underline-offset:3px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; width:100%; box-sizing:border-box; margin:10px 0 0; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > button:hover{ border-color:rgba(92,225,255,.6); background:rgba(92,225,255,.08); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > button[data-jpg^="pegar"]{ border-color:rgba(238,90,18,.55); color:#FFB48C; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > button[data-jpg^="pegar"]:hover{ border-color:#EE5A12; background:rgba(238,90,18,.12); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > small{ flex:1 1 160px; color:#9FB0D8; font:500 .78rem/1.3 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7.dia{ margin:4px 0 14px; padding:8px 8px 8px 14px; border-radius:14px; border:1px solid rgba(150,178,240,.16); background:rgba(10,18,44,.5); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7.dia > span{ flex:1 1 180px; color:#C9D6F5; font:600 .86rem/1.3 'Chakra Petch',sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel :is(.jps7, .jpg7) > button:focus-visible,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv :is(button, textarea):focus-visible{ outline:2px solid #5CE1FF !important; outline-offset:2px; }
+
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv{ position:fixed; inset:0; z-index:10060; display:flex; align-items:center; justify-content:center; padding:16px; background:rgba(4,8,20,.76); -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-c{ display:flex; flex-direction:column; gap:12px; width:min(640px,100%); max-height:min(88vh,88dvh); box-sizing:border-box; padding:16px; border-radius:18px; border:1px solid rgba(92,225,255,.2); background:linear-gradient(180deg,#101B3E,#0A122C); box-shadow:0 24px 60px rgba(0,0,0,.5); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-h{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-h b{ color:#fff; font:700 1.1rem/1.25 'Chakra Petch',sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-h button{ flex:0 0 44px; width:44px; height:44px; border-radius:12px; border:1px solid rgba(150,178,240,.3); background:rgba(150,178,240,.08); color:#C9D6F5; font-size:1.3rem; line-height:1; cursor:pointer; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv textarea{ flex:0 1 auto; width:100%; box-sizing:border-box; height:190px; min-height:110px; max-height:none; resize:vertical; padding:12px; border-radius:12px; border:1px solid rgba(150,178,240,.26); background:rgba(0,2,10,.45); color:#EAF1FF; font:400 16px/1.5 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-prev{ flex:1 1 auto; min-height:0; overflow:auto; display:flex; flex-direction:column; gap:8px; color:#C9D6F5; font:400 .86rem/1.5 Inter,system-ui,sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-prev p{ margin:0; color:#9FB0D8; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-f{ padding:9px 12px; border-radius:10px; background:rgba(92,225,255,.05); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-f > b{ display:block; color:#8FE6FA; font:700 .9rem/1.3 'Chakra Petch',sans-serif; overflow-wrap:anywhere; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-f > span{ display:block; margin-top:3px; overflow-wrap:anywhere; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-f.no{ background:rgba(238,90,18,.09); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv :is(.jpg-f.no > b, p.no){ color:#FFB48C; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-b{ display:flex; justify-content:flex-end; gap:10px; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-b .btn{ min-height:46px; padding:0 20px; white-space:nowrap; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-b .btn:disabled{ opacity:.45; cursor:default; }
+
+@media (max-width:560px){
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7{ flex-wrap:wrap; row-gap:0; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7 > span{ flex:1 1 calc(100% - 46px); }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jps7 > button{ margin-left:auto; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > button{ flex:1 1 calc(50% - 4px); min-width:0; padding:4px 8px; white-space:normal; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .jpg7 > :is(small, span){ flex:1 1 100% !important; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv{ align-items:flex-end; padding:0; }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-c{ border-radius:18px 18px 0 0; padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #jpgOv .jpg-b .btn{ flex:1 1 0; }
+}
+/* ventana angosta con mouse: las acciones del bloque plegado se ven siempre (antes quedaba un renglón vacío hasta pasar el puntero) */
+@media (hover:hover) and (max-width:900px){
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #dayPanel .block.jp-col > .block-h > .icon-btn{ opacity:.8 !important; }
+}
 </style>
 <script>
 /* =========================================================
@@ -104003,6 +104236,293 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______) #v-expo
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 160); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
 
   window.JP71 = { explicacionHTML: explicacionHTML, oraciones: oraciones, irABloque: irABloque, nativo: NATIVO };
+})();
+</script>
+<script>
+/* =========================================================
+   v77 · IDA Y VUELTA CON GEMINI (sin IA interna y sin claves: todo pasa por el portapapeles del coach)
+     1 · «Copiar para Gemini»: el bloque (o el día entero) con una consigna que pide la respuesta en un formato fijo. Nunca lleva el nombre del alumno
+     2 · «Pegar respuesta»: la respuesta se separa sola en Objetivo y Tips (o Pacing / Escalado en CrossFit) y cada parte va a su campo.
+         Pegar (Ctrl+V) una respuesta completa en Objetivo, en Tips o en la pizarra hace lo mismo; un texto común se pega como siempre
+     3 · respuesta con [BLOQUE 1], [BLOQUE 2]…: se reparte en todos los bloques del día, con una vista previa antes de escribir
+     4 · Ctrl+Enter salta al campo siguiente (pizarra → objetivo → tips → bloque siguiente) y Ctrl+Shift+Enter vuelve
+   No crea claves ni cambia el formato del plan: escribe en los mismos campos de siempre (b.objective / b.tips / b.cfCierre).
+   API para los tests: window.JPG.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPG) return;
+  var D = document;
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function aviso(t, k){ try{ window.toast(t, k); }catch(e){} }
+  function dia(){ try{ return window.curDay(); }catch(e){ return null; } }
+  function deshacible(t){ try{ if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar(t); }catch(e){} }
+  function esCF(){ try{ return !!window.esPlanCFActivo(window.plan(window.eval('S').activeId)); }catch(e){ return false; } }
+  function editable(b){ return !!(b && b.tipo === 'list' && (b.sportsPizarra || esCF())); }
+
+  /* ---------- 1 · lectura tolerante de la respuesta ---------- */
+  var RX_EMO = /^(?:\p{Extended_Pictographic}|️|‍|\s)+/u;
+  /* una línea sin markdown: «### **Objetivo:**», «* **SET-UP:** pies…», «> 1. texto» */
+  function limpia(l){
+    var t = String(l == null ? '' : l).replace(/[​-‏﻿]/g, '').trim();
+    if(/^```/.test(t) || /^[-=_*~]{3,}$/.test(t)) return '';
+    t = t.replace(/^>+\s*/, '').replace(/^#{1,6}\s+/, '').replace(/^(?:[*•▪·–—-]|\d{1,2}[.)])\s+/, '');
+    t = t.replace(/\*\*|__|`/g, '').replace(/^\*([^*]+)\*/, '$1');
+    return t.replace(RX_EMO, '').trim();
+  }
+  var RX_BLOQUE = /^\[?\s*bloque\s*(?:n[°º.]*\s*)?(\d{1,2})\s*(?:\]\s*[:·.–—-]?|[:·.–—-]|$)\s*(.*)$/i;
+  var RX_OBJ = /^\[?\s*objetivos?(?:\s+(?:fisiol[oó]gicos?|del?|el|este|bloque|est[ií]mulo|principal|y|foco))*\s*(?:\]\s*:?|[:–—]|\s-\s|$)\s*(.*)$/i;
+  var RX_TIPS = /^\[?\s*(?:coaching(?:\s+(?:tips?|cues?|notes?))?|tips?|cues?|pautas(?:\s+t[eé]cnicas)?|notas\s+t[eé]cnicas|puntos\s+clave|claves\s+t[eé]cnicas|consejos|estrategia\s+biomec[aá]nica)(?:\s*(?:&|\/|\by\b|\bde\b|\bdel\b|\+)\s*[^:\]]{0,48})?\s*(?:\]\s*:?|[:–—]|$)\s*(.*)$/i;
+  var RX_PAC = /^\[?\s*(?:pacing(?:\s+sugerido)?|estrategia\s+de\s+(?:pacing|ritmo))\s*(?:\]\s*:?|[:–—]|$)\s*(.*)$/i;
+  var RX_ESC = /^\[?\s*(?:escalado(?:\s*(?:\/|y)\s*(?:rx\s+alternativo|adaptaciones))?|rx\s+alternativo|scaling)\s*(?:\]\s*:?|[:–—]|$)\s*(.*)$/i;
+  var RX_EJER = /^\[?\s*(?:ejercicios?|prescripci[oó]n|rutina|entrenamiento)\s*(?:\]\s*:?|:)\s*(.*)$/i;
+  var RX_CIERRE = /^(?:¿|si\s+(?:quer[eé]s|quieres|necesit[aá]s)\b|espero\s+que\b|avisame\b|av[ií]same\b|quedo\s+a\b|decime\b|puedo\s+(?:ajustar|armar)\b|te\s+gustar[ií]a\b)/i;
+  var RX_ROTULADA = /^(?:[A-F]\d{1,2}\s*·\s*)?[A-ZÁÉÍÓÚÑ0-9][A-ZÁÉÍÓÚÑ0-9 &\/().-]{1,60}:\s*/;
+  var RX_PREFIJO = /^([A-Fa-f]\d{1,2})\s*[·.:)–—-]\s*/;
+  function rotular(l){ try{ return typeof window.jpRotularTip === 'function' ? window.jpRotularTip(l) : l; }catch(e){ return l; } }
+  function nuevo(n, titulo){ return { n: n || 0, titulo: titulo || '', items: [], objetivo: [], tips: [], pacing: [], escalado: [], con: false }; }
+
+  function leer(texto){
+    var bloques = [], cur = nuevo(0, ''), campo = 'items', est = '', pend = false;
+    var cerrar = function(){ if(cur.con || cur.n) bloques.push(cur); };
+    String(texto == null ? '' : texto).split(/\r?\n/).forEach(function(raw){
+      var l = limpia(raw), m;
+      if(!l){ if(campo === 'items' && cur.items.length) cur.items.push(''); return; }
+      if((m = RX_BLOQUE.exec(l))){ cerrar(); cur = nuevo(parseInt(m[1], 10), m[2].trim()); campo = 'items'; est = ''; pend = false; return; }
+      if((m = RX_OBJ.exec(l)) && campo !== 'tips'){ campo = 'objetivo'; cur.con = true; if(m[1]) cur.objetivo.push(m[1]); return; }
+      if((m = RX_PAC.exec(l))){ campo = 'pacing'; cur.con = true; if(m[1]) cur.pacing.push(m[1]); return; }
+      if((m = RX_ESC.exec(l))){ campo = 'escalado'; cur.con = true; if(m[1]) cur.escalado.push(m[1]); return; }
+      if((m = RX_TIPS.exec(l)) && !(campo === 'tips' && /^[^:]+:\s*\S/.test(l))){ campo = 'tips'; cur.con = true; est = ''; pend = false; if(m[1]) cur.tips.push(rotular(m[1])); return; }
+      if(campo === 'items'){ if((m = RX_EJER.exec(l))){ if(m[1]) cur.items.push(m[1]); return; } cur.items.push(l); return; }
+      if(RX_CIERRE.test(l)) return;
+      var r = rotular(l);
+      /* un rótulo de tip («SET-UP: …») después del objetivo abre los tips aunque falte el encabezado */
+      if(campo === 'objetivo'){ if(RX_ROTULADA.test(r)){ campo = 'tips'; } else { cur.objetivo.push(l); return; } }
+      if(campo === 'pacing' || campo === 'escalado'){ if(RX_ROTULADA.test(r)) campo = 'tips'; else { cur[campo].push(l); return; } }
+      /* «A1. Press inclinado» solo en su renglón: los tips que siguen son de esa estación */
+      var mE = RX_PREFIJO.exec(l);
+      if(mE && !RX_ROTULADA.test(r) && l.length < 70 && !/[.!]$/.test(l) && !/:\s*\S/.test(l.slice(mE[0].length))){ est = mE[1].toUpperCase(); pend = false; return; }
+      if(/^[^:]{2,60}:$/.test(r)){ cur.tips.push((est && !RX_PREFIJO.test(r) ? est + ' · ' : '') + r); pend = true; return; }
+      if(pend){ cur.tips[cur.tips.length - 1] += ' ' + l; pend = false; return; }
+      cur.tips.push((est && RX_ROTULADA.test(r) && !RX_PREFIJO.test(r) ? est + ' · ' : '') + r);
+    });
+    cerrar();
+    bloques = bloques.map(function(b){
+      while(b.items.length && !b.items[b.items.length - 1]) b.items.pop();
+      return { n: b.n, titulo: b.titulo, items: b.items, objetivo: b.objetivo.join(' ').trim(), tips: b.tips.filter(Boolean).join('\n'), pacing: b.pacing.join(' ').trim(), escalado: b.escalado.join(' ').trim() };
+    }).filter(function(b){ return b.objetivo || b.tips || b.pacing || b.escalado; });
+    return bloques.length ? bloques : null;
+  }
+
+  /* ---------- 2 · consigna ---------- */
+  function lineasDe(b){ try{ return (window.jpItemsVista ? window.jpItemsVista(b) : b.items) || []; }catch(e){ return (b && b.items) || []; } }
+  function contexto(){
+    var c = {}, ath = null; try{ c = window.contextoAtletaDiaIA(); ath = window.eval('active')(); }catch(e){}
+    var L = [];      /* sin nombre, sede ni notas: solo lo que cambia la consigna */
+    if(c.nivel) L.push('nivel ' + c.nivel);
+    if(ath && ath.genero) L.push(/^f/i.test(ath.genero) ? 'mujer' : 'hombre');
+    if(ath && ath.foco) L.push('objetivo: ' + ath.foco);
+    if(c.focoDia) L.push('día: ' + c.focoDia);
+    if(c.lesiones) L.push('cuidar: ' + c.lesiones);
+    return L.join(' · ');
+  }
+  function consigna(lista){
+    var cf = esCF(), varios = lista.length > 1;
+    var P = ['Sos coach de ' + (cf ? 'CrossFit e Hyrox' : 'fuerza e hipertrofia') + '. Escribí el objetivo y los coaching tips ' + (varios ? 'de cada bloque' : 'de este bloque') + ', en español rioplatense, frases cortas y concretas, sin repetir series, repeticiones ni descansos.'];
+    var ctx = contexto(); if(ctx) P.push('Contexto: ' + ctx + '.');
+    P.push('');
+    lista.forEach(function(x){
+      P.push('[BLOQUE ' + x.n + '] ' + String(x.b.titulo || '').trim());
+      lineasDe(x.b).forEach(function(l){ if(String(l || '').trim()) P.push(l); });
+      P.push('');
+    });
+    P.push('Respondé SOLO con este formato, en texto plano, sin introducción, sin cierre, sin emojis y sin asteriscos' + (varios ? ', un [BLOQUE N] por cada bloque y con el mismo número' : '') + ':');
+    P.push('[BLOQUE ' + (varios ? 'N' : lista[0].n) + ']');
+    P.push('OBJETIVO: una o dos oraciones con la adaptación que busca el bloque.');
+    P.push('TIPS:');
+    P.push('SET-UP: …'); P.push('EJECUCIÓN: …'); P.push('CUIDADO: …');
+    if(cf){ P.push('PACING: …'); P.push('ESCALADO: …'); } else P.push('PROGRESIÓN: …');
+    P.push('Un tip por renglón, siempre con su rótulo en mayúsculas.' + (cf ? '' : ' En un biset o triset poné la estación adelante: «A1 · SET-UP: …».'));
+    return P.join('\n');
+  }
+  function bloquesDia(){ var d = dia(); return ((d && d.bloques) || []).map(function(b, i){ return { b: b, n: i + 1 }; }).filter(function(x){ return editable(x.b); }); }
+  function conTexto(x){ return lineasDe(x.b).some(function(l){ return String(l || '').trim(); }); }
+  function copiar(t, ok){
+    var fin = function(v){ aviso(v === false ? 'No se pudo copiar: probá de nuevo con la ventana activa' : ok, v === false ? 'warn' : undefined); };
+    try{ if(typeof window.copiarTexto === 'function'){ Promise.resolve(window.copiarTexto(t)).then(fin, function(){ fin(false); }); return; } }catch(e){}
+    try{ navigator.clipboard.writeText(t).then(function(){ fin(true); }, function(){ fin(false); }); }catch(e){ fin(false); }
+  }
+  function copiarBloque(id){
+    var x = bloquesDia().filter(function(k){ return k.b.id === id; })[0];
+    if(!x || !conTexto(x)){ aviso('Escribí primero los ejercicios del bloque', 'warn'); return ''; }
+    var t = consigna([x]); copiar(t, 'Bloque copiado: pegalo en Gemini y volvé con «Pegar respuesta»'); return t;
+  }
+  function copiarDia(){
+    var l = bloquesDia().filter(conTexto); if(!l.length){ aviso('El día todavía no tiene bloques con ejercicios', 'warn'); return ''; }
+    var t = consigna(l); copiar(t, 'Día copiado (' + l.length + (l.length === 1 ? ' bloque' : ' bloques') + '): pegalo en Gemini y volvé con «Pegar respuesta»'); return t;
+  }
+
+  /* ---------- 3 · escribir en los campos ---------- */
+  function escribirCampo(b, f, v){
+    var ta = D.querySelector('#dayPanel [data-bf="' + f + '"][data-b="' + b.id + '"]');
+    try{ window.setBlockField(b, f, v); }catch(e){ b[f] = v; }
+    if(ta){ ta.value = v; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+  }
+  /* escribe solo las partes que trae la respuesta: lo que no viene queda como estaba */
+  function aplicar(b, r){
+    if(!editable(b) || !r) return 0;
+    var n = 0;
+    if(esCF()){
+      ['objetivo', 'tips', 'pacing', 'escalado'].forEach(function(k){ if(r[k]){ escribirCampo(b, 'cfCierre.' + k, r[k]); n++; } });
+    } else {
+      var tips = [r.tips, r.pacing ? 'PACING: ' + r.pacing : '', r.escalado ? 'ESCALADO: ' + r.escalado : ''].filter(Boolean).join('\n');
+      if(r.objetivo){ escribirCampo(b, 'objective', r.objetivo); n++; }
+      if(tips){ escribirCampo(b, 'tips', tips); n++; }
+      if(n){ b.jpMano = b.jpMano || {}; if(r.objetivo) b.jpMano.o = true; if(tips) b.jpMano.t = true; }      /* texto elegido por el coach: «Alinear con la ficha» lo respeta */
+    }
+    return n;
+  }
+  function resumen(r){ var p = []; if(r.objetivo) p.push('objetivo'); var t = r.tips ? r.tips.split('\n').length : 0; if(t) p.push(t + (t === 1 ? ' tip' : ' tips')); if(r.pacing) p.push('pacing'); if(r.escalado) p.push('escalado'); return p.join(' + '); }
+  /* a qué bloque del día va cada parte: por número y, si no trae números, por título o por orden */
+  function repartir(res){
+    var l = bloquesDia(), nz = function(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\(\s*\d+\s*min\s*\)/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+    var con = l.filter(conTexto), usados = {};
+    return (res || []).map(function(r, i){
+      var x = r.n ? l.filter(function(k){ return k.n === r.n; })[0] : null;
+      if(!x && r.titulo) x = l.filter(function(k){ return nz(k.b.titulo) && nz(k.b.titulo) === nz(r.titulo); })[0];
+      if(!x && !r.n && res.length === con.length) x = con[i];
+      if(x && usados[x.b.id]) x = null;
+      if(x) usados[x.b.id] = 1;
+      return { r: r, x: x || null };
+    });
+  }
+  function guardar(){ try{ window.save(); }catch(e){} }
+  function aplicarEnBloque(id, texto){
+    var b = null; try{ b = window.findBlock(id); }catch(e){}
+    var res = leer(texto); if(!b || !res) return 0;
+    var x = bloquesDia().filter(function(k){ return k.b.id === id; })[0], r = res.length === 1 ? res[0] : res.filter(function(k){ return x && k.n === x.n; })[0];
+    if(res.length > 1 && !r) return -1;
+    deshacible('Pegar objetivo y tips');
+    var n = aplicar(b, r); guardar(); pintarEstados();
+    if(n) aviso('Listo: ' + resumen(r) + ' en «' + String(b.titulo || 'bloque').slice(0, 40) + '» (Ctrl+Z lo deshace)' + (res.length > 1 ? '. La respuesta traía ' + res.length + ' bloques: para repartirlos usá «Pegar respuesta del día»' : ''));
+    return n;
+  }
+  function aplicarEnDia(texto){
+    var res = leer(texto); if(!res) return 0;
+    var rep = repartir(res).filter(function(k){ return k.x; }); if(!rep.length) return 0;
+    deshacible('Pegar objetivos y tips del día');
+    rep.forEach(function(k){ aplicar(k.x.b, k.r); }); guardar(); pintarEstados();
+    aviso('Listo: objetivo y tips en ' + rep.length + (rep.length === 1 ? ' bloque' : ' bloques') + ' (Ctrl+Z lo deshace)');
+    return rep.length;
+  }
+
+  /* ---------- 4 · ventana para pegar (con vista previa) ---------- */
+  var UI = { modo: '', id: '', foco: null };
+  function cerrarVentana(){ var o = D.getElementById('jpgOv'); if(o) o.remove(); if(UI.foco && UI.foco.isConnected) try{ UI.foco.focus(); }catch(e){} UI.foco = null; }
+  function previa(){
+    var o = D.getElementById('jpgOv'); if(!o) return;
+    var v = o.querySelector('textarea').value, res = leer(v), box = o.querySelector('.jpg-prev'), go = o.querySelector('[data-jpg="aplicar"]'), n = 0, h = '';
+    if(!v.trim()) h = '<p>Pegá acá la respuesta completa de Gemini. Se separa sola en objetivo y tips.</p>';
+    else if(!res) h = '<p class="no">No encontré «OBJETIVO:» ni «TIPS:» en el texto. Pedile a Gemini la respuesta con la consigna de «Copiar para Gemini».</p>';
+    else if(UI.modo === 'dia') repartir(res).forEach(function(k){
+      if(k.x) n++;
+      var ya = k.x && (esCF() ? (k.x.b.cfCierre && (k.x.b.cfCierre.objetivo || k.x.b.cfCierre.tips)) : (k.x.b.objective || k.x.b.tips));
+      h += '<div class="jpg-f' + (k.x ? '' : ' no') + '"><b>' + (k.x ? esc(k.x.n + ' · ' + (k.x.b.titulo || 'Bloque sin título')) : 'Sin bloque para «' + esc(k.r.titulo || ('BLOQUE ' + (k.r.n || '?'))) + '»') + '</b><span>' + esc(resumen(k.r)) + (ya ? ' · reemplaza lo que tiene' : '') + '</span></div>';
+    });
+    else { n = 1; var r = res[0]; h = '<div class="jpg-f"><b>Objetivo</b><span>' + esc(r.objetivo || 'sin cambios') + '</span></div><div class="jpg-f"><b>Tips</b><span>' + esc(r.tips || 'sin cambios').replace(/\n/g, '<br>') + '</span></div>'; }
+    box.innerHTML = h; go.disabled = !n; go.textContent = UI.modo === 'dia' && n ? 'Aplicar en ' + n + (n === 1 ? ' bloque' : ' bloques') : 'Aplicar';
+  }
+  function abrirVentana(modo, id, texto){
+    cerrarVentana(); UI.modo = modo; UI.id = id || ''; UI.foco = D.activeElement;
+    var o = D.createElement('div'); o.id = 'jpgOv';
+    o.innerHTML = '<div class="jpg-c" role="dialog" aria-modal="true" aria-label="Pegar respuesta de Gemini"><div class="jpg-h"><b>' + (modo === 'dia' ? 'Respuesta de Gemini para el día' : 'Respuesta de Gemini para el bloque') + '</b><button type="button" data-jpg="cerrar" aria-label="Cerrar">&times;</button></div>' +
+      '<textarea aria-label="Respuesta de Gemini" placeholder="[BLOQUE 1]&#10;OBJETIVO: …&#10;TIPS:&#10;SET-UP: …"></textarea><div class="jpg-prev" aria-live="polite"></div><div class="jpg-b"><button type="button" class="btn ghost" data-jpg="cerrar">Cancelar</button><button type="button" class="btn gold" data-jpg="aplicar" disabled>Aplicar</button></div></div>';
+    D.body.appendChild(o); var ta = o.querySelector('textarea'); ta.value = texto || ''; ta.addEventListener('input', previa); previa(); try{ ta.focus(); }catch(e){}
+    return o;
+  }
+  function aplicarVentana(){
+    var o = D.getElementById('jpgOv'); if(!o) return;
+    var v = o.querySelector('textarea').value, n = UI.modo === 'dia' ? aplicarEnDia(v) : aplicarEnBloque(UI.id, v);
+    if(n === -1){ UI.modo = 'dia'; previa(); return; }
+    if(n) cerrarVentana();
+  }
+  function leerPortapapeles(){ try{ return navigator.clipboard && navigator.clipboard.readText ? navigator.clipboard.readText().catch(function(){ return ''; }) : Promise.resolve(''); }catch(e){ return Promise.resolve(''); } }
+  function pegar(modo, id){
+    leerPortapapeles().then(function(t){
+      var res = leer(t);
+      if(modo === 'bloque' && res && res.length === 1){ aplicarEnBloque(id, t); return; }
+      abrirVentana(res && res.length > 1 ? 'dia' : modo, id, res ? t : '');
+    });
+  }
+
+  /* ---------- 5 · Ctrl+V con una respuesta completa ---------- */
+  var CAMPOS = '#dayPanel textarea[data-bf="objective"], #dayPanel textarea[data-bf="tips"], #dayPanel textarea[data-bf="cfCierre.objetivo"], #dayPanel textarea[data-bf="cfCierre.tips"]';
+  D.addEventListener('paste', function(e){
+    var t = e.target; if(!t || !t.matches) return;
+    var enPizarra = t.matches('#dayPanel textarea[data-bf="items"]'); if(!enPizarra && !t.matches(CAMPOS)) return;
+    var txt = ''; try{ txt = (e.clipboardData || window.clipboardData).getData('text'); }catch(x){}
+    var res = leer(txt); if(!res) return;
+    if(enPizarra && res.length > 1 && res.some(function(k){ return k.items.some(Boolean); })) return;      /* varios bloques con ejercicios en una pizarra: se pega como siempre (para eso está el importador) */
+    if(res.length > 1){ e.preventDefault(); abrirVentana('dia', '', txt); return; }
+    var r = res[0]; if(!enPizarra && !(r.objetivo && (r.tips || r.pacing))) return;      /* solo tips o solo objetivo: se pega normal en el campo donde está el cursor */
+    e.preventDefault();
+    var b = null; try{ b = window.findBlock(t.getAttribute('data-b')); }catch(x){} if(!b) return;
+    if(enPizarra && r.items.length){
+      deshacible('Pegar bloque completo');
+      var i = t.selectionStart, f = t.selectionEnd, v = t.value, ins = r.items.join('\n');
+      if(i > 0 && v[i - 1] !== '\n') ins = '\n' + ins;
+      t.value = v.slice(0, i) + ins + v.slice(f); t.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    aplicarEnBloque(b.id, txt);
+  });
+
+  /* ---------- 6 · foco entre campos ---------- */
+  var ORDEN = '#dayPanel .block textarea[data-bf="items"], #dayPanel .block textarea[data-bf="objective"], #dayPanel .block textarea[data-bf="tips"], #dayPanel .block [data-bf^="cfCierre."]';
+  function mostrarCampo(el){
+    var bl = el.closest('.block'); if(bl && bl.classList.contains('jp-col')){ var cv = bl.querySelector('.jp-cv'); if(cv) cv.click(); }
+    for(var d = el.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;
+  }
+  function saltar(desde, dir){
+    var l = [].slice.call(D.querySelectorAll(ORDEN)), i = l.indexOf(desde); if(i < 0) return null;
+    var el = l[i + dir]; if(!el) return null;
+    mostrarCampo(el);
+    try{ el.focus({ preventScroll: true }); if(el.setSelectionRange) el.setSelectionRange(el.value.length, el.value.length); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(e){}
+    return el;
+  }
+  D.addEventListener('keydown', function(e){
+    if(e.key === 'Escape' && D.getElementById('jpgOv')){ e.preventDefault(); e.stopPropagation(); cerrarVentana(); return; }
+    if((e.ctrlKey || e.metaKey) && !e.altKey && e.key === 'Enter'){
+      if(e.target && e.target.closest && e.target.closest('#jpgOv')){ e.preventDefault(); aplicarVentana(); return; }
+      if(e.target && e.target.matches && e.target.matches(ORDEN)){ e.preventDefault(); saltar(e.target, e.shiftKey ? -1 : 1); }
+    }
+  });
+
+  /* ---------- 7 · fila del bloque y del día ---------- */
+  function estado(b){
+    var c = esCF() ? (b.cfCierre || {}) : { objetivo: b.objective, tips: b.tips };
+    var t = String(c.tips || '').split('\n').filter(function(l){ return l.trim(); }).length;
+    return (String(c.objetivo || '').trim() ? 'Objetivo cargado' : 'Falta el objetivo') + ' · ' + (t ? t + (t === 1 ? ' tip' : ' tips') : 'sin tips');
+  }
+  function filaBloque(b){ return editable(b) ? '<div class="jpg7" data-b7="' + esc(b.id) + '"><button type="button" data-jpg="copiar">Copiar para Gemini</button><button type="button" data-jpg="pegar">Pegar respuesta</button><small>' + esc(estado(b)) + '</small></div>' : ''; }
+  function filaDia(){ return bloquesDia().some(conTexto) ? '<div class="jpg7 dia"><span>Objetivos y tips del día</span><button type="button" data-jpg="copiar-dia">Copiar día para Gemini</button><button type="button" data-jpg="pegar-dia">Pegar respuesta del día</button></div>' : ''; }
+  function pintarEstados(){
+    [].forEach.call(D.querySelectorAll('#dayPanel .jpg7[data-b7]'), function(f){ var b = null; try{ b = window.findBlock(f.getAttribute('data-b7')); }catch(e){} var s = f.querySelector('small'); if(b && s && s.textContent !== estado(b)) s.textContent = estado(b); });
+  }
+  D.addEventListener('click', function(e){
+    var t = e.target && e.target.closest ? e.target.closest('[data-jpg]') : null;
+    if(!t){ if(e.target && e.target.id === 'jpgOv') cerrarVentana(); return; }
+    var k = t.getAttribute('data-jpg'), f = t.closest('[data-b7]'), id = f ? f.getAttribute('data-b7') : '';
+    e.preventDefault();
+    if(k === 'copiar') copiarBloque(id); else if(k === 'pegar') pegar('bloque', id);
+    else if(k === 'copiar-dia') copiarDia(); else if(k === 'pegar-dia') pegar('dia', '');
+    else if(k === 'aplicar') aplicarVentana(); else if(k === 'cerrar') cerrarVentana();
+  });
+  D.addEventListener('input', function(e){ if(e.target && e.target.matches && e.target.matches(CAMPOS)) pintarEstados(); });
+
+  /* el primer dibujo del día puede haber salido antes de cargar este archivo */
+  setTimeout(function(){ try{ if(D.querySelector('#dayPanel .block') && !D.querySelector('#dayPanel .jpg7')) window.renderBuilder(); }catch(e){} }, 0);
+
+  window.JPG = { leer: leer, consigna: consigna, aplicar: aplicar, aplicarEnBloque: aplicarEnBloque, aplicarEnDia: aplicarEnDia, repartir: repartir, filaBloque: filaBloque, filaDia: filaDia, copiarBloque: copiarBloque, copiarDia: copiarDia, abrirVentana: abrirVentana, cerrarVentana: cerrarVentana, saltar: saltar };
 })();
 </script>
 <script>

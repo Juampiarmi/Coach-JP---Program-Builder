@@ -3087,8 +3087,7 @@
           if(lineas.length && (block.category === 'strength' || block.category === 'accessory') && filas.indexOf('jp-cf-rest') < 0){
             var segQ = 0;
             for(var qi = 0; qi < lineas.length && !segQ; qi++){ segQ = jpCfParsearDescanso(lineas[qi]) || 0; }
-            if(!(segQ > 0)) segQ = block.category === 'accessory' ? 60 : 90;
-            /* descanso prescrito < 30 s = micro-pausa: sin botón */
+            /* v77: solo con descanso escrito por el coach (antes se ofrecían 90 / 60 s inventados); < 30 s = micro-pausa: sin botón */
             if(segQ >= 30 && !jpCfIntervaloCtx){
               var lbQ = 'Descanso \u00b7 ' + String(block.title || 'Bloque').replace(/[<>"&]/g, '').slice(0, 28);
               btnRest = '<button type="button" class="jp-cf-quickrest" data-rest-sec="' + segQ + '" data-rest-lb="' + lbQ + '">DESCANSO R&Aacute;PIDO ' + jpCfRestMMSS(segQ) + '</button>';
@@ -3102,8 +3101,8 @@
            descanso sin abrir el cronómetro. Chip de 1 toque que dispara la
            barra flotante de descanso (CoachTV.rest, el MISMO motor que ya
            usa Bodybuilding al tildar una serie), con el descanso prescrito
-           ("Rest 90s" en cualquier línea del bloque) o, si no hay, 90s en
-           fuerza / 60s en accesorio. Si el bloque ya trae su propio botón
+           ("Rest 90s" en cualquier línea del bloque); si el coach no pautó
+           descanso, no hay chip (v77). Si el bloque ya trae su propio botón
            "INICIAR REST" in-situ (línea de descanso explícita), no se
            duplica. WODs/metcon quedan afuera: ahí manda el reloj del WOD. */
 
@@ -3799,7 +3798,7 @@
       if(estM && nomPuroE && (estM[1] || titBiset || (actual && actual.tipo === 'biserie'))){
         var letraE = estM[1].toUpperCase();
         if(!actual || actual.tipo !== 'biserie' || (letraE && actual.letra && actual.letra !== letraE) || (estM[2] === '1' && actual.subs.length)){
-          actual = { tipo:'biserie', titulo: titSuper ? 'Superserie' : 'Biset / Triset', subs:[], rondas:3, restSeconds:90, letra: letraE };
+          actual = { tipo:'biserie', titulo: titSuper ? 'Superserie' : 'Biset / Triset', subs:[], rondas:3, restSeconds:0, letra: letraE };
           entries.push(actual);
         }
         if(!actual.letra) actual.letra = letraE;
@@ -3811,7 +3810,7 @@
         return;
       }
       if(subM){
-        if(!actual || actual.tipo !== 'biserie'){ actual = { tipo:'biserie', titulo:'Biset / Triset', subs:[], rondas:3, restSeconds:90 }; entries.push(actual); }
+        if(!actual || actual.tipo !== 'biserie'){ actual = { tipo:'biserie', titulo:'Biset / Triset', subs:[], rondas:3, restSeconds:0 }; entries.push(actual); }
         var resSub = extraerTecnicaSB(subM[3]);
         var dosisSub = parsearDosisSB(resSub.texto);
         var parenM = resSub.texto.match(/\(([^)]+)\)/);
@@ -3829,7 +3828,7 @@
         return;
       }
       if(RX_BISET_HEAD_SB.test(linea) && (!actual || actual.tipo !== 'biserie' || actual.subs.length)){
-        actual = { tipo:'biserie', titulo: linea.replace(/^(biset|superset|triset|circuito)\s*[·:\-]?\s*/i, '').trim() || linea, subs:[], rondas:3, restSeconds:90 };
+        actual = { tipo:'biserie', titulo: linea.replace(/^(biset|superset|triset|circuito)\s*[·:\-]?\s*/i, '').trim() || linea, subs:[], rondas:3, restSeconds:0 };
         entries.push(actual);
         return;
       }
@@ -5129,7 +5128,7 @@
         const subsInfo = entry.subs.map(function(sub, si){
           const exIdx = sub.idxOrig != null ? 'e' + sub.idxOrig : 'b' + idx + 's' + si;      /* agrupado por título: conserva la clave de registro que ya tenía */
           /* entre estaciones del mismo biset no hay descanso (A1 -> A2 sin pausa): el Rest real corresponde a la ultima estacion */
-          const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : '');
+          const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : (entry.restSeconds || ''));      /* v77: sin «Rest» escrito queda vacío (antes 90 s fijos) */
           const tmp = document.createElement('div');
           tmp.innerHTML = renderSetRowsNativeSB(weekIdx, dayId, block.id, exIdx, rondasN, sub.unidad, true, sub.tecnica ? { tecnica: sub.tecnica, pct: sub.tecnicaPct, myo: sub.myoInfo } : null, (sub.idxOrig != null ? rirSemanaAnteriorSB(block, weekIdx, sub.idxOrig) : rirSemanaAnteriorSB(block, weekIdx, idx, si)), sub.nombre, sub.unidad === 'reps' || !sub.unidad ? sub.reps : '');
           const rows = Array.prototype.map.call(tmp.querySelectorAll('.jp-set-row-native'), function(r){ return r.outerHTML; });

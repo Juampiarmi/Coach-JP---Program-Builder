@@ -260,6 +260,14 @@
     try{ if(typeof window.jpSyncTituloPizarra === 'function') window.jpSyncTituloPizarra(b, prev); }catch(e){}
   }
   function guardarYDibujar(){ try{ window.save(); }catch(e){} try{ window.renderBuilder(); }catch(e){} }
+  /* v77 · el texto propio de S2–S4 acompaña a la estructura: se une o se separa igual que S1 (antes quedaba el texto viejo en esas semanas) */
+  function propia(b, k){ return !!(b && b.weekItems && Array.isArray(b.weekItems[k]) && b.weekItems[k].length); }
+  function deSemana(b, k){ return propia(b, k) ? b.weekItems[k] : (b.items || []); }
+  function juntar(a, c, L){
+    var ea = estaciones(a), eb = estaciones(c), items = [];
+    ea.est.concat(eb.est).forEach(function(e, k){ items.push(L + (k + 1) + '. ' + e.nombre); e.lineas.forEach(function(x){ items.push(x); }); });
+    return items.concat(ea.resto.length ? ea.resto : eb.resto);
+  }
   function unir(id){
     var d = dia(), b = d && window.findBlock(id); if(!b) return false;
     var i = d.bloques.indexOf(b), s = d.bloques[i + 1];
@@ -267,10 +275,10 @@
     var ea = estaciones(b.items), eb = estaciones(s.items), todas = ea.est.concat(eb.est);
     if(todas.length < 2 || todas.length > 4){ aviso('Un biset / triset junta de 2 a 4 ejercicios (quedarían ' + todas.length + ')', 'warn'); return false; }
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Unir bloques en ' + (todas.length === 2 ? 'biset' : todas.length === 3 ? 'triset' : 'circuito'));
-    var L = letraDe(b.items, i), items = [];
-    todas.forEach(function(e, k){ items.push(L + (k + 1) + '. ' + e.nombre); e.lineas.forEach(function(x){ items.push(x); }); });
-    items = items.concat(ea.resto.length ? ea.resto : eb.resto);
+    var L = letraDe(b.items, i), items = juntar(b.items, s.items, L);
+    var sem = [null, 1, 2, 3].map(function(k){ return k && (propia(b, k) || propia(s, k)) ? juntar(deSemana(b, k), deSemana(s, k), L) : null; });
     ponerItems(b, items);
+    if(sem.some(Boolean)) b.weekItems = sem;
     if(plano(s.tips)) b.tips = (plano(b.tips) ? String(b.tips).replace(/\s+$/, '') + '\n' : '') + String(s.tips).trim();
     d.bloques.splice(i + 1, 1);
     guardarYDibujar();
@@ -282,11 +290,19 @@
     var i = d.bloques.indexOf(b), ea = estaciones(b.items);
     if(ea.est.length < 2) return false;
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Separar ' + (b.titulo || 'bloque'));
-    var nuevos = [];
+    var nuevos = [], N = ea.est.length, sem = ea.est.map(function(){ return [null, null, null, null]; }), haySem = false;
+    [1, 2, 3].forEach(function(k){
+      if(!propia(b, k)) return;
+      haySem = true;
+      var ew = estaciones(b.weekItems[k]); if(!ew.est.length){ sem[0][k] = b.weekItems[k].slice(); return; }
+      ew.est.forEach(function(e, j){ var q = Math.min(j, N - 1); sem[q][k] = (sem[q][k] || []).concat([e.nombre], e.lineas); });
+      sem.forEach(function(x){ if(x[k]) x[k] = x[k].concat(ew.resto); });
+    });
     ea.est.forEach(function(e, k){
       var items = [e.nombre].concat(e.lineas).concat(ea.resto);
-      if(k === 0){ ponerItems(b, items); return; }
+      if(k === 0){ ponerItems(b, items); if(haySem) b.weekItems = sem[0]; return; }
       var nb = window.newBlock('list'); nb.sportsPizarra = !!b.sportsPizarra; nb.category = b.category; nb.titulo = e.nombre; nb.items = items;
+      if(haySem) nb.weekItems = sem[k];
       if(b.modalidad) nb.modalidad = b.modalidad;
       nuevos.push(nb);
     });
@@ -377,7 +393,7 @@
   var ATAJOS = [
     ['?', 'Abre o cierra esta hoja de atajos'], ['Ctrl + K', 'Paleta de comandos del Builder: saltar a un día, una semana, un alumno o correr una acción (en las demás vistas sigue siendo la búsqueda global)'], ['Ctrl + S', 'Guarda en el acto'], ['Ctrl + D', 'Duplica el bloque donde está el foco'],
     ['Alt + ↑ / Alt + ↓', 'Sube o baja el bloque donde está el foco'], ['Alt + 1 … 4', 'Cambia a la semana S1 … S4'],
-    ['/', 'En el texto de un bloque: plantillas (biset, triset, pirámide, multi-serie, myo-reps)'], ['Ctrl + Enter', 'En el importador rápido: importa directo'], ['Esc', 'Cierra menús y ventanas']
+    ['/', 'En el texto de un bloque: plantillas (biset, triset, pirámide, multi-serie, myo-reps)'], ['Ctrl + Enter', 'Salta al campo siguiente: texto del bloque → objetivo → tips → bloque siguiente (con Shift vuelve). En el importador rápido importa directo'], ['Ctrl + V', 'Una respuesta de Gemini con OBJETIVO y TIPS se separa sola en cada campo'], ['Esc', 'Cierra menús y ventanas']
   ];
   function ayuda(ab){
     var o = document.getElementById('jpbAtajos');
