@@ -153,7 +153,7 @@ export function StickerDrawer({ state, update }: Props) {
   if (!rendersStickers(state.template)) return <p className="font-mono text-[10px] text-steel/70">Opus Athletic tiene su composición propia: no lleva stickers.</p>
   const groups = Object.keys(STICKER_GROUP_LABEL) as StickerGroup[]
   return (
-    <div className="space-y-2.5" data-testid="sticker-drawer">
+    <div className="space-y-2.5 outline-none" data-testid="sticker-drawer" data-field="stickers" tabIndex={-1}>
       <div className="grid grid-cols-2 gap-1.5">
         <label className="block">
           <span className="mb-0.5 block font-mono text-[9px] tracking-[0.12em] text-steel uppercase">Posición</span>

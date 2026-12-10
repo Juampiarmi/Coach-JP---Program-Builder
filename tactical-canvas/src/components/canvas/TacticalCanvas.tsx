@@ -382,6 +382,7 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           {tag && (
             <p
+              data-part="tag"
               style={{
                 margin: 0,
                 fontFamily: FONT_BRAND,

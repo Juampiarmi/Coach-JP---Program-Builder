@@ -144,6 +144,9 @@ export const BLANK_DECK: Deck = { slides: [blankSlide('statement')], active: 0, 
 export const DEFAULT_DECK: Deck = { slides: [DEFAULT_STATE], active: 0, caption: '' }
 
 /** El set en pantalla no tiene nada propio (es el de ejemplo o uno en blanco): no hay borrador que guardar. */
+/** ¿El set es la portada en blanco de «+ NUEVO» (sin nada escrito todavía)? */
+export const isBlank = (slides: CanvasState[]) => JSON.stringify(slides) === JSON.stringify(BLANK_DECK.slides)
+
 export function isPristine(slides: CanvasState[]): boolean {
   const json = JSON.stringify(slides)
   return json === JSON.stringify(DEFAULT_DECK.slides) || json === JSON.stringify(BLANK_DECK.slides)

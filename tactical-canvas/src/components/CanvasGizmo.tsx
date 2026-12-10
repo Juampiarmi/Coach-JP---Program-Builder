@@ -18,6 +18,21 @@ export interface CanvasPick {
 }
 
 const LABEL: Record<NudgeTarget, string> = { headline: 'TITULAR', block: 'BLOQUE' }
+
+/** Rótulo del recuadro de hover: qué se edita con un clic (data-part del lienzo). */
+export function hoverLabel(part: string | null, block: NudgeTarget | null): string {
+  if (part === 'titular' || part === 'remate') return 'TITULAR'
+  if (part === 'tag') return 'TAG'
+  if (part === 'body' || part === 'kicker') return 'BAJADA'
+  if (part === 'cite') return 'CITA'
+  if (part === 'sticker') return 'STICKER'
+  if (part === 'schematic' || part === 'metric' || part === 'data-chips' || part === 'data-chip') return 'DATO / GRÁFICO'
+  if (part?.startsWith('quote')) return 'CITA CÉLEBRE'
+  if (part?.startsWith('myth')) return 'MITO / VERDAD'
+  if (part) return 'BLOQUE'
+  if (block) return LABEL[block]
+  return 'FONDO'
+}
 const IDENTITY: Nudge = { x: 0, y: 0, s: 1 }
 const clampS = (s: number) => Math.min(1.6, Math.max(0.6, s))
 
@@ -53,6 +68,8 @@ export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick }: Props)
   const [sel, setSel] = useState<NudgeTarget | null>(null)
   const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
   const [host, setHost] = useState<HTMLDivElement | null>(null)
+  // Recuadro de hover (sólo con click-to-edit activo): marca qué elemento se abre con un clic.
+  const [hover, setHover] = useState<{ x: number; y: number; w: number; h: number; label: string } | null>(null)
 
   const target = useCallback((t: NudgeTarget) => canvasRef.current?.querySelector<HTMLElement>(`[data-nudge="${t}"]`) ?? null, [canvasRef])
 
@@ -118,10 +135,44 @@ export function CanvasGizmo({ state, canvasRef, scale, onNudge, onPick }: Props)
     drag(e, (ev) => onNudge(sel, { ...start, s: Math.round(clampS(start.s * (Math.hypot(ev.clientX - cx, ev.clientY - cy) / d0)) * 100) / 100 }))
   }
 
+  const onMove = (e: RPointerEvent) => {
+    if (!onPick || !host || e.buttons) return setHover(null)
+    const root = canvasRef.current
+    if (!root) return
+    const hits = document.elementsFromPoint(e.clientX, e.clientY)
+    const inCanvas = (n: Element | null) => (n && root.contains(n) && n !== root ? (n as HTMLElement) : null)
+    const partEl = hits.map((n) => inCanvas((n as HTMLElement).closest?.('[data-part]') ?? null)).find(Boolean) ?? null
+    const blockEl = hits.map((n) => inCanvas((n as HTMLElement).closest?.('[data-nudge]') ?? null)).find(Boolean) ?? null
+    const el = partEl ?? blockEl ?? root
+    const r = el.getBoundingClientRect()
+    const h = host.getBoundingClientRect()
+    const label = hoverLabel(partEl?.dataset.part ?? null, (blockEl?.dataset.nudge as NudgeTarget | undefined) ?? null)
+    setHover((prev) => (prev && prev.label === label && Math.abs(prev.x - (r.left - h.left)) < 1 && Math.abs(prev.y - (r.top - h.top)) < 1 ? prev : { x: r.left - h.left, y: r.top - h.top, w: r.width, h: r.height, label }))
+  }
+
   const n = sel ? current(sel) : IDENTITY
   const handle = 'absolute size-3 rounded-[2px] border-2 border-cyan bg-carbon'
   return (
-    <div ref={setHost} className="absolute inset-0" style={{ cursor: sel ? 'move' : 'default', touchAction: 'none' }} onPointerDown={onDown}>
+    <div
+      ref={setHost}
+      className="absolute inset-0"
+      style={{ cursor: sel ? 'move' : onPick ? 'pointer' : 'default', touchAction: 'none' }}
+      onPointerDown={onDown}
+      onPointerMove={onMove}
+      onPointerLeave={() => setHover(null)}
+      data-testid="canvas-hit"
+    >
+      {hover && !(sel && hover.label === LABEL[sel]) && (
+        <div
+          data-testid="canvas-hover"
+          className="pointer-events-none absolute rounded-[3px] border border-dashed border-cyan/70 bg-cyan/[.04]"
+          style={{ left: hover.x - 3, top: hover.y - 3, width: hover.w + 6, height: hover.h + 6 }}
+        >
+          <span className="absolute -top-[18px] left-0 rounded-sm bg-carbon/90 px-1.5 py-px font-mono text-[9px] font-semibold tracking-[0.12em] whitespace-nowrap text-cyan ring-1 ring-cyan/50">
+            ✎ {hover.label} · CLIC PARA EDITAR
+          </span>
+        </div>
+      )}
       {sel && box && (
         <div className="pointer-events-none absolute border border-cyan shadow-[0_0_0_1px_rgba(0,0,0,.6)]" style={{ left: box.x - 4, top: box.y - 4, width: box.w + 8, height: box.h + 8 }}>
           <span className="absolute -top-5 left-0 flex items-center gap-1.5 rounded-sm bg-cyan px-1.5 py-px font-mono text-[9px] font-bold tracking-[0.12em] text-carbon">
