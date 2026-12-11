@@ -28,7 +28,7 @@ for i, seg in enumerate(pieces):
             chars.append(c); starts.append(t); ends.append(t)
         continue
     wav = os.path.join(tmp, f'{i}.wav')
-    subprocess.run(['espeak-ng', '-v', 'es-419+f3', '-s', '150', '-p', '42', '-w', wav, spoken], check=True)
+    subprocess.run(['espeak-ng', '-v', 'es-419+f3', '-s', os.environ.get('GUIA_SPEED', '150'), '-p', '42', '-w', wav, spoken], check=True)
     with wave.open(wav) as w:
         x = np.frombuffer(w.readframes(w.getnframes()), dtype=np.int16).astype(np.float32) / 32768
         sr = w.getframerate()

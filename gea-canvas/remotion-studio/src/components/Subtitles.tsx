@@ -7,7 +7,7 @@ import { Cue, FPS, VozTiming } from '../timing';
  * Subtítulos en zona segura. Las palabras se van "encendiendo" a medida que Ceci las dice
  * (el avance sale de los tiempos por carácter de la locución, mapeados al texto corregido).
  */
-export const Subtitles: React.FC<{ cues: Cue[]; tm: VozTiming; layout: Layout }> = ({ cues, tm, layout }) => {
+export const Subtitles: React.FC<{ cues: Cue[]; tm: VozTiming; layout: Layout; solid?: boolean }> = ({ cues, tm, layout, solid }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const t = frame / FPS;
@@ -23,7 +23,8 @@ export const Subtitles: React.FC<{ cues: Cue[]; tm: VozTiming; layout: Layout }>
   const total = cue.show.length;
   let acc = 0;
   const f0 = Math.round(cue.start * FPS);
-  const p = spring({ frame: frame - f0, fps, config: { damping: 16, mass: 0.5 } });
+  const p0 = spring({ frame: frame - f0, fps, config: { damping: 16, mass: 0.5 } });
+  const p = p0 >= 0.995 ? 1 : p0; // la cola del resorte no deja la banda vibrando por debajo del píxel
 
   return (
     <div
@@ -38,13 +39,14 @@ export const Subtitles: React.FC<{ cues: Cue[]; tm: VozTiming; layout: Layout }>
     >
       <div
         style={{
-          transform: `translateY(${(1 - p) * 18}px)`,
+          transform: p >= 1 ? 'none' : `translate3d(0, ${Math.round((1 - p) * 18)}px, 0)`,
           opacity: p,
           maxWidth: '100%',
           padding: '18px 30px 20px',
           borderRadius: 24,
-          background: 'rgba(9,9,11,0.55)',
-          backdropFilter: 'blur(14px)',
+          // `solid`: banda ahumada sin backdrop-filter (queda quieta sobre fotos en movimiento)
+          background: solid ? 'rgba(9,9,11,0.78)' : 'rgba(9,9,11,0.55)',
+          backdropFilter: solid ? undefined : 'blur(14px)',
           border: `1px solid ${GEA.glassLine}`,
           borderBottom: `3px solid ${GEA.neon}`,
           boxShadow: `0 12px 40px rgba(0,0,0,0.45), 0 6px 22px -10px ${GEA.neonGlow}`,

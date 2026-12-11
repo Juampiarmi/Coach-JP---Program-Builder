@@ -184,6 +184,7 @@ gea-canvas/
     │   ├── alinear-voz.py        tiempos desde un mp3 ya grabado (pausas ↔ puntuación)
     │   ├── voz-guia.py           voz guía temporal (espeak-ng) con sello BORRADOR
     │   ├── limpiar-fotos.py      inpainting de textos viejos (OpenCV)
+    │   ├── limpiar-lote-noche.py retoques del lote "Salir de la rutina" (pared de la fachada, cartel sobre la cama)
     │   ├── musica-lounge.py      música estándar: R&B / lounge nocturno (80 BPM)
     │   ├── musica-chill.py       música de las piezas anteriores (legado)
     │   ├── preparar-media.sh     media-raw → public/media
@@ -212,6 +213,7 @@ npm run preview:chat / npm run render:chat      # chat unificado de 4 preguntas 
 npm run preview:chat1 / npm run render:chat1    # chat parte 1 (GeaChatQaParte1)
 npm run preview:chat2 / npm run render:chat2    # chat parte 2 (GeaChatQaParte2)
 npm run fondo                                   # fondo de pizarra + SFX de chat
+npm run preview:rutina / npm run render:rutina  # Reel "Salir de la rutina" (GeaSalirRutina)
 npm run musica                                  # música estándar R&B/lounge → public/musica-lounge-rnb.mp3 (-19 LUFS)
 ```
 
@@ -232,3 +234,4 @@ npm run musica                                  # música estándar R&B/lounge �
 | Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Entregada con `musica-chill` (`out/gea-chat-qa-master.mp4`). **Borrador v3 con la música estándar R&B/lounge** (`out/chat-qa-preview.mp4`, mezcla -18.7 LUFS). Falta aprobar el render final nuevo. |
 | Chat Q&A · parte 2 (turnos, ingreso, motos) | `GeaChatQaParte2` (1080×1920) | Borrador en 540p (`out/chat-qa-parte2-preview.mp4`, 17.3 s, mezcla -18.5 LUFS) con música R&B/lounge y contador 1/3. Falta la aprobación. Final: `npm run render:chat2`. |
 | Chat Q&A · Reel unificado (reservas, turnos, ingresos, pagos) | `GeaChatQaReel` (1080×1920) | **Final v2 entregado** (`out/gea-chat-qa-completo-master.mp4`, no se versiona), con el temblequeo de los globos corregido: 24.9 s, High@L4.2, BT.709, 12.8 Mbps, -14.0 LUFS, pico -2.0 dBFS. |
+| Salir de la rutina sin organizar nada | `GeaSalirRutina` (1080×1920) | **Borrador** en 540p (`out/salir-rutina-preview.mp4`) con voz guía: el TTS de ElevenLabs sigue sin permiso. Falta el mp3 de Ceci (va a `public/voz-ceci-salir-rutina.mp3` y se corre `npm run alinear -- public/voz-ceci-salir-rutina.mp3 guion/salir-rutina.txt public/voz-ceci-salir-rutina.json`) y después la aprobación. Stickers de escena con `SceneSticker` (Syncopate 34 px, sin backdrop-filter). Fotos limpiadas con `scripts/limpiar-lote-noche.py`. Clip `gea-control-luces-suite.mp4`: el MOV IMG_0912 decodificado con PyAV, porque el GOP está roto (solo 43 cuadros limpios, rotados -90°). |

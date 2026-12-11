@@ -4,6 +4,7 @@ import { GeaVerano, VeranoProps } from './GeaVerano';
 import { CorteSatProps, GeaCorteSat } from './GeaCorteSat';
 import { CAPSULA_DEFAULT, chatDuration, ChatQaProps, GeaChatQa, HOOK_DEFAULT } from './GeaChatQa';
 import { CAPSULAS, GANCHOS } from './guion/chatQa';
+import { GeaSalirRutina, SalirRutinaProps } from './GeaSalirRutina';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -83,6 +84,17 @@ export const Root: React.FC = () => (
       durationInFrames={chatDuration(CAPSULAS.turnosIngreso)}
       defaultProps={{ capsula: CAPSULAS.turnosIngreso, ...GANCHOS.parte2, musicVolume: 1.0, sfxVolume: 0.45 } as ChatQaProps}
       calculateMetadata={({ props }) => ({ durationInFrames: chatDuration(props.capsula) })}
+    />
+    {/* Reel comercial "Salir de la rutina sin organizar nada" (locución de Ceci + fotos reales) */}
+    <Composition
+      id="GeaSalirRutina"
+      component={GeaSalirRutina}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={30 * 30}
+      defaultProps={{ timing: null, musicVolume: 0.4, duckTo: 0.5 } as SalirRutinaProps}
+      calculateMetadata={voiceFrom<SalirRutinaProps>('voz-ceci-salir-rutina.json')}
     />
   </>
 );
