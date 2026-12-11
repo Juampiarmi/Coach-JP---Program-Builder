@@ -79,8 +79,9 @@
   function resumenBloque(b){
     if(!b) return '';
     var est = [], rest = '', rir = '', rirs = [], nombres = 0, letras = 0;
-    if(Array.isArray(b.items) && b.items.length){
-      b.items.forEach(function(l){
+    var its = typeof window.jpItemsVista === 'function' ? window.jpItemsVista(b) : b.items;      /* v77: el renglón plegado muestra la semana que se está editando */
+    if(Array.isArray(its) && its.length){
+      its.forEach(function(l){
         var t = plano(l); if(!t) return;
         var d = dosis(t);
         if(/^(?:rest|descanso|pausa)\b/i.test(t)){ if(d.rest) rest = d.restLabel ? d.restLabel.replace(/s$/, ' s') : segs(d.rest); return; }

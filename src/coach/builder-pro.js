@@ -42,7 +42,7 @@
         var t = plano(l); if(!t) return;
         if(RX_RESTO.test(t)){ conResto = true; return; }
         var d = dosis(t);
-        if(d.sets && d.reps){ dosisN++; if(!d.rir && !/\bRPE\b/i.test(t)) sinRir++; if(d.rest) conResto = true; return; }
+        if(d.sets && d.reps){ dosisN++; if(!d.rir && !/\bRPE\b/i.test(t)) sinRir++; if(d.rest !== undefined) conResto = true; return; }
         if(!RX_META.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t)){ if(/^[A-F]\d+[.)]\s/i.test(t)) letras++; nombres.push(t.replace(RX_PREF, '')); }
       });
       if(dosisN && !conResto && b.category !== 'warmup') add('aviso', 'descanso', 'Sin descanso indicado');

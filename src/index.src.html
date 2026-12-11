@@ -6408,7 +6408,7 @@ function insertarEjercicioEnBloque(ta, cursor, exId, blockId){
   /* directiva maestra: plantilla EXACTA pedida, nombre canónico tal cual
      vive en la biblioteca (ex.es) -- garantiza el match determinista con
      resolverVideosBloqueSports()/resolverExSports() al primer intento. */
-  const linea = (ex.es || ex.en || '') + ': 3 sets x 8-12 reps | Tempo 2011 | RIR 2 | Rest 90s';
+  const linea = (ex.es || ex.en || '') + ': 3 sets x 8-12 reps | RIR 2';      /* v77: dosis editable sin tempo ni descanso impuestos */
   const val = ta.value;
   const atEnd = cursor.start == null || cursor.start < 0 || cursor.start > val.length;
   let ins;
@@ -6804,7 +6804,7 @@ function jpDosisCanon(texto){
   }
   if(desde >= 0) tapar(desde, hasta - desde);
   /* 3 · RIR / RPE (RPE -> RIR = 10 - RPE) */
-  if((m = r.match(/(?:@\s*)?\brir\s*[:=]?\s*(\d+(?:\s*[-–]\s*\d+)?)/i))){
+  if((m = r.match(/(?:@\s*)?\brir\s*[:=]?\s*(\d+(?:[.,]\d)?(?:\s*[-–]\s*\d+(?:[.,]\d)?)?)/i))){
     out.rir = m[1].replace(/\s+/g, '').replace('–', '-'); tapar(m.index, m[0].length);
   }
   if((m = r.match(/(?:@\s*)?\brpe\s*[:=]?\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)/i))){
@@ -6823,6 +6823,8 @@ function jpDosisCanon(texto){
   var msd = r.match(/\bsin\s+(?:descanso|pausa)\b|\bno\s+rest\b/i);
   if(msd){ out.rest = 0; tapar(msd.index, msd[0].length); }
   var mr = r.match(rxRest);
+  /* v77: «pausa 2s abajo» es una pausa dentro de la repetición, no un descanso de 2 minutos */
+  if(mr && /^pausa/i.test(mr[0]) && /^(?:de\s+)?[1-9]\s*(?:s\b|seg|")(?!\s*entre)/i.test(r.slice(mr.index + mr[0].length))) mr = r.match(/\b(?:rest|descanso)\b\s*[:=\-–]?\s*/i);
   if(mr){
     var ini = mr.index + mr[0].length;
     var cl = r.slice(ini).split(/[|;\n]/)[0];
@@ -7966,6 +7968,8 @@ function resolverExSportsBase(nombreCrudo, estricto){
    "4 sets x 10-12 reps"/"3 series de 12"/"4 rondas x 8", no sólo
    "4x6-8" pegado. */
 const RX_DOSIS_SPORTS = /(\d+)\s*(?:x|×|sets?\s*(?:x|de)?|series?\s*(?:x|de)?|rondas?\s*(?:x|de)?)\s*(\d+(?:\s*-\s*\d+)?)/i;
+/* v79 · la forma que escribe el auto-formato: «4 Series: 8 reps», «5 Series: 20-18-16 reps», «3 Series: al fallo», «3 Sets: 30 seg» (los dos puntos no entran en RX_DOSIS_SPORTS) */
+const RX_DOSIS_SERIES = /(\d+)(\s*)(series?|sets?)(\s*:\s*)(?=\d|al\s+fallo\b)/i;
 function parsearDosisSports(linea){
   const t = String(linea || '');
   const out = {};
@@ -7995,8 +7999,10 @@ function parsearDosisSports(linea){
    valor viejo. Se reescribe a "limpiar TODAS las menciones existentes,
    después agregar UNA sola al final" -- nunca puede quedar una mención
    vieja compitiendo con la nueva, sea cual sea el origen del texto. */
+/* v80 · el RIR de la semana solo reemplaza a uno escrito: si la línea de S1 no trae RIR («4x8», «A1. Dead bug: 10 reps»), Ondular no agrega ninguno */
 function aplicarRirSports(texto, rirLabel){
-  const limpio = String(texto || '').replace(/\s*\|?\s*\brir\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
+  if(!/\brir\s*\d/i.test(String(texto || ''))) return String(texto || '');
+  const limpio = String(texto || '').replace(/\s*[|@]?\s*\brir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '');
   return limpio.replace(/\s+$/, '') + ' | ' + rirLabel;
 }
 /* v45 · al proyectar S1 → S2–S4, una carga computada al final de la línea («… | 80 kg») acompaña a la semana: S2 +2,5 %, S3 +5 %, S4 −15 % (descarga),
@@ -8036,11 +8042,13 @@ function ondularLineaSportsBase(linea, wk){
     const nuevo = Math.max(1, parseInt(mRondas[1], 10) - 1);
     return t.slice(0, mRondas.index) + String(nuevo) + t.slice(mRondas.index + mRondas[1].length);
   }
+  const mSer = t.match(RX_DOSIS_SERIES);
+  if(mSer) return ondularLineaSeries(t, mSer, wk, rirLabel);
   const mSub = t.match(/^(A\d+[.)]\s*.+?:\s*)([\s\S]*)$/i);
   if(mSub && !RX_DOSIS_SPORTS.test(mSub[2])){
     /* sub-ejercicio de circuito SIN su propio "NxM" (el conteo vive en
        la línea "N rondas" de arriba) -- nunca se toca el nombre
-       (mSub[1], el prefijo "A1. Nombre: "), sólo se suma/reemplaza el
+       (mSub[1], el prefijo "A1. Nombre: "), sólo se reemplaza el
        RIR en lo que sigue. */
     return mSub[1] + aplicarRirSports(mSub[2], rirLabel);
   }
@@ -8056,9 +8064,35 @@ function ondularLineaSportsBase(linea, wk){
     const resto = out.slice(m.index), esc = resto.match(/^(\d+)(\s*(?:x|×)\s*)(\d+(?:\s*[-–]\s*\d+){2,})/i);
     const pasos = esc ? esc[3].split(/\s*[-–]\s*/) : null;
     if(pasos && pasos.length === viejosSets && nuevoSets < viejosSets) out = out.slice(0, m.index) + nuevoSets + esc[2] + pasos.slice(0, nuevoSets).join('-') + resto.slice(esc[0].length);
+    else if(viejosSets === 1) out = out.slice(0, m.index) + jpDescargarTramos(resto);
     else out = out.slice(0, m.index) + String(nuevoSets) + out.slice(m.index + m[1].length);
   }
   return aplicarRirSports(out, rirLabel);
+}
+/* v79 · «4 Series: 8 reps | RIR 2» (auto-formato) se ondula igual que «4x8 | RIR 2»: en S4 una serie menos (piso 1; una escalera pierde su último escalón) y el RIR de la semana.
+   Sin RIR escrito solo cambia la cantidad de series (ver aplicarRirSports). */
+function ondularLineaSeries(t, m, wk, rirLabel){
+  let out = t;
+  if(wk === 3){
+    const viejas = parseInt(m[1], 10), nuevas = Math.max(1, viejas - 1);
+    if(nuevas < viejas){
+      let resto = t.slice(m.index + m[0].length);
+      const esc = resto.match(/^\d+(?:\s*[-–]\s*\d+){2,}/), pasos = esc ? esc[0].split(/\s*[-–]\s*/) : null;
+      if(pasos && pasos.length === viejas) resto = pasos.slice(0, nuevas).join('-') + resto.slice(esc[0].length);
+      out = t.slice(0, m.index) + nuevas + m[2] + (nuevas === 1 ? m[3].replace(/s$/i, '') : m[3]) + m[4] + resto;
+    }
+  }
+  return aplicarRirSports(out, rirLabel);
+}
+/* v79 · esquema por tramos que arranca con una serie («1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off)»): en la descarga la serie sale del último tramo que tenga más de una;
+   si todos son de una, sale el último. Un «1x20» suelto queda igual. */
+function jpDescargarTramos(resto){
+  const corte = resto.indexOf('|'), cab = corte < 0 ? resto : resto.slice(0, corte), cola = corte < 0 ? '' : ' ' + resto.slice(corte);
+  const tr = cab.trim().split(/\s*\+\s*/);
+  if(tr.length < 2 || !tr.every(function(x){ return /^\d+\s*(?:x|×)\s*\d/i.test(x); })) return resto;
+  let k = tr.length - 1; while(k >= 0 && parseInt(tr[k], 10) < 2) k--;
+  if(k >= 0) tr[k] = tr[k].replace(/^\d+/, function(n){ return String(+n - 1); }); else tr.pop();
+  return tr.join(' + ') + cola;
 }
 /* directiva crítica ("Motor de Ondulación Recursiva S1-S4") -- el bug
    real reportado ("no impacta en los bloques") era que esta función sólo
@@ -8127,7 +8161,7 @@ function jpOndularBloque(items, wk, estructurado){
   let nombre = '';
   return items.map(function(linea){
     const t = String(linea || '');
-    if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+    if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && !RX_DOSIS_SERIES.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
     let out = estructurado ? ondularLineaEstructurada(t, wk) : ondularLineaSports(t, wk);
     const r1 = t.match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
     if(!estructurado && r1 && (wk === 1 || wk === 2) && /\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i.test(out)){
@@ -8155,7 +8189,7 @@ window.jpOndularBloque = jpOndularBloque;
 function jpMesoCoherencia(p){
   const out = { semanas: Array.isArray(p && p.meso) ? p.meso.length : 0, bloques: 0, problemas: [] };
   if(!p) return out;
-  const setsDe = function(l){ const m = String(l || '').match(RX_DOSIS_SPORTS); return m ? parseInt(m[1], 10) : null; };
+  const setsDe = function(l){ const m = String(l || '').match(RX_DOSIS_SERIES) || String(l || '').match(RX_DOSIS_SPORTS); return m ? parseInt(m[1], 10) : null; };
   const rirLo = function(l){ const m = String(l || '').match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i); return m ? Math.min(+m[1], m[2] != null ? +m[2] : +m[1]) : null; };
   (p.dias || []).forEach(function(d, di){
     (d.bloques || []).forEach(function(b, bi){
@@ -8171,7 +8205,7 @@ function jpMesoCoherencia(p){
         let nombre = '';
         ls.forEach(function(l, li){
           const t = String(l || '');
-          if(!/\d\s*(?:x|×)\s*\d/i.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
+          if(!/\d\s*(?:x|×)\s*\d/i.test(t) && !RX_DOSIS_SERIES.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
           const esc = t.match(/(\d+)\s*(?:x|×)\s*(\d+(?:\s*[-–]\s*\d+){2,})/i);
           if(esc && esc[2].split(/\s*[-–]\s*/).length !== parseInt(esc[1], 10)) out.problemas.push({ tipo: 'escalera', donde: donde, semana: k + 1, detalle: t });
           if(k > 0 && k < 3 && JP_RX_POSTURAL.test(nombre + ' ' + t) && rirLo(t) === 0) out.problemas.push({ tipo: 'postural', donde: donde, semana: k + 1, detalle: t });
@@ -8199,6 +8233,21 @@ function jpResumenMeso(p){
   return m.map(function(w, k){ return 'S' + (k + 1) + (w && w.deload ? ' descarga ' : ' ') + String((w && w.rpe) || '').trim(); }).join(' → ');
 }
 window.jpResumenMeso = jpResumenMeso;
+/* v77: ondular es una acción explícita que reescribe S2-S4: si hay semanas con texto distinto al que se proyectaría, se avisa antes cuántas son */
+function jpSemanasAReescribir(p){
+  let n = 0;
+  ((p && p.dias) || []).forEach(d => (d.bloques || []).forEach(b => {
+    if(!(b && b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length) || jpBloqueSinOndular(b)) return;
+    [1, 2, 3].forEach(k => { if(jpSemanaPropia(b, k) && b.weekItems[k].join('\n') !== b.items.join('\n') && b.weekItems[k].join('\n') !== jpOndularBloque(b.items, k, false).join('\n')) n++; });
+  }));
+  return n;
+}
+function jpConfirmarOndular(){
+  const n = jpSemanasAReescribir(plan(S.activeId));
+  if(n && !confirm('Ondular reescribe S2, S3 y S4 desde S1. Hay ' + n + ' semana' + (n === 1 ? '' : 's') + ' de bloque con texto propio que se reemplaza' + (n === 1 ? '' : 'n') + '. ¿Continuar? (Ctrl+Z lo deshace)')) return false;
+  if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Ondular mesociclo');
+  return true;
+}
 /* opts: { dias: [indices de dia a proyectar], estructurado: true, silencioso: true }; devuelve la cantidad de bloques proyectados */
 function ondularMesocicloAutomatico(opts){
   const p = plan(S.activeId); if(!p){ if(!(opts && opts.silencioso)) toast('Seleccioná un alumno/a', 'err'); return 0; }
@@ -8643,6 +8692,73 @@ function itemsPorSemanaSB(b){
   const w = Array.isArray(b.weekItems) ? b.weekItems : [];
   return [b.items || [], Array.isArray(w[1]) ? w[1] : null, Array.isArray(w[2]) ? w[2] : null, Array.isArray(w[3]) ? w[3] : null];
 }
+/* v77 · EDICIÓN AISLADA POR SEMANA (Sports / Bodybuilding). El formato no cambia: S1 sigue en b.items y cada semana propia en b.weekItems[wk] (null = sigue a S1).
+   - cada semana se lee con jpItemsSemana y se escribe con jpEscribirSemana: escribir en S2 toca SOLO S2;
+   - si el bloque ya tiene alguna semana propia, cambiar S1 tampoco arrastra a las que la seguían: antes se fijan con el texto que ya tenían;
+   - leer, cambiar de semana o guardar nunca escribe nada. */
+function jpSemanasPlan(){
+  const p = plan(S.activeId);
+  return (p && Array.isArray(p.meso) && p.meso.length) ? Math.min(4, p.meso.length) : 4;
+}
+function jpSemanaPropia(b, wk){ return !!(wk > 0 && b && b.weekItems && typeof b.weekItems === 'object' && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length); }
+function jpItemsSemana(b, wk){ return jpSemanaPropia(b, wk) ? b.weekItems[wk] : ((b && b.items) || []); }
+/* semana que edita la pizarra de ESTE bloque: la activa del Builder; sin texto en S1 todavía (o en CrossFit, que ya tiene sus bloques por semana) se escribe la base */
+function jpSemanaEdicion(b){
+  if(!b || b.tipo !== 'list' || esPlanCFActivo(plan(S.activeId))) return 0;
+  const wk = (S.ui && typeof S.ui.week === 'number') ? S.ui.week : 0;
+  if(!(wk > 0 && wk < jpSemanasPlan())) return 0;
+  return ((b.items || []).some(l => String(l || '').trim()) || jpSemanaPropia(b, wk)) ? wk : 0;
+}
+function jpLineasSemana(v){ return (Array.isArray(v) ? v : String(v == null ? '' : v).split('\n')).map(s => String(s == null ? '' : s).trim()).filter(Boolean); }
+function jpFijarSemanas(b, texto){
+  let n = 0;
+  for(let k = 1; k < jpSemanasPlan(); k++){
+    if(jpSemanaPropia(b, k)) continue;
+    if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
+    b.weekItems[k] = texto.slice(); n++;
+  }
+  return n;
+}
+function jpEscribirSemana(b, wk, val){
+  if(!b) return false;
+  const lineas = jpLineasSemana(val), base = jpLineasSemana(b.items || []);
+  if(!(wk > 0)){
+    const cambia = lineas.join('\n') !== base.join('\n');
+    if(cambia && base.length && !esPlanCFActivo(plan(S.activeId)) && [1, 2, 3].some(k => jpSemanaPropia(b, k))) jpFijarSemanas(b, base);
+    b.items = lineas; return cambia;
+  }
+  const propia = jpSemanaPropia(b, wk);
+  if(!lineas.length){ if(propia) b.weekItems[wk] = null; return propia; }                       /* semana vaciada: vuelve a seguir a S1 */
+  if(!propia && lineas.join('\n') === base.join('\n')) return false;                            /* un refresco sin cambios no crea una semana propia */
+  if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
+  for(let k = 0; k < wk; k++) if(b.weekItems[k] === undefined) b.weekItems[k] = null;
+  b.weekItems[wk] = lineas; return true;
+}
+/* franja sobre la pizarra: qué semana se está escribiendo y qué hacen las demás */
+function jpFranjaSemana(b, wk){
+  const n = jpSemanasPlan(); if(n < 2 || esPlanCFActivo(plan(S.activeId))) return '';
+  const siguen = [], propias = [];
+  for(let k = 1; k < n; k++) (jpSemanaPropia(b, k) ? propias : siguen).push('S' + (k + 1));
+  const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : (a[0] || '');
+  const act = (S.ui && typeof S.ui.week === 'number' && S.ui.week > 0 && S.ui.week < n) ? S.ui.week : 0;
+  let est, tx, bt = '';
+  if(wk > 0){
+    const prop = jpSemanaPropia(b, wk);
+    est = prop ? 'propia' : 'sigue'; tx = prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
+    if(prop) bt = '<button type="button" data-semseguir="' + b.id + '" data-semwk="' + wk + '" title="Descarta el texto de esta semana y vuelve a usar el de S1">Volver a S1</button>';
+  } else if(act > 0){ est = 'base'; tx = 'Bloque nuevo: lo que escribas es la base de las ' + n + ' semanas'; }
+  else if(propias.length){ est = 'propia'; tx = 'Solo S1: ' + (siguen.length ? lista(propias) + (propias.length > 1 ? ' tienen' : ' tiene') + ' texto propio y ' + lista(siguen) + ' no se arrastra' + (siguen.length > 1 ? 'n' : '') : lista(propias) + ' ya tienen su texto'); }
+  else { est = 'base'; tx = 'Base: ' + lista(siguen) + ' repiten este texto'; if((b.items || []).length) bt = '<button type="button" data-semfijar="' + b.id + '" title="Guarda este texto en cada semana: después, cambiar S1 no toca las demás">Separar semanas</button>'; }
+  return '<div class="jps7 ' + est + '" data-semb="' + b.id + '"><b>S' + ((wk > 0 ? wk : 0) + 1) + '</b><span>' + esc(tx) + '</span>' + bt + '</div>';
+}
+function jpRefrescarFranja(bl, b, wk){
+  const f = bl && bl.querySelector('.jps7'); if(!f) return;
+  const t = document.createElement('div'); t.innerHTML = jpFranjaSemana(b, wk);
+  if(t.firstChild && t.firstChild.outerHTML !== f.outerHTML) f.replaceWith(t.firstChild);
+}
+window.jpItemsSemana = jpItemsSemana; window.jpEscribirSemana = jpEscribirSemana; window.jpSemanaEdicion = jpSemanaEdicion; window.jpSemanaPropia = jpSemanaPropia;
+/* texto que muestra el editor para la semana activa (resúmenes y alertas de solo lectura) */
+window.jpItemsVista = function(b){ try{ return jpItemsSemana(b, jpSemanaEdicion(b)); }catch(e){ return (b && b.items) || []; } };
 function detectadosDeItemsSB(b, arr){
   const warm = esBloqueEntradaCalorSB(b);
   const texto = (warm ? arr : itemsConNombreSB(b.titulo, arr)).join('\n');
@@ -9356,17 +9472,18 @@ function renderDay(){
       '<label class="lb">Movimientos (uno por línea)</label>' +
       '<textarea data-bf="movements" data-b="' + b.id + '" style="min-height:96px" placeholder="12 Kettlebell Swings (Rusas)\n200m en Remo Ergómetro\n20m Caminata del Granjero">' + esc((b.movements||[]).join('\n')) + '</textarea>';
     } else if(b.tipo === 'list'){
-      const cfWk = esBloqueCF ? activeCfWeek() : 0;
+      const cfWk = esBloqueCF ? activeCfWeek() : 0, wkEd = esBloqueCF ? 0 : jpSemanaEdicion(b);
       const cfWkLb = esBloqueCF && cfWk > 0 ? ((pAct.meso[cfWk]||{}).short || ('S'+(cfWk+1))) : '';
       h += '<label class="lb">' + (esBloqueCF ? 'Prescripción de ejercicios (uno por línea · carga en KG, distancia en CM/M)' : esBloqueSportsPizarra ? 'Redacción libre del bloque (ejercicio, series, reps, tempo, dropsets o supersets)' : 'Ítems (uno por línea · formato «Nombre — detalle»)') +
           (cfWkLb ? ' <span class="pill gold" style="margin-left:6px">✎ Editando ' + esc(cfWkLb) + '</span>' : '') +
         '</label>' +
         (esBloqueCF ? cfFmtToolbar(b.id) : esBloqueSportsPizarra ? sbFmtToolbar(b.id) : '') +
-        '<textarea data-bf="items" data-b="' + b.id + '" style="min-height:' + (esBloqueSportsPizarra ? '130' : '96') + 'px" placeholder="' +
+        (esBloqueCF ? '' : jpFranjaSemana(b, wkEd)) +
+        '<textarea data-bf="items" data-b="' + b.id + '"' + (wkEd > 0 ? ' data-wk="' + wkEd + '"' : '') + ' style="min-height:' + (esBloqueSportsPizarra ? '130' : '96') + 'px" placeholder="' +
           (esBloqueCF ? '10 Thrusters — 42.5/30 KG\n10 Pull-ups\n20 Wall Balls\nRemo — 500 M' :
            esBloqueSportsPizarra ? 'Press de banca con barra\n4x6-8 | Tempo 3010 | RIR 2 | Rest 120s\n[DROPSET] última serie al 20% al fallo\n\nA1. Prensa 45°: 3x10-12 | Tempo 2011\nA2. Curl femoral acostado: 3x12-15' :
            'Remo en ergómetro, ritmo suave — 3 min\nFace Pull con cuerda — 2x15') +
-        '">' + esc((b.items||[]).join('\n')) + '</textarea>';
+        '">' + esc(jpItemsSemana(b, wkEd).join('\n')) + '</textarea>';
       if(esBloqueCF){
         const fmtInfo = CF_PARAM[b.cfFmt];
         h += '<div class="fields" style="margin-top:10px">' +
@@ -9379,7 +9496,7 @@ function renderDay(){
             '<div class="f"><label>Regla de descanso</label><select data-bf="cfRest" data-b="' + b.id + '">' +
               [['', 'Sin regla'], ['1:1', '1:1 · descanso = trabajo'], ['1:2', '1:2'], ['2:1', '2:1'], ['libre', 'Libre (as needed)']].map(o => '<option value="' + o[0] + '"' + (o[0] === (b.cfRest || '') ? ' selected' : '') + '>' + o[1] + '</option>').join('') +
             '</select></div>' +
-          '</div>' +
+          '</div>' + (window.JPG ? window.JPG.filaBloque(b) : '') +
           '<details class="cf-acc">' +
             '<summary class="lb">▾ Objetivo del estímulo &amp; Coaching Tips</summary>' +
             '<button type="button" class="btn sm gold" style="margin-top:8px" data-btips="' + b.id + '">⚡ Auto-generar Tips &amp; Pacing con IA</button>' +
@@ -9398,7 +9515,7 @@ function renderDay(){
            que el coach reportó confuso). Mismos campos genéricos de
            siempre (b.objective/b.tips) -- compile()/la app del alumno
            no cambian, sólo cambia DÓNDE se editan. */
-        h += '<details class="cf-acc" style="margin-top:10px">' +
+        h += (window.JPG ? window.JPG.filaBloque(b) : '') + '<details class="cf-acc" style="margin-top:10px">' +
             '<summary class="lb">▾ Objetivo Fisiológico &amp; Coaching Tips del bloque</summary>' +
             /* directiva maestra ("Reubicación y Scope del Generador de IA
                por Bloque Individual") -- el botón vivía como ícono ✨
@@ -9446,6 +9563,7 @@ function renderDay(){
     h += '</div></div>';
   });
 
+  if(window.JPG) h += window.JPG.filaDia();      /* v77: al terminar de escribir el día, objetivos y tips de todos los bloques con Gemini */
   if(cfActiva && d.bloques.length){
     h += renderVaultFooterCF(d);
   }
@@ -9956,7 +10074,7 @@ async function generarTipsPacingIA(bid, btn){
     if(!b){ toast('No se encontró el bloque: actualizá la pantalla y probá de nuevo', 'warn'); return; }
     /* lectura EN VIVO de la Pizarra (lo recién tipeado puede ir un paso adelante del dato guardado) */
     const taVivo = document.querySelector('textarea[data-bf="items"][data-b="' + bid + '"]');
-    if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value); }catch(e){ b.items = taVivo.value.split(/\r?\n/); } }
+    if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value, taVivo.dataset.wk || 0); }catch(e){} }
     const ctxPrev = contextoBloqueIA(b);
     if(!ctxPrev.items.length){ toast('Agregá al menos un movimiento a la Pizarra antes de generar tips con IA', 'warn'); return; }
     if(!jpIAListo('generar tips automáticamente')) return;
@@ -10166,7 +10284,7 @@ async function generarTipsSportsCore(bid, btn, senal, opt){
   }
   /* lectura EN VIVO del textarea del bloque (ediciones manuales, bisets A1/A2 recién tipeados): el dato en memoria puede ir un paso atrás */
   const taVivo = document.querySelector('textarea[data-bf="items"][data-b="' + bid + '"]');
-  if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value); }catch(e){ b.items = taVivo.value.split(/\r?\n/); } }
+  if(taVivo && b.tipo === 'list'){ try{ setBlockField(b, 'items', taVivo.value, taVivo.dataset.wk || 0); }catch(e){} }
   const ctx = contextoBloqueIA(b);
   if(!ctx.items.length){ toast('Escribí o vinculá al menos un ejercicio antes de generar tips con IA', 'warn'); return; }
   const ad = contextoAtletaDiaIA();
@@ -10365,7 +10483,11 @@ function addSubEx(bid, exId){
   else if(w === 'good') toast('⭐ Ejercicio prioritario agregado');
   else toast('Ejercicio agregado');
 }
-function setBlockField(b, f, val){
+/* wk (v77): semana que escribe la pizarra (la lleva el propio textarea en data-wk); sin wk se escribe la base */
+/* v77: 0 o vacío = el coach no pautó descanso; solo un bloque viejo que nunca tuvo el dato conserva los 90 s con los que se veía */
+function jpRestBloque(b){ return (b && b.restSeconds !== undefined && b.restSeconds !== null) ? (parseInt(b.restSeconds, 10) || 0) : 90; }
+function setBlockField(b, f, val, wk){
+  if(f === 'items' && wk !== undefined && b && b.tipo === 'list'){ jpEscribirSemana(b, parseInt(wk, 10) || 0, val); return; }
   if(f === 'items' || f === 'movements') b[f] = String(val).split('\n').map(s => s.trim()).filter(Boolean);
   else if(f === 'optional') b.optional = (val === '1' || val === true);
   else if(['approxSets','efSets','restSeconds'].indexOf(f) >= 0) b[f] = parseInt(val,10) || 0;
@@ -10948,12 +11070,14 @@ function bindBuilder(){
     }
     if(t.dataset.bf){
       const b = findBlock(t.dataset.b); if(!b) return;
-      const itemsPrevios = (t.dataset.bf === 'items' && Array.isArray(b.items)) ? b.items.slice() : null;
+      const wkTa = t.dataset.bf === 'items' ? (parseInt(t.dataset.wk, 10) || 0) : 0;      /* v77: el textarea escribe SOLO la semana que muestra */
+      const itemsPrevios = (t.dataset.bf === 'items' && !wkTa && Array.isArray(b.items)) ? b.items.slice() : null;
       /* findBlock() ya resuelve `b` DENTRO de la semana activa (d.bloques
          apunta ahí, ver sincronizarBloquesSemana()) -- así que escribir en
          b.items acá ya escribe en el bloque propio de ESA semana, sin
          ningún desvío especial por campo/disciplina como antes. */
-      setBlockField(b, t.dataset.bf, t.type === 'checkbox' ? t.checked : t.value);
+      setBlockField(b, t.dataset.bf, t.type === 'checkbox' ? t.checked : t.value, t.dataset.bf === 'items' ? wkTa : undefined);
+      if(t.dataset.bf === 'items') jpRefrescarFranja(t.closest('.block'), b, wkTa);
       /* el coach escribió a mano el objetivo o los tips (tecla real, no un volcado de un generador): queda marcado y "Alinear con la ficha" lo respeta */
       if(e.isTrusted && (t.dataset.bf === 'objective' || t.dataset.bf === 'tips')){ b.jpMano = b.jpMano || {}; b.jpMano[t.dataset.bf === 'objective' ? 'o' : 't'] = true; }
       /* FIX (bug introducido en la directiva de independencia de semanas):
@@ -11212,7 +11336,17 @@ function bindBuilder(){
       return;
     }
     if(t.dataset.copiardia){ abrirModalCopiarDia(); return; }
-    if(t.dataset.ondularmeso){ ondularMesocicloAutomatico(); return; }
+    if(t.dataset.ondularmeso){ if(jpConfirmarOndular()) ondularMesocicloAutomatico(); return; }
+    if(t.dataset.semseguir){
+      const bS = findBlock(t.dataset.semseguir), wS = parseInt(t.dataset.semwk, 10) || 0; if(!bS || !jpSemanaPropia(bS, wS)) return;
+      if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('S' + (wS + 1) + ' vuelve a S1');
+      bS.weekItems[wS] = null; save(); renderBuilder(); toast('S' + (wS + 1) + ' vuelve a seguir a S1 en este bloque'); return;
+    }
+    if(t.dataset.semfijar){
+      const bF = findBlock(t.dataset.semfijar); if(!bF) return;
+      if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Separar semanas');
+      jpFijarSemanas(bF, jpLineasSemana(bF.items || [])); save(); renderBuilder(); toast('Semanas separadas: cada una guarda su propio texto'); return;
+    }
     if(t.dataset.migrarpizarra){ migrarBloqueAPizarra(t.dataset.migrarpizarra); return; }
     if(t.dataset.fmtins){
       const ta = panel.querySelector('textarea[data-bf="items"][data-b="' + t.dataset.b + '"]');
@@ -11614,7 +11748,7 @@ function buildProgramConfig(ath){
           isBlock: true, exerciseName: nm, exerciseNameEn: nmEn,
           hasApprox: !!b.hasApprox, approxSets: parseInt(b.approxSets,10) || 0,
           efSets: parseInt(b.efSets,10) || 1, reps: b.reps || '', tempo: b.tempo || '',
-          restSeconds: parseInt(b.restSeconds,10) || 90, failCapable: !!b.failCapable,
+          restSeconds: jpRestBloque(b), failCapable: !!b.failCapable,
           metodologia: b.metodologia || ''
         });
         if(b.altNote) out.altNote = b.altNote;
@@ -11630,7 +11764,7 @@ function buildProgramConfig(ath){
         });
         Object.assign(out, {
           isSuperset: true, isTriset: list.length >= 3, exercises: list,
-          efSets: parseInt(b.efSets,10) || 3, restSeconds: parseInt(b.restSeconds,10) || 90,
+          efSets: parseInt(b.efSets,10) || 3, restSeconds: jpRestBloque(b),
           failCapable: !!b.failCapable
         });
         /* trabajo agrupado: el reloj de descanso espera a la ronda completa */
@@ -32174,7 +32308,7 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
     setTimeout(() => btn.classList.remove('vc-scan-anim'), 700);
     /* los vinculos existentes (verdes) quedan intactos: el re-escaneo solo intenta vincular los que figuran "Sin video vinculado" */
     const ta = bl.querySelector('textarea[data-bf="items"], textarea[data-bf="movements"]');
-    if(ta && b.tipo === 'list'){ try{ setBlockField(b, 'items', ta.value); }catch(x){} }
+    if(ta && b.tipo === 'list'){ try{ setBlockField(b, 'items', ta.value, ta.dataset.wk || 0); }catch(x){} }
     chips(bl, b);
     try{ save(); }catch(x){}
     const nOk = bl.querySelectorAll('.vid-chips .vc.ok').length, nNo = bl.querySelectorAll('.vid-chips .vc.no').length;
@@ -32503,14 +32637,12 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
             if(!(parseInt(b.efSets, 10) > 0)){ b.efSets = 4; n++; }
             if(!String(b.reps || '').trim()){ b.reps = '8-12'; n++; }
           }
-          if(!String(b.tempo || '').trim()){ b.tempo = '2011'; n++; }
-          if(!(parseInt(b.restSeconds, 10) > 0)){ b.restSeconds = 90; n++; }
+          if(!silencioso && !String(b.tempo || '').trim()){ b.tempo = '2011'; n++; }      /* v78: el pase automático no inventa un Tempo que el coach dejó vacío; el botón «Auditar esquema» sí completa */
         } else if(b.tipo === 'superset'){
           if(!silencioso && !(parseInt(b.efSets, 10) > 0)){ b.efSets = 3; n++; }
-          if(!(parseInt(b.restSeconds, 10) > 0)){ b.restSeconds = 90; n++; }
           (b.ejercicios || []).forEach(e => {
             if(!silencioso && !String(e.reps || '').trim()){ e.reps = '10-12'; n++; }
-            if(!String(e.tempo || '').trim()){ e.tempo = '2011'; n++; }
+            if(!silencioso && !String(e.tempo || '').trim()){ e.tempo = '2011'; n++; }
           });
         } else if(b.tipo === 'finisher'){
           if(!silencioso) (b.fin || []).forEach(e => { if(!String(e.repsRange || '').trim()){ e.repsRange = '15-20'; n++; } });
@@ -41645,9 +41777,10 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
           S.ui = S.ui || {};
           S.ui.week = parseInt(s.dataset.wkjump, 10) || 0;
           save();
+          jpRedibujarSemana();      /* v77: la pizarra muestra y escribe la semana elegida */
           pintarBarra();
           var box = document.getElementById('weekBox-' + s.dataset.wkjump);
-          if(box){
+          if(box && !jpEnBloques(e)){
             box.scrollIntoView({ behavior:'smooth', block:'center' });
             box.classList.add('wk-flash');
             setTimeout(function(){ box.classList.remove('wk-flash'); }, 1400);
@@ -41658,6 +41791,20 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
       });
     }
     return b;
+  }
+
+  /* v77: redibuja el día con la semana nueva sin mover al coach del bloque que estaba mirando */
+  function jpRedibujarSemana(){
+    var ref = null, off = 0;
+    [].some.call(document.querySelectorAll('#dayPanel .block'), function(el){ var r = el.getBoundingClientRect(); if(r.bottom > 140){ var i = el.querySelector('[data-b]'); ref = i && i.getAttribute('data-b'); off = r.top; return true; } return false; });
+    var ac = document.activeElement, foco = ac && ac.matches && ac.matches('#dayPanel textarea[data-bf="items"]') ? ac.getAttribute('data-b') : '';
+    try{ renderBuilder(); }catch(e){ console.warn('semana', e); }
+    if(ref && off < window.innerHeight){ var n = document.querySelector('#dayPanel .block [data-b="' + ref + '"]'), bl = n && n.closest('.block'); if(bl) window.scrollBy(0, bl.getBoundingClientRect().top - off); }
+    if(foco){ var ta = document.querySelector('#dayPanel textarea[data-bf="items"][data-b="' + foco + '"]'); if(ta) try{ ta.focus({ preventScroll: true }); }catch(e){} }
+  }
+  /* si hay bloques a la vista, el coach está programando: no se salta a la ficha de la semana */
+  function jpEnBloques(){
+    return [].some.call(document.querySelectorAll('#dayPanel .block'), function(el){ var r = el.getBoundingClientRect(); return r.height > 0 && r.top < window.innerHeight - 60 && r.bottom > 140; });
   }
 
   /* Chip de prescripción por rango dinámico de RIR — refleja la semana
@@ -41714,7 +41861,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Proyectar mesociclo ondulado');
 
     var base = defaultWeeks();
-    var s1 = p.meso[0] || base[0];
+    var s1 = p.meso[0] || base[0], objPrev = p.meso.map(function(w){ return (w && w.objetivo) || ''; });
     p.meso = [
       Object.assign({}, base[0], s1, { phase: s1.phase || base[0].phase }),
       Object.assign({}, base[1], {
@@ -41736,6 +41883,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
         note:'Descarga fisiológica — 40-50% menos series efectivas e intensidad ~60% para disipar la fatiga central y articular.'
       })
     ];
+    p.meso.forEach(function(w, i){ if(objPrev[i]) w.objetivo = objPrev[i]; });      /* v77 */
     save();
     if(typeof renderBuilder === 'function') renderBuilder();
     toast('⚡ Mesociclo ondulado proyectado — S2, S3 y S4 actualizadas');
@@ -43397,7 +43545,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
 
   /* ---------- nombres: diccionario de jerga -> canónico, luego biblioteca ---------- */
   var GENERICOS = ['bicep', 'tricep', 'pecho', 'espalda', 'pierna', 'brazo', 'ejercicio', 'musculo'];
-  var RX_PLACEHOLDER = /^(?:A\d+[.)]\s*)?(?:ejercicio|exercise|nombre(?:\s+del\s+ejercicio)?)(?:\s*\d+)?\s*$/i;
+  var RX_PLACEHOLDER = /^(?:[A-F]\d+[.)]\s*)?(?:ejercicio|exercise|nombre(?:\s+del\s+ejercicio)?)(?:\s*\d+)?\s*$/i;
   var RX_VARIABLES = /\b[XYZWT]\s*(?:sets?|reps?|series)\b|\|\s*Tempo\s*(?:\||$)|\|\s*RIR\s*$|\b\d+\s*Reps\s*\|\s*Tempo\s*\|\s*RIR\b/;
   var DICC = [
     [/^(?:plancha|plank|plancha frontal|plancha rkc|plank rkc|plancha isometrica)$/, 'Plank RKC'],
@@ -43442,7 +43590,28 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
 
   /* ---------- una parte de prescripción -> campos ---------- */
+  /* v77 · formas de escribir que antes se perdían o se leían mal: «3 x fallo», «3xAMRAP», «3 sets of 12», «6x400 m» (metros, no minutos ni reps), «@8» (RPE) */
+  var RX_FALLO = /(\d+)\s*(?:series?|sets?|x|×)\s*(?:x|×|de|a|:|hasta)?\s*(?:(?:al?|el)\s+)?(fallo|amrap|m[aá]x(?:imas?)?(?:\s+reps?)?)(?:\s+t[eé]cnico)?(?![a-záéíóú])/i;
+  function escritura(t){
+    return String(t || '').replace(/\b(sets?|series?|rondas?)\s+of\s+(?=\d)/gi, '$1 de ')
+      .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{2,5}(?:-\d{2,5})?)\s*(m|mts?|metros?)(?![a-záéíóú'])/gi, function(x, a){ return (+/(\d+)\D*$/.exec(a)[1] >= 20) ? a + 'mts' : x; })
+      .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{1,4}(?:-\d{1,4})?)\s*(?:cal(?:or[ií]as?)?)(?![a-záéíóú])/gi, '$1cal')
+      .replace(/@\s*([5-9](?:[.,]5)?|10)(?!\s*[\d.,%]|\s*(?:kg|lb|rir|rpe))(?![a-z])/gi, ' RPE $1 ');
+  }
+  /* v78 · lo que el coach sí escribe se respeta tal cual: «RIR 1 a 2», «RIR 1,5», «RIR 0 / Fallo técnico», «2 en reserva», «4x8 3010», «Tempo isométrico / continuo» */
+  var RX_RIR_TXT = /(?:@\s*)?\brir\s*[:=]?\s*(\d(?:[.,]\d)?(?:\s*(?:[-–]|\ba\b)\s*\d(?:[.,]\d)?)?)(?!\d)(?:\s*\/\s*(fallo(?:\s+t[eé]cnico)?))?/i;
+  var RX_TEMPO_TXT = /\btempo\s*[:=]?\s*(isom[eé]tric[oa]|continuo)(?![a-záéíóú])/i;
+  function campos(t){
+    return String(t || '').replace(/(\brir\s*[:=]?\s*\d(?:\s*(?:[-–]|a)\s*\d)?)\s+(?:reps?\s+)?(?:en|de)\s+reserva\b/gi, '$1')
+      .replace(/\b(\d(?:\s*(?:[-–]|a)\s*\d)?)\s*(?:reps?\s+|repeticiones\s+)?(?:en|de)\s+reserva\b/gi, 'RIR $1')
+      .replace(/(\brir\s*[:=]?\s*\d(?:[.,]\d)?(?:\s*(?:[-–]|a)\s*\d(?:[.,]\d)?)?)\s*\/\s*(?=fallo)/gi, '$1/')      /* sin espacios: «/» no separa en biset */
+      .replace(/(\d\s*[x×]\s*\d+(?:\s*[-–]\s*\d+)?(?:\s*reps?)?\s+|\|\s*)([1-6][0-4][0-4xX][0-4])(?=\s*(?:\||$|rir|rpe|rest|descanso))/gi, function(x, a, v){ return /00$/.test(v) ? x : a + 'Tempo ' + v; });
+  }
   function parsePart(texto){
+    texto = escritura(campos(texto));
+    var __ri = RX_RIR_TXT.exec(texto); if(__ri) texto = texto.replace(__ri[0], ' ');
+    var __te = RX_TEMPO_TXT.exec(texto); if(__te) texto = texto.replace(__te[0], ' ');
+    var __fa = RX_FALLO.exec(texto); if(__fa) texto = texto.replace(__fa[0], ' ');
     var __cn = (typeof jpDosisCanon === 'function') ? jpDosisCanon(' ' + String(texto || '').replace(/^\s*(?:[-*]|\d+[.)])\s+/, '') + ' ') : null;    var r = ' ' + String(texto || '').replace(/^\s*(?:[-•*]|\d+[.)])\s+/, '') + ' ', m, d = {};
     /* descanso: solo con palabra clave (los "30 segundos de plancha" son tiempo bajo tensión, no descanso) */
     if(__cn){
@@ -43453,8 +43622,8 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       if(__cn.sets){
         d.sets = __cn.sets; d.reps = __cn.reps;
         if(__cn.tramos.length > 1) d.tramos = __cn.tramos;
-        var __mu = /^(\d+(?:-\d+)*)(s|min|m)$/.exec(String(__cn.reps));
-        if(__mu){ d.reps = __mu[1]; d.unit = __mu[2] === 's' ? 'seg' : 'min'; }
+        var __mu = /^(\d+(?:-\d+)*)(s|min|m|cal)$/.exec(String(__cn.reps));
+        if(__mu){ d.reps = __mu[1]; d.unit = __mu[2] === 's' ? 'seg' : (__mu[2] === 'cal' ? 'cal' : (__mu[2] === 'm' && parseInt(__mu[1], 10) >= 20 ? 'm' : 'min')); }
       }
       r = ' ' + __cn.resto + ' ';
     }
@@ -43492,6 +43661,9 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     else if(!d.reps && (m = r.match(/(?:\bx\s*|\s)(\d{1,2})\s*$/i)) && /[a-záéíóú]{3}/i.test(r.replace(m[0], ''))){ d.reps = m[1]; r = r.replace(m[0], ' '); }
     r = r.replace(/\b(?:entre\s+(?:sets?|series?|rondas?)|al\s+final|de\s+reserva|x\b)/gi, ' ').replace(/\b(?:biset|bi-set|superserie|superset|super\s+set)\b\s*[:\-–]?/gi, ' ');
     r = r.replace(/\b(?:tempo|rir|rpe|rest|descanso)\b/gi, ' ');      /* etiquetas vacías ("4 Reps | Tempo | RIR"): nunca son parte del nombre */
+    if(__ri) d.rir = __ri[1].replace(/\s*(?:[-–]|\ba\b)\s*/i, '-') + (__ri[2] ? ' / ' + cap1(__ri[2]) : '');
+    if(__te) d.tempo = cap1(__te[1]);
+    if(__fa){ d.sets = parseInt(__fa[1], 10); d.reps = 'al fallo'; d.fallo = true; delete d.tramos; }
     d.nombre = r.replace(/\([^)]*\)/g, ' ').replace(/[()]/g, ' ').replace(/\s*\u00d7\s*$/, '').replace(/\s+/g, ' ').replace(/^[\s\-–•*:,.;|@]+|[\s\-–•*:,.;|@]+$/g, '').replace(/^(?:de|con|x)\s+/i, '').replace(/\s+(?:de|con|x|a)$/i, '').trim();
     return d;
   }
@@ -43505,14 +43677,15 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if(!o.sets) o.sets = (o.esTiempo && cont) ? 1 : (o.esTiempo ? (esBiset ? 3 : 1) : 3);
     if(!o.reps){ o.reps = o.esTiempo ? '30' : '10-12'; if(o.esTiempo && !o.unit) o.unit = 'seg'; }
     if(o.esTiempo && !o.unit) o.unit = 'seg';
-    if(o.tempo === undefined) o.tempo = (iso || (o.esTiempo && (cont || iso))) ? (iso ? 'Isométrico' : 'continuo') : '2011';
-    if(o.rir === undefined) o.rir = (core || cont || iso) ? '0' : '1';
-    o.restDef = (core || iso) ? 45 : ((RX_PESADO.test(nombre) && !RX_NO_PESADO.test(nombre)) ? 90 : 60);
+    o.fallo = !!d.fallo;
+    /* v78: Tempo y RIR salen solo si el coach los escribió (antes se completaban con «Tempo 2011 | RIR 1», «Isométrico», «continuo» o «RIR 0» según el ejercicio) */
+    if(o.tempo === undefined) o.tempo = '';
+    if(o.rir === undefined) o.rir = '';
     return o;
   }
   function lineaDosis(o){
-    var reps = o.reps + (o.unit ? ' ' + o.unit : (o.esTiempo ? '' : ' reps')) + (o.lado ? ' ' + o.lado : '');
-    return o.sets + ' ' + (o.sets === 1 ? 'Serie' : 'Series') + ': ' + reps + ' | Tempo ' + o.tempo + ' | RIR ' + o.rir + (o.carga ? ' | ' + o.carga + ' kg' : '');
+    var reps = o.reps + (o.fallo ? '' : (o.unit ? ' ' + o.unit : (o.esTiempo ? '' : ' reps'))) + (o.lado ? ' ' + o.lado : '');
+    return o.sets + ' ' + (o.sets === 1 ? 'Serie' : 'Series') + ': ' + reps + (o.tempo ? ' | Tempo ' + o.tempo : '') + (o.rir !== '' ? ' | RIR ' + o.rir : '') + (o.carga ? ' | ' + o.carga + ' kg' : '');
   }
   /* esquema multi-tramo / pirámide: "1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off) | Tempo 3010 | RIR 1" -- solo lo que escribió el coach */
   function lineaTramos(tramos, tempo, rir){
@@ -43533,7 +43706,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     return t;
   }
   function claseChunk(c){
-    c = String(c).replace(/^A\d+[.)]\s*/i, '').trim();
+    c = String(c).replace(/^[A-F]\d+[.)]\s*/i, '').trim();
     if(RX_REST_LINE.test(c)) return 'rest';
     var p = parsePart(c), dosis = !!(p.sets || p.reps || p.rir !== undefined || p.tempo || p.rest !== undefined);
     if(!p.nombre) return dosis ? 'dose' : 'x';
@@ -43541,8 +43714,24 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   /* "Hack squat / 4 Series: 12 reps | Tempo 2011 | RIR 1 / Rest 90s" -> nombre / dosis (tempo y RIR como campos) / Rest, cada uno en su línea.
      Solo se abre cuando el primer tramo es el ejercicio y todo lo demás es dosis o descanso: "Press 4x10 / Remo 4x10" (biset) no se toca. */
+  /* v77 · lo que no es dosis pasa a su propio renglón «Nota: …» en vez de quedar pegado al nombre (o de perderse):
+     «4x8. Bajá lento y no rebotes», «4x8 pausa 2s abajo», «5x5 @80%» */
+  var RX_CON_DOSIS = /\d\s*[x×]\s*(?:\d|fallo|amrap)|\b\d+\s*(?:series?|sets?|reps?|repeticiones)\b/i;
+  function separarNotas(raw){
+    var t = raw.trim(), pre = '', notas = [], m;
+    if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || !RX_CON_DOSIS.test(t)) return [raw];
+    if((m = /^(?:[A-F]\d+\s*[.):]?\s+|\d+[.)]\s+)/i.exec(t))){ pre = m[0]; t = t.slice(pre.length); }
+    if((m = /^(.*?)\.\s+([A-ZÁÉÍÓÚÑ¿¡].{7,})$/.exec(t)) && RX_CON_DOSIS.test(m[1]) && !RX_CON_DOSIS.test(m[2]) && !/\b(?:rest|descanso|tempo|rir|rpe)\b/i.test(m[2])){ t = m[1]; notas.push(m[2].replace(/\.$/, '')); }
+    if((m = /\s*(?:\bcon\s+)?\bpausa\s+(?:de\s+)?([1-9])\s*(?:segundos?|segs?|seg|s|")(?![a-záéíóú])((?:\s+(?:abajo|arriba|en\s+(?:el|la)\s+[a-záéíóúñ]+))?)(?!\s*entre)/i.exec(t))){ t = t.replace(m[0], ' '); notas.push('Pausa ' + m[1] + 's' + m[2]); }
+    if((m = /\s*(?:@\s*|\bal?\s+|\|\s*)(\d{2,3}(?:\s*[-–]\s*\d{2,3})?)\s*%(?:\s*(?:del?\s+)?(?:1\s*)?RM\b)?/i.exec(t)) && t.indexOf('+') < 0){ t = t.replace(m[0], ' '); notas.push('Carga al ' + m[1].replace(/\s+/g, '') + '%' + (/RM/i.test(m[0]) ? ' del 1RM' : '')); }
+    if((m = RX_FALLO.exec(t)) && !/fallo/i.test(m[2])){ t = t.replace(m[0], m[1] + ' series al fallo'); notas.push('Máximas repeticiones por serie' + (/amrap/i.test(m[2]) ? ' (AMRAP)' : '')); }
+    if((m = /\s*\|?\s*\btempo\s*[:=]?\s*((?:controlado|controlada|lento|explosivo|libre|constante|normal)(?:\s+(?:abajo|arriba|al\s+(?:subir|bajar)))?)(?![a-záéíóú])/i.exec(t))){ t = t.replace(m[0], ' '); notas.push('Tempo ' + m[1]); }
+    if(!notas.length) return [raw];
+    return [pre + t.replace(/\s+/g, ' ').replace(/\s*\|\s*$/, '').trim()].concat(notas.map(function(n){ return 'Nota: ' + cap1(n); }));
+  }
   function expandirLineas(lineas){
     var out = [];
+    lineas = [].concat.apply([], lineas.map(function(l){ return RX_TECNICA.test(l) || !/\d/.test(l) ? l : campos(l); }).map(separarNotas)).map(function(l){ return RX_TECNICA.test(l) ? l : l.replace(/^\s*([A-F]\d{1,2})(?:\s*[.):]\s*|\s+[-–]\s+|\s+)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, function(x, a){ return a.toUpperCase() + '. '; }); });
     lineas.forEach(function(raw){
       var t = raw.trim();
       if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); return; }
@@ -43575,17 +43764,18 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   /* "Tempo 3010" / "RIR 2" sueltos ajustan o agregan el campo en la línea de dosis (Tempo siempre antes que RIR) */
   function setCampoDosis(l, campo, v){
-    var rx = campo === 'RIR' ? /RIR [\d-]+/ : /Tempo \S+/;
+    var rx = campo === 'RIR' ? /RIR [^|]*[^|\s]/ : /Tempo [^|]*[^|\s]/;
     if(rx.test(l)) return l.replace(rx, campo + ' ' + v);
     if(campo === 'Tempo' && /\|\s*RIR /.test(l)) return l.replace(/\s*\|\s*RIR /, ' | Tempo ' + v + ' | RIR ');
-    return l + ' | ' + campo + ' ' + v;
+    var kg = (/\s*\|\s*[\d.]+ kg$/.exec(l) || [''])[0];      /* la carga va siempre al final */
+    return l.slice(0, l.length - kg.length) + ' | ' + campo + ' ' + v + kg;
   }
 
   /* ---------- una línea natural -> líneas canónicas (o null si hace falta IA) ---------- */
   function formatearLinea(linea, opts){
     opts = opts || {};
-    var t = String(linea || '').trim();
-    var __pre = '', __mpre = t.match(/^(A\d+)[.)]\s*(.*)$/i);
+    var t = campos(linea).trim();
+    var __pre = '', __mpre = t.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
     if(__mpre){ __pre = __mpre[1].toUpperCase() + '. '; t = __mpre[2]; }
     var cnT = (typeof jpDosisCanon === 'function') ? jpDosisCanon(t) : null;
     if(cnT && cnT.tramos.length > 1 && cnT.corte > 0){
@@ -43604,7 +43794,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     } else {
       partes = t.split(/\s*\+\s*|\s+\/\s+/);
     }
-    partes = partes.map(function(p){ return p.trim(); }).filter(Boolean);
+    partes = partes.map(function(p){ return p.trim().replace(/^[A-F]\d+\s*(?:[.):]\s*|[-–]\s+|\s)\s*(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, ''); }).filter(Boolean);      /* «A1) Press + A2) Remo»: el prefijo se vuelve a poner abajo, una sola vez */
     var ds = partes.map(parsePart);
     /* hay al menos un nombre y un dato de dosis, y ningún nombre largo (redacción libre) */
     var okNombres = ds.every(function(d){ return d.nombre && d.nombre.split(' ').length <= 7 && !/\b(?:hacé|hace|hagan|quiero|tres|cuatro|cinco|seis|siete|ocho|diez|doce|despues|luego|primero|entre|ultima|ultimas)\b/i.test(norm(d.nombre)); });
@@ -43612,9 +43802,12 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     if(!okNombres || !algunaDosis) return null;
     /* herencia entre estaciones: sets del que los trae; reps solo si la estación no trae tiempo/reps propios */
     var conSets = ds.filter(function(d){ return d.sets; })[0], conReps = ds.filter(function(d){ return d.reps && !d.tiempo; })[0];
-    ds.forEach(function(d){
+    /* v78: Tempo y RIR se comparten solo con la estación que no trae su propia dosis («Press + Remo 3x10 RIR 2») o si lo aclara («RIR 2 cada uno») */
+    var propia = ds.map(function(d){ return !!(d.sets && d.reps); }), compartida = ds.some(function(d){ return d.compartida; });
+    ds.forEach(function(d, iD){
       if(!d.sets && conSets){ d.sets = conSets.sets; if(!d.lado && conSets.lado && !d.tiempo) d.lado = conSets.lado; }
       if(!d.reps && conReps) { d.reps = conReps.reps; }
+      if(propia[iD] && !compartida) return;
       if(!d.tempo){ var ct = ds.filter(function(x){ return x.tempo; })[0]; if(ct && !RX_ISO.test(d.nombre) && !RX_CONT.test(d.nombre)) d.tempo = ct.tempo; }
       if(d.rir === undefined) { var cr = ds.filter(function(x){ return x.rir !== undefined; })[0]; if(cr && ds.length > 1 && !RX_CORE.test(d.nombre) && !RX_ISO.test(d.nombre)) d.rir = cr.rir; }
     });
@@ -43622,14 +43815,13 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     var os = ds.map(function(d){ var c = nombreCanonico(d.nombre); return defaults(d, c.nombre, esBiset); });
     var restExp = ds.map(function(d){ return d.rest; }).filter(function(x){ return x !== undefined; })[0];
     var restLbl = ds.map(function(d){ return d.restLabel; }).filter(Boolean)[0];
-    var rest = restExp !== undefined ? restExp : (esBiset ? (os.every(function(o){ return o.restDef === 45; }) ? 45 : Math.max.apply(null, os.map(function(o){ return o.restDef; }))) : os[0].restDef);
     var out = [];
     os.forEach(function(o, i){
-      out.push(esBiset ? 'A' + (i + 1) + '. ' + o.nombre : o.nombre);
+      out.push(esBiset ? (__pre ? __pre.charAt(0) : 'A') + (i + 1) + '. ' + o.nombre : o.nombre);
       out.push(lineaDosis(o));
     });
-    if(!opts.sinRest) out.push('Rest ' + ((restExp !== undefined && restLbl) ? restLbl : (rest + 's')));
-    if(__pre && out.length && !/^A\d+\. /.test(out[0])) out[0] = __pre + out[0];
+    if(!opts.sinRest && restExp !== undefined) out.push('Rest ' + (restLbl || (restExp + 's')));      /* v77: sin descanso escrito no se inventa ninguno */
+    if(__pre && out.length && !/^[A-F]\d+\. /.test(out[0])) out[0] = __pre + out[0];
     return out;
   }
 
@@ -43638,23 +43830,25 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     var d = parsePart(linea);
     if(d.nombre || !(d.sets || d.reps)) return null;
     var o = defaults(d, nombrePrevio || '', false);
-    if(d.tramos) return { dosis: lineaTramos(d.tramos, d.tempo, d.rir), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
-    return { dosis: lineaDosis(o), rest: d.rest, restLabel: d.restLabel, restDef: o.restDef };
+    /* v77: «20-18-16-14 reps» queda como la escribió el coach (antes se abría en «1x20 + 1x18 + …») */
+    if(d.tramos && !/[x×+]/.test(linea) && /\d+(?:\s*[-–]\s*\d+){2,}/.test(linea)) return { dosis: d.sets + ' Series: ' + d.reps + ' reps' + (d.tempo ? ' | Tempo ' + d.tempo : '') + (d.rir ? ' | RIR ' + d.rir : ''), rest: d.rest, restLabel: d.restLabel };
+    if(d.tramos) return { dosis: lineaTramos(d.tramos, d.tempo, d.rir), rest: d.rest, restLabel: d.restLabel };
+    return { dosis: lineaDosis(o), rest: d.rest, restLabel: d.restLabel };
   }
 
   /* ---------- texto completo ---------- */
   function procesarTexto(texto){
     var lineas = expandirLineas(String(texto || '').split(/\r?\n/));
-    var out = [], ia = [], i, nombrePrevio = '', cambios = 0, restPend = null, placeholders = 0;
-    var cierraRest = function(){ if(restPend){ out.push('Rest ' + restPend + 's'); restPend = null; } };
+    /* v77: antes se agregaba un «Rest» por tipo de ejercicio (90 / 60 / 45 s) al cerrar cada dosis sin descanso; ahora la ausencia se respeta tal cual */
+    var out = [], ia = [], i, nombrePrevio = '', cambios = 0, placeholders = 0;
     for(i = 0; i < lineas.length; i++){
       var raw = lineas[i], t = raw.trim();
-      if(!t){ cierraRest(); out.push(''); continue; }
-      if(RX_PLACEHOLDER.test(t)){ placeholders++; cierraRest(); out.push(raw); continue; }
+      if(!t){ out.push(''); continue; }
+      if(RX_PLACEHOLDER.test(t)){ placeholders++; out.push(raw); continue; }
       if(RX_REST_LINE.test(t)){
         var rr = parsePart(t);
         if(rr.rest !== undefined){
-          restPend = null; var __rt = 'Rest ' + (rr.restLabel || (rr.rest + 's'));
+          var __rt = 'Rest ' + (rr.restLabel || (rr.rest + 's'));
           /* "Rest" consecutivo (con o sin líneas vacías en el medio) = huérfano: queda uno solo, el último que escribió el coach */
           var __ul = out.length - 1; while(__ul >= 0 && out[__ul] === '') __ul--;
           if(__ul >= 0 && /^Rest /.test(out[__ul])){ out.length = __ul; cambios++; }
@@ -43663,14 +43857,14 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
         else out.push(raw);
         continue;
       }
-      if(RX_TECNICA.test(t) || /^[-•*]\s+\S/.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ cierraRest(); out.push(raw); continue; }
-      var est = t.match(/^(A\d+)[.)]\s*(.*)$/i);
+      if(RX_TECNICA.test(t) || /^[-•*]\s+\S/.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); continue; }
+      var est = t.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
       if(est){
         var pe = parsePart(est[2]);
         if(pe.nombre && !(pe.sets || pe.reps)){
           var grupo = [{ l: est[1].toUpperCase(), n: pe.nombre }], j = i + 1;
           while(j < lineas.length){
-            var mm = lineas[j].trim().match(/^(A\d+)[.)]\s*(.*)$/i); if(!mm) break;
+            var mm = lineas[j].trim().match(/^([A-F]\d+)[.)]\s*(.*)$/i); if(!mm) break;
             var pj = parsePart(mm[2]); if(pj.sets || pj.reps || !pj.nombre) break;
             grupo.push({ l: mm[1].toUpperCase(), n: pj.nombre }); j++;
           }
@@ -43681,13 +43875,11 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
               var cg = nombreCanonico(g.n), og = defaults(Object.assign({}, pdd), cg.nombre, true);
               osG.push(og); out.push(g.l + '. ' + cg.nombre); out.push(lineaDosis(og));
             });
-            var nxt = (lineas[j + 1] || '').trim();
-            if(pdd.rest !== undefined) out.push('Rest ' + pdd.rest + 's');
-            else if(!RX_REST_LINE.test(nxt)) out.push('Rest ' + (osG.every(function(o){ return o.restDef === 45; }) ? 45 : Math.max.apply(null, osG.map(function(o){ return o.restDef; }))) + 's');
+            if(pdd.rest !== undefined) out.push('Rest ' + (pdd.restLabel || (pdd.rest + 's')));
             nombrePrevio = grupo[grupo.length - 1].n; cambios++; i = j; continue;
           }
           var ce = nombreCanonico(pe.nombre); out.push(est[1].toUpperCase() + '. ' + ce.nombre); nombrePrevio = ce.nombre; if(ce.nombre !== est[2].trim()) cambios++; continue; }
-        if(pe.nombre){ var fe = formatearLinea(est[2], { sinRest: true }); if(fe){ out.push(est[1].toUpperCase() + '. ' + fe[0]); fe.slice(1).forEach(function(x){ out.push(x); }); nombrePrevio = fe[0]; cambios++; continue; } }
+        if(pe.nombre){ var fe = formatearLinea(est[1] + '. ' + est[2], { sinRest: true }); if(fe){ out.push(/^[A-F]\d+\. /.test(fe[0]) ? fe[0] : est[1].toUpperCase() + '. ' + fe[0]); fe.slice(1).forEach(function(x){ out.push(x); }); nombrePrevio = fe[0]; cambios++; continue; } }
         out.push(raw); continue;
       }
       /* nombre solo + dosis en la línea siguiente */
@@ -43695,15 +43887,11 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       if(solo){
         out.push(solo.dosis); cambios += (solo.dosis !== t ? 1 : 0);
         if(solo.rest !== undefined) out.push('Rest ' + (solo.restLabel || (solo.rest + 's')));
-        else {
-          var sig = (lineas[i + 1] || '').trim();
-          if(!RX_REST_LINE.test(sig) && !/^A\d+[.)]/i.test(sig)) restPend = solo.restDef;
-        }
         continue;
       }
       if(/\s\+\s|\s\/\s|\b(?:biset|superserie|superset)\b/i.test(t) && !/\d\s*[x×]\s*\d|\bsets?\b|\bseries\b/i.test(t)){
         var sg2 = (lineas[i + 1] || '').trim();
-        if(sg2 && !/^A\d+[.)]/i.test(sg2) && !RX_REST_LINE.test(sg2)){
+        if(sg2 && !/^[A-F]\d+[.)]/i.test(sg2) && !RX_REST_LINE.test(sg2)){
           var pd2 = parsePart(sg2);
           if(!pd2.nombre && (pd2.sets || pd2.reps || pd2.rir !== undefined || pd2.tempo)){ t = t + ' ' + sg2; i++; }
         }
@@ -43724,20 +43912,19 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       }
       if(pt.nombre && !(pt.sets || pt.reps) && t.split(' ').length <= 8 && !/[:]/.test(t) && !(pt.rir !== undefined || pt.tempo || pt.rest !== undefined)){
         /* nombre de ejercicio solo: se canoniza y se espera su dosis en la línea que sigue */
-        var cn = nombreCanonico(pt.nombre); cierraRest(); out.push(cn.nombre); nombrePrevio = cn.nombre; if(cn.nombre !== t) cambios++; continue;
+        var cn = nombreCanonico(pt.nombre); out.push(cn.nombre); nombrePrevio = cn.nombre; if(cn.nombre !== t) cambios++; continue;
       }
       var f = formatearLinea(t, {});
       if(f){
-        cierraRest();
         /* "Rest" ya escrito debajo: no se duplica el automático */
         var sg = (lineas[i + 1] || '').trim();
         if(RX_REST_LINE.test(sg) && /^Rest /.test(f[f.length - 1])) f.pop();
-        f.forEach(function(x){ out.push(x); }); nombrePrevio = f[0].replace(/^A\d+\.\s*/, ''); cambios++; continue;
+        f.forEach(function(x){ out.push(x); }); nombrePrevio = f[0].replace(/^[A-F]\d+\.\s*/, ''); cambios++; continue;
       }
       /* redacción libre: lo resuelve la IA (nivel 2) */
       ia.push({ idx: out.length, texto: t }); out.push(raw);
     }
-    cierraRest();
+    if(!cambios && out.join('\n') !== String(texto || '').split(/\r?\n/).join('\n')) cambios++;
     return { lineas: out, ia: ia, cambios: cambios, placeholders: placeholders };
   }
 
@@ -43751,7 +43938,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     /* las líneas de dosis que devuelve la IA ("4x10-12 | Tempo 2011 | RIR 2") pasan por el mismo formateador canónico */
     var prev = '';
     return ls.map(function(l){
-      var a = l.match(/^(A\d+)[.)]\s*(.*)$/i);
+      var a = l.match(/^([A-F]\d+)[.)]\s*(.*)$/i);
       if(a){ prev = a[2]; return a[1].toUpperCase() + '. ' + nombreCanonico(a[2]).nombre; }
       var ds = formatearDosisSola(l, prev);
       if(ds){ var rr = parsePart(l).rest; return rr !== undefined && !/\|/.test(l) ? 'Rest ' + rr + 's' : ds.dosis + (rr !== undefined ? '\nRest ' + rr + 's' : ''); }
@@ -43766,16 +43953,25 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       '- Usar la nomenclatura exacta de ejercicios de fitness/fuerza en inglés o español formal (ej. Lat Pulldown Neutro, Bulgarian Split Squat, Plank RKC).\n' +
       '- Estructura obligatoria:\n' +
       '  Línea 1: Nombre (o "A1. Nombre" si es biset)\n' +
-      '  Línea 2: Series x Reps | Tempo | RIR\n' +
+      '  Línea 2: Series x Reps, y solo si la entrada los indica: | Tempo | RIR\n' +
       '  Línea 3: (Si hay A2) "A2. Nombre"\n' +
-      '  Línea 4: Series x Reps | Tempo | RIR\n' +
-      '  Línea Final: Rest Xs\n' +
-      '- Tempo y RIR (o RPE convertido a RIR) van siempre como campos separados por | en la línea de dosis, nunca pegados al nombre del ejercicio.\n' +
-      '- Si hay una progresión de cargas (ej. 2x8, 2x6, 2x4) escribila como "2x8 + 2x6 + 2x4 | Tempo 3010 | RIR 1".\n' +
-      '- Un solo "Rest" por ejercicio o biset: nunca dos líneas Rest seguidas.\n' +
+      '  Línea 4: Series x Reps, y solo si la entrada los indica: | Tempo | RIR\n' +
+      '  Línea Final (SOLO si la entrada indica un descanso; si no lo indica, omitila): Rest Xs\n' +
+      '- Tempo, RIR (o RPE convertido a RIR) y Rest: copiá el valor exacto de la entrada. Si la entrada no los indica, NO los agregues ni los deduzcas. Cuando están, van como campos separados por | en la línea de dosis, nunca pegados al nombre del ejercicio.\n' +
+      '- Si hay una progresión de cargas (ej. 2x8, 2x6, 2x4) escribila como "2x8 + 2x6 + 2x4".\n' +
+      '- Un solo "Rest" por ejercicio o biset (con el valor exacto de la entrada): nunca dos líneas Rest seguidas.\n' +
       '- Devolvé EXCLUSIVAMENTE las líneas estructuradas, sin código Markdown, sin explicaciones ni saludos.';
     var out = await window.CoachAI.generarTexto(prompt, 'Sos un formateador estricto de prescripciones de entrenamiento. Respondés únicamente con las líneas pedidas, en texto plano.', { maxTokens: 400, plain: true });
-    return normalizarSalidaIA(out);
+    return soloLoEscrito(texto, normalizarSalidaIA(out));
+  }
+  /* v78: aunque la IA los agregue, Tempo, RIR y Rest quedan solo si la entrada los nombra */
+  function soloLoEscrito(entrada, lineas){
+    var e = String(entrada || ''), tempo = /\btempo\b|\b[1-6][0-4][0-4xX][0-4]\b|\d-\d-[\dxX]-\d/i.test(e), rir = /\brir\b|\brpe\b|reserva|fallo|@\s*\d/i.test(e), rest = /\brest\b|descans|pausa|recupera/i.test(e);
+    return lineas.filter(function(l){ return rest || !/^Rest\b/i.test(l); }).map(function(l){
+      if(!tempo) l = l.replace(/\s*\|\s*Tempo [^|]*/gi, function(x){ return /\s$/.test(x) ? ' ' : ''; });
+      if(!rir) l = l.replace(/\s*\|\s*RIR [^|]*/gi, function(x){ return /\s$/.test(x) ? ' ' : ''; });
+      return l.trim();
+    });
   }
 
   /* ---------- WOD / METCON: el auto-formato de fuerza NO se aplica ----------
@@ -43897,7 +44093,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   window.autoFormatBlock = autoFormatBlock;
   window.checkVideoMatches = checkVideoMatches;
-  window.jpAutoFormat = { procesarTexto: procesarTexto, formatearLinea: formatearLinea, formatearWod: formatearWod, esWodBloque: esWodBloque };
+  window.jpAutoFormat = { procesarTexto: procesarTexto, formatearLinea: formatearLinea, formatearWod: formatearWod, esWodBloque: esWodBloque, soloLoEscrito: soloLoEscrito };
 
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('[data-autofmt]');
@@ -47707,7 +47903,7 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Cambiar ejercicio');
     ta.value = reemplazarLinea(ta.value, idx, nuevo);
     ta.dispatchEvent(new Event('input', { bubbles: true }));                /* mismo camino que tipear: revincula video, alertas y formato */
-    try{ var b = findBlock(bid); if(b && typeof setBlockField === 'function') setBlockField(b, 'items', ta.value); }catch(er){}
+    try{ var b = findBlock(bid); if(b && typeof setBlockField === 'function') setBlockField(b, 'items', ta.value, ta.dataset.wk || 0); }catch(er){}
     toast('🔄 Ejercicio cambiado: ' + ex.es + (ex.videoId ? ' · video vinculado' : ' · sin video en la biblioteca'));
     marcarObsoleto(ta);
     if(recalc && hayClaveIA()){
@@ -53421,9 +53617,14 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 @@include coach/estilos/builder-v71.css@@
 /* v75 · Builder y Exportar con aire: fondo en capas, bloque plegado con el título entero, días parejos, alertas visibles, Exportar más legible */
 @@include coach/estilos/builder-v75.css@@
+/* v77 · semana que se edita (S1…S4 aisladas) e ida y vuelta con Gemini */
+@@include coach/estilos/builder-v77.css@@
 </style>
 <script>
 @@include coach/builder-v71.js@@
+</script>
+<script>
+@@include coach/builder-gemini.js@@
 </script>
 <script>
 @@include coach/builder-reemplazos.js@@

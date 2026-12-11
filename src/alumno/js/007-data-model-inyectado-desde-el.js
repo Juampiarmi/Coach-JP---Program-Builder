@@ -48,7 +48,7 @@ function weekDetail(block, weekIdx){
   }
   const setsLabel = block.hasApprox ? (approxSets + ' aprox. + ' + efSets + ' Ef.') : (efSets + ' Ef.');
   const failNote = (wm.fail && block.failCapable) ? ' · última serie a FALLO TÉCNICO CONTROLADO' : '';
-  return { setsLabel: setsLabel, text: block.exerciseName + ' — ' + setsLabel + ' x ' + block.reps + ' (' + wm.rpe + failNote + ') · Tempo ' + block.tempo + ' · Descanso ' + block.restSeconds + 's', efSets: efSets, approxSets: approxSets };
+  return { setsLabel: setsLabel, text: block.exerciseName + ' — ' + setsLabel + ' x ' + block.reps + ' (' + wm.rpe + failNote + ') · Tempo ' + block.tempo + (block.restSeconds > 0 ? ' · Descanso ' + block.restSeconds + 's' : ''), efSets: efSets, approxSets: approxSets };
 }
 function supersetDetail(block, weekIdx){
   const wm = WEEKS_META[weekIdx];
@@ -2354,7 +2354,7 @@ function jpNombreBloqueCorto(b){
 function jpVersionHtml(day){
   const comp = jpBloquesComplementarios(day), ext = state.mode === 'complete';
   const hint = !comp.length ? jpT('app.ver.h.igual')
-    : (ext ? jpT('app.ver.h.ext', { n: comp.length })
+    : (ext ? jpT('app.ver.h.ext', { n: comp.length }).replace(/(s)/g, comp.length === 1 ? '' : 's')
            : jpT('app.ver.h.std', { n: comp.map(jpNombreBloqueCorto).filter(Boolean).slice(0, 3).join(', ') || comp.length }));
   const btn = function(modo, tit, min, on){
     return '<button type="button" class="jp-ver-b' + (on ? ' on' : '') + '" data-ver="' + modo + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + tit + '</b> <i aria-hidden="true">·</i> <span>' + min + '</span></button>';

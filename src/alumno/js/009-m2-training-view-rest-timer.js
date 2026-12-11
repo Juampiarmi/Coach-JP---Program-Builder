@@ -974,8 +974,10 @@
      historial, el plan de cargas, las series extra y el RIR no cambian, y ningún plan guardado se toca. */
   function qrTbFmt(v){ return String(v == null ? '' : v).replace('.', ','); }
   /* v31 · RIR en criollo: el dato técnico se mantiene (RIR 1, RIR 0-1) y se suma una aclaración corta para el alumno («te guardás 1 rep») */
+  function jpRirLimpio(rir){ return String(rir == null ? '' : rir).replace(/^\s*RIR\s*/i, '').replace(/\s*\/\s*fallo.*$/i, '').trim(); }      /* v78: «0 / Fallo técnico» es RIR 0 */
   function jpRirTexto(rir){
-    var s = String(rir == null ? '' : rir).replace(/^\s*RIR\s*/i, '').trim(); if(!s) return '';
+    var s = jpRirLimpio(rir); if(!s) return '';
+    var dec = /^(\d+)[.,]\d$/.exec(s); if(dec) s = dec[1] + '-' + (+dec[1] + 1);      /* v78: «1,5» → te guardás 1–2 reps */
     var m = /^(\d+)\s*(?:[-–]\s*(\d+))?\s*(\+)?$/.exec(s); if(!m) return '';
     var a = +m[1], b = m[2] != null ? +m[2] : null, mas = !!m[3];
     if(b == null && !mas) return a === 0 ? 'al fallo: no te guardás ninguna' : 'te guardás ' + a + (a === 1 ? ' rep' : ' reps');
@@ -985,7 +987,8 @@
   window.jpRirTexto = jpRirTexto;
   /* v36 · RPE para el alumno: esfuerzo percibido del 1 al 10. Se deriva del RIR pautado (RPE = 10 − RIR): RIR 1 → RPE 9, RIR 1-2 → RPE 8-9, RIR 3+ → RPE ≤7 */
   function jpRpeDeRir(rir){
-    var s = String(rir == null ? '' : rir).replace(/^\s*RIR\s*/i, '').trim(); if(!s) return '';
+    var s = jpRirLimpio(rir); if(!s) return '';
+    var dec = /^\d+[.,]\d$/.exec(s); if(dec) return String(Math.max(1, Math.round((10 - parseFloat(s.replace(',', '.'))) * 10) / 10)).replace('.', ',');      /* v78: «1,5» → RPE 8,5 */
     var m = /^(\d+)\s*(?:[-–]\s*(\d+))?\s*(\+)?$/.exec(s); if(!m) return '';
     if(m[3]) return '\u2264' + Math.max(1, 10 - (+m[1]));
     var a = 10 - (+m[1]), b = m[2] != null ? 10 - (+m[2]) : a, lo = Math.max(1, Math.min(a, b)), hi = Math.min(10, Math.max(a, b));
@@ -996,6 +999,7 @@
   function jpRpeTexto(rpe){
     var s = String(rpe || ''); if(!s) return '';
     var men = /^\u2264(\d+)$/.exec(s); if(men) return jpRpePalabra(men[1]) + ' o menos (' + men[1] + ' de 10 o menos)';
+    var dec = /^(\d+),\d$/.exec(s); if(dec) return 'entre ' + jpRpePalabra(dec[1]) + ' y ' + jpRpePalabra(+dec[1] + 1) + ' (' + s + ' de 10)';
     var m = /^(\d+)(?:-(\d+))?$/.exec(s); if(!m) return '';
     return m[2] ? jpRpePalabra(m[1]) + ' a ' + jpRpePalabra(m[2]) + ' (' + m[1] + ' a ' + m[2] + ' de 10)' : jpRpePalabra(m[1]) + ' (' + m[1] + ' de 10)';
   }
@@ -3087,8 +3091,7 @@
           if(lineas.length && (block.category === 'strength' || block.category === 'accessory') && filas.indexOf('jp-cf-rest') < 0){
             var segQ = 0;
             for(var qi = 0; qi < lineas.length && !segQ; qi++){ segQ = jpCfParsearDescanso(lineas[qi]) || 0; }
-            if(!(segQ > 0)) segQ = block.category === 'accessory' ? 60 : 90;
-            /* descanso prescrito < 30 s = micro-pausa: sin botón */
+            /* v77: solo con descanso escrito por el coach (antes se ofrecían 90 / 60 s inventados); < 30 s = micro-pausa: sin botón */
             if(segQ >= 30 && !jpCfIntervaloCtx){
               var lbQ = 'Descanso \u00b7 ' + String(block.title || 'Bloque').replace(/[<>"&]/g, '').slice(0, 28);
               btnRest = '<button type="button" class="jp-cf-quickrest" data-rest-sec="' + segQ + '" data-rest-lb="' + lbQ + '">DESCANSO R&Aacute;PIDO ' + jpCfRestMMSS(segQ) + '</button>';
@@ -3102,8 +3105,8 @@
            descanso sin abrir el cronómetro. Chip de 1 toque que dispara la
            barra flotante de descanso (CoachTV.rest, el MISMO motor que ya
            usa Bodybuilding al tildar una serie), con el descanso prescrito
-           ("Rest 90s" en cualquier línea del bloque) o, si no hay, 90s en
-           fuerza / 60s en accesorio. Si el bloque ya trae su propio botón
+           ("Rest 90s" en cualquier línea del bloque); si el coach no pautó
+           descanso, no hay chip (v77). Si el bloque ya trae su propio botón
            "INICIAR REST" in-situ (línea de descanso explícita), no se
            duplica. WODs/metcon quedan afuera: ahí manda el reloj del WOD. */
 
@@ -3319,7 +3322,7 @@
        sólo capturaba UN dígito ("RIR 2-1" perdía el "-1"): el header del
        alumno necesita el RIR EXACTO que escribió el coach, rango u
        observación "/ Fallo técnico" incluidos. */
-    if((m = t.match(/rir\s*(\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?)/i))) out.rir = m[1].replace(/\s+/g, ' ').trim();
+    if((m = t.match(/rir\s*(\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?)/i))) out.rir = m[1].replace(/\s+/g, ' ').trim();
   /* directiva maestra ("Parser universal y tolerante para Sports &
        Bodybuilding") -- reescritura genérica: en vez de intentar cubrir
        formas COMPUESTAS puntuales de descanso a mano (frágil, se rompe
@@ -3380,7 +3383,7 @@
        nombre. */
     var resto = linea.replace(/\d+\s*(?:x|×|sets?\s*(?:x|×|de|:)?|series?\s*(?:x|×|de|:)?|rondas?\s*(?:x|×|de|:)?)\s*\d+(?:(?:\s*[-\u2013\u2014]\s*|\s+a\s+)\d+)*(?:\s*(?:reps?|repeticiones)\b)?/gi, '')
       .replace(/\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s*(?:reps?|repeticiones)\b/gi, '').replace(/\d+\s*(?:sets?|series?|rondas?)\b/gi, '')
-      .replace(/tempo\s*(?:[\d\u00a7]{3,4}|isom[eé]tric[oa]|continuo)/gi, '').replace(/rir\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '')
+      .replace(/tempo\s*(?:[\d\u00a7]{3,4}|isom[eé]tric[oa]|continuo)/gi, '').replace(/rir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '')
       .replace(/(?:@|\|)\s*(?:carga\s*:?\s*)?\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?\s*kgs?\b/gi, '')
       .replace(/\bdrop[\s-]?set\b|\brest[\s-]?pause\b|\bmyo[\s-]?reps?\b|\bal\s+fallo\b/gi, '')
       .replace(/(?:rest|descanso)\s*[^|]+/gi, '')
@@ -3799,7 +3802,7 @@
       if(estM && nomPuroE && (estM[1] || titBiset || (actual && actual.tipo === 'biserie'))){
         var letraE = estM[1].toUpperCase();
         if(!actual || actual.tipo !== 'biserie' || (letraE && actual.letra && actual.letra !== letraE) || (estM[2] === '1' && actual.subs.length)){
-          actual = { tipo:'biserie', titulo: titSuper ? 'Superserie' : 'Biset / Triset', subs:[], rondas:3, restSeconds:90, letra: letraE };
+          actual = { tipo:'biserie', titulo: titSuper ? 'Superserie' : 'Biset / Triset', subs:[], rondas:3, restSeconds:0, letra: letraE };
           entries.push(actual);
         }
         if(!actual.letra) actual.letra = letraE;
@@ -3811,7 +3814,7 @@
         return;
       }
       if(subM){
-        if(!actual || actual.tipo !== 'biserie'){ actual = { tipo:'biserie', titulo:'Biset / Triset', subs:[], rondas:3, restSeconds:90 }; entries.push(actual); }
+        if(!actual || actual.tipo !== 'biserie'){ actual = { tipo:'biserie', titulo:'Biset / Triset', subs:[], rondas:3, restSeconds:0 }; entries.push(actual); }
         var resSub = extraerTecnicaSB(subM[3]);
         var dosisSub = parsearDosisSB(resSub.texto);
         var parenM = resSub.texto.match(/\(([^)]+)\)/);
@@ -3829,7 +3832,7 @@
         return;
       }
       if(RX_BISET_HEAD_SB.test(linea) && (!actual || actual.tipo !== 'biserie' || actual.subs.length)){
-        actual = { tipo:'biserie', titulo: linea.replace(/^(biset|superset|triset|circuito)\s*[·:\-]?\s*/i, '').trim() || linea, subs:[], rondas:3, restSeconds:90 };
+        actual = { tipo:'biserie', titulo: linea.replace(/^(biset|superset|triset|circuito)\s*[·:\-]?\s*/i, '').trim() || linea, subs:[], rondas:3, restSeconds:0 };
         entries.push(actual);
         return;
       }
@@ -3919,7 +3922,7 @@
       if(actual && actual.tipo === 'simple' && (actual.tramos || (!actual.dosisAsignada && !actual.tecnica)) && dosis.sets && lineaParaDosis.search(RX_DOSIS_SB) === 0){
         var mTr = lineaParaDosis.match(RX_DOSIS_SB), restoTr = lineaParaDosis.slice(mTr[0].length), parenTr = restoTr.match(/\(([^)]*)\)/);
         var sinTr = restoTr.replace(/\([^)]*\)/g, '').replace(/^\s*(?:reps?|repeticiones)\b/i, '').replace(/tempo\s*[\d\u00a7]{3,4}/gi, '')
-          .replace(/rir\s*\d+(?:\s*-\s*\d+)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '').replace(/(?:rest|descanso)\s*[^|]+/gi, '').replace(/[|.:,\-\u2013\u2014\/@%\s]/g, '');
+          .replace(/rir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '').replace(/(?:rest|descanso)\s*[^|]+/gi, '').replace(/[|.:,\-\u2013\u2014\/@%\s]/g, '');
         if((actual.tramos || parenTr) && !/[A-Za-z\u00c0-\u00ff]{3}/.test(sinTr)){
           actual.tramos = actual.tramos || [];
           actual.tramos.push({ sets: dosis.sets, reps: dosis.reps || '', unidad: dosis.unidad || 'reps', tempo: dosis.tempo || '', rir: dosis.rir || '', rest: dosis.restSeconds || 0, etq: parenTr ? parenTr[1].trim() : '' });
@@ -5129,7 +5132,7 @@
         const subsInfo = entry.subs.map(function(sub, si){
           const exIdx = sub.idxOrig != null ? 'e' + sub.idxOrig : 'b' + idx + 's' + si;      /* agrupado por título: conserva la clave de registro que ya tenía */
           /* entre estaciones del mismo biset no hay descanso (A1 -> A2 sin pausa): el Rest real corresponde a la ultima estacion */
-          const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : '');
+          const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : (entry.restSeconds || ''));      /* v77: sin «Rest» escrito queda vacío (antes 90 s fijos) */
           const tmp = document.createElement('div');
           tmp.innerHTML = renderSetRowsNativeSB(weekIdx, dayId, block.id, exIdx, rondasN, sub.unidad, true, sub.tecnica ? { tecnica: sub.tecnica, pct: sub.tecnicaPct, myo: sub.myoInfo } : null, (sub.idxOrig != null ? rirSemanaAnteriorSB(block, weekIdx, sub.idxOrig) : rirSemanaAnteriorSB(block, weekIdx, idx, si)), sub.nombre, sub.unidad === 'reps' || !sub.unidad ? sub.reps : '');
           const rows = Array.prototype.map.call(tmp.querySelectorAll('.jp-set-row-native'), function(r){ return r.outerHTML; });

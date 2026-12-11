@@ -213,7 +213,7 @@
       }catch(eTi){}
     } else return false;
     if(window.CoachUndo && typeof CoachUndo.vigilar === 'function'){ try{ CoachUndo.vigilar('Sugerencia del día'); }catch(eU){} }
-    b.items = items;
+    if(a.tipo === 'serie' && typeof jpEscribirSemana === 'function') jpEscribirSemana(b, 0, items); else b.items = items;      /* v77: cambiar la dosis de S1 no arrastra a las semanas con texto propio */
     try{ if(typeof jpSyncTituloPizarra === 'function' && a.tipo === 'estacion') jpSyncTituloPizarra(b, prev); }catch(eS){}
     return true;
   }
