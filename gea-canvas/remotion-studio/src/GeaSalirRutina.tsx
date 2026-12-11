@@ -108,7 +108,7 @@ const Rutina: React.FC<SalirRutinaProps & { tm: VozTiming }> = ({ tm, musicVolum
 };
 
 /** Velo del cierre: la suite se apaga a noche/vino para que el isotipo quede limpio. */
-const EndVeil: React.FC<{ from: number }> = ({ from }) => {
+export const EndVeil: React.FC<{ from: number }> = ({ from }) => {
   const f = useCurrentFrame();
   const o = interpolate(f, [from - 6, from + 12], [0, 0.82], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   if (o <= 0) return null;
@@ -116,7 +116,7 @@ const EndVeil: React.FC<{ from: number }> = ({ from }) => {
 };
 
 /** Isotipo grande, nítido (sin glow): entra con el resorte y queda quieto, sin transform. */
-const CrispLogo: React.FC<{ start: number; width: number }> = ({ start, width }) => {
+export const CrispLogo: React.FC<{ start: number; width: number }> = ({ start, width }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = enter(frame - start, fps, 22);
@@ -129,7 +129,7 @@ const CrispLogo: React.FC<{ start: number; width: number }> = ({ start, width })
 };
 
 /** Píldora verde "● Abierto 24 hs · 365 días · Privacidad total": cada parte entra con la palabra de la voz. */
-const OpenPill24: React.FC<{ parts: { text: string; at: number }[]; end: number }> = ({ parts, end }) => {
+export const OpenPill24: React.FC<{ parts: { text: string; at: number }[]; end: number }> = ({ parts, end }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const p = enter(frame - parts[0].at, fps);

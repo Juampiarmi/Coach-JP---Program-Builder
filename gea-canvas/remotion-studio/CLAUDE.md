@@ -194,7 +194,8 @@ gea-canvas/
         ├── brand.ts              tokens, glow contenido, SPRING/STAGGER, LAYOUTS
         ├── timing.ts             anclas por palabra, subtítulos, tramos de voz (ducking)
         ├── guion/<campaña>.ts    tabla tts→show, anclas de escena, ítems
-        ├── components/           Shot (video/foto), NightGrade, Grain, Stickers, Subtitles, FontGate
+        ├── components/           Shot (video/foto), NightGrade, Grain, Stickers, Subtitles, FontGate,
+        │                         Editorial (Cam con dolly/pan, FullShot con whip-pan, SplitShot, EditorialTitle)
         └── <Campaña>.tsx         composición única con `format: 'reel' | 'feed'`
 ```
 
@@ -213,7 +214,8 @@ npm run preview:chat / npm run render:chat      # chat unificado de 4 preguntas 
 npm run preview:chat1 / npm run render:chat1    # chat parte 1 (GeaChatQaParte1)
 npm run preview:chat2 / npm run render:chat2    # chat parte 2 (GeaChatQaParte2)
 npm run fondo                                   # fondo de pizarra + SFX de chat
-npm run preview:rutina / npm run render:rutina  # Reel "Salir de la rutina" (GeaSalirRutina)
+npm run preview:rutina / npm run render:rutina  # Reel "Salir de la rutina" (GeaSalirRutina, stickers)
+npm run preview:rutina2 / npm run render:rutina2 # misma voz, montaje editorial (GeaSalirRutinaEditorial)
 npm run musica                                  # música estándar R&B/lounge → public/musica-lounge-rnb.mp3 (-19 LUFS)
 ```
 
@@ -234,4 +236,5 @@ npm run musica                                  # música estándar R&B/lounge �
 | Chat Q&A · cápsula 1 (reservas, pagos, room service) | `GeaChatQaReel` (1080×1920) | Entregada con `musica-chill` (`out/gea-chat-qa-master.mp4`). **Borrador v3 con la música estándar R&B/lounge** (`out/chat-qa-preview.mp4`, mezcla -18.7 LUFS). Falta aprobar el render final nuevo. |
 | Chat Q&A · parte 2 (turnos, ingreso, motos) | `GeaChatQaParte2` (1080×1920) | Borrador en 540p (`out/chat-qa-parte2-preview.mp4`, 17.3 s, mezcla -18.5 LUFS) con música R&B/lounge y contador 1/3. Falta la aprobación. Final: `npm run render:chat2`. |
 | Chat Q&A · Reel unificado (reservas, turnos, ingresos, pagos) | `GeaChatQaReel` (1080×1920) | **Final v2 entregado** (`out/gea-chat-qa-completo-master.mp4`, no se versiona), con el temblequeo de los globos corregido: 24.9 s, High@L4.2, BT.709, 12.8 Mbps, -14.0 LUFS, pico -2.0 dBFS. |
-| Salir de la rutina sin organizar nada | `GeaSalirRutina` (1080×1920) | **Borrador** en 540p (`out/salir-rutina-preview.mp4`) con voz guía: el TTS de ElevenLabs sigue sin permiso. Falta el mp3 de Ceci (va a `public/voz-ceci-salir-rutina.mp3` y se corre `npm run alinear -- public/voz-ceci-salir-rutina.mp3 guion/salir-rutina.txt public/voz-ceci-salir-rutina.json`) y después la aprobación. Stickers de escena con `SceneSticker` (Syncopate 34 px, sin backdrop-filter). Fotos limpiadas con `scripts/limpiar-lote-noche.py`. Clip `gea-control-luces-suite.mp4`: el MOV IMG_0912 decodificado con PyAV, porque el GOP está roto (solo 43 cuadros limpios, rotados -90°). |
+| Salir de la rutina sin organizar nada | `GeaSalirRutina` (1080×1920, stickers) | Ya tiene la toma de Ceci (`public/voz-ceci-salir-rutina.mp3`, 31.16 s + 1.5 s, alineada con `npm run alinear`). Reemplazada por la versión editorial. Fotos limpiadas con `scripts/limpiar-lote-noche.py`. `gea-control-luces-suite.mp4` y `gea-jacuzzi-llenandose.mp4` salen de MOV con el GOP roto, decodificados con PyAV y rotados -90°. |
+| Salir de la rutina · versión editorial | `GeaSalirRutinaEditorial` (1080×1920) | **Borrador** en 540p (`out/salir-rutina-editorial-preview.mp4`, 32.7 s, mezcla -21.3 LUFS) con la voz de Ceci. Falta la aprobación. Lenguaje: dolly-in, paneos, whip-pan con motion blur y cortes secos en los golpes de la música (`onBeat`: bombo en 0, 1.75 y 2.5 tiempos, snare en 1 y 3, 80 BPM). 4 split-screens con línea de 2 px. Titulares editoriales (Manrope 54 + Syncopate 58) con revelado por máscara desde una línea de 3 px. Cero tomas repetidas. `gea-cama-bordado-gea.jpg` tiene un cartel: se usa solo con el encuadre bajo (zoom 1.8, origen al 100 %). |

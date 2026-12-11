@@ -5,6 +5,7 @@ import { CorteSatProps, GeaCorteSat } from './GeaCorteSat';
 import { CAPSULA_DEFAULT, chatDuration, ChatQaProps, GeaChatQa, HOOK_DEFAULT } from './GeaChatQa';
 import { CAPSULAS, GANCHOS } from './guion/chatQa';
 import { GeaSalirRutina, SalirRutinaProps } from './GeaSalirRutina';
+import { GeaSalirRutinaEditorial } from './GeaSalirRutinaEditorial';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -89,6 +90,17 @@ export const Root: React.FC = () => (
     <Composition
       id="GeaSalirRutina"
       component={GeaSalirRutina}
+      width={1080}
+      height={1920}
+      fps={FPS}
+      durationInFrames={30 * 30}
+      defaultProps={{ timing: null, musicVolume: 0.4, duckTo: 0.5 } as SalirRutinaProps}
+      calculateMetadata={voiceFrom<SalirRutinaProps>('voz-ceci-salir-rutina.json')}
+    />
+    {/* Misma voz y guion, montaje editorial: split-screen, whip-pans en el beat y titulares con máscara */}
+    <Composition
+      id="GeaSalirRutinaEditorial"
+      component={GeaSalirRutinaEditorial}
       width={1080}
       height={1920}
       fps={FPS}
