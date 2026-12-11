@@ -75,10 +75,10 @@ const Editorial: React.FC<SalirRutinaProps & { tm: VozTiming }> = ({ tm, musicVo
         { lead: 'Confort en cada', key_: 'DETALLE', start: c.confort + 6, end: c.room - 2 },
         { lead: 'Room Service', key_: '24 HS', start: c.room + 6, end: c.cierre - 2 },
       ],
-      // 1 · gancho: dolly-in lento hacia la cama
-      s1: m('gea-suite-azul-luces.jpg', { kind: 'dolly', from: 1.02, to: 1.14, origin: '50% 70%' }),
-      // 2 · ingreso: paneo sobre la fachada → whip → split pasillo / cochera
-      fachada: m('gea-fachada-suites-345.jpg', { kind: 'pan', dir: 1, amount: 3.5, zoom: 1.14 }, { position: '60% 50%', tone: DIA }),
+      // 1 · gancho: la fachada naranja con el cartel GEA, dolly-in lento hacia el cartel
+      s1: m('gea-fachada-suites-345.jpg', { kind: 'dolly', from: 1.03, to: 1.16, origin: '62% 40%' }, { tone: DIA }),
+      // 2 · ingreso: whip → la suite en movimiento (IMG_0760) → split pasillo / cochera
+      suiteMov: m('gea-suite-sillon-paneo.mp4', { kind: 'dolly', from: 1.02, to: 1.08, origin: '50% 60%' }, { inSec: 0, outSec: 2.03, tone: 'brightness(1.45)' }),
       pasillo: m('gea-pasillo-cocheras.jpg', { kind: 'pan', dir: 1, amount: 4, zoom: 1.12 }, { position: '50% 62%', tone: DIA }),
       cochera: m('gea-cochera-ingreso.jpg', { kind: 'pan', dir: -1, amount: 4, zoom: 1.12 }, { position: '50% 60%', tone: DIA }),
       // 3 · suite: dolly-in al sillón → control de luces → split jacuzzi con luces / jacuzzi llenándose
@@ -107,7 +107,7 @@ const Editorial: React.FC<SalirRutinaProps & { tm: VozTiming }> = ({ tm, musicVo
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
         <FullShot id="s1" m={plan.s1} from={0} to={c.ingreso} exitBy="whip" />
-        <FullShot id="fachada" m={plan.fachada} from={c.ingreso} to={c.split1} enterBy="whip" />
+        <FullShot id="suiteMov" m={plan.suiteMov} from={c.ingreso} to={c.split1} enterBy="whip" />
         <SplitShot id="ingreso" top={plan.pasillo} bottom={plan.cochera} from={c.split1} to={c.suite} />
         <FullShot id="sillon" m={plan.sillon} from={c.suite} to={c.luces} />
         <FullShot id="luces" m={plan.luces} from={c.luces} to={c.jacuzzi} />
