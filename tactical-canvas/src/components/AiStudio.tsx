@@ -3,7 +3,7 @@ import { DEFAULT_AI_SETTINGS, enforceQuote, generateContent, generateOffline, Ra
 import { resolveSection } from '../lib/ai/models'
 import { BUILT_IN_KITS, type BrandKit } from '../lib/brandKits'
 import { EMPTY_PAPERS, loadPaperLibrary, PAPERS_KEY, type PaperLibrary } from '../lib/paperLibrary'
-import { detectQuoteIntent } from '../lib/quoteIntent'
+import { detectQuoteIntent, isOwnMaxim } from '../lib/quoteIntent'
 import { sectionLabel, type SectionId } from '../lib/sections'
 import { usePersistentState } from '../hooks/usePersistentState'
 import { AiSettingsModal } from './AiSettingsModal'
@@ -56,12 +56,16 @@ const QUICK: { label: string; topic: string; focus: StudioFocus }[] = [
 export function studioRequest(topic: string, p: StudioPrefs): { mode: StudioFormat; discipline: Discipline; section: SectionId; editorial: EditorialOptions } {
   const d = DISCIPLINES.find((x) => x.id === p.discipline) ?? DISCIPLINES[0]
   const section = resolveSection(topic, d.section)
-  const quote = p.focus === 'quote' ? (detectQuoteIntent(topic) ?? { author: '', reason: 'explicit' as const }) : null
+  // Cita: con autor real nombrado → plantilla 14. Sin autor y con una frase propia del usuario →
+  // Sentencia / Opus (nunca se le atribuye a un atleta). Sin autor y con un tema → la IA elige la figura.
+  const intent = p.focus === 'quote' ? detectQuoteIntent(topic) : null
+  const maxim = p.focus === 'quote' && !intent?.author && isOwnMaxim(topic)
+  const quote = p.focus === 'quote' && !maxim ? (intent ?? { author: '', reason: 'explicit' as const }) : null
   return {
     mode: p.format,
     discipline: d.discipline,
     section,
-    editorial: { inputMode: 'concept', goal: 'auto', tone: p.focus === 'science' ? 'academic' : 'viral', quote, section },
+    editorial: { inputMode: 'concept', goal: 'auto', tone: p.focus === 'science' ? 'academic' : 'viral', quote, maxim, section },
   }
 }
 
@@ -252,6 +256,15 @@ export function AiStudio({ onResult, photoCount }: Props) {
             </button>
           ))}
         </div>
+        {prefs.focus === 'quote' && topic.trim() && (
+          <p className="font-mono text-[9px] leading-relaxed text-gold" data-testid="quote-mode">
+            {req.editorial.quote?.author
+              ? `💬 Cita de ${req.editorial.quote.author}: textual, con fuente y logro real.`
+              : req.editorial.maxim
+                ? '✍️ Frase propia: va como Sentencia firmada por Coach JP (no se le atribuye a ningún atleta).'
+                : '💬 La IA elige una cita real de una figura sobre ese tema (con autor y fuente).'}
+          </p>
+        )}
         <p className="font-mono text-[9px] text-steel/70">Modelos de la sección: {sectionLabel(req.section)} · la IA propone esquemas y stickers por placa.</p>
       </section>
 

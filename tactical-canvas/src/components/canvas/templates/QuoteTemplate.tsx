@@ -41,7 +41,7 @@ function splitEmphasis(text: string, emphasis: string): [string, string, string]
 /**
  * Plantilla 14 · Cita táctica: badge mono «[ AUTOR // MICHAEL JORDAN ]», la frase en Chakra Petch
  * Bold gigante (blanco + remate de énfasis en naranja), el rol, la REGLA COACH JP (la mentalidad del
- * autor como regla aplicable, en naranja) y una bajada de máximo 2 líneas que la lleva a la sesión.
+ * autor como regla aplicable, en naranja) y una bajada corta (siempre completa) que la lleva a la sesión.
  * Sin frase cargada (plantilla elegida a mano sobre otra placa), usa el titular como cita.
  */
 export function QuoteTemplate({ state, palette, contentWidth, scale: s }: Props) {
@@ -57,6 +57,9 @@ export function QuoteTemplate({ state, palette, contentWidth, scale: s }: Props)
   const [pre, emph, post] = splitEmphasis(text, emphasis)
   const orange = A.swap ? BRAND.cyan : QUOTE_ORANGE
   const size = quoteSize(text.length) * s
+  // Contexto Coach JP completo (nunca «…»): hasta 3-4 renglones, con la letra un poco más chica si es largo.
+  const contextWords = context.split(/\s+/).filter(Boolean).length
+  const contextSize = (contextWords <= 18 ? 30 : contextWords <= 26 ? 27 : 24) * s
   return (
     <div data-part="quote" style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', width: contentWidth }}>
       {author && (
@@ -126,15 +129,11 @@ export function QuoteTemplate({ state, palette, contentWidth, scale: s }: Props)
             margin: `${rule ? 22 * s : (role ? 34 : 48) * s}px 0 0`,
             fontFamily: FONT_BODY,
             fontWeight: 500,
-            fontSize: 30 * s,
+            fontSize: contextSize,
             lineHeight: 1.4,
             color: palette.muted,
             maxWidth: contentWidth * 0.94,
-            // Bajada de contexto: máximo 2 líneas (el detalle va en el caption).
-            display: '-webkit-box',
-            WebkitLineClamp: 2,
-            WebkitBoxOrient: 'vertical',
-            overflow: 'hidden',
+            textWrap: 'pretty',
           }}
         >
           {context}

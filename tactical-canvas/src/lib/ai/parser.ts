@@ -238,6 +238,8 @@ export interface SlideContext {
   topic?: string
   /** Cita célebre pedida: la plantilla 14 se respeta aunque la IA no traiga la fuente */
   quote?: QuoteIntent | null
+  /** Frase propia del usuario: ninguna placa sale como cita de un tercero */
+  maxim?: boolean
 }
 
 /**
@@ -665,7 +667,9 @@ export function parseGeneration(payload: unknown, mode: GenMode, ctx: SlideConte
   const format = mode === 'auto' ? (slides.length === 1 ? 'single' : declared === 'single' ? 'carousel' : declared) : mode
   slides = slides.map((p) => enforceSubstance(p, format === 'single'))
   if (ctx.quote) slides = enforceQuote(slides, ctx.quote)
-  // Placa de cita: tag de mindset, logro real en el rol y sin fuentes vagas.
+  // Frase propia: si la IA igual armó una cita, va a Sentencia (sin autor inventado).
+  if (ctx.maxim) slides = slides.map((p) => (p.template === 'quote' ? { ...p, quoteAuthor: '', quoteRole: '', quoteSource: '' } : p))
+  // Placa de cita: tag de mindset, logro real en el rol y sin fuentes vagas; sin autor real → Sentencia.
   slides = slides.map(polishQuoteSlide)
   // Blindaje de lenguaje: las muletillas de IA que se colaron se reemplazan por lenguaje de sala.
   slides = slides.map((p) => cleanSlideLanguage(p))

@@ -67,3 +67,43 @@ test.describe('celular', () => {
     expect(b.y + b.height).toBeLessThanOrEqual(panel.y + panel.height)
   })
 })
+
+test('contexto Coach JP: nunca se corta con «…» (ni en 4:5 ni en 9:16) y el Doctor marca cualquier texto cortado', async ({ page }) => {
+  const context = 'La diferencia entre el amateur y el que progresa no es el día que tiene ganas: es el día que cumple el bloque igual y anota los kilos.'
+  await openApp(page, {
+    [`${KEY}:panel-tab`]: { tab: 'export' },
+    [`${KEY}:v3`]: { slides: [{ ...QUOTE_DECK.slides[0], tag: 'DISCIPLINA', quoteRole: '8× Balón de Oro', quoteRule: 'CUMPLÍ EL BLOQUE AUNQUE NO TENGAS GANAS', body: context }], active: 0 },
+  })
+  for (const aspect of ['feed', 'story'] as const) {
+    if (aspect === 'story') await page.getByRole('button', { name: '9:16 STORY' }).click()
+    const ctx = page.locator('div[style*="width: 1080px"] [data-part="quote-context"]').first()
+    await expect(ctx).toHaveText(context)
+    const m = await ctx.evaluate((el) => {
+      const cs = getComputedStyle(el)
+      return { clamp: cs.getPropertyValue('-webkit-line-clamp'), ellipsis: cs.textOverflow, cut: el.scrollHeight > el.clientHeight + 1 }
+    })
+    expect(m.clamp === 'none' || m.clamp === '').toBe(true)
+    expect(m.ellipsis).not.toBe('ellipsis')
+    expect(m.cut).toBe(false)
+    await page.waitForTimeout(1000)
+    await expect(page.getByText(/Texto cortado/)).toHaveCount(0)
+  }
+
+  // Un texto que no entra (bajada enorme en una Sentencia) lo marca el Doctor como cortado
+  await openApp(page, {
+    [`${KEY}:panel-tab`]: { tab: 'export' },
+    [`${KEY}:v3`]: { slides: [{ template: 'statement', tag: 'X', headlineA: 'TITULAR', headlineB: 'LARGO.', body: Array.from({ length: 700 }, (_, i) => `palabra${i}`).join(' '), kicker: '', citeMain: '', citeSub: '', dataChips: [] }], active: 0 },
+  })
+  await expect(page.getByText(/Texto cortado en la placa 1: .*el bloque central/)).toBeVisible({ timeout: 5000 })
+})
+
+test('cita sin autor: sin badge de autor ni placeholder engañoso y con atajo a Sentencia', async ({ page }) => {
+  await openApp(page, { [`${KEY}:v3`]: { slides: [{ ...QUOTE_DECK.slides[0], quoteAuthor: '', headlineA: '', headlineB: '', quoteText: 'Entrenar los días sin ganas te separa del resto.', quoteRule: 'CUMPLÍ EL BLOQUE' }], active: 0 }, [`${KEY}:panel-tab`]: { tab: 'text' } })
+  await expect(page.locator('div[style*="width: 1080px"] [data-part="quote-badge"]')).toHaveCount(0)
+  const author = page.locator('[data-field="quoteAuthor"]')
+  await expect(author).toHaveValue('')
+  await expect(author).toHaveAttribute('placeholder', 'Nombre real (obligatorio)')
+  await page.getByTestId('quote-no-author').getByRole('button', { name: 'PASAR A SENTENCIA' }).click()
+  await expect.poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(`${k}:v3`) ?? 'null')?.slides[0], KEY)).toMatchObject({ template: 'statement', kicker: 'CUMPLÍ EL BLOQUE' })
+  await expect(page.locator('div[style*="width: 1080px"] [data-part="titular"]')).toContainText('ENTRENAR LOS DÍAS SIN GANAS')
+})

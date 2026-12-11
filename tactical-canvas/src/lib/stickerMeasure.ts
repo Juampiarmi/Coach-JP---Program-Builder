@@ -39,3 +39,40 @@ export function measureStickers(root: HTMLElement | null, aspect: AspectId): Sti
   }
   return auditStickerRects(stickers, text, safeZone(aspect))
 }
+
+/** Nombre legible de la parte cortada (para el hallazgo del Doctor). */
+const PART_NAME: Record<string, string> = {
+  'quote-context': 'el contexto Coach JP',
+  'quote-text': 'la cita',
+  'quote-rule': 'la regla Coach JP',
+  body: 'la bajada',
+  titular: 'el titular',
+  remate: 'el remate',
+  cite: 'la fuente',
+  schematic: 'el esquema',
+}
+
+/**
+ * TEXTO CORTADO: mide en el lienzo real si algo no entra. Revisa (1) el bloque central (el contenido
+ * desborda su caja aun con el auto-ajuste al mínimo), (2) textos con «…» o line-clamp activos y (3)
+ * partes marcadas (data-part) con overflow oculto cuyo contenido es más grande que la caja.
+ * Devuelve qué se corta ([] = nada).
+ */
+export function measureClipping(root: HTMLElement | null): string[] {
+  if (!root) return []
+  const out = new Set<string>()
+  const main = root.querySelector('main')
+  const content = main?.firstElementChild as HTMLElement | null
+  if (main && content && content.scrollHeight > main.clientHeight + 2) out.add('el bloque central')
+  for (const el of root.querySelectorAll<HTMLElement>('*')) {
+    if (!el.textContent?.trim() || el.closest('[data-sticker]')) continue
+    const cs = getComputedStyle(el)
+    const clamp = cs.getPropertyValue('-webkit-line-clamp')
+    const truncates = (clamp && clamp !== 'none') || cs.textOverflow === 'ellipsis'
+    const hidden = /hidden|clip/.test(cs.overflow) || /hidden|clip/.test(cs.overflowY) || /hidden|clip/.test(cs.overflowX)
+    const part = el.dataset.part
+    if (!truncates && !(part && hidden)) continue
+    if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) out.add(PART_NAME[part ?? ''] ?? (part ? `«${part}»` : 'un texto'))
+  }
+  return [...out]
+}

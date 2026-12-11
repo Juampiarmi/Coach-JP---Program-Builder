@@ -88,7 +88,7 @@ export async function generateContent(
   const libRule = paperLibraryRule(papers, topic)
   const user = buildUserPrompt(topic, mode, discipline, editorial) + (libRule ? `\n\n${libRule}` : '')
   const guard = (r: GenerationResult): GenerationResult => (libRule ? { ...r, slides: r.slides.map((x) => enforceLibrary(x, papers)) } : r)
-  const ctx: SlideContext = { discipline, topic, quote: editorial?.quote ?? null }
+  const ctx: SlideContext = { discipline, topic, quote: editorial?.quote ?? null, maxim: Boolean(editorial?.maxim) }
   const ask = makeAsk(settings, { signal, onStatus, onModelChange })
   const text = await ask(user)
   try {

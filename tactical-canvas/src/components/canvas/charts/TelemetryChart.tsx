@@ -213,7 +213,7 @@ export function TelemetryChart({ chart, width, height, fontFamily, scale }: Prop
           {body}
           <div style={{ display: 'flex', gap, padding: `${12 * scale}px ${PAD_X}px 0`, borderTop: `3px solid ${BRAND.border}` }}>
             {values.map((_, i) => (
-              <span key={i} style={{ ...mono(30, inZone(i) ? A.cyan : LABEL), fontWeight: 700, width: barW, textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              <span key={i} style={{ ...mono((labels[i] ?? '').length > 6 ? 24 : 30, inZone(i) ? A.cyan : LABEL), fontWeight: 700, width: barW, textAlign: 'center', overflowWrap: 'anywhere', lineHeight: 1.1 }}>
                 {labels[i] ?? ''}
               </span>
             ))}

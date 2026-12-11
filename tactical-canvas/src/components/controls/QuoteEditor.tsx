@@ -3,6 +3,7 @@ import { loadAiSettings, RateLimitError, suggestQuotes, type Discipline, type Fa
 import type { CanvasState } from '../../types'
 import { cleanQuote } from '../canvas/templates/QuoteTemplate'
 import { autoEmphasis, detectQuoteIntent } from '../../lib/quoteIntent'
+import { quoteToStatement } from '../../lib/quoteFacts'
 import { Field, TextArea, TextInput } from './primitives'
 
 interface Props {
@@ -58,12 +59,20 @@ export function QuoteEditor({ state, update, discipline, topic }: Props) {
       </Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="Nombre">
-          <TextInput value={state.quoteAuthor ?? ''} onChange={(quoteAuthor) => update({ quoteAuthor })} placeholder="Eliud Kipchoge" />
+          <TextInput value={state.quoteAuthor ?? ''} onChange={(quoteAuthor) => update({ quoteAuthor })} placeholder="Nombre real (obligatorio)" field="quoteAuthor" />
         </Field>
         <Field label="Rol / logro">
-          <TextInput value={state.quoteRole ?? ''} onChange={(quoteRole) => update({ quoteRole })} placeholder="Bicampeón olímpico" />
+          <TextInput value={state.quoteRole ?? ''} onChange={(quoteRole) => update({ quoteRole })} placeholder="Logro real (ej: 5× campeón NBA)" />
         </Field>
       </div>
+      {!(state.quoteAuthor ?? '').trim() && (
+        <div className="flex items-center justify-between gap-2 rounded border border-gold/50 bg-gold/5 px-2 py-1.5 font-mono text-[9px] leading-relaxed text-gold" data-testid="quote-no-author">
+          <span>⚠ Sin autor: la Cita célebre es sólo para frases reales de terceros. Si la frase es tuya, va como Sentencia.</span>
+          <button type="button" onClick={() => update(quoteToStatement(state))} className="shrink-0 rounded border border-gold/60 px-1.5 py-0.5 font-semibold hover:bg-gold/15">
+            PASAR A SENTENCIA
+          </button>
+        </div>
+      )}
       <Field label="Remate en naranja" hint={state.quoteEmphasis ? undefined : `auto: «${autoEmphasis(cleanQuote(state.quoteText ?? ''))}»`}>
         <TextInput value={state.quoteEmphasis ?? ''} onChange={(quoteEmphasis) => update({ quoteEmphasis })} placeholder="palabras finales de la frase" />
       </Field>
@@ -73,7 +82,7 @@ export function QuoteEditor({ state, update, discipline, topic }: Props) {
       <Field label="Regla Coach JP (va en naranja)" hint="la mentalidad del autor como regla aplicable hoy">
         <TextInput value={state.quoteRule ?? ''} onChange={(quoteRule) => update({ quoteRule })} uppercase placeholder="ANOTÁ LA SERIE QUE FALLASTE: ES DATO" />
       </Field>
-      <Field label="Contexto Coach JP (máx. 2 líneas)" hint={`${(state.body ?? '').trim().split(/\s+/).filter(Boolean).length} / 24 palabras`}>
+      <Field label="Contexto Coach JP (2 renglones)" hint={`${(state.body ?? '').trim().split(/\s+/).filter(Boolean).length} / 18 palabras`}>
         <TextArea value={state.body ?? ''} onChange={(body) => update({ body })} rows={2} />
       </Field>
       <Field label="Fuente (no se dibuja)" hint="para verificar antes de publicar">

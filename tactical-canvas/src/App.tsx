@@ -48,7 +48,7 @@ import { useWeeklyPlan } from './hooks/useWeeklyPlan'
 import { useCitationChecks } from './hooks/useCitationChecks'
 import { usePhotoBank } from './hooks/usePhotoBank'
 import { applyFixes, fallbackCaption, GLOBAL_KEYS, BG_KEYS, isBlank, isPristine, sig } from './lib/deck'
-import { measureStickers } from './lib/stickerMeasure'
+import { measureClipping, measureStickers } from './lib/stickerMeasure'
 import type { StickerAudit } from './lib/visuals'
 import { rendersStickers } from './lib/retentionDoctor'
 import type { AspectId, CanvasState } from './types'
@@ -135,16 +135,21 @@ export default function App() {
   const citations = useCitationChecks(slides.filter((s) => !['manifesto', 'repeat', 'quote'].includes(s.template)).map((s) => s.citeMain))
   // Stickers tácticos: se miden en el lienzo real cada vez que se ve una placa (por huella de la placa).
   const [stickerAudits, setStickerAudits] = useState<Record<string, StickerAudit[]>>({})
+  // Texto cortado (… / line-clamp / bloque desbordado), medido igual que los stickers: por huella de placa.
+  const [clipAudits, setClipAudits] = useState<Record<string, string[]>>({})
   const hasStickers = (s: CanvasState) => rendersStickers(s.template) && (s.tacticalStickers ?? []).length > 0
-  const activeStickerSig = hasStickers(state) ? sig(state) : ''
+  const activeStickerSig = sig(state)
   useEffect(() => {
-    if (!activeStickerSig) return
     let raf = 0
     let alive = true
     const measure = () => {
       raf = requestAnimationFrame(() => {
+        if (!alive) return
+        const cut = measureClipping(canvasRef.current)
+        setClipAudits((m) => (JSON.stringify(m[activeStickerSig]) === JSON.stringify(cut) ? m : { ...m, [activeStickerSig]: cut }))
+        if (!hasStickers(state)) return
         const res = measureStickers(canvasRef.current, state.aspect)
-        if (!alive || !res) return
+        if (!res) return
         setStickerAudits((m) => (JSON.stringify(m[activeStickerSig]) === JSON.stringify(res) ? m : { ...m, [activeStickerSig]: res }))
       })
     }
@@ -159,7 +164,13 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeStickerSig])
-  const report = diagnose(slides, (i) => luma(photoId(slides[i])), citations.get, (i) => (hasStickers(slides[i]) ? (stickerAudits[sig(slides[i])] ?? null) : null))
+  const report = diagnose(
+    slides,
+    (i) => luma(photoId(slides[i])),
+    citations.get,
+    (i) => (hasStickers(slides[i]) ? (stickerAudits[sig(slides[i])] ?? null) : null),
+    (i) => clipAudits[sig(slides[i])] ?? null,
+  )
   const [doctorOpen, setDoctorOpen] = usePersistentState<{ open: boolean }>('jp-tactical-canvas:doctor', { open: true })
   const doctorRef = useRef<HTMLDivElement>(null)
   // Formato de exportación: PNG 2K óptimo (< 5 MB) o JPG 95 % liviano para WhatsApp.

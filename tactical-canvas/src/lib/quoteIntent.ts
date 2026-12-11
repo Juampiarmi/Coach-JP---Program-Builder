@@ -71,3 +71,19 @@ export function autoEmphasis(quote: string): string {
   }
   return ws.slice(-Math.min(3, ws.length - 1)).join(' ')
 }
+
+/** Pedido que nombra una frase o principio propio («mi frase», «máxima», «lema»…). */
+const OWN_RX = /\b(mi\s+(frase|m[aá]xima|principio|lema|regla|mantra)|frase\s+propia|m[aá]xima\s+propia|propia|m[aá]xima|lema|mantra|principio\s+coach\s*jp|coach\s*jp\s+dice)\b/i
+
+/**
+ * ¿El texto es una FRASE PROPIA (del usuario / de Coach JP) y no una cita de un tercero? Sin autor
+ * nombrado, cuenta como propia si viene entre comillas, si lo dice («mi frase», «máxima», «lema») o
+ * si ya es una oración (4+ palabras: «entrenar los días sin ganas…»). Un tema corto («disciplina»,
+ * «fracaso») no lo es: ahí la IA puede elegir la cita real de una figura.
+ */
+export function isOwnMaxim(text: string): boolean {
+  const t = text.trim()
+  if (!t || detectQuoteIntent(t)?.author) return false
+  if (/^[«"“'].+[»"”']$/u.test(t) || OWN_RX.test(t)) return true
+  return t.replace(/[.…!?]+/g, ' ').split(/\s+/).filter(Boolean).length >= 4
+}

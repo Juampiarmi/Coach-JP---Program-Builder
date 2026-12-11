@@ -128,12 +128,45 @@ export function mindsetTag(text: string): (typeof QUOTE_TAGS)[number] {
 }
 
 /**
+ * Cita sin autor → 04 · Sentencia: la frase partida en titular / remate, la regla Coach JP como barra
+ * naranja y el contexto como bajada. Sin comillas de terceros ni campo de autor vacío.
+ */
+export function quoteToStatement(p: Partial<CanvasState>): Partial<CanvasState> {
+  const text = (p.quoteText ?? '').trim().replace(/^[«"“\s]+|[»"”\s]+$/gu, '')
+  const hasHead = Boolean(`${p.headlineA ?? ''}${p.headlineB ?? ''}`.trim())
+  let headlineA = p.headlineA ?? ''
+  let headlineB = p.headlineB ?? ''
+  if (!hasHead && text) {
+    const emph = (p.quoteEmphasis ?? '').trim()
+    const i = emph ? text.toLowerCase().lastIndexOf(emph.toLowerCase()) : -1
+    const words = text.split(/\s+/)
+    const cut = i > 0 ? i : text.length - words.slice(-Math.min(3, Math.max(1, words.length - 2))).join(' ').length
+    headlineA = text.slice(0, cut).trim().toUpperCase()
+    headlineB = text.slice(cut).trim().toUpperCase()
+  }
+  const tag = (p.tag ?? '').trim()
+  return {
+    ...p,
+    template: 'statement',
+    headlineA,
+    headlineB,
+    kicker: (p.quoteRule ?? '').trim() || (p.kicker ?? ''),
+    tag: !tag || TECH_TAG_RX.test(tag) ? mindsetTag(`${text} ${p.quoteRule ?? ''} ${p.body ?? ''}`) : tag,
+    quoteAuthor: '',
+    quoteRole: '',
+    quoteSource: '',
+  }
+}
+
+/**
  * Pulido de una placa de cita: tag de mindset (si vino vacío o técnico), logro real en lugar de un
  * rol genérico (o vacío si no se conoce: mejor nada que un rótulo de relleno) y fuente vaga fuera
  * (el panel avisa que hay que verificarla).
  */
 export function polishQuoteSlide(p: Partial<CanvasState>): Partial<CanvasState> {
   if (p.template !== 'quote') return p
+  // La plantilla 14 es sólo para autores reales: sin autor, la frase va como Sentencia de Coach JP.
+  if (!(p.quoteAuthor ?? '').trim()) return quoteToStatement(p)
   const out = { ...p }
   const tag = (p.tag ?? '').trim()
   if (!tag || TECH_TAG_RX.test(tag)) {

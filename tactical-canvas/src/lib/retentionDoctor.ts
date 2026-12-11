@@ -214,6 +214,8 @@ export function diagnose(
   citation?: (citeMain: string) => CitationStatus | null,
   /** Medición real de los stickers de la placa i en el lienzo (null = todavía no se vio en pantalla) */
   stickerAudit?: (i: number) => StickerAudit[] | null,
+  /** Medición real de texto cortado en la placa i (null = todavía no se vio en pantalla) */
+  clipAudit?: (i: number) => string[] | null,
 ): DoctorReport {
   const findings: Finding[] = []
   const n = slides.length
@@ -349,6 +351,20 @@ export function diagnose(
         ...(st.pos === 'block-foot' ? {} : { fix: { kind: 'sticker', slide: i, index: a.index } as DoctorFix, fixLabel: 'Mover al pie del bloque' }),
       })
     }
+  })
+
+  // Texto cortado: ningún texto se exporta con «…» ni con el bloque desbordado.
+  slides.forEach((_, i) => {
+    const cut = clipAudit?.(i) ?? []
+    if (!cut.length) return
+    findings.push({
+      id: `clip-${i}`,
+      slide: i,
+      severity: 'critical',
+      title: `Texto cortado en la placa ${i + 1}: ${cut.join(', ')}`,
+      detail: 'Lo que no entra se exporta incompleto. Acortá el texto o bajá su tamaño (− en la barra de edición) hasta que se lea completo.',
+      ...(words(slides[i].body) > 12 ? { fix: { kind: 'trim', slide: i } as DoctorFix, fixLabel: 'Recortar (el resto va al caption)' } : {}),
+    })
   })
 
   if (n > 1 && !hasCta(slides[n - 1])) {

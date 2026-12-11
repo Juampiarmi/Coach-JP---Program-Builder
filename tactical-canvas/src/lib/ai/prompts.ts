@@ -95,6 +95,7 @@ export const TEMPLATE_SPECS: Record<string, string> = {
 
 /** Plantillas que un pedido puede usar, según objetivo, pilar, cita y formato. */
 export function templatesFor(goal: ResolvedGoal | null, mode: GenMode, editorial?: EditorialOptions): string[] {
+  if (editorial?.maxim && !editorial.quote) return mode === 'single' ? ['sentencia', 'opus'] : ['sentencia', 'opus', 'checklist', 'guardado']
   if (editorial?.quote) return mode === 'single' ? ['cita'] : ['cita', 'sentencia', 'checklist', 'guardado']
   if (editorial?.pillar === 'workout') return ['rutina']
   if (editorial?.pillar === 'mindset') return ['manifiesto_texto']
@@ -133,8 +134,19 @@ export function quoteRule(q: QuoteIntent, single: boolean) {
 - "cita.regla": la cita bajada a UNA regla de entrenamiento de hoy, imperativo con voseo argentino directo, ≤ 10 palabras, en MAYÚSCULAS. Nada de tono de traducción literaria ni de autoayuda.
   Bien: «ANOTÁ LA SERIE QUE FALLASTE: ES DATO, NO DERROTA» · «CUMPLÍ EL BLOQUE AUNQUE NO TENGAS GANAS» · «SUBÍ 2,5 KG CUANDO COMPLETES TODAS LAS REPS».
   Mal: «EL ÉXITO ES LA SUMA DE PEQUEÑOS ESFUERZOS» · «NUNCA DEJES DE SOÑAR».
-- "text.parrafo" (contexto, ≤ 24 palabras): la situación de sala donde se aplica, con voseo y concreta. Bien: «La diferencia entre el amateur y el que progresa no es el día que tiene ganas: es el día que cumple el bloque igual y anota los kilos.» Prohibido repetir la cita con otras palabras o bajadas de autoayuda.
+- "text.parrafo" (contexto, 12-18 palabras, NUNCA más de 18: son 2 renglones en la placa): la situación de sala donde se aplica, con voseo y concreta. Bien: «El que progresa no espera ganas: cumple el bloque igual y anota los kilos.» Prohibido repetir la cita con otras palabras o bajadas de autoayuda.
 - "text.titleWhite" / "text.titleAccent": la frase partida en premisa / remate.${single ? '' : '\n- El resto de las placas aplica la regla al entrenamiento.'}`
+}
+
+/**
+ * FRASE PROPIA (enfoque cita sin autor real): es una máxima del usuario / de Coach JP. Nunca se le
+ * atribuye a un atleta o filósofo: va como Sentencia (y Opus para desarrollarla), sin plantilla de cita.
+ */
+export function maximRule(single: boolean) {
+  return `FRASE PROPIA DE COACH JP (manda sobre objetivo, pilar y secuencias):
+- El texto del usuario es una máxima PROPIA. Prohibido atribuírsela a un atleta, entrenador o filósofo, inventar autor, fuente o rol, y usar templateId "cita".
+- ${single ? 'EXACTAMENTE 1 placa' : 'La placa 1'} con templateId "sentencia": la frase del usuario (podés pulirla sin cambiar la idea) partida en "titleWhite" (premisa) y "titleAccent" (remate), y "parrafo" de 12-18 palabras con la situación de sala donde se aplica.
+- "text.tagSuperior": un tag de MINDSET («${QUOTE_TAGS.join('», «')}»), nunca técnico.${single ? '' : '\n- El resto: "opus" (3 bloques numerados que la desarrollan con escenarios concretos de entrenamiento), "checklist" o "sentencia", y cierre "guardado".'}`
 }
 
 /** Regla de plantilla por pilar: manda sobre las secuencias tipo. */
@@ -247,7 +259,7 @@ export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discip
   const resolved = detectGoal(text, editorial?.goal)
   const expanded = expandBriefInput(text, resolved)
   const benefits = editorial ? salesEnrichment(text, resolved) : null
-  const quote = editorial?.quote ? `${quoteRule(editorial.quote, mode === 'single')}\n\n` : ''
+  const quote = editorial?.quote ? `${quoteRule(editorial.quote, mode === 'single')}\n\n` : editorial?.maxim ? `${maximRule(mode === 'single')}\n\n` : ''
   // Con cita, el objetivo editorial y el tono no aplican: manda la regla de cita.
   const goal = editorial ? quote || `${GOAL_RULE[resolved]}\n\n${TONE_RULE[editorial.tone ?? 'viral']}\n\n` : ''
   const substance = resolved === 'mindset' || mode === 'single' ? `${SUBSTANCE_RULE}\n\n` : ''

@@ -71,6 +71,8 @@ export interface EditorialOptions {
   pillar?: 'science' | 'workout' | 'mindset'
   /** Cita célebre detectada (figura icónica nombrada) o forzada con [ ❝ CITA CÉLEBRE ]: plantilla 14 obligatoria */
   quote?: QuoteIntent | null
+  /** Frase propia del usuario (enfoque cita sin autor real): va como Sentencia / Opus, nunca atribuida a nadie */
+  maxim?: boolean
   /** Sección temática: sus carruseles modelo viajan como few-shot de layout (esquemas y stickers) */
   section?: SectionId | null
 }
