@@ -109,6 +109,7 @@
 <script src="cases-v78.js"></script>
 <script src="cases-v79.js"></script>
 <script src="cases-v80.js"></script>
+<script src="cases-v81.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -3312,7 +3313,8 @@
       try{
         var tg = cj.querySelector('.jp-sb-tag'), bs = cj.querySelector('.jp-sb-biset'), bt = cj.querySelector('.jp-sb-biset-title'), bd = cj.querySelector('.jp-sb-board');
         return { tagConAire: parseFloat(cs(tg).paddingTop) >= 6 && parseFloat(cs(tg).marginBottom) >= 10, bisetSeparado: parseFloat(cs(bs).marginTop) >= 16 && parseFloat(cs(bs).paddingTop) >= 14,
-          tituloBisetConAire: parseFloat(cs(bt).marginBottom) >= 10, tableroMovil: w.innerWidth > 480 || parseFloat(cs(bd).paddingTop) >= 16 };
+          tituloBisetConAire: parseFloat(cs(bt).marginBottom) >= 6,      /* v81: biset más compacto */
+          tableroMovil: w.innerWidth > 480 || parseFloat(cs(bd).paddingTop) >= 6 };
       } finally { cj.remove(); }
     }
     if(c.caso === 'guia'){
@@ -3689,6 +3691,92 @@
       } finally { win.save = g0; delete Sx.plans[ath.id]; var ix = Sx.athletes.indexOf(ath); if(ix >= 0) Sx.athletes.splice(ix, 1); }
       return o;
     }
+    if(c.caso === 'envioV81'){
+      /* v81: lector de dosis, PDF de la planificación y mensaje de WhatsApp con los videos (Builder). Todo en memoria: solo leen el plan */
+      var Sx = getS(), o = {}, L = win.JPFS.bloque, PD = win.JPPDF, EV = win.JPENV, EMO = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u, g0 = win.save, guardados = 0;
+      var una = function(){ var b = L([].slice.call(arguments)), e = b.ejercicios[0]; return b.ejercicios.length + ':' + [e.dosis.series, e.dosis.reps + (e.dosis.unidad ? ' ' + e.dosis.unidad : ''), e.dosis.rirCorto, e.dosis.carga, e.dosis.rest].join('|'); };
+      o.seriesEscritas = una('Press banca', '4 Series: 8 reps | Tempo 3010 | RIR 1,5 | 80 kg', 'Rest 2 min') === '1:4|8|RIR 1,5|80 kg|120' && una('Press banca', '3 Series: al fallo', 'Rest 90s') === '1:3|al fallo|||90' &&
+        una('Plancha', '3 Series: 30 seg') === '1:3|30 s|||0' && una('Plancha', '3x30s') === '1:3|30 s|||0' && una('Remo', '5 Series: 500 m', 'Rest 1:30') === '1:5|500 m|||90';
+      o.escalerasYTramos = una('Laterales', '5 Series: 20-18-16-14-12 reps') === '1:5|20-18-16-14-12|||0' && una('Laterales', '20-18-16-14-12 reps') === '1:5|20-18-16-14-12|||0' &&
+        una('Sentadilla', '1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off) | RIR 1') === '1:4|3-6-8-8|RIR 1||0' && una('Press', '4x8-10 | RIR 2', 'Rest 90s') === '1:4|8-10|RIR 2||90';
+      var wb = win.jpFichaFilas({ tipo: 'list', sportsPizarra: true, items: ['3 rondas', '- Wall balls x 15 repeticiones (6 kg a 3 m)'] }, 0).filas[0];
+      o.parentesisCerrado = wb.reps === '15 repeticiones (6 kg)' && wb.cant === '15 repeticiones (6 kg a 3 m)';
+      var ath = { id: 'ath_test_env81', nombre: 'María', apellido: 'Núñez (prueba)', freq: 2, nivel: 'Intermedio' };
+      var cal = { tipo: 'list', sportsPizarra: true, modalidad: 'calentamiento', titulo: '🔥 Entrada en calor', items: ['- Puente de glúteo con banda x 12 por lado'] };
+      var p = { meso: win.defaultWeeks(), meta: {}, agenda: { semana: 1 }, dias: [
+        { short: 'DÍA 1', title: 'Torso', cooldown: ['Estirar pectoral 60 s'], bloques: [cal,
+          { tipo: 'list', sportsPizarra: true, modalidad: 'fuerza', titulo: 'Fuerza principal – Press de banca plano con barra (17 MIN)', items: ['Press de banca plano con barra (Barbell Bench Press)', '4 Series: 8 reps | RIR 2 | 80 kg', 'Rest 2 min', 'Nota: bajá controlado'],
+            weekItems: [null, ['Press de banca plano con barra (Barbell Bench Press)', '4 Series: 6 reps | RIR 1 | 85 kg', 'Rest 2 min'], null, null] },
+          { tipo: 'list', sportsPizarra: true, modalidad: 'hipertrofia', titulo: 'Hipertrofia – Biset', items: ['A1. Press inclinado con mancuernas', '3x10 | RIR 1', 'A2. Ejercicio inventado del coach', '3x12 | RIR 1', 'Rest 90s'], videosManual: [{ nombre: 'Ejercicio inventado del coach', exId: '', ytid: 'ABCDEFGHI_1' }] }] },
+        { short: 'DÍA 2', title: 'Piernas', bloques: [{ tipo: 'list', sportsPizarra: true, modalidad: 'fuerza', titulo: 'Hombros', items: ['Press de hombros sentado', '4x6 | RIR 2', 'Rest 3 min'] }] },
+        { short: 'DÍA 3', title: 'Vacío', bloques: [] }] };
+      var leer = function(r){ var s = ''; for(var i = 0; i < r.bytes.length; i++) s += String.fromCharCode(r.bytes[i]); return s; };
+      var textos = function(s){ return (s.match(/\((?:\\.|[^\\()])*\) Tj/g) || []).map(function(t){ return t.slice(1, -4).replace(/\\(.)/g, '$1'); }); };
+      var hojas = function(s){ return s.split('/Type /Page /Parent').slice(1).map(function(x){ return textos(x); }); };
+      win.save = function(){ guardados++; }; Sx.athletes.push(ath); Sx.plans[ath.id] = p; var antes = JSON.stringify(p), claves = Object.keys(localStorage).length;
+      try{
+        var r = PD.generar(p, ath, { semanas: [0] }), s = leer(r), hs = hojas(s), j = hs.map(function(h){ return h.join(' ~ '); });
+        var xr = parseInt(s.match(/startxref\n(\d+)/)[1], 10), tabla = s.slice(xr).match(/\d{10} 00000 n/g).map(function(x){ return parseInt(x, 10); });
+        o.archivoValido = s.indexOf('%PDF-1.5') === 0 && s.slice(xr, xr + 4) === 'xref' && tabla.every(function(pos, i){ return s.indexOf((i + 1) + ' 0 obj', pos) === pos; }) && /%%EOF\s*$/.test(s) && r.nombre === 'Plan - María Núñez (prueba) - Semana 1.pdf' && /\/FontFile2/.test(s) && (s.match(/stream\n/g) || []).length >= 3;
+        o.unDiaPorHoja = r.paginas === 2 && /DÍA 1/.test(j[0]) && !/DÍA 2/.test(j[0]) && /DÍA 2/.test(j[1]) && !/DÍA 3/.test(j.join(' ')) && /Página 1 de 2/.test(j[0]);
+        var esta = function(k, t){ return hs[k].indexOf(t) >= 0; };
+        o.todoEnSuColumna = ['MARÍA NÚÑEZ (PRUEBA)', 'TORSO', 'EJERCICIO', 'SERIES', 'REPS', 'CARGA / RIR', 'DESCANSO', 'ENTRADA EN CALOR', 'FUERZA PRINCIPAL', 'Press de banca plano con barra', '4', '8', 'RIR 2 · 80 kg', '2 min', 'bajá controlado', 'A1', 'A2', 'sin pausa', '1 min 30 s', 'al cerrar la ronda', 'por lado', 'Estirar pectoral 60 s'].every(function(t){ return esta(0, t); }) && !EMO.test(j.join(' ')) && !/undefined|NaN/.test(s.replace(/stream[\s\S]*?endstream/, ''));
+        var s2 = textos(leer(PD.generar(p, ath, { semanas: [1], dia: 0 }))).join(' ~ ');
+        o.semanaYDia = /85 kg/.test(s2) && !/80 kg/.test(s2) && !/PIERNAS/.test(s2) && PD.generar(p, ath, { semanas: [0, 1, 2, 3] }).paginas === 8 && /Mesociclo\.pdf$/.test(PD.generar(p, ath, { semanas: [0, 1, 2, 3] }).nombre);
+        /* ningún bloque se corta: si no entra, pasa entero; uno más largo que la hoja se parte entre ejercicios y repite su título */
+        var B = function(t, n){ var it = []; for(var i = 1; i <= n; i++) it.push(t + i, '4x10 | RIR 2'); return { tipo: 'list', sportsPizarra: true, modalidad: 'fuerza', titulo: 'Bloque ' + t, items: it }; };
+        var ph = hojas(leer(PD.generar({ meso: p.meso, meta: {}, dias: [{ short: 'DÍA 1', title: 'Largo', bloques: [B('Alfa ', 14), B('Beta ', 14), B('Gama ', 45)] }] }, ath, { semanas: [0] })));
+        var de = function(t){ return ph.map(function(h){ return h.filter(function(x){ return x.indexOf(t) === 0 && /\d$/.test(x); }).length; }); };
+        o.sinCortes = de('Alfa ').filter(Boolean).join() === '14' && de('Beta ').filter(Boolean).join() === '14' && de('Gama ').reduce(function(a, b){ return a + b; }, 0) === 45 && de('Gama ').filter(Boolean).length >= 2 &&
+          ph.every(function(h){ return !h.some(function(x){ return /^Gama /.test(x); }) || h.indexOf('BLOQUE GAMA') >= 0; }) && ph.some(function(h){ return h.indexOf('continúa') >= 0; });
+        /* CrossFit: la semana propia y los renglones tal cual */
+        var cf = { meso: p.meso, meta: { mesoDisc: 'crossfit' }, dias: [{ short: 'DÍA 1', title: 'Engine', bloques: [], bloquesPorSemana: [[{ tipo: 'list', cfPizarra: true, titulo: 'WOD', items: ['21-15-9', 'Thrusters 43/30 kg'] }], [{ tipo: 'list', cfPizarra: true, titulo: 'WOD', items: ['AMRAP 12'] }], [], []] }] };
+        var c1 = hojas(leer(PD.generar(cf, ath, { semanas: [0] })))[0], c2 = hojas(leer(PD.generar(cf, ath, { semanas: [1] })))[0];
+        o.crossfit = c1.indexOf('21-15-9') >= 0 && c1.indexOf('Thrusters 43/30 kg') >= 0 && c1.indexOf('SERIES') < 0 && c2.indexOf('AMRAP 12') >= 0 && c2.indexOf('21-15-9') < 0;
+        /* mensaje */
+        var m = EV.mensaje(p, ath, { semanas: [0] }), ls = m.split('\n'), i1 = ls.indexOf('*DÍA 1 · TORSO*'), i2 = ls.indexOf('*DÍA 2 · PIERNAS*');
+        var bq = ls.indexOf('_3. Hipertrofia · Biset_'); if(bq < 0) bq = ls.findIndex(function(x){ return /^_3\. /.test(x); });
+        o.mensajeAgrupado = /^\*María\*, te paso en PDF/.test(m) && /adjunta/.test(ls[0]) && i1 > 0 && i2 > i1 && ls.indexOf('_2. Fuerza principal_') > i1 && bq > i1 && bq < i2 && /^A1\. Press inclinado/.test(ls[bq + 1]) && /^https:\/\/youtu\.be\/[\w-]{11}$/.test(ls[bq + 2]) &&
+          ls[bq + 3] === 'A2. Ejercicio inventado del coach' && ls[bq + 4] === 'https://youtu.be/ABCDEFGHI_1' && !EMO.test(m) && !/undefined|null/.test(m);
+        var app = {}; p.dias[0].bloques.forEach(function(b){ win.resolverVideosBloqueSports(JSON.parse(JSON.stringify(b)), 0).forEach(function(x){ var id = x.ex.videoId || win.ytId(x.ex.video); if(id) app[id] = 1; }); });
+        var ids = (m.slice(0, m.indexOf('*DÍA 2')).match(/youtu\.be\/([\w-]{11})/g) || []).map(function(x){ return x.slice(9); });
+        o.mismosVideosQueLaApp = ids.length >= 3 && ids.slice().sort().join() === Object.keys(app).sort().join();
+        var sin = EV.mensaje({ meso: p.meso, meta: {}, dias: [{ short: 'DÍA 1', title: 'X', bloques: [{ tipo: 'list', sportsPizarra: true, titulo: 'Algo', items: ['Zzz qqq inexistente', '3x10'] }] }] }, ath, { semanas: [0] });
+        o.sinVideos = /te paso en PDF/.test(sin) && !/VIDEOS|youtu/.test(sin);
+        var corto = EV.rutaWA(m), largo = EV.rutaWA(m + '\nhttps://youtu.be/ABCDEFGHI_1'.repeat(400));
+        o.mensajeLargo = corto.copiar === '' && decodeURIComponent(corto.url.split('text=')[1]) === m && largo.url.length < 2000 && /próximo mensaje/.test(decodeURIComponent(largo.url)) && largo.copiar.indexOf('*VIDEOS DE') === 0;
+        o.soloLee = JSON.stringify(p) === antes && guardados === 0 && Object.keys(localStorage).length === claves;
+      } finally { win.save = g0; delete Sx.plans[ath.id]; var ix = Sx.athletes.indexOf(ath); if(ix >= 0) Sx.athletes.splice(ix, 1); }
+      return o;
+    }
+    if(c.caso === 'builderV81'){
+      if(!BLD_RES) throw new Error('la pasada del Builder no corrió');
+      return BLD_RES.v81 || { error: BLD_RES.v77Error || 'sin medidas v81' };
+    }
+    if(c.caso === 'v81Bloque'){
+      /* v81: un solo margen, encabezado en una línea, biset sin marcos repetidos y más junto, video = Cambiar, COMPLETAR BLOQUE con contraste */
+      var cf81 = d.body.classList.contains('cf-disc'), o81 = {}, px = function(v){ return parseFloat(v) || 0; }, nada = function(col){ return /rgba\([^)]*, 0\)|transparent/.test(col); };
+      var lum = function(col){ var n = (col.match(/[\d.]+/g) || []).slice(0, 3).map(function(v){ v = v / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * n[0] + .7152 * n[1] + .0722 * n[2]; };
+      var sub = function(t){ return '<div class="jp-sb-subex-resumen"><div class="jp-sb-subex-head jp-ux-has-vid"><span class="jp-sb-letra">' + t + '</span><span class="jp-sb-subex-tit">PRESS INCLINADO CON MANCUERNAS</span><button class="jp-cambio-btn" type="button"><svg viewBox="0 0 24 24"></svg></button><button class="jp-ux-vid" type="button"><span class="jp-ux-vth"></span><span class="jp-ux-vp">&#9654;</span></button></div><div class="jp-dose-bar"><div class="jp-db-row jp-db-r1"><span class="jp-db-seg jp-db-vol"><b class="jp-vr">8-10</b></span></div></div></div>'; };
+      var caja = poner('<div class="blocks-stack" style="width:335px"><div class="block"><div class="block-body"><div class="wod-board jp-sb-board"><div class="jp-sb-tag jp-tag-row"><span class="jp-tag-lb"><span class="jp-nw">BIOMECÁNICA</span> <span class="jp-nw">APLICADA</span> <span class="jp-nw jp-cat">FUERZA</span></span><span class="jp-blk-pos jp-blk-pos-in">02 / 06</span><span class="jp-chev">▲</span></div>' +
+        '<div class="jp-sb-biset"><div class="jp-sb-biset-title"><span class="jp-sb-biset-pill">BISET</span></div><div class="jp-sb-bracket">' + sub('A1') + '<div class="jp-sb-trans"><span class="jp-sb-trans-pill">SIN PAUSA · PASÁ AL A2</span></div>' + sub('A2') + '</div></div><details class="jp-block-details"><summary class="jp-summary-btn">PAUTAS</summary></details><button type="button" class="jp-done-btn jp-done-foot">COMPLETAR BLOQUE</button></div></div></div></div>');
+      try{
+        if(cf81) return { cf: true };
+        var q = function(sel){ return caja.querySelector(sel); }, qs = function(sel){ return [].slice.call(caja.querySelectorAll(sel)); };
+        var bi = R(q('.jp-sb-biset')), borde = function(e){ var x = R(e); return Math.abs(x.left - bi.left) <= 1 && Math.abs(x.right - bi.right) <= 1; };
+        o81.unSoloMargen = borde(q('.jp-block-details')) && borde(q('.jp-done-btn')) && Math.abs(R(q('.jp-tag-lb')).left - bi.left) <= 1 && Math.abs(R(q('.jp-chev')).right - bi.right) <= 1;
+        var medio = function(e){ var x = R(e); return x.top + x.height / 2; }, ejes = ['.jp-tag-lb', '.jp-blk-pos', '.jp-chev'].map(function(sel){ return medio(q(sel)); });
+        o81.encabezadoEnLinea = Math.max.apply(null, ejes) - Math.min.apply(null, ejes) <= 1.5 && R(q('.jp-sb-tag')).height >= 44;
+        o81.sinMarcosRepetidos = px(cs(q('.jp-sb-biset')).borderTopWidth) === 0 && cs(q('.jp-sb-biset')).boxShadow === 'none' && qs('.jp-sb-subex-tit').every(function(e){ return px(cs(e).borderTopWidth) === 0; }) && px(cs(q('.jp-sb-bracket')).borderLeftWidth) === 2;
+        var reps = qs('.jp-vr'), a2 = qs('.jp-sb-subex-head')[1]; o81.bisetCompacto = R(a2).top - R(reps[0]).bottom <= 56 && R(a2).top > R(q('.jp-sb-trans-pill')).bottom;
+        var bc = q('.jp-cambio-btn'), bv = q('.jp-ux-vid'), x1 = cs(bc), x2 = cs(bv);
+        o81.botonesIguales = ['backgroundImage', 'borderTopColor', 'borderTopLeftRadius', 'boxShadow', 'color'].every(function(k){ return x1[k] === x2[k]; }) && [bc, bv].every(function(e){ return R(e).width >= 44 && R(e).height >= 44; }) && cs(q('.jp-ux-vth')).opacity === '0' && cs(q('.jp-ux-vp')).color === cs(q('.jp-cambio-btn svg')).color;
+        var dn = q('.jp-done-btn'), fondo = (cs(dn).backgroundImage.match(/rgb\([^)]*\)/) || [''])[0], con = fondo ? 1.05 / (lum(fondo) + .05) : 0;
+        o81.completarConPresencia = cs(dn).color === 'rgb(255, 255, 255)' && con >= 4.5 && R(dn).height >= 44;
+        dn.classList.add('on'); o81.completadoDistinto = cs(dn).color !== 'rgb(255, 255, 255)' && !/204, 74, 13/.test(cs(dn).backgroundImage); dn.classList.remove('on');
+      } finally { caja.remove(); }
+      return o81;
+    }
     if(c.caso === 'mesoV66'){
       /* v66: proyección del mesociclo coherente con el plan (escaleras en la descarga, RIR desde S1, posturales, sin entrada en calor, metadata exacta) */
       var CB = win.CoachBaseJP, PJ = CB.semanaProyeccion, OB = win.jpOndularBloque, PB = win.__jpPB, Sx = getS(), o = {};
@@ -3935,7 +4023,7 @@
         w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv70b' + Date.now(), title: 'Core – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Plancha frontal', '3x30 seg | RIR 2', 'A2. Crunch inverso', '3x12-20 | RIR 2', 'Rest 60s'], objective: '', tips: '' }, 0, 'dia1');
         var bis = cb.querySelector('.jp-sb-biset'), brk = bis && bis.querySelector('.jp-sb-bracket'), le = bis ? bis.querySelectorAll('.jp-sb-letra') : [], tits = bis ? bis.querySelectorAll('.jp-sb-subex-tit') : [];
         var dbs = bis ? bis.querySelectorAll('.jp-sb-subex-resumen .jp-dose-bar') : [], tr = bis && bis.querySelector('.jp-sb-trans'), reg = bis && bis.querySelector(':scope > .jp-sb-biset-reg'), pill = bis && bis.querySelector('.jp-sb-trans-pill');
-        o.bisetMenosLineas = !!bis && /238, 90, 18/.test(cs(bis).borderTopColor) && alfa70(cs(bis).borderTopColor) <= .2 && !!brk && cs(brk).borderLeftColor === NAR && parseFloat(cs(brk).borderLeftWidth) <= 2.5 &&
+        o.bisetMenosLineas = !!bis && cs(bis).borderTopWidth === '0px' && !!brk && cs(brk).borderLeftColor === NAR && parseFloat(cs(brk).borderLeftWidth) <= 2.5 &&
           le.length === 2 && [].every.call(le, function(x){ return cs(x).borderTopColor === NAR && Math.abs(parseFloat(cs(x).borderLeftWidth) - parseFloat(cs(x).borderTopWidth)) < .3; }) &&
           tits.length === 2 && [].every.call(tits, function(x){ return !/238, 90, 18/.test(cs(x).borderLeftColor) && parseFloat(cs(x).borderLeftWidth) <= 1.2; }) &&
           dbs.length >= 2 && [].every.call(dbs, function(x){ return alfa70(cs(x).borderTopColor) === 0; }) && !!tr && cs(tr, '::before').display === 'none' && cs(tr, '::after').display === 'none' &&
@@ -4053,7 +4141,7 @@
         var tramas = function(x){ return String(x).split('1px, rgba(0, 0, 0, 0) 1px').length - 1; };
         o75.grillaUnaYTenue = w.document.body.classList.contains('cf-disc') || (tramas(bg.backgroundImage) === 2 && bg.backgroundImage.indexOf('92, 225, 255, 0.02') >= 0 && bg.backgroundImage.indexOf('92, 225, 255, 0.04)') < 0 && /32px 32px/.test(bg.backgroundSize) && /radial-gradient/.test(bg.backgroundImage));
         o75.bloqueConCuerpo = /radial-gradient/.test(cs75(blq).backgroundImage) && !/none/.test(cs75(blq).boxShadow) && tramas(cs75(blq).backgroundImage) === 0 && tramas(cs75(brd).backgroundImage) === 0;
-        o75.bisetSinTrama = /238, 90, 18/.test(cs75(bis).backgroundImage) && (cs75(bis).backgroundImage.match(/linear-gradient/g) || []).length >= 2 && tramas(cs75(bis).backgroundImage) === 0;
+        o75.bisetSinTrama = /238, 90, 18/.test(cs75(bis).backgroundImage) && /linear-gradient/.test(cs75(bis).backgroundImage) && tramas(cs75(bis).backgroundImage) === 0;
       } finally { if(caja75 && caja75.parentNode) caja75.parentNode.removeChild(caja75); }
       return o75;
     }
@@ -4083,8 +4171,8 @@
         var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas72.push(cb);
         w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv72b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s'], objective: 'Volumen de pecho.', tips: 'NOTA DEL DÍA: técnica antes que carga.\nPROGRESIÓN: sumá una rep por semana.' }, 0, 'dia1');
         var bis = cb.querySelector('.jp-sb-biset'), bi = bis ? cs(bis).backgroundImage : '', tit = bis && bis.querySelector('.jp-sb-subex-tit');
-        o.bisetConProfundidad = !!bis && /radial-gradient/.test(bi) && /238, 90, 18/.test(bi) && (bi.match(/linear-gradient/g) || []).length >= 2 && /238, 90, 18/.test(cs(bis).borderTopColor) && alfa72(cs(bis).borderTopColor) <= .2 &&
-          lum72(cs(bis).backgroundColor) < .1 && !/none/.test(cs(bis).boxShadow) && !!tit && alfa72(cs(tit).backgroundColor || 'rgba(0,0,0,0)') >= 0 && /linear-gradient/.test(cs(tit).backgroundImage);
+        o.bisetConProfundidad = !!bis && /radial-gradient/.test(bi) && /238, 90, 18/.test(bi) && /rgba\(5, 10, 26/.test(bi) && cs(bis).borderTopWidth === '0px' &&      /* v81: más oscuro que el bloque y sin recuadro */
+          !!tit && alfa72(cs(tit).backgroundColor || 'rgba(0,0,0,0)') >= 0 && /linear-gradient/.test(cs(tit).backgroundImage);
         var tp = bis && bis.querySelector('.jp-sb-trans-pill');
         o.conectorSuave = !!tp && alfa72(cs(tp).borderTopColor) <= .35 && /238, 90, 18/.test(cs(tp).borderTopColor) && cs(tp).borderTopStyle === 'solid' && cs(tp).color === 'rgb(255, 138, 76)';
         var pend = bis && bis.querySelector('.jp-sb-biset-reg .jp-tb-rt:not(.on):not(.nx)'), nx = bis && bis.querySelector('.jp-sb-biset-reg .jp-tb-rt.nx');
@@ -4117,7 +4205,8 @@
         w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv65b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x10 | RIR 2', 'A2. Aperturas en banco plano', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: '' }, 0, 'dia1');
         var blk = cb.querySelector('.block'), bis = cb.querySelector('.jp-sb-biset'), brk = bis && bis.querySelector('.jp-sb-bracket');
         o.bisetBordesLimpios = !!bis && cs(blk).borderTopColor === 'rgba(0, 0, 0, 0)' && parseFloat(cs(blk).borderTopWidth) > .5 && (cs(blk).backgroundImage.match(/128, 158, 240/g) || []).length >= 2 &&
-          parseFloat(cs(bis).marginLeft) >= 8 && alfa65(cs(bis).borderTopColor) <= .3 && /238, 90, 18/.test(cs(bis).borderTopColor) && !!brk && brk.getBoundingClientRect().left - bis.getBoundingClientRect().left >= 16;
+          /* v81: el biset se separa por luz, sin recuadro; el margen lo pone el tablero */
+          bis.getBoundingClientRect().left - blk.getBoundingClientRect().left >= 8 && cs(bis).borderTopWidth === '0px' && !!brk && brk.getBoundingClientRect().left - bis.getBoundingClientRect().left >= 8;
         /* 3 · cierre: marcar el día lleva al panel sin abrir WhatsApp */
         w.open = function(u){ abiertos.push(String(u)); return null; }; w.saveProgress = function(){};
         if(w.CoachOutbox) w.CoachOutbox.encolar = function(x){ return x; };
@@ -4335,7 +4424,8 @@
         var pic61 = B61.querySelector('.jp-block-details > summary.jp-summary-btn .jp-pauta-ic');
         o.iconoPautasFino = !!pic61 && parseFloat(cs(pic61).strokeWidth) <= 1.6 && /50%|999/.test(cs(pic61).borderTopLeftRadius) && parseFloat(cs(pic61).borderTopWidth) > .5;
         var th61 = vb61.querySelector('.jp-ux-vth'), vp61 = vb61.querySelector('.jp-ux-vp');
-        o.miniaturaSobria = /brightness/.test(cs(th61).filter) && cs(th61, '::after').content !== 'none' && Math.round(vp61.getBoundingClientRect().width) === 20 && /50%/.test(cs(vp61).borderTopLeftRadius) && cs(vp61).textShadow === 'none' && alfa61(cs(vb61).borderTopColor) <= .35;
+        /* v81: la miniatura ya no se ve: queda solo el ícono, del mismo tamaño y color que el de Cambiar */
+        o.miniaturaSobria = cs(th61).opacity === '0' && Math.round(vp61.getBoundingClientRect().width) === 18 && cs(vp61).borderTopWidth === '0px' && cs(vp61).textShadow === 'none' && alfa61(cs(vb61).borderTopColor) <= .35;
         return o;
       } finally { cajas61.forEach(function(x){ x.remove(); }); if(PC61) PC61.alternativas = alt61; }
     }
@@ -4711,6 +4801,23 @@
       o.filas = d2.querySelectorAll('#dayPanel .jpg7[data-b7]').length === 2 && !!d2.querySelector('#dayPanel .jpg7.dia') && [].every.call(d2.querySelectorAll('#dayPanel .jpg7 > button'), function(x){ return !x.offsetParent || x.getBoundingClientRect().height >= 44; });
     } finally { w2.copiarTexto = cp0; try{ w2.JPG.cerrarVentana(); }catch(e){} S2.plans[a.id] = JSON.parse(pl0); S2.ui.week = 0; w2.renderBuilder(); }
     r.v77 = o;
+    /* v81: en Exportar, el envío por WhatsApp es la primera acción de la entrega; el panel arma PDF y mensaje del alumno elegido y no cambia el plan */
+    var o81 = {}, cp81 = w2.copiarTexto, op81 = w2.open, pl81 = JSON.stringify(S2.plans[a.id]), copiado81 = '', url81 = '', bajado81 = null, clic81 = w2.HTMLAnchorElement.prototype.click;
+    try{
+      w2.go('exportar'); d2.getElementById('expAth').value = a.id; w2.renderExport(); await espera(120);
+      var bt81 = d2.getElementById('btnEnvioWa'), fila81 = d2.querySelector('#expEntrega .exp-entrega-bt');
+      o81.enExportar = !!bt81 && fila81.firstElementChild === bt81 && bt81.getBoundingClientRect().height >= 44 && !EP.test(bt81.textContent);
+      bt81.click(); await espera(60);
+      var ov81 = d2.getElementById('jpEnvOv'), vis = [].filter.call(ov81.querySelectorAll('button, select'), function(x){ return x.offsetParent; });
+      o81.panel = ov81.classList.contains('on') && vis.length >= 6 && vis.every(function(x){ return x.getBoundingClientRect().height >= 44; }) && !EP.test(ov81.textContent) && /te paso en PDF/.test(ov81.querySelector('textarea').value);
+      w2.copiarTexto = function(t){ copiado81 = t; return Promise.resolve(true); }; w2.open = function(u){ url81 = u; return null; };
+      w2.HTMLAnchorElement.prototype.click = function(){ if(this.download) bajado81 = { n: this.download, u: this.href }; else clic81.call(this); };
+      ov81.querySelector('[data-jpenv="copiar"]').click(); ov81.querySelector('[data-jpenv="wa"]').click(); ov81.querySelector('[data-jpenv="pdf"]').click(); await espera(60);
+      o81.acciones = copiado81 === ov81.querySelector('textarea').value.trim() && /^https:\/\/wa\.me\/\?text=/.test(url81) && !!bajado81 && /\.pdf$/.test(bajado81.n) && /^blob:/.test(bajado81.u);
+      var sl81 = ov81.querySelector('select[data-jpenv="semana"]'); sl81.value = '1'; sl81.dispatchEvent(new w2.Event('change', { bubbles: true })); o81.cambiaSemana = /semana 2/.test(ov81.querySelector('textarea').value);
+      w2.JPENV.cerrar(); o81.planIntacto = JSON.stringify(S2.plans[a.id]) === pl81 && !ov81.classList.contains('on');
+    } finally { w2.copiarTexto = cp81; w2.open = op81; w2.HTMLAnchorElement.prototype.click = clic81; w2.go('builder'); await espera(60); }
+    r.v81 = o81;
     /* v78: el pase automático no completa un Tempo vacío en los bloques clásicos (biset y bloque recto); el botón sí, y lo escrito no se toca */
     var o78 = {};
     try{

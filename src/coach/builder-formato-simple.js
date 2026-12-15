@@ -24,7 +24,27 @@
     if(m && /[A-Za-z]/.test(m[2]) && !/\d/.test(m[2]) && m[1].trim()) s = m[1].trim();
     return s;
   }
-  function repsTxt(r, lado){
+  /* v81 · lo que escribe el auto-formato también es dosis: «4 Series: 8 reps», «3 Series: al fallo», «3 Series: 30 seg», «5 Series: 20-18-16-14-12 reps»,
+     «20-18-16-14-12 reps» sola y los tramos «1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off)» (antes se leían como si fueran otro ejercicio) */
+  var RX_SERIES = /^(\d+)\s*(?:series?|sets?)\b\s*:?\s*(.*)$/i;
+  var RX_ESCALERA = /^(\d+(?:\s*[-–]\s*\d+){2,})\s*(?:reps?|repeticiones)?\b/i;
+  var RX_UNIDAD = /^\s*(seg(?:undos?|s)?|s|min(?:utos?)?|m|mts?|metros|km|cal(?:or[ií]as)?)\b\.?/i;
+  var RX_ES_DOSIS = /^\s*(?:\d+\s*(?:x|×)\s*\d|\d+\s*(?:series?|sets?)\b|(?:tempo|RIR)\b|\d+(?:\s*[-–]\s*\d+){2,}\s*(?:(?:reps?|repeticiones)\b|\||$))/i;
+  function unidad(u){
+    u = String(u || '').toLowerCase();
+    if(/^s/.test(u)) return 's'; if(/^min/.test(u)) return 'min'; if(/^km/.test(u)) return 'km'; if(/^cal/.test(u)) return 'cal'; return u ? 'm' : '';
+  }
+  /* «90s», «90», «2 min», «2 min 30 s», «1:30», «90-120 s» → segundos (en un rango, el primero) */
+  function segundosDe(t){
+    var m = String(t || '').match(/^\s*(\d+)\s*[:'](\d{2})\b/); if(m) return (+m[1]) * 60 + (+m[2]);
+    m = String(t || '').match(/^\s*(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(min(?:utos?)?|m\b|')?\s*(?:(\d+)\s*s)?/i);
+    if(!m) return 0;
+    var n = parseFloat(m[1].replace(',', '.'));
+    return Math.round(m[2] ? n * 60 + (parseInt(m[3], 10) || 0) : n);
+  }
+  function repsTxt(r, lado, un){
+    if(/fallo/i.test(r)) return 'al fallo' + (lado ? ' por lado' : '');
+    if(un) return String(r).replace(/\s*[-–]\s*/g, ' a ') + ' ' + un + (lado ? ' por lado' : '');
     var ps = String(r).split(/\s*[-–]\s*/).filter(Boolean), u = lado ? ' por lado' : '';
     if(ps.length >= 3) return ps.slice(0, -1).join(', ') + ' y ' + ps[ps.length - 1] + ' repeticiones' + u;
     if(ps.length === 2) return ps[0] + ' a ' + ps[1] + ' repeticiones' + u;
@@ -32,19 +52,47 @@
   }
   function rirTxt(lo, hi){
     if(lo > hi){ var x = lo; lo = hi; hi = x; }
+    if(lo % 1 || hi % 1) return 'Dejá ' + (lo === hi ? lo : lo + ' a ' + hi).toString().replace(/\./g, ',') + ' repeticiones en reserva';
     if(hi === 0) return 'Hasta el fallo técnico';
     return 'Dejá ' + (lo === hi ? lo : lo + ' a ' + hi) + (hi === 1 ? ' repetición' : ' repeticiones') + ' en reserva';
   }
   /* «4x8-10 | Tempo 3010 | RIR 2 | 80 kg | Rest 90s» → { series, reps, ladder, lado, tempo, rir, carga, rest, extra } */
   function dosis(t){
-    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', rirCorto: '', carga: '', rest: 0, extra: [] };
+    var out = { series: 0, reps: '', lado: RX_LADO.test(t), tempo: '', rir: '', rirCorto: '', carga: '', rest: 0, unidad: '', extra: [] };
     String(t || '').split('|').forEach(function(p0){
       var p = p0.trim(); if(!p) return;
       var m;
-      if(!out.series && (m = p.match(RX_DOSIS))){ out.series = parseInt(m[1], 10); out.reps = m[2].replace(/\s+/g, ''); var resto = p.replace(m[0], '').replace(RX_LADO, '').trim(); if(resto) out.extra.push(resto); return; }
+      if(!out.series && /\d\s*(?:x|×)\s*\d.*\+\s*\d+\s*(?:x|×)\s*\d/i.test(p)){      /* tramos */
+        var tr = p.split('+').map(function(q){ return q.match(/^\s*(\d+)\s*(?:x|×)\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(?:\(([^()]*)\)|([^\d]*))\s*$/i); });
+        if(tr.every(Boolean)){
+          var rs = [], et = [], conEt = false;
+          tr.forEach(function(q){ var n = parseInt(q[1], 10), e = String(q[3] || q[4] || '').replace(/\breps?\b/i, '').trim(); out.series += n; for(var i = 0; i < n; i++) rs.push(q[2].replace(/\s+/g, '')); if(e) conEt = true; et.push((e ? e + ' ' : '') + n + ' × ' + q[2].replace(/\s+/g, '')); });
+          out.reps = rs.some(function(x){ return /[-–]/.test(x); }) ? rs.filter(function(x, i){ return rs.indexOf(x) === i; }).join(' / ') : rs.join('-');
+          if(conEt) out.extra.push(et.join(' + '));
+          return;
+        }
+      }
+      if(!out.series && (m = p.match(RX_SERIES))){
+        out.series = parseInt(m[1], 10);
+        var q = m[2].trim().replace(/^de\s+(?=\d)/i, ''), mu;
+        if(/^(?:al\s+|hasta\s+el\s+)?fallo\b/i.test(q)){ out.reps = 'al fallo'; q = q.replace(/^(?:al\s+|hasta\s+el\s+)?fallo\b/i, ''); }
+        else if((m = q.match(/^(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)*)/))){
+          out.reps = m[1].replace(/\s+/g, ''); q = q.slice(m[0].length);
+          if((mu = q.match(RX_UNIDAD))){ out.unidad = unidad(mu[1]); q = q.slice(mu[0].length); }
+        }
+        q = q.replace(/^\s*(?:reps?|repeticiones)\b\.?/i, '').replace(RX_LADO, '').trim(); if(q) out.extra.push(q);
+        return;
+      }
+      if(!out.series && (m = p.match(RX_ESCALERA))){
+        out.reps = m[1].replace(/\s+/g, ''); out.series = out.reps.split(/[-–]/).length;
+        var re = p.slice(m[0].length).replace(RX_LADO, '').trim(); if(re) out.extra.push(re);
+        return;
+      }
+      if(!out.series && (m = p.match(RX_DOSIS))){ out.series = parseInt(m[1], 10); out.reps = m[2].replace(/\s+/g, ''); var resto = p.slice(p.indexOf(m[0]) + m[0].length), mu2 = resto.match(RX_UNIDAD); if(mu2){ out.unidad = unidad(mu2[1]); resto = resto.slice(mu2[0].length); }
+        resto = (p.slice(0, p.indexOf(m[0])) + resto.replace(/^\s*(?:reps?|repeticiones)\b\.?/i, '')).replace(RX_LADO, '').trim(); if(resto) out.extra.push(resto); return; }
       if((m = p.match(/^tempo\s*([0-9xX]{3,4})/i))){ out.tempo = m[1].toUpperCase(); return; }
-      if((m = p.match(/^RIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i))){ out.rir = rirTxt(+m[1], m[2] != null ? +m[2] : +m[1]); out.rirCorto = 'RIR ' + m[1] + (m[2] != null ? '-' + m[2] : ''); return; }
-      if((m = p.match(/^(?:rest|descanso|pausa)\s*:?\s*(\d+)\s*(?:s|seg|segundos?)?\b/i))){ out.rest = parseInt(m[1], 10); return; }
+      if((m = p.match(/^RIR\s*(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?/i))){ var r1 = parseFloat(m[1].replace(',', '.')), r2 = m[2] != null ? parseFloat(m[2].replace(',', '.')) : r1; out.rir = rirTxt(r1, r2); out.rirCorto = 'RIR ' + m[1] + (m[2] != null ? '-' + m[2] : ''); return; }
+      if((m = p.match(/^(?:rest|descanso|pausa)\s*:?\s*(\d.*)$/i))){ out.rest = segundosDe(m[1]); return; }
       if((m = p.match(/^@?\s*(\d+(?:[.,]\d+)?)\s*(kg|lbs?|%)/i))){ out.carga = m[1].replace('.', ',') + ' ' + m[2].toLowerCase().replace('lb', 'lbs').replace('lbss', 'lbs'); return; }
       if(!RX_LADO.test(p) || p.replace(RX_LADO, '').trim()) out.extra.push(p.replace(RX_LADO, '').trim());
     });
@@ -56,19 +104,19 @@
     var b = { ejercicios: [], rondas: '', rest: 0, notas: [] }, cur = null;
     (lineas || []).forEach(function(l0){
       var t = String(l0 == null ? '' : l0).trim(), m; if(!t) return;
-      if((m = t.match(/^(?:rest|descanso)\b\s*:?\s*(\d+)\s*(?:s|seg|segundos?)?\b/i))){ if(cur && !cur.dosis.rest) cur.dosis.rest = parseInt(m[1], 10); else b.rest = parseInt(m[1], 10); return; }
+      if((m = t.match(/^(?:rest|descanso)\b\s*:?\s*(\d.*)$/i))){ var sg = segundosDe(m[1]); if(cur && !cur.dosis.rest) cur.dosis.rest = sg; else b.rest = sg; return; }
       if((m = t.match(/^(\d+)\s*rondas?\b\s*:?\s*(.*)$/i))){ b.rondas = m[1] + ' rondas' + (m[2] ? ' · ' + m[2] : ''); return; }
       if(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?/i.test(t)){ (cur ? cur.notas : b.notas).push(t.replace(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?\s*/i, '')); return; }
-      if(/^\s*\d+\s*(?:x|×)\s*\d/.test(t) || /^\s*(?:tempo|RIR)\b/i.test(t)){
+      if(RX_ES_DOSIS.test(t)){
         if(cur && !cur.dosis.series && !cur.cantidad) cur.dosis = dosis(t);
-        else if(cur){ var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir){ cur.dosis.rir = d2.rir; cur.dosis.rirCorto = d2.rirCorto; } }
+        else if(cur){ if(RX_SERIES.test(t)) cur.notas.push(t); var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir){ cur.dosis.rir = d2.rir; cur.dosis.rirCorto = d2.rirCorto; } }
         else b.notas.push(t);
         return;
       }
       /* renglón de ejercicio: «A1. Nombre», «Nombre: 3x10 | RIR 1», «- Nombre x 15 por lado» */
       var tag = '', nombre = t, dz = null, cantidad = '';
       if((m = nombre.match(/^([A-Za-z]\d{1,2})\s*[.)\-:]\s*(.+)$/))){ tag = m[1].toUpperCase(); nombre = m[2]; }
-      var md = nombre.match(/^(.*?)(?::\s*|\s+)(\d+\s*(?:x|×)\s*\d.*)$/i);
+      var md = nombre.match(/^(.*?)(?::\s*|\s+)(\d+\s*(?:x|×)\s*\d.*)$/i) || nombre.match(/^(.*?)(?::\s*|\s+)(\d+\s*(?:series|sets)\b\s*:?\s*(?:\d|al fallo).*)$/i);
       if(md && md[1].trim()){ nombre = md[1]; dz = dosis(md[2]); }
       else if((m = nombre.match(/^(.*?)\s+(?:x|×)\s*(\d+.*)$/i)) && m[1].trim()){ nombre = m[1]; cantidad = m[2].trim(); }
       cur = { tag: tag, nombre: limpiarNombre(nombre), dosis: dz || dosis(''), cantidad: cantidad, notas: [] };
@@ -112,7 +160,7 @@
   }
   function lineaDosis(e){
     var d = e.dosis, ps = [];
-    if(d.series) ps.push(d.series + (d.series === 1 ? ' serie' : ' series') + (d.reps ? (String(d.reps).split(/\s*[-–]\s*/).length >= 3 ? ': ' : ' de ') + repsTxt(d.reps, d.lado) : ''));
+    if(d.series) ps.push(d.series + (d.series === 1 ? ' serie' : ' series') + (d.reps ? (/fallo/i.test(d.reps) ? ' ' : (String(d.reps).split(/\s*[-–]\s*/).length >= 3 ? ': ' : ' de ')) + repsTxt(d.reps, d.lado, d.unidad) : ''));
     else if(e.cantidad) ps.push(e.cantidad);
     if(d.carga) ps.push('carga ' + d.carga);
     return ps.join(' · ');

@@ -813,7 +813,7 @@ html.jp-cargando body > *:not(#jpSplashB){visibility:hidden !important}
                 <button class="btn" id="btnCopyCode">📋 Copiar código</button>
               </div>
             </div>
-            <div class="exp-paso" data-paso="4"><b>Entrega al alumno</b><span>Ficha para imprimir y mensaje con el link</span></div>
+            <div class="exp-paso" data-paso="4"><b>Entrega al alumno</b><span>PDF y videos por WhatsApp, ficha y mensaje con el link</span></div>
             <div id="expEntrega" class="exp-entrega"><div id="expEntregaCtx" class="exp-entrega-ctx"></div><div class="exp-entrega-bt"></div></div>
             <div class="exp-paso" data-paso="5" id="expPasoLote"><b>Compilación masiva</b><span>Todas las apps de una vez</span></div>
             <div class="exp-guia"><span aria-hidden="true">🧩</span><div><b>Plantilla maestra</b> · El archivo se compila sobre tu SCRIPT BASE: mismos estilos, temporizadores con audio y Wake Lock, calculadora de 1RM, guía, registro de cargas por serie y check-in de fatiga.</div></div>
@@ -19322,7 +19322,7 @@ body{overflow-x:hidden}
      y sin los párrafos de tips (SET-UP, EJECUCIÓN, CUIDADO, TRANSICIÓN, PROGRESIÓN). Usa la semana activa del alumno. Solo lee el plan. */
   const segFicha = n => { n = parseInt(n, 10) || 0; if(!n) return ''; if(n < 60) return n + ' s'; const m = Math.floor(n / 60), r = n % 60; return m + ' min' + (r ? ' ' + r + ' s' : ''); };
   /* la cantidad de una estación sin series («20 m con una carga que te permita…») queda en su número y unidad */
-  const cantFicha = t => { t = String(t || '').trim(); if(t.length <= 24) return t; const m = t.match(/^(.*?\d[^,]*?)(?:\s+(?:con|a|al|en|para|hasta)\s|,)/i); return m ? m[1].trim() : t; };
+  const cantFicha = t => { t = String(t || '').trim(); if(t.length <= 24) return t; const m = t.match(/^(.*?\d[^,]*?)(?:\s+(?:con|a|al|en|para|hasta)\s|,)/i); if(!m) return t; const c = m[1].trim(); return (c.split('(').length > c.split(')').length) ? c + ')' : c; };      /* v81 · un paréntesis abierto se cierra («15 repeticiones (6 kg)») */
   /* título del bloque sin los minutos ni la lista de ejercicios que ya están en las filas («Hipertrofia – Biset Remo… + Elevaciones…» → «Hipertrofia · Biset») */
   function tituloFicha(t, filas){
     t = String(t || '').replace(/\s*\(\s*\d+\s*min\s*\)\s*$/i, '').trim();
@@ -19338,7 +19338,7 @@ body{overflow-x:hidden}
   /* filas: { ej, tag, series, reps, rir, rest } · nota: { biset, rondas } */
   function filasBloque(b, wk){
     const nom = id => { const e = getEx(id); return e ? e.es : '—'; };
-    const fila = (ej, series, reps, rir, rest, tag) => ({ ej: ej || '—', tag: tag || '', series: series || '', reps: reps || '', rir: rir || '', rest: rest || '' });
+    const fila = (ej, series, reps, rir, rest, tag, mas) => Object.assign({ ej: ej || '—', tag: tag || '', series: series || '', reps: reps || '', rir: rir || '', rest: rest || '' }, mas || {});      /* v81 · mas: { tempo, notas } (los usa el PDF de la planificación; la ficha no cambia) */
     if(b.tipo === 'list'){
       const F = window.JPFS && window.JPFS.bloque ? window.JPFS.bloque(lineasFicha(b, wk)) : null;
       if(!F || !F.ejercicios.length) return { filas: (b.items || []).length ? [fila((b.items || []).join(' · '))] : [] };
@@ -19349,8 +19349,8 @@ body{overflow-x:hidden}
       return { biset: bis, rondas: rondas, filas: ej.map((e, i) => {
         const d = e.dosis, ultimo = i === ej.length - 1;
         const rest = d.rest ? segFicha(d.rest) : (ultimo && restBloque ? segFicha(restBloque) + (bis || rondas ? ' al cerrar la ronda' : '') : (bis ? 'sin pausa' : ''));
-        return fila(e.nombre, d.series ? String(d.series) : rondas, d.series ? d.reps + (d.lado ? ' por lado' : '') : cantFicha(e.cantidad), [d.rirCorto, d.carga].filter(Boolean).join(' · '), rest, e.tag);
-      }) };
+        return fila(e.nombre, d.series ? String(d.series) : rondas, d.series ? d.reps + (d.unidad ? ' ' + d.unidad : '') + (d.lado ? ' por lado' : '') : cantFicha(e.cantidad), [d.rirCorto, d.carga].filter(Boolean).join(' · '), rest, e.tag, { tempo: d.tempo, notas: d.extra.concat(e.notas), cant: d.series ? '' : e.cantidad });
+      }), notas: F.notas };
     }
     if(b.tipo === 'block')   return { filas: [fila(nom(b.exId), (b.hasApprox ? b.approxSets + ' aprox. + ' : '') + b.efSets, b.reps, '', segFicha(b.restSeconds))] };
     if(b.tipo === 'superset')return { biset: true, filas: (b.ejercicios || []).map((e, i, a) => fila(nom(e.exId), b.efSets + ' rondas', e.reps, '', i === a.length - 1 ? segFicha(b.restSeconds) + ' al cerrar la ronda' : 'sin pausa', String.fromCharCode(65 + i) + (i + 1))) };
@@ -19373,7 +19373,7 @@ body{overflow-x:hidden}
     const m = String(t || '').match(/^(.*?)\s+(al cerrar la ronda)$/);
     return m ? '<span class="t">' + esc(m[1]) + '</span> <span class="cr">' + esc(m[2]) + '</span>' : '<span class="t">' + esc(t) + '</span>';
   }
-  window.jpFichaEsCalor = esCalorFicha; window.jpFichaRest = restFicha;
+  window.jpFichaEsCalor = esCalorFicha; window.jpFichaRest = restFicha; window.jpFichaFilas = filasBloque; window.jpFichaTitulo = tituloFicha;
   function fichaHTML(ath){
     const p = plan(ath.id); const ag = p.agenda || {};
     const W = p.meso || defaultWeeks();
@@ -53612,6 +53612,16 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 <script>
 @@include coach/builder-formato-simple.js@@
 </script>
+<!-- Builder · v81: PDF de la planificación (archivo real, sin librerías) y mensaje de WhatsApp con los videos; solo leen el plan -->
+<script>
+@@include coach/pdf-fuente.js@@
+</script>
+<script>
+@@include coach/builder-plan-pdf.js@@
+</script>
+<script>
+@@include coach/builder-envio.js@@
+</script>
 <!-- Builder · v71: Builder y Exportar con aire (barras, nombres largos, conflictos, explicación, pasos de Exportar) y reemplazos del alumno editables -->
 <style id="jpBuilderV71">
 @@include coach/estilos/builder-v71.css@@
@@ -53619,6 +53629,8 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 @@include coach/estilos/builder-v75.css@@
 /* v77 · semana que se edita (S1…S4 aisladas) e ida y vuelta con Gemini */
 @@include coach/estilos/builder-v77.css@@
+/* v81 · envío por WhatsApp: PDF de la planificación y mensaje con los videos */
+@@include coach/estilos/builder-v81.css@@
 </style>
 <script>
 @@include coach/builder-v71.js@@
