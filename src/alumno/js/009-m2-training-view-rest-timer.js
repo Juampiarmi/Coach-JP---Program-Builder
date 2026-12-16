@@ -1575,7 +1575,8 @@
   }
   /* v83 · ayudantes de la vista para 008-1-formatos-libres.js */
   window.jpSBx = { nombre: function(t, b){ return nombreHibridoSB(t, b); }, cambio: function(){ return jpBotonCambioSB.apply(null, arguments); }, descanso: function(s, l){ return restBadgeSB(s, l); },
-    escalera: function(ns, u){ return jpEscaleraSB(ns, u); }, registroWod: function(b, w, d, f){ return jpRegistroWodHtml(b, w, d, f); } };
+    escalera: function(ns, u){ return jpEscaleraSB(ns, u); }, registroWod: function(b, w, d, f){ return jpRegistroWodHtml(b, w, d, f); },
+    agrupar: function(en, t, ls){ return jpAgruparBisetPorTituloSB(en, t, jpLineasEnlazadasSB(ls)); } };
   function jpTbRefrescarRondas(root){ Array.prototype.forEach.call((root || document).querySelectorAll('.jp-sb-biset'), jpTbRondasSB); }
   window.jpTbRondas = jpTbRondasSB;
 
@@ -5960,7 +5961,7 @@
       var lineasBloque = itemsDeSemana(block, weekIdx);
       if(!lineasBloque.length) return;
       var entries;
-      try{ entries = window.parsearPizarraSB(lineasBloque, window.jpLibre && window.jpLibre.leer(lineasBloque, block.title) ? { titulo: block.title } : undefined); }catch(e){ return; }
+      try{ var libreWA = window.jpLibre && window.jpLibre.leer(lineasBloque, block.title); entries = window.parsearPizarraSB(lineasBloque, libreWA ? { titulo: block.title } : undefined); if(libreWA) entries = window.jpLibre.conAntes(entries, block, weekIdx, day.id); }catch(e){ return; }
       entries.forEach(function(entry, idx){
         if(entry.tipo === 'simple' && (entry.sets || entry.tecnica === 'dropset')){
           var setsTxt = [];

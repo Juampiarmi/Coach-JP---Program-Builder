@@ -6,31 +6,61 @@
        (índices desde 42: las claves de registro nuevas nunca se mezclan con las de un bloque anterior)
      · filas(…): el tablero. Cada parte lleva su cabecera (formato, tiempo, tope, descanso, reloj), sus ejercicios, las consignas y las notas
    Las partes contra reloj usan el «Registro del WOD» de siempre. No guarda nada por su cuenta ni crea claves de almacenamiento.
-   API: window.jpLibre = { leer, entradas, filas, modo, avance, reloj }. Los ayudantes de la vista llegan por window.jpSBx (009).
+   API: window.jpLibre = { leer, entradas, filas, modo, avance, reloj, previas, conAntes }. Los ayudantes de la vista llegan por window.jpSBx (009).
 ========================================================= */
 (function(){
   'use strict';
   var BASE = 42, MEMO = {}, nMemo = 0;
   var RX_CALOR = /calentamiento|warm.?up|movilidad|activaci[oó]n|entrada\s+en\s+calor/i;
   var RX_PESO = /mancuern|discos?\b|\bkg\b|\blbs?\b|\bdb\b|\bkb\b|kettle|barra|trineo|sled|sandbag|bolsa|farmer|plate|overhead|goblet|carry/i;
-  /* Un bloque que el alumno YA venía registrando con la vista anterior la conserva (sus cargas viven en e0, e1, b0s0…): así no se pierde de vista nada de lo
-     anotado. Se mira una sola vez, con el progreso que había al abrir la app. */
-  var VIEJOS = null;
-  function firma(ls, titulo){ return String(titulo || '') + '\u0001' + ls.join('\n'); }
-  function viejos(){
-    if(VIEJOS) return VIEJOS;
-    if(typeof state === 'undefined' || !state.loads || typeof DAYS === 'undefined' || typeof itemsDeSemana !== 'function') return {};
-    var v = {}, tocados = {};
-    Object.keys(state.loads).forEach(function(k){ var p = k.split('|'), m = /^[eb](\d+)/.exec(p[3] || ''), l = state.loads[k]; if(m && +m[1] < BASE && l && (l.done || (l.kg != null && l.kg !== '') || (l.reps != null && l.reps !== ''))) tocados[p[0] + '|' + p[1] + '|' + p[2]] = 1; });
-    DAYS.forEach(function(d){ (d.blocks || []).forEach(function(b){ for(var w = 0; w < 4; w++) if(tocados[w + '|' + d.id + '|' + b.id]) v[firma(itemsDeSemana(b, w).map(String), b.title)] = 1; }); });
-    return (VIEJOS = v);
-  }
   function leer(lineas, titulo){
-    if(typeof jpFormatoBloque !== 'function' || !lineas || !lineas.length) return null;
-    var ls = lineas.map(function(l){ return String(l == null ? '' : l); }), k = firma(ls, titulo);
-    if(viejos()[k]) return null;
+    if(ANTES || typeof jpFormatoBloque !== 'function' || !lineas || !lineas.length) return null;
+    var ls = lineas.map(function(l){ return String(l == null ? '' : l); }), k = String(titulo || '') + '\u0001' + ls.join('\n');
     if(!(k in MEMO)){ if(nMemo > 200){ MEMO = {}; nMemo = 0; } var f = null; try{ f = jpFormatoBloque(ls, titulo || ''); }catch(e){} MEMO[k] = f && f.libre ? f : null; nMemo++; }
     return MEMO[k];
+  }
+  /* v84 · REGISTRO ANTERIOR: un bloque libre que el alumno ya venía anotando con la vista de antes (claves e0, b0s0…: índices < 42) se ve con el tablero nuevo
+     y, debajo, lo que ya había anotado. Solo lectura: esas cargas no se mueven, no se copian ni se borran, y siguen sumando como siempre. */
+  var ANTES = false;
+  function deAntes(w, d, b){
+    if(typeof state === 'undefined' || !state.loads) return [];
+    var pre = w + '|' + d + '|' + b + '|';
+    return Object.keys(state.loads).filter(function(k){
+      if(k.indexOf(pre) !== 0) return false; var m = /^[eb](\d+)/.exec(k.split('|')[3] || ''), l = state.loads[k];
+      return m && +m[1] < BASE && l && (l.done || (l.kg != null && l.kg !== '') || (l.reps != null && l.reps !== ''));
+    });
+  }
+  /* los ejercicios tal como los leía la vista anterior: sus nombres corresponden a esas claves */
+  function entradasDeAntes(block, w){
+    var ls = itemsDeSemana(block, w).filter(function(l){ return l != null && String(l).trim() !== ''; }); ANTES = true;
+    try{ return (X().agrupar || function(e){ return e; })(window.parsearPizarraSB(ls, { titulo: block.title }), block.title, ls) || []; }catch(e){ return []; } finally { ANTES = false; }
+  }
+  function previas(block, w, d){
+    var ks = deAntes(w, d, block.id), en = ks.length ? entradasDeAntes(block, w) : [], out = [], por = {};
+    ks.forEach(function(k){
+      var p = k.split('|'), m = /^([eb])(\d+)(?:s(\d+))?/.exec(p[3]), l = state.loads[k], e = en[+m[2]];
+      if(!por[p[3]]){ var s = e && m[1] === 'b' && e.subs && e.subs[+m[3] || 0], c = state.cambiosEj && state.cambiosEj[[w, d, block.id, p[3]].join('|')]; out.push(por[p[3]] = { id: p[3], nombre: (c && c.a) || (s && s.nombre) || (e && (e.titulo || e.nombre)) || 'Ejercicio ' + (+m[2] + 1), series: [] }); }
+      por[p[3]].series.push({ n: p[4], kg: l.kg, reps: l.reps, u: l.u || 'reps', done: !!l.done });
+    });
+    out.forEach(function(o){ o.series.sort(function(a, b){ return (parseFloat(a.n) || 99) - (parseFloat(b.n) || 99); }); });
+    return out;
+  }
+  /* la vista anterior tomaba como nombre el renglón entero, a veces una consigna: acá va corto */
+  function corto(t){
+    var s = String(t).replace(/\s*\([^()]*\)/g, '').replace(/\s*:\s.*$/, '').trim() || String(t);
+    return may(s.length > 56 ? s.slice(0, 56).replace(/\s+\S*$/, '').replace(/[,;.]$/, '') + '…' : s);
+  }
+  function previasHtml(block, w, d){
+    var ps = previas(block, w, d), n = ps.reduce(function(s, p){ return s + p.series.length; }, 0); if(!n) return '';
+    var UN = { reps: 'reps', seg: 's', s: 's', mts: 'm', m: 'm', cal: 'cal', km: 'km', min: 'min' }, un = 'kg';
+    return '<details class="jp-prev"><summary><span>Lo que ya anotaste</span><em>' + n + (n === 1 ? ' serie' : ' series') + '</em></summary><ul>' + ps.map(function(p){
+      return '<li><b>' + h(corto(p.nombre)) + '</b>' + p.series.map(function(s){ return h([s.kg != null && s.kg !== '' ? String(s.kg).replace('.', ',') + ' ' + un : '', s.reps != null && s.reps !== '' ? String(s.reps).replace('.', ',') + ' ' + (UN[s.u] || s.u) : ''].filter(Boolean).join(' × ') || 'hecha'); }).join(' · ') + '</li>';
+    }).join('') + '</ul></details>';
+  }
+  /* para el reporte: lo registrado en el tablero nuevo (42 en adelante) más lo que había de antes */
+  function conAntes(entradasN, block, w, d){
+    if(!deAntes(w, d, block.id).length) return entradasN;
+    var r = entradasN.slice(); entradasDeAntes(block, w).forEach(function(e, i){ if(e && i < BASE) r[i] = e; }); return r;
   }
   function num(t, d){ var m = /\d+(?:[.,]\d+)?/.exec(String(t && t.v != null ? t.v : t || '')); return m ? parseFloat(m[0].replace(',', '.')) : (d || 0); }
   function segs(t){
@@ -211,6 +241,7 @@
     /* el nombre del bloque va arriba: acá no lo repite ningún ejercicio */
     var tb = String((cx.block && cx.block.title) || '').replace(/\s*\([^()]*\)\s*$/, '').trim(); if(tb && !cx.calor) out = '<h3 class="jp-fl-tit">' + h(tb) + '</h3>' + out;
     if(wod && x.registroWod) out += x.registroWod(cx.block, cx.w, cx.d, f);
+    out += cx.calor ? '' : previasHtml(cx.block, cx.w, cx.d);
     return { html: out, reg: reg };
   }
   /* avance de un acumulado: suma de los cortes ya hechos contra el objetivo */
@@ -222,5 +253,5 @@
     var pc = Math.min(100, Math.round(t / Math.max(1, meta.n) * 100)), fm = function(n){ return meta.t ? reloj(n) : String(Math.round(n)); };
     return '<div class="jp-fl-av' + (pc >= 100 ? ' ok' : '') + '" role="progressbar" aria-label="Avance del acumulado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><div><i style="width:' + pc + '%"></i></div><span>' + (pc >= 100 ? 'Objetivo cumplido · ' + fm(t) : 'Llevás <b>' + fm(t) + '</b> de ' + fm(meta.n)) + '</span></div>';
   }
-  window.jpLibre = { leer: leer, entradas: entradas, filas: filas, modo: modo, avance: avance, falta: falta, faltaTxt: faltaTxt, reloj: cfgReloj, olvidar: function(){ VIEJOS = null; MEMO = {}; nMemo = 0; } };
+  window.jpLibre = { leer: leer, entradas: entradas, filas: filas, modo: modo, avance: avance, falta: falta, faltaTxt: faltaTxt, reloj: cfgReloj, previas: previas, conAntes: conAntes };
 })();

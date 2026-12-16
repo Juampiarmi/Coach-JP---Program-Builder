@@ -1196,9 +1196,9 @@ Curl concentrado"></textarea>
       <h3 id="mPrevTitle">Previsualización</h3>
       <div class="spacer"></div>
       <div class="prev-modes">
-        <button class="btn xs" id="prevMobile" type="button">📱 Celular</button>
-        <button class="btn xs" id="prevDesk" type="button">💻 Escritorio</button>
-        <button class="btn xs" id="prevTab" type="button">↗️ Abrir en Pestaña</button>
+        <button class="btn xs" id="prevMobile" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2.5"/><path d="M11 18h2"/></svg>Celular</button>
+        <button class="btn xs" id="prevDesk" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="12" rx="2"/><path d="M8.5 20h7M12 16.5V20"/></svg>Escritorio</button>
+        <button class="btn xs" id="prevTab" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4"/></svg>Abrir en pestaña</button>
       </div>
       <button class="icon-btn" data-close="mPrev">✕</button>
     </div>
@@ -18304,31 +18304,61 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
        (índices desde 42: las claves de registro nuevas nunca se mezclan con las de un bloque anterior)
      · filas(…): el tablero. Cada parte lleva su cabecera (formato, tiempo, tope, descanso, reloj), sus ejercicios, las consignas y las notas
    Las partes contra reloj usan el «Registro del WOD» de siempre. No guarda nada por su cuenta ni crea claves de almacenamiento.
-   API: window.jpLibre = { leer, entradas, filas, modo, avance, reloj }. Los ayudantes de la vista llegan por window.jpSBx (009).
+   API: window.jpLibre = { leer, entradas, filas, modo, avance, reloj, previas, conAntes }. Los ayudantes de la vista llegan por window.jpSBx (009).
 ========================================================= */
 (function(){
   'use strict';
   var BASE = 42, MEMO = {}, nMemo = 0;
   var RX_CALOR = /calentamiento|warm.?up|movilidad|activaci[oó]n|entrada\\s+en\\s+calor/i;
   var RX_PESO = /mancuern|discos?\\b|\\bkg\\b|\\blbs?\\b|\\bdb\\b|\\bkb\\b|kettle|barra|trineo|sled|sandbag|bolsa|farmer|plate|overhead|goblet|carry/i;
-  /* Un bloque que el alumno YA venía registrando con la vista anterior la conserva (sus cargas viven en e0, e1, b0s0…): así no se pierde de vista nada de lo
-     anotado. Se mira una sola vez, con el progreso que había al abrir la app. */
-  var VIEJOS = null;
-  function firma(ls, titulo){ return String(titulo || '') + '\\u0001' + ls.join('\\n'); }
-  function viejos(){
-    if(VIEJOS) return VIEJOS;
-    if(typeof state === 'undefined' || !state.loads || typeof DAYS === 'undefined' || typeof itemsDeSemana !== 'function') return {};
-    var v = {}, tocados = {};
-    Object.keys(state.loads).forEach(function(k){ var p = k.split('|'), m = /^[eb](\\d+)/.exec(p[3] || ''), l = state.loads[k]; if(m && +m[1] < BASE && l && (l.done || (l.kg != null && l.kg !== '') || (l.reps != null && l.reps !== ''))) tocados[p[0] + '|' + p[1] + '|' + p[2]] = 1; });
-    DAYS.forEach(function(d){ (d.blocks || []).forEach(function(b){ for(var w = 0; w < 4; w++) if(tocados[w + '|' + d.id + '|' + b.id]) v[firma(itemsDeSemana(b, w).map(String), b.title)] = 1; }); });
-    return (VIEJOS = v);
-  }
   function leer(lineas, titulo){
-    if(typeof jpFormatoBloque !== 'function' || !lineas || !lineas.length) return null;
-    var ls = lineas.map(function(l){ return String(l == null ? '' : l); }), k = firma(ls, titulo);
-    if(viejos()[k]) return null;
+    if(ANTES || typeof jpFormatoBloque !== 'function' || !lineas || !lineas.length) return null;
+    var ls = lineas.map(function(l){ return String(l == null ? '' : l); }), k = String(titulo || '') + '\\u0001' + ls.join('\\n');
     if(!(k in MEMO)){ if(nMemo > 200){ MEMO = {}; nMemo = 0; } var f = null; try{ f = jpFormatoBloque(ls, titulo || ''); }catch(e){} MEMO[k] = f && f.libre ? f : null; nMemo++; }
     return MEMO[k];
+  }
+  /* v84 · REGISTRO ANTERIOR: un bloque libre que el alumno ya venía anotando con la vista de antes (claves e0, b0s0…: índices < 42) se ve con el tablero nuevo
+     y, debajo, lo que ya había anotado. Solo lectura: esas cargas no se mueven, no se copian ni se borran, y siguen sumando como siempre. */
+  var ANTES = false;
+  function deAntes(w, d, b){
+    if(typeof state === 'undefined' || !state.loads) return [];
+    var pre = w + '|' + d + '|' + b + '|';
+    return Object.keys(state.loads).filter(function(k){
+      if(k.indexOf(pre) !== 0) return false; var m = /^[eb](\\d+)/.exec(k.split('|')[3] || ''), l = state.loads[k];
+      return m && +m[1] < BASE && l && (l.done || (l.kg != null && l.kg !== '') || (l.reps != null && l.reps !== ''));
+    });
+  }
+  /* los ejercicios tal como los leía la vista anterior: sus nombres corresponden a esas claves */
+  function entradasDeAntes(block, w){
+    var ls = itemsDeSemana(block, w).filter(function(l){ return l != null && String(l).trim() !== ''; }); ANTES = true;
+    try{ return (X().agrupar || function(e){ return e; })(window.parsearPizarraSB(ls, { titulo: block.title }), block.title, ls) || []; }catch(e){ return []; } finally { ANTES = false; }
+  }
+  function previas(block, w, d){
+    var ks = deAntes(w, d, block.id), en = ks.length ? entradasDeAntes(block, w) : [], out = [], por = {};
+    ks.forEach(function(k){
+      var p = k.split('|'), m = /^([eb])(\\d+)(?:s(\\d+))?/.exec(p[3]), l = state.loads[k], e = en[+m[2]];
+      if(!por[p[3]]){ var s = e && m[1] === 'b' && e.subs && e.subs[+m[3] || 0], c = state.cambiosEj && state.cambiosEj[[w, d, block.id, p[3]].join('|')]; out.push(por[p[3]] = { id: p[3], nombre: (c && c.a) || (s && s.nombre) || (e && (e.titulo || e.nombre)) || 'Ejercicio ' + (+m[2] + 1), series: [] }); }
+      por[p[3]].series.push({ n: p[4], kg: l.kg, reps: l.reps, u: l.u || 'reps', done: !!l.done });
+    });
+    out.forEach(function(o){ o.series.sort(function(a, b){ return (parseFloat(a.n) || 99) - (parseFloat(b.n) || 99); }); });
+    return out;
+  }
+  /* la vista anterior tomaba como nombre el renglón entero, a veces una consigna: acá va corto */
+  function corto(t){
+    var s = String(t).replace(/\\s*\\([^()]*\\)/g, '').replace(/\\s*:\\s.*$/, '').trim() || String(t);
+    return may(s.length > 56 ? s.slice(0, 56).replace(/\\s+\\S*$/, '').replace(/[,;.]$/, '') + '…' : s);
+  }
+  function previasHtml(block, w, d){
+    var ps = previas(block, w, d), n = ps.reduce(function(s, p){ return s + p.series.length; }, 0); if(!n) return '';
+    var UN = { reps: 'reps', seg: 's', s: 's', mts: 'm', m: 'm', cal: 'cal', km: 'km', min: 'min' }, un = 'kg';
+    return '<details class="jp-prev"><summary><span>Lo que ya anotaste</span><em>' + n + (n === 1 ? ' serie' : ' series') + '</em></summary><ul>' + ps.map(function(p){
+      return '<li><b>' + h(corto(p.nombre)) + '</b>' + p.series.map(function(s){ return h([s.kg != null && s.kg !== '' ? String(s.kg).replace('.', ',') + ' ' + un : '', s.reps != null && s.reps !== '' ? String(s.reps).replace('.', ',') + ' ' + (UN[s.u] || s.u) : ''].filter(Boolean).join(' × ') || 'hecha'); }).join(' · ') + '</li>';
+    }).join('') + '</ul></details>';
+  }
+  /* para el reporte: lo registrado en el tablero nuevo (42 en adelante) más lo que había de antes */
+  function conAntes(entradasN, block, w, d){
+    if(!deAntes(w, d, block.id).length) return entradasN;
+    var r = entradasN.slice(); entradasDeAntes(block, w).forEach(function(e, i){ if(e && i < BASE) r[i] = e; }); return r;
   }
   function num(t, d){ var m = /\\d+(?:[.,]\\d+)?/.exec(String(t && t.v != null ? t.v : t || '')); return m ? parseFloat(m[0].replace(',', '.')) : (d || 0); }
   function segs(t){
@@ -18509,6 +18539,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     /* el nombre del bloque va arriba: acá no lo repite ningún ejercicio */
     var tb = String((cx.block && cx.block.title) || '').replace(/\\s*\\([^()]*\\)\\s*$/, '').trim(); if(tb && !cx.calor) out = '<h3 class="jp-fl-tit">' + h(tb) + '</h3>' + out;
     if(wod && x.registroWod) out += x.registroWod(cx.block, cx.w, cx.d, f);
+    out += cx.calor ? '' : previasHtml(cx.block, cx.w, cx.d);
     return { html: out, reg: reg };
   }
   /* avance de un acumulado: suma de los cortes ya hechos contra el objetivo */
@@ -18520,7 +18551,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     var pc = Math.min(100, Math.round(t / Math.max(1, meta.n) * 100)), fm = function(n){ return meta.t ? reloj(n) : String(Math.round(n)); };
     return '<div class="jp-fl-av' + (pc >= 100 ? ' ok' : '') + '" role="progressbar" aria-label="Avance del acumulado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><div><i style="width:' + pc + '%"></i></div><span>' + (pc >= 100 ? 'Objetivo cumplido · ' + fm(t) : 'Llevás <b>' + fm(t) + '</b> de ' + fm(meta.n)) + '</span></div>';
   }
-  window.jpLibre = { leer: leer, entradas: entradas, filas: filas, modo: modo, avance: avance, falta: falta, faltaTxt: faltaTxt, reloj: cfgReloj, olvidar: function(){ VIEJOS = null; MEMO = {}; nMemo = 0; } };
+  window.jpLibre = { leer: leer, entradas: entradas, filas: filas, modo: modo, avance: avance, falta: falta, faltaTxt: faltaTxt, reloj: cfgReloj, previas: previas, conAntes: conAntes };
 })();
 <\/script>
 <script>
@@ -20101,7 +20132,8 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
   }
   /* v83 · ayudantes de la vista para 008-1-formatos-libres.js */
   window.jpSBx = { nombre: function(t, b){ return nombreHibridoSB(t, b); }, cambio: function(){ return jpBotonCambioSB.apply(null, arguments); }, descanso: function(s, l){ return restBadgeSB(s, l); },
-    escalera: function(ns, u){ return jpEscaleraSB(ns, u); }, registroWod: function(b, w, d, f){ return jpRegistroWodHtml(b, w, d, f); } };
+    escalera: function(ns, u){ return jpEscaleraSB(ns, u); }, registroWod: function(b, w, d, f){ return jpRegistroWodHtml(b, w, d, f); },
+    agrupar: function(en, t, ls){ return jpAgruparBisetPorTituloSB(en, t, jpLineasEnlazadasSB(ls)); } };
   function jpTbRefrescarRondas(root){ Array.prototype.forEach.call((root || document).querySelectorAll('.jp-sb-biset'), jpTbRondasSB); }
   window.jpTbRondas = jpTbRondasSB;
 
@@ -24486,7 +24518,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
       var lineasBloque = itemsDeSemana(block, weekIdx);
       if(!lineasBloque.length) return;
       var entries;
-      try{ entries = window.parsearPizarraSB(lineasBloque, window.jpLibre && window.jpLibre.leer(lineasBloque, block.title) ? { titulo: block.title } : undefined); }catch(e){ return; }
+      try{ var libreWA = window.jpLibre && window.jpLibre.leer(lineasBloque, block.title); entries = window.parsearPizarraSB(lineasBloque, libreWA ? { titulo: block.title } : undefined); if(libreWA) entries = window.jpLibre.conAntes(entries, block, weekIdx, day.id); }catch(e){ return; }
       entries.forEach(function(entry, idx){
         if(entry.tipo === 'simple' && (entry.sets || entry.tecnica === 'dropset')){
           var setsTxt = [];
@@ -54556,6 +54588,74 @@ html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______
 html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(.cf-disc) .blocks-stack > .block .jp-sb-vid-nombre{ color:#0D1738 !important; }
 html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(.cf-disc) .blocks-stack > .block .jp-sb-vid-play{ background-color:#0D1738 !important; color:#FFFFFF !important; }
 html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________) .jp-tbs .jp-tbs-dock .jp-tbs-okr{ background:#07597A !important; border-color:#054A66 !important; }
+/* =========================================================
+   v84 · UN SOLO DISEÑO DE BLOQUE (app del alumno y, por ser la misma app, la previsualización del Builder) — solo presentación.
+   Las series × reps, los bisets / trisets, las escaleras y los tramos toman el diseño de los tableros por formato (130): hoja de vidrio, nombre en
+   minúsculas con el inglés debajo, cantidad grande a la izquierda, descanso en cian y registro a todo el ancho.
+   No cambia el contenido, las cargas ni las métricas de arriba; los planes viejos de CrossFit conservan su tablero propio. Colores por variables (Modo Claro).
+========================================================= */
+/* ---------- 1 · hoja del ejercicio ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-ex{ padding:14px 14px 12px !important; border:1px solid var(--jf-ln) !important; border-radius:16px !important; background:linear-gradient(var(--jf-vid2), var(--jf-vid2)) !important; box-shadow:inset 0 1px 0 var(--jf-hl) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board :is(.jp-sb-ex, .jp-sb-biset) + :is(.jp-sb-ex, .jp-sb-biset){ margin-top:10px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board :is(.jp-sb-ex-head, .jp-sb-subex-head){ border:0 !important; background:none !important; box-shadow:none !important; padding:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board :is(.jp-sb-ex-nombre, .jp-sb-subex-tit){ padding:4px 0 !important; border:0 !important; border-radius:0 !important; background:none !important; box-shadow:none !important; color:var(--jf-ink) !important; font-size:1.12rem !important; line-height:1.28 !important; letter-spacing:0 !important; text-transform:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board :is(.jp-sb-ex-nombre, .jp-sb-subex-tit)::before{ content:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board :is(.jp-sb-ex-nombre, .jp-sb-subex-tit) .jp-nom-en{ display:block !important; margin-top:2px; color:var(--jf-mut) !important; font:500 .88rem/1.3 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+
+/* ---------- 2 · cantidad ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-dose-bar{ margin:8px 0 0 !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-dose-bar:not(.jp-cont-pill) .jp-db-r1{ justify-content:flex-start !important; text-align:left !important; padding:0 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-dose-bar:not(.jp-cont-pill) .jp-db-vol{ margin:0 !important; justify-content:flex-start !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-vol .jp-vx{ color:var(--jf-mut) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-vol .jp-vl{ color:var(--jf-mut) !important; font:600 1rem/1.2 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-uni{ justify-content:flex-start !important; text-align:left !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-uni::before, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-uni::after, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-unilateral::before, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-unilateral::after{ content:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-unilateral{ margin:2px 0 0 !important; padding:0 !important; color:var(--jf-cy) !important; font:600 .92rem/1.3 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-pir .jp-db-row, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-pir{ justify-content:flex-start !important; text-align:left !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-pir [class*="jp-esc"]{ justify-content:flex-start !important; }
+
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board :is(.jp-esc, .jp-esc-t){ justify-content:flex-start !important; margin-left:0 !important; text-align:left !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-esc-u{ color:var(--jf-mut) !important; font:600 1rem/1.2 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+/* tramos («1 serie × 3 reps (Aclimatación)») */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tr-total{ color:var(--jf-ink) !important; font:700 1.3rem/1.2 'Chakra Petch',sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-tr{ justify-content:flex-start !important; text-align:left !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tr-chip{ color:var(--jf-or) !important; font:700 1.05rem/1.5 'Chakra Petch',sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tr-chip :is(small, em, i, span){ color:var(--jf-mut) !important; font:500 .95rem/1.4 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+/* técnica de intensidad (drop-set, myo-reps, rest-pause) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tec-lb{ color:var(--jf-mut) !important; font:600 .9rem/1.2 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tec-banner{ border:1px solid rgba(238,90,18,.28) !important; border-radius:13px !important; background:var(--jf-ors) !important; box-shadow:inset 0 1px 0 var(--jf-hl) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tec-banner, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tec-banner *{ color:var(--jf-ink) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tec-banner :is(b, strong){ color:var(--jf-or) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tec-banner small{ color:var(--jf-mut) !important; font:500 .88rem/1.35 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+
+/* ---------- 3 · descanso ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-r2{ justify-content:flex-start !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-rest.jp-rest-go{ width:auto !important; max-width:100% !important; min-height:46px !important; height:46px !important; margin:12px 0 0 !important; padding:0 15px 0 12px !important; display:inline-flex !important; align-items:center; gap:10px; border:1px solid rgba(92,225,255,.3) !important; border-radius:14px !important; background:var(--jf-cys) !important; color:var(--jf-cy) !important; box-shadow:inset 0 1px 0 var(--jf-hl) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-rest.jp-rest-go .jp-rest-tx{ flex:1 1 auto; color:inherit !important; text-align:left; font:600 1rem/1.2 'Chakra Petch',sans-serif !important; letter-spacing:.01em !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-rest.jp-rest-go .jp-rest-tx::first-letter{ text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-db-rest.jp-rest-go .jp-rest-t{ margin:0 !important; padding:0 !important; border:0 solid transparent !important; color:inherit !important; font:700 1.08rem/1 'Chakra Petch',sans-serif !important; letter-spacing:0 !important; text-transform:none !important; }
+
+/* ---------- 4 · biset / triset ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-title{ display:block !important; margin:0 0 12px !important; padding:0 !important; border:0 !important; background:none !important; text-align:left !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-pill{ display:block !important; margin:0 !important; padding:0 !important; border:0 !important; background:none !important; box-shadow:none !important; color:var(--jf-or) !important; font:700 1.3rem/1.2 'Chakra Petch',sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-pill::first-letter, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-sub::first-letter{ text-transform:uppercase; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-pill::before, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-pill::after, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-sub::before{ content:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-sub{ display:block !important; margin:3px 0 0 !important; color:var(--jf-mut) !important; font:500 .95rem/1.35 Inter,system-ui,sans-serif !important; letter-spacing:0 !important; text-transform:lowercase !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-reg-t{ display:none !important; }
+
+/* ---------- 5 · registro ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-qc, html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-sb-biset-reg{ margin-top:10px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev{ margin:14px 0 0; border:1px solid var(--jf-ln); border-radius:13px; background:var(--jf-vid); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev > summary{ display:flex; align-items:center; gap:10px; min-height:48px; padding:0 14px; color:var(--jf-ink); font:600 1rem/1.2 'Chakra Petch',sans-serif; cursor:pointer; list-style:none; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev > summary::-webkit-details-marker{ display:none; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev > summary > span{ flex:1 1 auto; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev > summary > em{ color:var(--jf-cy); font:600 .9rem/1 Inter,system-ui,sans-serif; font-style:normal; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev > ul{ margin:0; padding:0 14px 12px; list-style:none; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev li{ margin:0; padding:9px 0; border-top:1px solid var(--jf-ln); color:var(--jf-mut); font:500 .95rem/1.45 Inter,system-ui,sans-serif; list-style:none; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev li::before{ content:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev li b{ display:block; color:var(--jf-ink); font:600 1rem/1.3 'Chakra Petch',sans-serif; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tb-abrir{ min-height:48px !important; border-radius:13px !important; }
 </style>
 
 </body>
@@ -55662,7 +55762,7 @@ function abrirPreviewModal(code, athName){
   prevCode = code || '';
   const f = $('#prevFrame');
   const t = $('#mPrevTitle');
-  if(t) t.textContent = '👁️ Previsualización — ' + (athName || 'Alumno/a');
+  if(t) t.textContent = 'Previsualización · ' + (athName || 'Alumno/a');
   const n = $('#prevNote');
   if(n) n.textContent = 'Archivo autónomo de ' + (prevCode.length / 1024).toFixed(1) +
     ' KB · se ejecuta acá adentro, tal cual lo va a ver el alumno.';
@@ -106185,6 +106285,36 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#__
   html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______) #dayPanel .jpl-item.jpl-lib .jpl-a{ grid-column:1 / -1; grid-row:4; }
   html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______) #dayPanel .jpl-g.on.jpl-lib > .jpl-r{ grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr); }
 }
+/* =========================================================
+   v84 · SUGERENCIAS DE LA PLANILLA: lista flotante bajo el nombre del ejercicio. Fondo opaco (se lee sobre cualquier bloque), filas de 48 px o más,
+   ancho siempre dentro de la pantalla.
+========================================================= */
+html body:not(#_):not(#__):not(#___) #jplSug.jps{ position:fixed; z-index:9000; box-sizing:border-box; margin:0; padding:6px; overflow-x:hidden; overflow-y:auto; overscroll-behavior:contain; border:1px solid rgba(140,166,240,.42); border-radius:14px; background:#131F48; box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 18px 44px rgba(2,6,20,.62); font-family:'Chakra Petch',sans-serif; scrollbar-width:thin; scrollbar-color:#4A5F9E transparent; }
+html body:not(#_):not(#__):not(#___) #jplSug.jps[hidden]{ display:none; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o{ display:flex; align-items:center; gap:12px; width:100%; min-height:48px; margin:0; padding:8px 12px; border:0; border-radius:10px; background:none; box-shadow:none; color:#F5F7FF; text-align:left; text-transform:none; letter-spacing:0; cursor:pointer; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o + .jps-o{ margin-top:2px; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o:hover{ background:rgba(140,166,240,.13); }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o.sel{ background:rgba(238,90,18,.24); box-shadow:inset 0 0 0 1px rgba(255,142,84,.7); }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o > span{ flex:1 1 auto; min-width:0; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o b{ display:block; color:#F5F7FF; font:600 1rem/1.25 'Chakra Petch',sans-serif; overflow-wrap:anywhere; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o small{ display:block; margin-top:2px; color:#B9C5E8; font:500 .84rem/1.25 Inter,system-ui,sans-serif; letter-spacing:0; text-transform:none; overflow-wrap:anywhere; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-o em{ flex:0 0 auto; color:#8AE8FF; font:600 .8rem/1 Inter,system-ui,sans-serif; font-style:normal; }
+html body:not(#_):not(#__):not(#___) #jplSug .jps-v{ margin:0; padding:13px 12px; color:#C9D4F2; font:500 .94rem/1.4 Inter,system-ui,sans-serif; }
+/* ---------- ventana de Previsualización: mismo azul noche y naranja que la app que muestra ---------- */
+html body:not(#_):not(#__):not(#___) #mPrev .modal-b, html body:not(#_):not(#__):not(#___) #mPrev .prev-stage{ background:#0B142E; }
+html body:not(#_):not(#__):not(#___) #mPrev .prev-modes{ gap:8px; }
+html body:not(#_):not(#__):not(#___) #mPrev .prev-modes .btn{ display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid rgba(140,166,240,.3); border-radius:12px; background:rgba(140,166,240,.08); color:#DCE5FB; box-shadow:none; font:600 .92rem/1 'Chakra Petch',sans-serif; letter-spacing:0; text-transform:none; }
+html body:not(#_):not(#__):not(#___) #mPrev .prev-modes .btn.on{ border-color:#EE5A12; background:rgba(238,90,18,.2); color:#FFFFFF; }
+html body:not(#_):not(#__):not(#___) #mPrev .prev-modes .btn svg{ flex:0 0 18px; width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+html body:not(#_):not(#__):not(#___) #mPrev .modal-h .icon-btn{ min-width:44px; min-height:44px; }
+html body:not(#_):not(#__):not(#___) #mPrev #prevFrameShell, html body:not(#_):not(#__):not(#___) #mPrev #prevFrame{ background:#0C1630; }
+html body:not(#_):not(#__):not(#___) #mPrev .prev-note{ color:#B4C0E4; background:#0B142E; }
+@media (max-width:600px){
+  html body:not(#_):not(#__):not(#___) #mPrev .modal-h{ flex-wrap:wrap; gap:8px; }
+  html body:not(#_):not(#__):not(#___) #mPrev .prev-modes{ order:3; flex:1 0 100%; }
+  html body:not(#_):not(#__):not(#___) #mPrev .prev-modes .btn{ flex:1 1 auto; justify-content:center; padding:0 10px; }
+  html body:not(#_):not(#__):not(#___) #mPrev .prev-stage{ padding:10px 0; }
+}
 </style>
 <script>
 /* =========================================================
@@ -107154,5 +107284,77 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#__
   function montar(){ if(!D.getElementById('v-builder')) return; if(!obs && window.MutationObserver) obs = new MutationObserver(cambio); aplicar(); }
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', montar); else montar();
   window.JPL = { libre: libre, moverLibre: moverLibre, leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
+})();
+/* =========================================================
+   v84 · SUGERENCIAS AL ESCRIBIR EL EJERCICIO EN LA PLANILLA (Builder)
+   Debajo de la celda del nombre aparece la lista de la biblioteca mientras se escribe (el mismo buscador de «Agregar ejercicio…»: español, inglés y alias,
+   sin tildes). Elegir una escribe el nombre en la celda y la confirma como si se hubiera tipeado: cambia solo ese tramo y solo esa semana.
+     · nada se elige solo: sin bajar con las flechas, Enter deja el nombre que escribió el coach
+     · la lista flota sobre la página (no empuja ni ensancha la planilla), se abre hacia arriba si abajo no entra y sigue a la celda al desplazar
+   No guarda nada por su cuenta. API (tests): window.JPSug = { abierta, cerrar }.
+========================================================= */
+(function(){
+  'use strict';
+  if(window.JPSug) return;
+  var D = document, caja = null, campo = null, res = [], sel = -1;
+  function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function lista(){ try{ return window.eval('S').exercises || []; }catch(e){ return []; } }
+  function esNombre(t){ return !!t && t.classList && t.classList.contains('jpl-i') && (t.getAttribute('data-jplf') === 'nombre' || (t.getAttribute('data-jplf') === 'tramo' && t.getAttribute('aria-label') === 'Ejercicio')); }
+  /* en los formatos libres el paréntesis es la aclaración del ejercicio y tiene su propia celda: va solo el nombre en español */
+  function nombreDe(e){ return campo.getAttribute('data-jplf') === 'nombre' && e.en && e.en.toLowerCase() !== e.es.toLowerCase() ? e.es + ' (' + e.en + ')' : e.es; }
+  function cerrar(){
+    if(caja) caja.hidden = true;
+    if(campo){ campo.removeAttribute('aria-expanded'); campo.removeAttribute('aria-controls'); campo.removeAttribute('aria-activedescendant'); }
+    campo = null; res = []; sel = -1;
+  }
+  function ubicar(){
+    if(!campo || !caja || caja.hidden) return;
+    if(!campo.isConnected){ cerrar(); return; }
+    var r = campo.getBoundingClientRect(), vv = window.visualViewport, alto = vv ? vv.height + vv.offsetTop : window.innerHeight, ancho = D.documentElement.clientWidth, m = 10;
+    if(r.bottom < 0 || r.top > alto){ caja.style.visibility = 'hidden'; return; }
+    var w = Math.min(Math.max(r.width, 360), ancho - m * 2), abajo = alto - r.bottom - m, arriba = r.top - m, sube = abajo < 190 && arriba > abajo;
+    caja.style.visibility = ''; caja.style.width = w + 'px'; caja.style.left = Math.max(m, Math.min(r.left, ancho - m - w)) + 'px';
+    caja.style.maxHeight = Math.max(120, Math.min(336, (sube ? arriba : abajo) - 6)) + 'px';
+    caja.style.top = (sube ? Math.max(m, r.top - 6 - caja.offsetHeight) : r.bottom + 6) + 'px';
+  }
+  function marcar(i){
+    sel = i; [].forEach.call(caja.querySelectorAll('.jps-o'), function(o, k){ o.classList.toggle('sel', k === i); o.setAttribute('aria-selected', String(k === i)); if(k === i) o.scrollIntoView({ block: 'nearest' }); });
+    if(i >= 0) campo.setAttribute('aria-activedescendant', 'jpsO' + i); else campo.removeAttribute('aria-activedescendant');
+  }
+  function mostrar(t){
+    var q = t.value.replace(/\s*\([^()]*\)?\s*$/, '').trim();
+    if(!window.JPQ || q.length < 2){ cerrar(); return; }
+    if(campo && campo !== t) cerrar();
+    campo = t; sel = -1; res = window.JPQ.buscar(q, lista(), 8);
+    if(!caja){ caja = D.createElement('div'); caja.id = 'jplSug'; caja.className = 'jps'; caja.setAttribute('role', 'listbox'); caja.setAttribute('aria-label', 'Ejercicios de la biblioteca'); D.body.appendChild(caja); }
+    caja.innerHTML = res.length ? res.map(function(e, i){
+      var v = !!(e.videoId || e.video);
+      return '<button type="button" tabindex="-1" class="jps-o" role="option" id="jpsO' + i + '" aria-selected="false" data-i="' + i + '"><span><b>' + esc(e.es) + '</b>' + (e.en && e.en.toLowerCase() !== e.es.toLowerCase() ? '<small>' + esc(e.en) + '</small>' : '') + '</span>' + (v ? '<em>Video</em>' : '') + '</button>';
+    }).join('') : '<p class="jps-v">No está en la biblioteca. Queda el nombre que escribas.</p>';
+    caja.hidden = false; caja.scrollTop = 0; t.setAttribute('aria-expanded', 'true'); t.setAttribute('aria-controls', 'jplSug'); t.setAttribute('aria-autocomplete', 'list');
+    ubicar();
+  }
+  function elegir(i){
+    var e = res[i], t = campo; if(!e || !t) return;
+    t.value = nombreDe(e); cerrar();
+    t.dispatchEvent(new Event('change', { bubbles: true }));      /* la confirma la planilla: un solo tramo, solo esta semana, con deshacer */
+  }
+  D.addEventListener('input', function(ev){ if(esNombre(ev.target)) mostrar(ev.target); });
+  D.addEventListener('keydown', function(ev){
+    if(!campo || ev.target !== campo || !caja || caja.hidden || ev.isComposing) return;
+    if(ev.key === 'ArrowDown' || ev.key === 'ArrowUp'){
+      if(!res.length) return; ev.preventDefault(); ev.stopImmediatePropagation();
+      var n = res.length + 1, k = (sel + 1 + (ev.key === 'ArrowDown' ? 1 : n - 1)) % n; marcar(k - 1);      /* −1 = lo escrito */
+    }
+    else if(ev.key === 'Enter' && sel >= 0){ ev.preventDefault(); ev.stopImmediatePropagation(); elegir(sel); }
+    else if(ev.key === 'Escape'){ ev.preventDefault(); ev.stopImmediatePropagation(); cerrar(); }
+    else if(ev.key === 'Enter' || ev.key === 'Tab') cerrar();
+  }, true);
+  D.addEventListener('mousedown', function(ev){ if(caja && caja.contains(ev.target)) ev.preventDefault(); });      /* el toque no le saca el foco a la celda */
+  D.addEventListener('click', function(ev){ var o = ev.target.closest && ev.target.closest('#jplSug .jps-o'); if(o){ ev.preventDefault(); ev.stopPropagation(); elegir(+o.getAttribute('data-i')); } }, true);
+  D.addEventListener('focusout', function(ev){ if(ev.target === campo) cerrar(); });
+  window.addEventListener('scroll', ubicar, true); window.addEventListener('resize', ubicar);
+  if(window.visualViewport){ window.visualViewport.addEventListener('resize', ubicar); window.visualViewport.addEventListener('scroll', ubicar); }
+  window.JPSug = { abierta: function(){ return !!(caja && !caja.hidden); }, cerrar: cerrar };
 })();
 </script>

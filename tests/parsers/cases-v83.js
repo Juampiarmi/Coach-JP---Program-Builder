@@ -27,7 +27,7 @@ window.JP_V83 = {
     { id: 'v83.alu.02', area: B, fn: 'v42', input: t, expect: { clavesPropias: true, acumulado: true, resultado: true, mismasEntradas: true, tonelajeIgual: true }, modo: 'subset',
       nota: 'Registro con el almacenamiento de siempre: rondas y cortes en índices 42+, resultado del WOD en las notas __cont_; con o sin renglones en blanco las claves son las mismas; los segundos no suman tonelaje' },
     { id: 'v83.alu.03', area: B, fn: 'v42', input: t, expect: { registroViejoSeVe: true, tactil: true, sinEmojis: true }, modo: 'subset',
-      nota: 'Un bloque que el alumno ya venía registrando conserva la vista anterior con sus cargas; controles de 44 px o más' },
+      nota: 'Un bloque que el alumno ya venía registrando se ve con el tablero nuevo y, debajo, «Lo que ya anotaste» con sus cargas, que no se tocan (v84); controles de 44 px o más' },
     { id: 'v83.modo.01', area: C, fn: 'v42', input: m, expect: { arrancaOscuro: true, unaSolaClave: true, contrasteClaro: true, contrasteOscuro: true, metricasIguales: true, enElMenu: true }, modo: 'subset',
       nota: 'Se elige en el menú o en Ajustes; guarda solo coachjp_alumno_tema; todo texto del bloque llega a 4,5:1 en los dos modos y las tres métricas de arriba no cambian de color' }
   ]);
