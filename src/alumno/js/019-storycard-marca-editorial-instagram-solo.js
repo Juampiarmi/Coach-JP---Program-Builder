@@ -1,13 +1,13 @@
 /* =========================================================
    STORYCARD · MARCA "EDITORIAL INSTAGRAM" (solo Sports & Bodybuilding)
-   Un solo diseno oficial: blanco + naranja #FF5500 + etiqueta cian sobre negro neutro, esquinas de camara,
+   Un solo diseno oficial: blanco + naranja #EE5A12 + etiqueta cian sobre negro neutro, esquinas de camara,
    barra vertical naranja y anillos concentricos como en el feed. Datos reales de la sesion:
    tonelaje, series, duracion (primera a ultima serie registrada), RPE, top sets, PR y racha del mesociclo.
    Reemplaza a Cyber-Grit / PR Champion (que quedan sin uso). Respeta la foto de fondo del alumno.
 ========================================================= */
 (function(){
   'use strict';
-  var W = 1080, H = 1920, OR = '#FF5500', CY = '#38BDF8', INK = '#07080A';
+  var W = 1080, H = 1920, OR = '#EE5A12', CY = '#38BDF8', INK = '#07080A';
   var MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
   var CHAKRA = '"Chakra Petch", "Barlow Condensed", sans-serif';
   var MONO = '"JetBrains Mono", ui-monospace, monospace';
@@ -104,6 +104,28 @@
     });
     g.restore();
   }
+  /* v85 · placa de la semana: una chapa HUD con dos esquinas cortadas, filete naranja fino y escuadras, en el mismo lenguaje que las esquinas de la tarjeta
+     (antes era una pastilla naranja maciza pegada a la cifra). xd = borde derecho, yc = centro. «SEMANA» chico en blanco, el número en naranja */
+  function placaSemana(g, xd, yc, n){
+    var h = 58, ch = 15, t1 = 'SEMANA', t2 = String(n), p1 = 26, p2 = 42;
+    g.save();
+    fuente(g, 600, p1); try{ g.letterSpacing = '3px'; }catch(e){} var w1 = g.measureText(t1).width;
+    try{ g.letterSpacing = '0px'; }catch(e){} fuente(g, 700, p2); var w2 = g.measureText(t2).width;
+    var w = Math.round(30 + w1 + 14 + w2 + 26), x = xd - w, y = Math.round(yc - h / 2);
+    var forma = function(){ g.beginPath(); g.moveTo(x + ch, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h - ch); g.lineTo(x + w - ch, y + h); g.lineTo(x, y + h); g.lineTo(x, y + ch); g.closePath(); };
+    var f = g.createLinearGradient(x, y, x + w, y + h); f.addColorStop(0, 'rgba(238,90,18,.20)'); f.addColorStop(1, 'rgba(238,90,18,.05)');
+    forma(); g.fillStyle = 'rgba(7,8,10,.55)'; g.fill(); g.fillStyle = f; g.fill();
+    g.strokeStyle = 'rgba(238,90,18,.55)'; g.lineWidth = 2; g.lineJoin = 'miter'; g.stroke();
+    g.strokeStyle = OR; g.lineWidth = 4; g.lineCap = 'butt';      /* escuadras en las dos esquinas rectas */
+    g.beginPath(); g.moveTo(x + w - 26, y); g.lineTo(x + w, y); g.lineTo(x + w, y + 22); g.stroke();
+    g.beginPath(); g.moveTo(x, y + h - 22); g.lineTo(x, y + h); g.lineTo(x + 26, y + h); g.stroke();
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    fuente(g, 600, p1); try{ g.letterSpacing = '3px'; }catch(e){} g.fillStyle = 'rgba(255,255,255,.86)'; g.fillText(t1, x + 30, yc + 9);
+    try{ g.letterSpacing = '0px'; }catch(e){} fuente(g, 700, p2); g.fillStyle = OR; g.fillText(t2, x + 30 + w1 + 14, yc + 15);
+    g.restore();
+    return { x: x, y: y, w: w, h: h };
+  }
+  window.jpPlacaSemana = placaSemana;
   function escudo(g, x, y, s){
     /* v38: escudo amarillo, igual al del encabezado (#hdcGold: degradé dorado en diagonal y filete claro); antes iba en naranja plano */
     g.save(); g.translate(x, y); g.scale(s, s);
@@ -170,7 +192,7 @@
     window.storyFondoFoto(g, W, H, function(){
       g.fillStyle = INK; g.fillRect(0, 0, W, H);
       var gl = g.createRadialGradient(W * .94, -80, 30, W * .94, -80, 980);
-      gl.addColorStop(0, 'rgba(255,85,0,.13)'); gl.addColorStop(1, 'rgba(255,85,0,0)');
+      gl.addColorStop(0, 'rgba(238,90,18,.13)'); gl.addColorStop(1, 'rgba(238,90,18,0)');
       g.fillStyle = gl; g.fillRect(0, 0, W, H);
       g.save(); g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 2;
       for(var r = 160; r <= 1300; r += 150){ g.beginPath(); g.arc(W * .84, H * .64, r, 0, Math.PI * 2); g.stroke(); }
@@ -212,10 +234,7 @@
     var yH = Math.max(yTitFin + 120, 790);
     g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.55)'; fuente(g, 600, 28, MONO); g.fillText('[ TONELAJE TOTAL MOVIDO ]', X, yH);
     if(d.semanaN){
-      var sTxt = 'SEMANA ' + d.semanaN; fuente(g, 700, 30, MONO);
-      var sW = g.measureText(sTxt).width + 52;
-      g.fillStyle = OR; rr(g, W - X - sW, yH - 40, sW, 54, 27); g.fill();
-      g.fillStyle = INK; g.textAlign = 'center'; g.fillText(sTxt, W - X - sW / 2, yH - 3); g.textAlign = 'left';
+      placaSemana(g, W - X, yH - 19, d.semanaN);
     }
     var vTxt = vol > 0 ? fmtNum(vol) : '—';
     var base = 250;
@@ -282,7 +301,7 @@
       g.textAlign = 'left'; g.fillStyle = (gi === 0) ? '#FFFFFF' : 'rgba(255,255,255,.82)'; fuente(g, 700, gi === 0 ? 38 : 32); g.fillText(gr.nombre, X, gy + 30);
       g.textAlign = 'right'; g.fillStyle = (gi === 0) ? OR : 'rgba(255,255,255,.6)'; fuente(g, 700, 28, MONO); g.fillText(gr.pct + '%', W - X, gy + 30);
       g.fillStyle = 'rgba(255,255,255,.1)'; rr(g, X, gy + 42, MW, 12, 6); g.fill();
-      g.fillStyle = (gi === 0) ? OR : 'rgba(255,85,0,.55)'; rr(g, X, gy + 42, Math.max(14, MW * Math.min(100, gr.pct) / 100), 12, 6); g.fill();
+      g.fillStyle = (gi === 0) ? OR : 'rgba(238,90,18,.55)'; rr(g, X, gy + 42, Math.max(14, MW * Math.min(100, gr.pct) / 100), 12, 6); g.fill();
     }
     var yTx = yG + nB * 68 + 8;
     g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.74)'; fuente(g, 500, 30);
@@ -331,7 +350,7 @@
     window.storyFondoFoto(g, W, H, function(){
       g.fillStyle = INK; g.fillRect(0, 0, W, H);
       var gl = g.createRadialGradient(W * .94, -80, 30, W * .94, -80, 980);
-      gl.addColorStop(0, 'rgba(255,85,0,.13)'); gl.addColorStop(1, 'rgba(255,85,0,0)');
+      gl.addColorStop(0, 'rgba(238,90,18,.13)'); gl.addColorStop(1, 'rgba(238,90,18,0)');
       g.fillStyle = gl; g.fillRect(0, 0, W, H);
       g.save(); g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 2;
       for(var r = 160; r <= 1300; r += 150){ g.beginPath(); g.arc(W * .84, H * .64, r, 0, Math.PI * 2); g.stroke(); }

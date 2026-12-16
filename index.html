@@ -26032,8 +26032,18 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     var g = c.getContext('2d');
     g.setTransform(S, 0, 0, S, 0, 0);
     g.imageSmoothingEnabled = true;
-    try{ g.imageSmoothingQuality = 'high'; }catch(e){}
+    try{ g.imageSmoothingQuality = 'high'; g.textRendering = 'geometricPrecision'; g.fontKerning = 'normal'; }catch(e){}      /* v85: letra con su trazo exacto, sin ajustarla a la grilla */
     return g;
+  };
+  /* v85 · la imagen que se comparte se pinta de nuevo en el momento, a 2160×3840 y con las fuentes ya cargadas: nunca sale un cuadro con la letra de reserva
+     ni el lienzo vacío que deja el iPhone al volver de otra app. No vuelve a abrir la ventana */
+  window.jpStoryRepintar = function(){
+    var l = window.__storyLast; if(!l || !l.d) return false;
+    try{
+      var cf = l.tipo === 'cf', f = cf ? window.CoachStoryMarcaCF : window.CoachStoryMarca;
+      if(typeof f !== 'function' || cf === (window.COACH_DISCIPLINA === 'sports')) return false;
+      f(l.d); return true;
+    }catch(e){ return false; }
   };
   var _storyFuentes = null;
   window.jpStoryFuentes = function(){
@@ -26690,7 +26700,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     const c = document.getElementById('storyCanvas');
     btn.disabled = true;
     /* HD: si las fuentes todavía no terminaron de cargar, se espera (la Story se repinta sola al cargarlas) y recién ahí se exporta */
-    const exportar = function(cb){ if(window.__jpStoryFuentesOk) cb(); else window.jpStoryFuentes().then(function(){ setTimeout(cb, 30); }); };
+    const exportar = function(cb){ const ya = function(){ window.jpStoryRepintar(); cb(); }; if(window.__jpStoryFuentesOk) ya(); else window.jpStoryFuentes().then(ya); };
     exportar(function(){ c.toBlob(function(blob){
       btn.disabled = false;
       if(!blob){ sTx(btn).textContent = 'No se pudo generar'; restaurar(textoOriginal, 2200); return; }
@@ -26721,7 +26731,8 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
           .then(function(){ sTx(b).textContent = 'Copiada ✓'; setTimeout(function(){ sTx(b).textContent = 'Copiar'; }, 2200); })
           .catch(fallo);
       }, 'image/png'); };
-      if(window.__jpStoryFuentesOk) copiar(); else window.jpStoryFuentes().then(function(){ setTimeout(copiar, 30); });
+      const ya = function(){ window.jpStoryRepintar(); copiar(); };
+      if(window.__jpStoryFuentesOk) ya(); else window.jpStoryFuentes().then(ya);
     }catch(e){ fallo(); }
   });
 
@@ -29958,14 +29969,14 @@ body.ses-paused .set-tracker,body.ses-paused .jp-tools,body.ses-paused .rir-bar{
 <script>
 /* =========================================================
    STORYCARD · MARCA "EDITORIAL INSTAGRAM" (solo Sports & Bodybuilding)
-   Un solo diseno oficial: blanco + naranja #FF5500 + etiqueta cian sobre negro neutro, esquinas de camara,
+   Un solo diseno oficial: blanco + naranja #EE5A12 + etiqueta cian sobre negro neutro, esquinas de camara,
    barra vertical naranja y anillos concentricos como en el feed. Datos reales de la sesion:
    tonelaje, series, duracion (primera a ultima serie registrada), RPE, top sets, PR y racha del mesociclo.
    Reemplaza a Cyber-Grit / PR Champion (que quedan sin uso). Respeta la foto de fondo del alumno.
 ========================================================= */
 (function(){
   'use strict';
-  var W = 1080, H = 1920, OR = '#FF5500', CY = '#38BDF8', INK = '#07080A';
+  var W = 1080, H = 1920, OR = '#EE5A12', CY = '#38BDF8', INK = '#07080A';
   var MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV','DIC'];
   var CHAKRA = '"Chakra Petch", "Barlow Condensed", sans-serif';
   var MONO = '"JetBrains Mono", ui-monospace, monospace';
@@ -30062,6 +30073,28 @@ body.ses-paused .set-tracker,body.ses-paused .jp-tools,body.ses-paused .rir-bar{
     });
     g.restore();
   }
+  /* v85 · placa de la semana: una chapa HUD con dos esquinas cortadas, filete naranja fino y escuadras, en el mismo lenguaje que las esquinas de la tarjeta
+     (antes era una pastilla naranja maciza pegada a la cifra). xd = borde derecho, yc = centro. «SEMANA» chico en blanco, el número en naranja */
+  function placaSemana(g, xd, yc, n){
+    var h = 58, ch = 15, t1 = 'SEMANA', t2 = String(n), p1 = 26, p2 = 42;
+    g.save();
+    fuente(g, 600, p1); try{ g.letterSpacing = '3px'; }catch(e){} var w1 = g.measureText(t1).width;
+    try{ g.letterSpacing = '0px'; }catch(e){} fuente(g, 700, p2); var w2 = g.measureText(t2).width;
+    var w = Math.round(30 + w1 + 14 + w2 + 26), x = xd - w, y = Math.round(yc - h / 2);
+    var forma = function(){ g.beginPath(); g.moveTo(x + ch, y); g.lineTo(x + w, y); g.lineTo(x + w, y + h - ch); g.lineTo(x + w - ch, y + h); g.lineTo(x, y + h); g.lineTo(x, y + ch); g.closePath(); };
+    var f = g.createLinearGradient(x, y, x + w, y + h); f.addColorStop(0, 'rgba(238,90,18,.20)'); f.addColorStop(1, 'rgba(238,90,18,.05)');
+    forma(); g.fillStyle = 'rgba(7,8,10,.55)'; g.fill(); g.fillStyle = f; g.fill();
+    g.strokeStyle = 'rgba(238,90,18,.55)'; g.lineWidth = 2; g.lineJoin = 'miter'; g.stroke();
+    g.strokeStyle = OR; g.lineWidth = 4; g.lineCap = 'butt';      /* escuadras en las dos esquinas rectas */
+    g.beginPath(); g.moveTo(x + w - 26, y); g.lineTo(x + w, y); g.lineTo(x + w, y + 22); g.stroke();
+    g.beginPath(); g.moveTo(x, y + h - 22); g.lineTo(x, y + h); g.lineTo(x + 26, y + h); g.stroke();
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    fuente(g, 600, p1); try{ g.letterSpacing = '3px'; }catch(e){} g.fillStyle = 'rgba(255,255,255,.86)'; g.fillText(t1, x + 30, yc + 9);
+    try{ g.letterSpacing = '0px'; }catch(e){} fuente(g, 700, p2); g.fillStyle = OR; g.fillText(t2, x + 30 + w1 + 14, yc + 15);
+    g.restore();
+    return { x: x, y: y, w: w, h: h };
+  }
+  window.jpPlacaSemana = placaSemana;
   function escudo(g, x, y, s){
     /* v38: escudo amarillo, igual al del encabezado (#hdcGold: degradé dorado en diagonal y filete claro); antes iba en naranja plano */
     g.save(); g.translate(x, y); g.scale(s, s);
@@ -30128,7 +30161,7 @@ body.ses-paused .set-tracker,body.ses-paused .jp-tools,body.ses-paused .rir-bar{
     window.storyFondoFoto(g, W, H, function(){
       g.fillStyle = INK; g.fillRect(0, 0, W, H);
       var gl = g.createRadialGradient(W * .94, -80, 30, W * .94, -80, 980);
-      gl.addColorStop(0, 'rgba(255,85,0,.13)'); gl.addColorStop(1, 'rgba(255,85,0,0)');
+      gl.addColorStop(0, 'rgba(238,90,18,.13)'); gl.addColorStop(1, 'rgba(238,90,18,0)');
       g.fillStyle = gl; g.fillRect(0, 0, W, H);
       g.save(); g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 2;
       for(var r = 160; r <= 1300; r += 150){ g.beginPath(); g.arc(W * .84, H * .64, r, 0, Math.PI * 2); g.stroke(); }
@@ -30170,10 +30203,7 @@ body.ses-paused .set-tracker,body.ses-paused .jp-tools,body.ses-paused .rir-bar{
     var yH = Math.max(yTitFin + 120, 790);
     g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.55)'; fuente(g, 600, 28, MONO); g.fillText('[ TONELAJE TOTAL MOVIDO ]', X, yH);
     if(d.semanaN){
-      var sTxt = 'SEMANA ' + d.semanaN; fuente(g, 700, 30, MONO);
-      var sW = g.measureText(sTxt).width + 52;
-      g.fillStyle = OR; rr(g, W - X - sW, yH - 40, sW, 54, 27); g.fill();
-      g.fillStyle = INK; g.textAlign = 'center'; g.fillText(sTxt, W - X - sW / 2, yH - 3); g.textAlign = 'left';
+      placaSemana(g, W - X, yH - 19, d.semanaN);
     }
     var vTxt = vol > 0 ? fmtNum(vol) : '—';
     var base = 250;
@@ -30240,7 +30270,7 @@ body.ses-paused .set-tracker,body.ses-paused .jp-tools,body.ses-paused .rir-bar{
       g.textAlign = 'left'; g.fillStyle = (gi === 0) ? '#FFFFFF' : 'rgba(255,255,255,.82)'; fuente(g, 700, gi === 0 ? 38 : 32); g.fillText(gr.nombre, X, gy + 30);
       g.textAlign = 'right'; g.fillStyle = (gi === 0) ? OR : 'rgba(255,255,255,.6)'; fuente(g, 700, 28, MONO); g.fillText(gr.pct + '%', W - X, gy + 30);
       g.fillStyle = 'rgba(255,255,255,.1)'; rr(g, X, gy + 42, MW, 12, 6); g.fill();
-      g.fillStyle = (gi === 0) ? OR : 'rgba(255,85,0,.55)'; rr(g, X, gy + 42, Math.max(14, MW * Math.min(100, gr.pct) / 100), 12, 6); g.fill();
+      g.fillStyle = (gi === 0) ? OR : 'rgba(238,90,18,.55)'; rr(g, X, gy + 42, Math.max(14, MW * Math.min(100, gr.pct) / 100), 12, 6); g.fill();
     }
     var yTx = yG + nB * 68 + 8;
     g.textAlign = 'left'; g.fillStyle = 'rgba(255,255,255,.74)'; fuente(g, 500, 30);
@@ -30289,7 +30319,7 @@ body.ses-paused .set-tracker,body.ses-paused .jp-tools,body.ses-paused .rir-bar{
     window.storyFondoFoto(g, W, H, function(){
       g.fillStyle = INK; g.fillRect(0, 0, W, H);
       var gl = g.createRadialGradient(W * .94, -80, 30, W * .94, -80, 980);
-      gl.addColorStop(0, 'rgba(255,85,0,.13)'); gl.addColorStop(1, 'rgba(255,85,0,0)');
+      gl.addColorStop(0, 'rgba(238,90,18,.13)'); gl.addColorStop(1, 'rgba(238,90,18,0)');
       g.fillStyle = gl; g.fillRect(0, 0, W, H);
       g.save(); g.strokeStyle = 'rgba(255,255,255,.04)'; g.lineWidth = 2;
       for(var r = 160; r <= 1300; r += 150){ g.beginPath(); g.arc(W * .84, H * .64, r, 0, Math.PI * 2); g.stroke(); }
@@ -49633,6 +49663,16 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
      cajón del bloque. Ahora, en tres pasadas: 1) coincidencia fuerte (≥ 60 %), 2) cualquier palabra en común, la mejor primero, 3) si quedan tantos videos como
      ejercicios sin video, por orden. Un video real reemplaza la lupa; una búsqueda repetida simplemente no se muestra. El cajón queda solo para un video
      que no corresponde a ningún ejercicio del bloque. */
+  /* v85 · la miniatura se muestra solo si cargó y es real: para un video sin miniatura YouTube manda igual una imagen gris de 120 px. Sin conexión no se
+     anota nada, así la próxima vez se vuelve a intentar */
+  var MINI = {};
+  function miniatura(th, yt){
+    if(!th || !yt) return;
+    var url = 'https://img.youtube.com/vi/' + yt + '/mqdefault.jpg', poner = function(){ th.style.backgroundImage = 'url(' + url + ')'; th.classList.add('jp-vth-ok'); };
+    if(MINI[yt] === 1){ poner(); return; } if(MINI[yt] === 0) return;
+    var im = new Image(); im.onload = function(){ MINI[yt] = im.naturalWidth > 120 ? 1 : 0; if(MINI[yt]) poner(); }; im.src = url;
+  }
+  window.jpMiniatura = miniatura;
   function videosEnLinea(root){
     $$('.jp-sb-board', root).forEach(function(bd){
       /* un video que ya está en línea (en la cabecera de su ejercicio) no se vuelve a pegar en otro */
@@ -49655,7 +49695,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
         var bt = D.createElement('button'); bt.type = 'button'; bt.className = 'jp-ux-vid' + (yt ? '' : ' jp-ver-busca');
         if(yt) bt.setAttribute('data-yt', yt); else bt.setAttribute('data-vsearch', q || etq);
         bt.setAttribute('aria-label', 'Ver técnica de ' + etq.replace(/"/g, ''));
-        bt.innerHTML = (yt ? '<span class="jp-ux-vth" style="background-image:url(https://img.youtube.com/vi/' + yt + '/mqdefault.jpg)"></span>' : '') + '<span class="jp-ux-vp">&#9654;&#65038;</span>';
+        bt.innerHTML = (yt ? '<span class="jp-ux-vth"></span>' : '') + '<span class="jp-ux-vp">&#9654;&#65038;</span>';
+        miniatura($('.jp-ux-vth', bt), yt);
         if(previo) head.replaceChild(bt, previo); else head.appendChild(bt);
         head.classList.add('jp-ux-has-vid');
         c.classList.add('jp-ux-gone');
@@ -54656,6 +54697,21 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#__
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev li::before{ content:none !important; }
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-prev li b{ display:block; color:var(--jf-ink); font:600 1rem/1.3 'Chakra Petch',sans-serif; }
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(.cf-disc) .blocks-stack > .block .jp-sb-board .jp-tb-abrir{ min-height:48px !important; border-radius:13px !important; }
+/* =========================================================
+   v85 · MINIATURA EN EL ACCESO AL VIDEO
+   El botón de video muestra un cuadro del video con el play encima. La miniatura aparece recién cuando cargó y es de verdad (.jp-vth-ok, la pone 087):
+   sin conexión, sin miniatura o mientras carga queda el vidrio de la app con el mismo play. El play va sobre un disco oscuro: se lee igual sobre cualquier
+   cuadro y en los dos modos. 64 × 44 px, apilado con «Cambiar» del mismo ancho.
+========================================================= */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid{ position:relative !important; overflow:hidden !important; width:64px !important; min-width:64px !important; height:44px !important; min-height:44px !important; padding:0 !important; border:1px solid rgba(150,178,240,.34) !important; border-radius:12px !important; background:linear-gradient(160deg, #24396F, #101C40) !important; box-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid > .jp-ux-vth{ position:absolute !important; inset:0 !important; opacity:0 !important; background-size:175% auto !important; background-position:center 45% !important; background-repeat:no-repeat !important; filter:none !important; transition:opacity .25s ease; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid > .jp-ux-vth.jp-vth-ok{ opacity:1 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid > .jp-ux-vth::after{ content:'' !important; position:absolute; inset:0; background:rgba(6,11,28,.16) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid > .jp-ux-vp{ position:relative !important; z-index:1 !important; display:flex !important; align-items:center !important; justify-content:center !important; box-sizing:border-box !important; width:26px !important; height:26px !important; padding:0 0 0 2px !important; border:1.5px solid #FFFFFF !important; border-radius:50% !important; background:rgba(6,11,28,.78) !important; box-shadow:none !important; color:#FFFFFF !important; font-size:11px !important; line-height:1 !important; text-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid:is(:active, :focus-visible){ border-color:#EE5A12 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) :is(.jp-sb-ex-head, .jp-sb-subex-head):has(> .jp-ux-vid) > .jp-cambio-btn{ width:64px !important; min-width:64px !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .blocks-stack > .block .jp-ux-vid{ border-color:#AEBEE2 !important; background:linear-gradient(160deg, #E6EDFC, #C9D7F5) !important; box-shadow:none !important; }
+@media (prefers-reduced-motion:reduce){ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________) .jp-ux-vid > .jp-ux-vth{ transition:none; } }
 </style>
 
 </body>
@@ -103915,6 +103971,17 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
     var extra = B.filter(function(w){ return A.indexOf(w) < 0; })[0];
     return !!extra && !VARIANTE[extra];
   }
+  /* v85 · ¿el ejercicio se hace de a un lado? La regla del motor de plantillas más las variantes que se nombran de otra forma (en español o en inglés) */
+  var RX_UNI = /\b(?:single|one) ?(?:arm|leg|hand)\b|\b(?:un|una|1) (?:solo |sola )?(?:brazo|pierna|mano)\b|alternad|alternat|alterna\b|\blunge|estocada|step ?(?:up|down)|subida al (?:cajon|banco)|half kneeling|semi ?arrodillad|\bclam|almeja|kickback|patada|\brotacion|\brotation|rotacional|suitcase|maleta|\b90 90\b|gorila|gorilla|meadow|kroc|renegad|lat sweep|lateral inclinada polea|leaning|lateral tras la espalda|cross body|lateral bound|salto lateral|cossack|cosaca|curtsy|skater|paloma|pigeon|extension de cadera en polea|(?:remo|snatch|clean|arranque|cargada|curl) (?:con )?mancuerna$|(?:unilateral|lateral) en polea|split\b/;
+  function esUnilateral(nombre){
+    var p = partesLinea(nombre), ex = enLibreria(p.es, lista_()), M = window.__jpPB;
+    return [p.es, p.en, ex && ex.es, ex && ex.en].some(function(x){ return !!x && (RX_UNI.test(nrm(x)) || !!(M && M.esUnilateral && M.esUnilateral(x))); });
+  }
+  /* el mismo ejercicio escrito de otra forma (una tilde, una palabra vacía, su nombre en inglés): no es un cambio */
+  function mismoEj(a, b){
+    var x = partesLinea(a).es, y = partesLinea(b).es, L = lista_(), ex = enLibreria(x, L);
+    return nrm(x) === nrm(y) || claveContenido(x) === claveContenido(y) || casiIgual(x, y) || (!!ex && ex === enLibreria(y, L));
+  }
   function claveContenido(s){ return palabras(s).slice().sort().join(' '); }      /* «Press de banca agarre cerrado» = «Press banca con agarre cerrado» */
   function ajustesTodo(){ var S = S_(); return (S && S.altAjustes && typeof S.altAjustes === 'object') ? S.altAjustes : null; }
   function baseDe(nombre, lista){ var ex = enLibreria(nombre, lista), lib = ex || parecido(nombre, lista); return { exacto: ex, lib: lib, es: lib ? lib.es : nombre }; }
@@ -104130,6 +104197,10 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
     var md = MODO.get(caja);
     if(md){
       var nuevo = reemplazarTexto(ta.value, md.ni, e, md.linea);
+      if(nuevo != null && window.JPL && window.JPL.limpiarLado){      /* v85: «por lado» no se hereda */
+        var lsN = nuevo.split('\n'), L0 = (md.cod ? md.cod + ' ' : '') + nombreDe(e), bq = caja.closest('.block'), tq = bq && bq.querySelector('input[data-bf="titulo"]');
+        var sl = window.JPL.limpiarLado(lsN, lsN[md.ni] === L0 ? md.ni : lsN.indexOf(L0), md.nombre, nombreDe(e), tq ? tq.value : ''); if(sl) nuevo = sl.join('\n');
+      }
       if(nuevo == null){ salir(caja); aviso('El texto del bloque cambió mientras buscabas: tocá «Cambiar» otra vez', 'warn'); return; }
       try{ if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Cambiar ' + md.nombre + ' por ' + e.es); }catch(x){}
       ta.value = nuevo; ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -104210,7 +104281,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, esUnilateral: esUnilateral, mismoEj: mismoEj, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();
 </script>
 <!-- Builder · v50: volumen semanal por grupo muscular (solo lectura) -->
@@ -107086,6 +107157,22 @@ html body:not(#_):not(#__):not(#___) #mPrev .prev-note{ color:#B4C0E4; backgroun
     var a = r[0], b = r[1], ls = lineas.slice(); ls[a.l] = lineas[a.l].slice(0, a.p) + lineas[b.l].slice(b.p); ls[b.l] = lineas[b.l].slice(0, b.p) + lineas[a.l].slice(a.p); return ls;
   }
 
+  /* v85 · «POR LADO» ES DEL EJERCICIO, NO DEL RENGLÓN: al cambiar a uno que se hace con los dos lados a la vez, la dosis deja de decirlo. Solo en ese momento:
+     si el coach lo escribe después, queda. Corregir el nombre del mismo ejercicio no lo saca. null = no hay nada que limpiar */
+  var LADO = '(?:por lado|c\\/\\s*lado|cada lado|por pierna|por brazo|cada pierna|cada brazo|per side|each side)';
+  function quitarLado(L){
+    return L.replace(new RegExp('\\s*\\|\\s*\\(?' + LADO + '\\)?\\s*(?=\\||$)', 'gi'), ' ').replace(new RegExp('\\s*\\(\\s*' + LADO + '\\s*\\)', 'gi'), '')
+      .replace(new RegExp('(?:\\s+(?:de|a|en|con))?\\s+' + LADO + '(?![\\wáéíóúñ])', 'gi'), '').replace(/\s+$/, '');
+  }
+  function limpiarLado(ls, l, viejo, nuevo, titulo){
+    var Q = window.JPQ; if(!Q || !Q.esUnilateral || !viejo || !nuevo || l < 0 || Q.esUnilateral(nuevo) || Q.mismoEj(viejo, nuevo)) return null;
+    var f = libre(ls, titulo), donde = {};
+    if(f) f.secciones.forEach(function(s){ s.filas.forEach(function(y){ if(y.l === l || y.l2 === l){ donde[y.l] = 1; if(y.l2 != null) donde[y.l2] = 1; } }); });
+    else { var g = grupos(ls).filter(function(x){ return x.l === l; })[0]; if(!g) return null; if(g.k === 'item') donde[l] = 1; else g.filas.forEach(function(x){ donde[x.l] = 1; }); }
+    var n = ls.map(function(L, i){ return donde[i] ? quitarLado(L) : L; });
+    return n.join('\n') === ls.join('\n') ? null : n;
+  }
+
   /* ---------- 3 · dibujo ---------- */
   var SVG = function(d){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
   var ICO = { up: SVG('<path d="M6 15l6-6 6 6"/>'), dn: SVG('<path d="M6 9l6 6 6-6"/>'), sw: SVG('<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'), mas: SVG('<path d="M5 12h.01M12 12h.01M19 12h.01"/>') };
@@ -107225,6 +107312,10 @@ html body:not(#_):not(#__):not(#___) #mPrev .prev-note{ color:#B4C0E4; backgroun
     var bl = el.closest('.block'), r = ref(el), ls = String(texto(bl).value).split('\n'), v = el.value.replace(/\s*\n\s*/g, ' ');
     var n = aplicarCampo(ls, r, v);
     if(!n){ if(normal(r.f, v, leer(ls[r.l])) == null) aviso(AYUDA[r.f] || 'El renglón no puede quedar vacío', 'warn'); el.value = el.defaultValue; return false; }
+    if(r.f === 'nombre' || (r.f === 'tramo' && el.getAttribute('aria-label') === 'Ejercicio')){
+      var ti = bl.querySelector('input[data-bf="titulo"]'), sl = limpiarLado(n, r.l, el.defaultValue, v, ti ? ti.value : '');
+      if(sl){ n = sl; aviso('Se quitó «por lado»: este ejercicio trabaja los dos lados a la vez. Si lo querés igual, escribilo en Reps.'); }
+    }
     el.__listo = 1; escribir(bl, n); return true;
   }
   function vecino(el, d){ var t = [].slice.call(D.querySelectorAll('#dayPanel .jpl-i[data-jplf="' + el.getAttribute('data-jplf') + '"]')).filter(function(x){ return x.offsetParent; }); return t[t.indexOf(el) + d] || null; }
@@ -107283,7 +107374,7 @@ html body:not(#_):not(#__):not(#___) #mPrev .prev-note{ color:#B4C0E4; backgroun
   D.addEventListener('input', function(e){ var t = e.target; if(t && t.matches && t.matches('#dayPanel textarea[data-bf="items"]')) programar(); }, true);
   function montar(){ if(!D.getElementById('v-builder')) return; if(!obs && window.MutationObserver) obs = new MutationObserver(cambio); aplicar(); }
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', montar); else montar();
-  window.JPL = { libre: libre, moverLibre: moverLibre, leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
+  window.JPL = { libre: libre, limpiarLado: limpiarLado, quitarLado: quitarLado, moverLibre: moverLibre, leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
 })();
 /* =========================================================
    v84 · SUGERENCIAS AL ESCRIBIR EL EJERCICIO EN LA PLANILLA (Builder)

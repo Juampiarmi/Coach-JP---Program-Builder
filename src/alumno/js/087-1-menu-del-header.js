@@ -142,6 +142,16 @@
      cajón del bloque. Ahora, en tres pasadas: 1) coincidencia fuerte (≥ 60 %), 2) cualquier palabra en común, la mejor primero, 3) si quedan tantos videos como
      ejercicios sin video, por orden. Un video real reemplaza la lupa; una búsqueda repetida simplemente no se muestra. El cajón queda solo para un video
      que no corresponde a ningún ejercicio del bloque. */
+  /* v85 · la miniatura se muestra solo si cargó y es real: para un video sin miniatura YouTube manda igual una imagen gris de 120 px. Sin conexión no se
+     anota nada, así la próxima vez se vuelve a intentar */
+  var MINI = {};
+  function miniatura(th, yt){
+    if(!th || !yt) return;
+    var url = 'https://img.youtube.com/vi/' + yt + '/mqdefault.jpg', poner = function(){ th.style.backgroundImage = 'url(' + url + ')'; th.classList.add('jp-vth-ok'); };
+    if(MINI[yt] === 1){ poner(); return; } if(MINI[yt] === 0) return;
+    var im = new Image(); im.onload = function(){ MINI[yt] = im.naturalWidth > 120 ? 1 : 0; if(MINI[yt]) poner(); }; im.src = url;
+  }
+  window.jpMiniatura = miniatura;
   function videosEnLinea(root){
     $$('.jp-sb-board', root).forEach(function(bd){
       /* un video que ya está en línea (en la cabecera de su ejercicio) no se vuelve a pegar en otro */
@@ -164,7 +174,8 @@
         var bt = D.createElement('button'); bt.type = 'button'; bt.className = 'jp-ux-vid' + (yt ? '' : ' jp-ver-busca');
         if(yt) bt.setAttribute('data-yt', yt); else bt.setAttribute('data-vsearch', q || etq);
         bt.setAttribute('aria-label', 'Ver técnica de ' + etq.replace(/"/g, ''));
-        bt.innerHTML = (yt ? '<span class="jp-ux-vth" style="background-image:url(https://img.youtube.com/vi/' + yt + '/mqdefault.jpg)"></span>' : '') + '<span class="jp-ux-vp">&#9654;&#65038;</span>';
+        bt.innerHTML = (yt ? '<span class="jp-ux-vth"></span>' : '') + '<span class="jp-ux-vp">&#9654;&#65038;</span>';
+        miniatura($('.jp-ux-vth', bt), yt);
         if(previo) head.replaceChild(bt, previo); else head.appendChild(bt);
         head.classList.add('jp-ux-has-vid');
         c.classList.add('jp-ux-gone');

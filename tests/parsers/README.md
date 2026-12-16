@@ -213,3 +213,7 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 ## Sugerencias, un solo diseño y Previsualización (`cases-v84.js`)
 
 5 casos. `medirV84` corre en el Builder del sandbox: la lista de la biblioteca debajo de la celda del nombre (`src/coach/builder-sugerencias.js`: teclado, toque, nombre libre, Esc, un solo tramo y una sola semana, también en formatos libres) y la ventana de Previsualización (diseño nuevo, 44 px, sin emojis, plan igual salvo `_ts`). `tableroV84` mide la app del alumno: series × reps y bisets con el tablero de v83, drop-set legible en Modo Claro y «Lo que ya anotaste» (cargas con claves anteriores, índices < 42) sin mover ni borrar registros. Se ajustaron a la dosis alineada a la izquierda `v37.hdr.01`, `v53.esc.01`, `v59.des.01`, `v34.lim.01` y `v72.bis.01`; `v83.alu.03` pasó a exigir el tablero nuevo con las cargas anteriores a la vista.
+
+## «Por lado», miniatura del video y Story Card (`cases-v85.js`)
+
+4 casos. `medirV85` (Builder del sandbox): al cambiar a un ejercicio bilateral «por lado» sale de Reps y del texto (`JPL.limpiarLado`, regla `JPQ.esUnilateral`), solo en ese ejercicio y esa semana; queda si el nuevo es de a un lado, si se corrige el mismo nombre o si el coach lo escribe después. `videoV85`: la miniatura aparece solo si cargó de verdad (`window.jpMiniatura`). `storyV85`: placa de la semana (`jpPlacaSemana`) y repintado a 2160×3840 al exportar (`jpStoryRepintar`). Pasaron a medir el botón de video con miniatura `v61.nom.01`, `v63.min.01`, `v70.blo.02`, `v76.alu.02` y `v81.alu.02`.

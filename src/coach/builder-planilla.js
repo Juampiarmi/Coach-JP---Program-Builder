@@ -214,6 +214,22 @@
     var a = r[0], b = r[1], ls = lineas.slice(); ls[a.l] = lineas[a.l].slice(0, a.p) + lineas[b.l].slice(b.p); ls[b.l] = lineas[b.l].slice(0, b.p) + lineas[a.l].slice(a.p); return ls;
   }
 
+  /* v85 · «POR LADO» ES DEL EJERCICIO, NO DEL RENGLÓN: al cambiar a uno que se hace con los dos lados a la vez, la dosis deja de decirlo. Solo en ese momento:
+     si el coach lo escribe después, queda. Corregir el nombre del mismo ejercicio no lo saca. null = no hay nada que limpiar */
+  var LADO = '(?:por lado|c\\/\\s*lado|cada lado|por pierna|por brazo|cada pierna|cada brazo|per side|each side)';
+  function quitarLado(L){
+    return L.replace(new RegExp('\\s*\\|\\s*\\(?' + LADO + '\\)?\\s*(?=\\||$)', 'gi'), ' ').replace(new RegExp('\\s*\\(\\s*' + LADO + '\\s*\\)', 'gi'), '')
+      .replace(new RegExp('(?:\\s+(?:de|a|en|con))?\\s+' + LADO + '(?![\\wáéíóúñ])', 'gi'), '').replace(/\s+$/, '');
+  }
+  function limpiarLado(ls, l, viejo, nuevo, titulo){
+    var Q = window.JPQ; if(!Q || !Q.esUnilateral || !viejo || !nuevo || l < 0 || Q.esUnilateral(nuevo) || Q.mismoEj(viejo, nuevo)) return null;
+    var f = libre(ls, titulo), donde = {};
+    if(f) f.secciones.forEach(function(s){ s.filas.forEach(function(y){ if(y.l === l || y.l2 === l){ donde[y.l] = 1; if(y.l2 != null) donde[y.l2] = 1; } }); });
+    else { var g = grupos(ls).filter(function(x){ return x.l === l; })[0]; if(!g) return null; if(g.k === 'item') donde[l] = 1; else g.filas.forEach(function(x){ donde[x.l] = 1; }); }
+    var n = ls.map(function(L, i){ return donde[i] ? quitarLado(L) : L; });
+    return n.join('\n') === ls.join('\n') ? null : n;
+  }
+
   /* ---------- 3 · dibujo ---------- */
   var SVG = function(d){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
   var ICO = { up: SVG('<path d="M6 15l6-6 6 6"/>'), dn: SVG('<path d="M6 9l6 6 6-6"/>'), sw: SVG('<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'), mas: SVG('<path d="M5 12h.01M12 12h.01M19 12h.01"/>') };
@@ -353,6 +369,10 @@
     var bl = el.closest('.block'), r = ref(el), ls = String(texto(bl).value).split('\n'), v = el.value.replace(/\s*\n\s*/g, ' ');
     var n = aplicarCampo(ls, r, v);
     if(!n){ if(normal(r.f, v, leer(ls[r.l])) == null) aviso(AYUDA[r.f] || 'El renglón no puede quedar vacío', 'warn'); el.value = el.defaultValue; return false; }
+    if(r.f === 'nombre' || (r.f === 'tramo' && el.getAttribute('aria-label') === 'Ejercicio')){
+      var ti = bl.querySelector('input[data-bf="titulo"]'), sl = limpiarLado(n, r.l, el.defaultValue, v, ti ? ti.value : '');
+      if(sl){ n = sl; aviso('Se quitó «por lado»: este ejercicio trabaja los dos lados a la vez. Si lo querés igual, escribilo en Reps.'); }
+    }
     el.__listo = 1; escribir(bl, n); return true;
   }
   function vecino(el, d){ var t = [].slice.call(D.querySelectorAll('#dayPanel .jpl-i[data-jplf="' + el.getAttribute('data-jplf') + '"]')).filter(function(x){ return x.offsetParent; }); return t[t.indexOf(el) + d] || null; }
@@ -411,5 +431,5 @@
   D.addEventListener('input', function(e){ var t = e.target; if(t && t.matches && t.matches('#dayPanel textarea[data-bf="items"]')) programar(); }, true);
   function montar(){ if(!D.getElementById('v-builder')) return; if(!obs && window.MutationObserver) obs = new MutationObserver(cambio); aplicar(); }
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', montar); else montar();
-  window.JPL = { libre: libre, moverLibre: moverLibre, leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
+  window.JPL = { libre: libre, limpiarLado: limpiarLado, quitarLado: quitarLado, moverLibre: moverLibre, leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
 })();

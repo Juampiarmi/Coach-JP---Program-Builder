@@ -100,6 +100,17 @@
     var extra = B.filter(function(w){ return A.indexOf(w) < 0; })[0];
     return !!extra && !VARIANTE[extra];
   }
+  /* v85 · ¿el ejercicio se hace de a un lado? La regla del motor de plantillas más las variantes que se nombran de otra forma (en español o en inglés) */
+  var RX_UNI = /\b(?:single|one) ?(?:arm|leg|hand)\b|\b(?:un|una|1) (?:solo |sola )?(?:brazo|pierna|mano)\b|alternad|alternat|alterna\b|\blunge|estocada|step ?(?:up|down)|subida al (?:cajon|banco)|half kneeling|semi ?arrodillad|\bclam|almeja|kickback|patada|\brotacion|\brotation|rotacional|suitcase|maleta|\b90 90\b|gorila|gorilla|meadow|kroc|renegad|lat sweep|lateral inclinada polea|leaning|lateral tras la espalda|cross body|lateral bound|salto lateral|cossack|cosaca|curtsy|skater|paloma|pigeon|extension de cadera en polea|(?:remo|snatch|clean|arranque|cargada|curl) (?:con )?mancuerna$|(?:unilateral|lateral) en polea|split\b/;
+  function esUnilateral(nombre){
+    var p = partesLinea(nombre), ex = enLibreria(p.es, lista_()), M = window.__jpPB;
+    return [p.es, p.en, ex && ex.es, ex && ex.en].some(function(x){ return !!x && (RX_UNI.test(nrm(x)) || !!(M && M.esUnilateral && M.esUnilateral(x))); });
+  }
+  /* el mismo ejercicio escrito de otra forma (una tilde, una palabra vacía, su nombre en inglés): no es un cambio */
+  function mismoEj(a, b){
+    var x = partesLinea(a).es, y = partesLinea(b).es, L = lista_(), ex = enLibreria(x, L);
+    return nrm(x) === nrm(y) || claveContenido(x) === claveContenido(y) || casiIgual(x, y) || (!!ex && ex === enLibreria(y, L));
+  }
   function claveContenido(s){ return palabras(s).slice().sort().join(' '); }      /* «Press de banca agarre cerrado» = «Press banca con agarre cerrado» */
   function ajustesTodo(){ var S = S_(); return (S && S.altAjustes && typeof S.altAjustes === 'object') ? S.altAjustes : null; }
   function baseDe(nombre, lista){ var ex = enLibreria(nombre, lista), lib = ex || parecido(nombre, lista); return { exacto: ex, lib: lib, es: lib ? lib.es : nombre }; }
@@ -315,6 +326,10 @@
     var md = MODO.get(caja);
     if(md){
       var nuevo = reemplazarTexto(ta.value, md.ni, e, md.linea);
+      if(nuevo != null && window.JPL && window.JPL.limpiarLado){      /* v85: «por lado» no se hereda */
+        var lsN = nuevo.split('\n'), L0 = (md.cod ? md.cod + ' ' : '') + nombreDe(e), bq = caja.closest('.block'), tq = bq && bq.querySelector('input[data-bf="titulo"]');
+        var sl = window.JPL.limpiarLado(lsN, lsN[md.ni] === L0 ? md.ni : lsN.indexOf(L0), md.nombre, nombreDe(e), tq ? tq.value : ''); if(sl) nuevo = sl.join('\n');
+      }
       if(nuevo == null){ salir(caja); aviso('El texto del bloque cambió mientras buscabas: tocá «Cambiar» otra vez', 'warn'); return; }
       try{ if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Cambiar ' + md.nombre + ' por ' + e.es); }catch(x){}
       ta.value = nuevo; ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -395,5 +410,5 @@
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, esUnilateral: esUnilateral, mismoEj: mismoEj, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();

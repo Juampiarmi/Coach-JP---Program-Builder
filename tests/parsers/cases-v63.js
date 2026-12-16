@@ -11,5 +11,5 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'Series en blanco y reps / escalera en naranja Coach JP; el número de estación blanco sobre naranja; D1 de la barra fija en naranja (el dorado queda para el escudo)' },
   { id: 'v63.min.01', area: 'App del alumno · miniaturas, nombre y botón flotante', fn: 'v42', input: { caso: 'marcaBlancoNaranja' },
     expect: { cajaNombreCentrada: true, miniaturaEncuadrada: true, flotanteConMargen: true }, modo: 'subset',
-    nota: 'La miniatura se encuadra al centro (los títulos del video quedan afuera) y se atenúa; el nombre va centrado en su caja; el botón flotante tiene más margen y se aparta también de Cambiar, el video y el descanso' }
+    nota: 'La miniatura se encuadra al centro (los títulos del video quedan afuera), nítida (v85); el nombre va centrado en su caja; el botón flotante tiene más margen y se aparta también de Cambiar, el video y el descanso' }
 ]);

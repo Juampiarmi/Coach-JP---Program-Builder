@@ -7,7 +7,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'Rótulo, biset, Pautas y COMPLETAR BLOQUE comparten margen; rótulo, placa y flecha en el mismo eje; el biset no repite recuadros y A1 → A2 queda junto' },
   { id: 'v81.alu.02', area: 'Alumno · bloque y biset (v81)', fn: 'v42', input: { caso: 'v81Bloque' },
     expect: { botonesIguales: true, completarConPresencia: true, completadoDistinto: true }, modo: 'subset',
-    nota: 'Video y Cambiar con la misma superficie, borde, color e ícono (44 px); COMPLETAR BLOQUE en naranja pleno con contraste ≥ 4,5; completado se distingue' },
+    nota: 'Video (con miniatura, v85) y Cambiar del mismo ancho y 44 px o más; COMPLETAR BLOQUE en naranja pleno con contraste ≥ 4,5; completado se distingue' },
   { id: 'v81.lec.01', area: 'Builder · lector de dosis (v81)', fn: 'v42', input: { caso: 'envioV81' },
     expect: { seriesEscritas: true, escalerasYTramos: true, parentesisCerrado: true }, modo: 'subset',
     nota: 'La ficha, el formato simple y el PDF entienden lo que escribe el auto-formato: «4 Series: 8 reps», «al fallo», «30 seg», «500 m», escaleras, tramos, RIR 1,5 y descansos en minutos (antes salían como otro ejercicio)' },
