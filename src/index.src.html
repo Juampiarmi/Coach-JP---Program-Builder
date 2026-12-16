@@ -6197,8 +6197,18 @@ function sbFmtToolbar(bId){
   '<div class="cf-fmt-tools sb-quick-pills">' +
     rirBtns.map(b => '<button type="button" class="cf-fmt-btn sb-pill-rir" data-fmtins="' + b.k + '" data-b="' + bId + '">' + b.lb + '</button>').join('') +
     restBtns.map(b => '<button type="button" class="cf-fmt-btn sb-pill-rest" data-fmtins="' + b.k + '" data-b="' + bId + '">' + b.lb + '</button>').join('') +
+  '</div>' +
+  /* v83: un solo constructor: los formatos por tiempo, rondas o volumen se arman en el mismo bloque que la fuerza y la hipertrofia */
+  '<div class="cf-fmt-tools sb-quick-pills sb-formatos" role="group" aria-label="Insertar un formato">' +
+    SB_FORMATOS.map(b => '<button type="button" class="cf-fmt-btn sb-pill-fmt" data-fmtins="' + b.k + '" data-b="' + bId + '" title="' + b.tt + '">' + b.lb + '</button>').join('') +
   '</div>';
 }
+const SB_FORMATOS = [
+  { k:'emom', lb:'EMOM', tt:'Una tarea al comienzo de cada minuto' }, { k:'e2om', lb:'E2MOM', tt:'Una tarea cada 2 minutos' }, { k:'every', lb:'Every', tt:'Una serie cada cierto tiempo' },
+  { k:'amrap', lb:'AMRAP', tt:'La mayor cantidad de rondas en el tiempo' }, { k:'fortime', lb:'For Time', tt:'Contra reloj, con tope de tiempo' }, { k:'chipper', lb:'Chipper', tt:'Lista larga, una sola vuelta' },
+  { k:'rondas', lb:'Rondas', tt:'Vueltas con descanso al terminar' }, { k:'onoff', lb:'Trabajo / pausa', tt:'Segundos de trabajo y de pausa' }, { k:'escalera', lb:'Escalera', tt:'Reps que suben o bajan en cada vuelta' },
+  { k:'acumular', lb:'Acumular', tt:'Tiempo, reps o metros totales, con los cortes que hagan falta' }
+];
 /* inserta el snippet en la posición del cursor del textarea (o envuelve la
    selección, en el caso de negrita) y deja seleccionado el placeholder para
    que el coach lo sobrescriba escribiendo encima sin perder el foco. */
@@ -6242,6 +6252,12 @@ function insertarFormatoCF(ta, kind){
     const nl = (start > 0 && val[start - 1] !== '\n') ? '\n' : '';
     ph = '15:00';
     ins = nl + 'FOR TIME — Time Cap: ' + ph + '\n5 Rondas:\n10 Movimiento A\n10 Movimiento B\n10 Movimiento C\n';
+  } else if(kind === 'every' || kind === 'rondas' || kind === 'onoff' || kind === 'escalera' || kind === 'acumular'){
+    /* v83: plantillas de una línea de formato + renglones de ejemplo; jpFormatoBloque las lee igual que si se escribieran a mano */
+    const nl = (start > 0 && val[start - 1] !== '\n') ? '\n' : '';
+    const P = { every:['2:00', 'Every 2:00 x 5 sets:\n3 Movimiento A @ 75%\n'], rondas:['4', '4 Rondas:\n10 Movimiento A\n10 Movimiento B\nDescanso: 90 segundos entre rondas\n'], onoff:['40', '40s trabajo / 20s descanso x 6 rondas\nMovimiento A\nMovimiento B\n'],
+      escalera:['10 - 20 - 30', '10 - 20 - 30 reps:\nMovimiento A\nMovimiento B\n'], acumular:['Movimiento A', 'Movimiento A: acumular 3 minutos\nPenalización por cada corte: 10 Movimiento B\n'] }[kind];
+    ph = P[0]; ins = nl + P[1];
   } else if(kind === 'chipper'){
     const nl = (start > 0 && val[start - 1] !== '\n') ? '\n' : '';
     ph = '20:00';
@@ -7114,7 +7130,11 @@ function impFaseDeTag(tag){
   const s = IMP_FASES_SOFT.find(x => x.rx.test(t));
   return s ? s.fase : '';
 }
-function parsearImportacion(texto, sports){
+function parsearImportacion(texto, sports, soloClasico){
+  /* v83: sesión pegada con encabezados libres («BLOQUE 1: ...», «A:», «WARM UP:») y formatos que no son series x reps; si no aplica, devuelve null y sigue el importador de siempre */
+  if(sports && !soloClasico && typeof window.jpImportarLibre === 'function'){
+    try{ const libre = window.jpImportarLibre(texto); if(libre) return libre; }catch(eLb){ console.warn('importar formatos', eLb); }
+  }
   const avisos = [], dias = [];
   /* CrossFit · pegado libre: si el texto no trae delimitadores ([WARM-UP], [WOD / METCON]...), se estandariza antes de parsear */
   if(!sports && typeof window.jpCfNecesita === 'function' && window.jpCfNecesita(texto)){
@@ -7402,7 +7422,7 @@ function crearBloqueImportado(b, cf){
      bloque; el que lee el alumno es el "Rest Ns" de la línea de dosis */
   if(!cf && b.rest !== undefined) bl.restSeconds = b.rest;      /* 0 es un descanso válido ("Rest 0s") */
   if(!cf && b.modalidad){ bl.modalidad = b.modalidad; bl.category = IMP_CAT_DE_MODALIDAD[b.modalidad] || bl.category; }
-  if(!cf) bl.optional = jpEsBloqueComplementario(bl);      /* versión de la sesión: core / cardio / finisher = solo extendida */
+  if(!cf) bl.optional = b.libre ? false : jpEsBloqueComplementario(bl);      /* versión de la sesión: core / cardio / finisher = solo extendida; una sesión pegada entera se ve entera (v83) */
   return bl;
 }
 /* primera línea que impidió el parseo (ni cabecera de día, ni FOCO, ni etiqueta) */
@@ -12313,7 +12333,7 @@ function compile(ath){
     PAIN_RESTRICTIONS: painRestrictionsHtml(ath),
     PROGRAM_CONFIG_JSON: json,
     BUILD: new Date().toLocaleString('es-AR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', ''),
-    JP_DOSIS_CANON: String(jpDosisCanon) + '\n' + String(jpLimpiarNombreEj)
+    JP_DOSIS_CANON: String(jpDosisCanon) + '\n' + String(jpLimpiarNombreEj) + '\n' + String(jpFormatoBloque)      /* v83: el lector único de formatos viaja igual en la app del alumno */
   };
 
   let out = TEMPLATE_HTML;
@@ -19340,7 +19360,12 @@ body{overflow-x:hidden}
     const nom = id => { const e = getEx(id); return e ? e.es : '—'; };
     const fila = (ej, series, reps, rir, rest, tag, mas) => Object.assign({ ej: ej || '—', tag: tag || '', series: series || '', reps: reps || '', rir: rir || '', rest: rest || '' }, mas || {});      /* v81 · mas: { tempo, notas } (los usa el PDF de la planificación; la ficha no cambia) */
     if(b.tipo === 'list'){
-      const F = window.JPFS && window.JPFS.bloque ? window.JPFS.bloque(lineasFicha(b, wk)) : null;
+      const F = window.JPFS && window.JPFS.bloque ? window.JPFS.bloque(lineasFicha(b, wk), b.titulo) : null;
+      if(F && F.partes){      /* v83 · formato libre: la cabecera de cada parte es una fila y cada ejercicio va con su cantidad */
+        const out = [], una = F.partes.length === 1 ? [F.partes[0].cod, F.partes[0].tit, F.partes[0].cab].filter(Boolean).join(' · ') : '';
+        F.partes.forEach(q => { const cab = [q.cod, q.tit, q.cab].filter(Boolean).join(' · '); if(cab && !una) out.push(fila(cab)); q.filas.forEach(x => out.push(fila((x.et ? x.et + ': ' : '') + x.nombre, '', x.cant, '', '', '', { notas: x.det ? [x.det] : [], cant: x.cant }))); });
+        return { biset: false, rondas: una, filas: out, notas: [] };
+      }
       if(!F || !F.ejercicios.length) return { filas: (b.items || []).length ? [fila((b.items || []).join(' · '))] : [] };
       const ej = F.ejercicios, bis = ej.filter(e => /^[A-Z]\d/.test(e.tag)).length >= 2 || /\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set)\b/i.test(b.titulo || '');
       let restBloque = F.rest;
@@ -22945,7 +22970,8 @@ body.man-mode .gs-fab{right:318px}
     p.meta.mesoName = 'Mesociclo · ' + o.lb;
     p.meta.mesoObjetivo = o.lb;
     p.meta.mesoTexto = o.txt;
-    p.meta.mesoDisc = wkDisc;
+    /* v83: el constructor es único; la modalidad anterior (4 semanas independientes) solo la conservan los planes que ya la tienen */
+    p.meta.mesoDisc = (wkDisc === 'crossfit' && !esPlanCFActivo(p)) ? 'hiper' : wkDisc;
     p.meta.mesoNivel = wkNiv;
     p.meta.mesoFecha = new Date().toISOString().slice(0,10);
   }
@@ -29864,6 +29890,9 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
     let min = 0, detalle = { calentamiento:0, fuerza:0, wod:0, descansos:0 };
     (d.bloques || []).forEach(b => {
       const texto = (b.titulo || '') + ' ' + (b.subtitulo || '') + ' ' + ((b.items || []).join(' '));
+      /* v83 · formato libre: el reloj del propio bloque (EMOM 16 min, tope 6:00, rondas con su descanso) */
+      const fl = (b.tipo === 'list' && b.sportsPizarra && typeof jpFormatoBloque === 'function') ? jpFormatoBloque((b.items || []).map(String), b.titulo) : null;
+      if(fl && fl.libre){ const k = (b.category === 'warmup' || b.modalidad === 'calentamiento') ? 'calentamiento' : (/amrap|fortime|onoff|tabata/.test(fl.secciones.map(x => x.fmt).join(' ')) ? 'wod' : 'fuerza'); detalle[k] += fl.minutos + (k === 'calentamiento' ? 0 : 2); return; }
       if(b.category === 'warmup' || /calent|entrada en calor|movilidad/i.test(texto)){
         detalle.calentamiento += (b.tipo === 'list' && b.sportsPizarra) ? Math.min(15, Math.max(5, Math.round((b.items || []).filter(l => String(l || '').trim()).length * 1.5))) : 10;
         return;
@@ -32783,16 +32812,8 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
   background:rgba(9,10,15,.8);border:1px solid var(--line-2);color:var(--txt);
   border-radius:10px;padding:9px 11px;font-size:13px;font-family:var(--ff);min-height:42px;
 }
-.mod-toggle{display:flex;gap:0;border-radius:12px;overflow:hidden;border:1px solid var(--line-2)}
-.mod-toggle button{
-  flex:1 1 auto;min-height:42px;padding:0 15px;border:none;cursor:pointer;
-  background:rgba(255,255,255,.03);color:var(--muted);
-  font-family:var(--ffh);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;
-  transition:.15s;white-space:nowrap;
-}
-.mod-toggle button.on{background:linear-gradient(135deg,#D2793F,#D2793F);color:#08090B}
-.mod-toggle button.on.cf{background:linear-gradient(135deg,#7CC5E8,#3A86FF);color:#02121A}
-.mod-toggle button:hover:not(.on){background:rgba(255,255,255,.07);color:var(--txt-2)}
+.sb-fijo{display:flex;align-items:center;min-height:42px;padding:0 13px;border-radius:10px;border:1px solid var(--line-2);background:rgba(9,10,15,.5);color:var(--txt-2);font-size:13px;white-space:nowrap}
+.step-bar .f[hidden]{display:none}
 /* limpieza del Builder CrossFit: acordeón "Objetivo del estímulo & Coaching Tips" */
 details.cf-acc{margin-top:12px;padding-top:10px;border-top:1px dashed var(--line)}
 details.cf-acc summary{cursor:pointer;list-style:none}
@@ -32993,18 +33014,6 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
        Fuerza/CrossFit en el mismo Builder sin perder datos. */
     try{ const p = plan(S.activeId); return !!(p && p.meta && p.meta.mesoDisc === 'crossfit'); }catch(e){ return false; }
   }
-  function fijarModalidad(cf){
-    const a = (typeof active === 'function') ? active() : null;
-    if(!a) return;
-    const p = plan(a.id);
-    p.meta = p.meta || {};
-    p.meta.mesoDisc = cf ? 'crossfit' : (p.meta.mesoDisc === 'crossfit' ? 'hiper' : (p.meta.mesoDisc || 'hiper'));
-    try{ save(); }catch(e){}
-    if(typeof renderBuilder === 'function') renderBuilder();
-    if(typeof renderDay === 'function') renderDay();
-    try{ toast(cf ? '🤸 Modalidad CrossFit / Weightlifting' : '💪 Modalidad Fuerza / Hipertrofia'); }catch(e){}
-    setTimeout(repintar, 120);
-  }
 
   /* =========================================================
      PASO 1 · CONFIGURACIÓN DE LA SESIÓN
@@ -33020,11 +33029,8 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
         '<div class="sb-t"><span class="sb-step">1</span> Configuración de la sesión</div>' +
         '<div class="f"><label>Atleta</label><select id="sbAth"></select></div>' +
         '<div class="f"><label>Sede / Equipamiento</label><select id="sbSede"></select></div>' +
-        '<div class="f" style="flex:1 1 430px"><label>Modalidad</label>' +
-          '<div class="mod-toggle">' +
-            '<button type="button" id="sbFuerza">💪 Fuerza / Hipertrofia</button>' +
-            '<button type="button" id="sbCF" class="cf">⚡ CrossFit &amp; Hyrox</button>' +
-          '</div></div>' +
+        /* v83: un solo constructor para cualquier formato. Un plan creado con la modalidad anterior conserva sus 4 semanas independientes y solo se avisa */
+        '<div class="f sb-formato" id="sbFormato" hidden><label>Formato del plan</label><div class="sb-fijo">4 semanas independientes</div></div>' +
         '<div class="f" style="flex:0 0 auto"><label>&nbsp;</label>' +
           '<button type="button" class="tool-fab" id="sbTools">🧰 Herramientas</button></div>';
       const top = vista.querySelector('.topbar');
@@ -33046,8 +33052,6 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
         try{ save(); }catch(x){}
         try{ toast('Sede actualizada: ' + (e.target.value || 'sin sede')); }catch(x){}
       });
-      const sbFz = document.getElementById('sbFuerza'); if(sbFz) sbFz.addEventListener('click', () => fijarModalidad(false));
-      const sbCfEl = document.getElementById('sbCF'); if(sbCfEl) sbCfEl.addEventListener('click', () => fijarModalidad(true));
       document.getElementById('sbTools').addEventListener('click', abrirDrawer);
     }
     /* alumnos */
@@ -33071,9 +33075,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     if(a && ss.value !== (a.sede || '')) ss.value = a.sede || '';
     /* modalidad */
     const cf = esCF();
-    const bf = document.getElementById('sbFuerza'), bc = document.getElementById('sbCF');
-    if(bf) bf.classList.toggle('on', !cf);
-    if(bc) bc.classList.toggle('on', cf);
+    const fj = document.getElementById('sbFormato'); if(fj && fj.hidden === cf) fj.hidden = !cf;
     /* directiva ("Purga de elementos y módulos en desuso") -- "Plantillas
        por Deporte" abre el selector multi-deporte heredado, con rutinas
        base que no siguen la sintaxis canónica de Pizarra; en CrossFit el
@@ -45656,6 +45658,13 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
   setTimeout(init, 800);
 })();
 </script>
+<!-- v83: lector único de formatos (EMOM, For Time, rondas, escaleras, acumulado...) e importador de sesiones en cualquier formato -->
+<script>
+@@include shared/formatos.js@@
+</script>
+<script>
+@@include coach/importar-formatos.js@@
+</script>
 <script>
 @@include shared/i18n.js@@
 </script>
@@ -53633,6 +53642,8 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 @@include coach/estilos/builder-v81.css@@
 /* v82 · planilla editable: cada bloque se lee y se edita como la planilla del alumno */
 @@include coach/estilos/builder-planilla.css@@
+/* v83 · planilla de formatos libres (EMOM, For Time, rondas, escaleras, acumulado) y acabado */
+@@include coach/estilos/builder-v83.css@@
 </style>
 <script>
 @@include coach/builder-v71.js@@

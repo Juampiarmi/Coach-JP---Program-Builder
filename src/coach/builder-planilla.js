@@ -146,6 +146,7 @@
   }
   /* devuelve los renglones nuevos, o null si no hay nada que escribir. r = { f: campo, l: renglón, t: tramo, g: grupo } */
   function aplicarCampo(lineas, r, valor){
+    if(r.f === 'tramo') return aplicarTramo(lineas, r, valor);
     var ls = lineas.slice(), L = ls[r.l], o = leer(L), v = normal(r.f, valor, o), n = L;
     if(v == null || L == null) return null;
     if(r.f === 'linea') n = v;
@@ -199,12 +200,26 @@
     return lineas.slice(0, a.l).concat(cb, ra, ca, rb, lineas.slice(b.fin + 1));
   }
 
+  /* ---------- 2b · bloques en formato libre (v83): EMOM, For Time, rondas, escaleras, acumulado... Cada celda es un tramo del renglón ---------- */
+  function libre(lineas, titulo){ if(typeof window.jpFormatoBloque !== 'function') return null; var f = window.jpFormatoBloque(lineas, titulo); return f.libre ? f : null; }
+  function aplicarTramo(lineas, r, valor){
+    var v = String(valor == null ? '' : valor).replace(/\s+/g, ' ').trim(), L = lineas[r.l]; if(!v || L == null) return null;
+    var n = L.slice(0, r.s) + v + L.slice(r.e); if(n === L) return null; var ls = lineas.slice(); ls[r.l] = n; return ls;
+  }
+  /* sube o baja un ejercicio dentro de su parte: el minuto («Min 2:») queda en su lugar */
+  function moverLibre(lineas, titulo, l, dir){
+    var f = libre(lineas, titulo), r = null; if(!f) return null;
+    f.secciones.forEach(function(s){ s.filas.forEach(function(x, i){ if(x.l === l && s.filas[i + dir]) r = [x, s.filas[i + dir]]; }); });
+    if(!r || r[0].l2 != null || r[1].l2 != null) return null;
+    var a = r[0], b = r[1], ls = lineas.slice(); ls[a.l] = lineas[a.l].slice(0, a.p) + lineas[b.l].slice(b.p); ls[b.l] = lineas[b.l].slice(0, b.p) + lineas[a.l].slice(a.p); return ls;
+  }
+
   /* ---------- 3 · dibujo ---------- */
   var SVG = function(d){ return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
   var ICO = { up: SVG('<path d="M6 15l6-6 6 6"/>'), dn: SVG('<path d="M6 9l6 6 6-6"/>'), sw: SVG('<path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>'), mas: SVG('<path d="M5 12h.01M12 12h.01M19 12h.01"/>') };
   function rpe(v){ var p = String(v).replace('+', '').split(/\s*[-–]\s*/).map(function(x){ return 10 - parseFloat(x.replace(',', '.')); }).sort(function(a, b){ return a - b; }); return p.length && !isNaN(p[0]) ? 'RPE ' + p.filter(function(x, i){ return p.indexOf(x) === i; }).map(function(x){ return String(x).replace('.', ','); }).join('-') : ''; }
   function celda(f, l, v, o){
-    o = o || {}; var at = ' data-jplf="' + f + '" data-l="' + l + '"' + (o.t != null ? ' data-t="' + o.t + '"' : '') + (o.g != null ? ' data-g="' + o.g + '"' : '');
+    o = o || {}; var at = ' data-jplf="' + f + '" data-l="' + l + '"' + (o.t != null ? ' data-t="' + o.t + '"' : '') + (o.g != null ? ' data-g="' + o.g + '"' : '') + (o.tr ? ' data-s="' + o.tr.s + '" data-e="' + o.tr.e + '"' : '');
     var inp = o.largo ? '<textarea rows="1" class="jpl-i" spellcheck="false" aria-label="' + esc(o.lb) + '"' + at + '>' + esc(v) + '</textarea>'
       : '<input type="text" class="jpl-i" autocomplete="off" aria-label="' + esc(o.lb) + '"' + (o.num ? ' inputmode="numeric"' : '') + ' placeholder="—" value="' + esc(v) + '"' + at + '>';
     if(!o.pasos) return inp;
@@ -219,7 +234,38 @@
   }
   /* el ejercicio está solo en el título («Fuerza principal – Hip thrust (17 MIN)») */
   function delTitulo(t){ var x = String(t || '').replace(/\s*\(\s*\d+[^()]*min[^()]*\)\s*$/i, '').trim(), i = x.search(/\s[–—-]\s/); return (i > 0 ? x.slice(i + 3) : x).trim() || 'Dosis del bloque'; }
+  var FMT = { emom: 'EMOM', every: 'Every', amrap: 'AMRAP', fortime: 'For Time', chipper: 'Chipper', rondas: 'Rondas', onoff: 'Trabajo / pausa', tabata: 'Tabata', acumular: 'Acumular', continuo: 'Continuo', escalera: 'Escalera' };
+  function nombreFmt(s){ if(s.k === 'puente') return 'Descanso entre partes'; if(s.fmt === 'emom' && s.cada > 60) return 'E' + Math.round(s.cada / 60) + 'MOM'; return s.chipper ? 'Chipper' : (FMT[s.fmt] || ''); }
+  function htmlLibre(f, lineas, sem){
+    var h = '<div class="jpl-h jpl-h2 jpl-hl"><span>' + (sem ? '<b>' + esc(sem) + '</b>' : '') + 'Ejercicio</span><span>Cantidad</span><span>Carga y detalle</span><span class="jpl-hx"></span></div>';
+    var T = function(t, lb, o){ o = o || {}; o.tr = t; o.lb = lb; return celda('tramo', t.l, t.v, o); };
+    var linea = function(l, cls, tag, lb){ return '<div class="jpl-g jpl-txt' + (cls ? ' ' + cls : '') + '"><div class="jpl-r">' + (tag ? '<em>' + esc(tag) + '</em>' : '') + celda('linea', l, lineas[l].trim(), { largo: 1, lb: lb || 'Renglón del bloque' }) + '</div></div>'; };
+    f.secciones.forEach(function(s){
+      var c = [], campo = function(t, lb, num, ant, desp){ if(t && t.l >= 0) c.push('<label class="jpl-lf"><span>' + lb + '</span>' + (ant ? '<i>' + ant + '</i>' : '') + T(t, lb, { num: num }) + (desp ? '<i>' + desp + '</i>' : '') + '</label>'); };
+      campo(s.min, 'Minutos', 1); campo(s.cadaT, 'Cada'); campo(s.rondas, s.fmt === 'every' ? 'Series' : 'Rondas'); campo(s.esquema, 'Reps por ronda'); campo(s.cap, 'Tope'); campo(s.meta, 'Objetivo por ronda');
+      if(s.rest && !s.rest.enTexto) campo(s.rest.t, 'Descanso', 0, '', s.restNota ? esc(s.restNota) : ''); campo(s.ratioT, 'Descanso'); campo(s.ritmo, 'Ritmo');
+      var nf = nombreFmt(s), tit = s.tit ? T(s.tit, 'Título de la parte') : '';
+      if(nf || s.cod || tit || c.length) h += '<div class="jpl-sh' + (s.k === 'puente' ? ' jpl-puente' : '') + '">' + (s.cod ? '<em>' + esc(s.cod) + '</em>' : '') + (nf ? '<b>' + esc(nf) + '</b>' : '') + (tit ? '<span class="jpl-st">' + tit + '</span>' : '') + (c.length ? '<div class="jpl-lfs">' + c.join('') + '</div>' : '') + '</div>';
+      if(s.cargas.length) h += '<div class="jpl-sh jpl-cargas"><b>Carga por ronda</b><div class="jpl-lfs">' + s.cargas.map(function(x){ return '<label class="jpl-lf"><span>' + esc(x.et) + '</span>' + T(x.t, 'Carga de la ' + x.et.toLowerCase()) + '</label>'; }).join('') + '</div></div>';
+      /* lo que la cabecera dice además del formato («alternando», «construyendo peso») se edita como renglón */
+      if(s.sub && s.cab) h += linea(s.cab.l, 'jpl-sub', '', 'Consigna del formato');
+      s.textos.filter(function(x){ return x.k === 'regla' || x.k === 'meta'; }).forEach(function(x){ x.ls.forEach(function(l){ h += linea(l, 'jpl-' + x.k, '', 'Consigna'); }); });
+      s.filas.forEach(function(x, i){
+        if(x.k === 'desc' || !x.nombre){ h += linea(x.l, 'jpl-desc', x.et ? x.et.replace(/^min(?:uto)?s?\s*/i, 'Min ') : '', x.k === 'desc' ? 'Descanso' : 'Renglón del bloque'); return; }
+        var nm = esc(x.nombre.v), tag = x.et ? x.et.replace(/^min(?:uto)?s?\s*/i, 'Min ') : (x.cod || ''), ot = s.filas[i - 1], sg = s.filas[i + 1];
+        var up = ot && ot.l2 == null && x.l2 == null, dn = sg && sg.l2 == null && x.l2 == null;
+        var ac = up || dn ? '<button type="button" data-jplm="-1"' + (up ? '' : ' disabled') + ' aria-label="Subir ' + nm + '" title="Subir">' + ICO.up + '</button><button type="button" data-jplm="1"' + (dn ? '' : ' disabled') + ' aria-label="Bajar ' + nm + '" title="Bajar">' + ICO.dn + '</button>' : '';
+        var det = [x.lado, x.detT ? '' : x.detalle, x.nota].filter(Boolean).join(' · ');
+        h += '<div class="jpl-g jpl-item jpl-lib" data-fl="' + x.l + '"><div class="jpl-r"><div class="jpl-n">' + (tag ? '<em>' + esc(tag) + '</em>' : '') + T(x.nombre, 'Ejercicio', { largo: 1 }) + (ac ? '<button type="button" class="jpl-mas" data-jplmas="1" aria-label="Mover ' + nm + '" aria-expanded="false">' + ICO.mas + '</button>' : '') + '</div>' +
+          '<div class="jpl-c jpl-cant">' + (x.cant ? (x.sets ? '<span class="jpl-sx">' + T(x.sets, 'Series', { num: 1 }) + '<i>×</i>' : '') + T(x.cant, 'Cantidad de ' + x.nombre.v, { largo: 1 }) + (x.sets ? '</span>' : '') : '<span class="jpl-sp">' + (s.esquema ? esc(s.esquema.v) : '—') + '</span>') + '</div>' +
+          '<div class="jpl-c jpl-det">' + (x.carga || x.ritmo || x.esf ? T(x.carga || x.ritmo || x.esf, x.ritmo ? 'Ritmo' : (x.esf ? 'Esfuerzo' : 'Carga'), { largo: 1 }) : '') + (x.detT ? '<span class="jpl-dt">' + T(x.detT, 'Detalle de ' + x.nombre.v, { largo: 1 }) + '</span>' : '') + (det ? '<small>' + esc(det) + '</small>' : '') + '</div><div class="jpl-a">' + ac + '</div></div></div>';
+      });
+      s.textos.filter(function(x){ return x.k === 'nota' || x.k === 'penal'; }).forEach(function(x){ x.ls.forEach(function(l, i){ h += linea(l, 'jpl-' + x.k + (i ? ' jpl-cont' : ''), '', x.tit || 'Nota'); }); });
+    });
+    return h;
+  }
   function html(lineas, sem, titulo){
+    var fl = libre(lineas, titulo); if(fl) return htmlLibre(fl, lineas, sem);
     var gs = grupos(lineas), hayEj = gs.some(function(g){ return g.k === 'ej'; }), hayItem = gs.some(function(g){ return g.k === 'item'; });
     var letras = gs.filter(function(g){ return g.k === 'ej' && g.cod; }).length, n = 0;
     var S0 = sem ? '<b>' + esc(sem) + '</b>' : '';
@@ -299,7 +345,7 @@
   function ver(v){ VER = !!v; aplicar(); return VER; }
 
   /* ---------- 4 · edición en el lugar ---------- */
-  function ref(el){ var g = el.closest('.jpl-g'); return { f: el.getAttribute('data-jplf'), l: +el.getAttribute('data-l'), t: el.hasAttribute('data-t') ? +el.getAttribute('data-t') : null, g: g ? +g.getAttribute('data-g') : null }; }
+  function ref(el){ var g = el.closest('.jpl-g'); return { f: el.getAttribute('data-jplf'), l: +el.getAttribute('data-l'), s: +el.getAttribute('data-s'), e: +el.getAttribute('data-e'), t: el.hasAttribute('data-t') ? +el.getAttribute('data-t') : null, g: g ? +g.getAttribute('data-g') : null }; }
   function escribir(bl, ls){ var ta = texto(bl); ta.value = ls.join('\n'); ta.dispatchEvent(new Event('input', { bubbles: true })); pintar(bl); }
   var AYUDA = { sets: 'Series: un número, por ejemplo 4', reps: 'Reps: 8-10, 12, 30s, 20 m o 10 por lado', rir: 'RIR: 2, 1-2 o 1,5', tempo: 'Tempo: cuatro cifras, por ejemplo 3010', carga: 'Carga: 80 kg, 75% o 60 lb', rest: 'Descanso: 90, 90 s, 2 min o 1:30' };
   function confirmar(el){
@@ -335,13 +381,14 @@
       var n = paso(String(texto(bl).value).split('\n'), ref(el), +t.getAttribute('data-jplp')); if(n) escribir(bl, n); return;
     }
     if(t.hasAttribute('data-jplm')){
-      var dir = +t.getAttribute('data-jplm'), ls = String(texto(bl).value).split('\n'), m = mover(ls, gi, dir); if(!m) return;
-      var b = window.findBlock(texto(bl).getAttribute('data-b')), wk = parseInt(texto(bl).getAttribute('data-wk'), 10) || 0;
+      var dir = +t.getAttribute('data-jplm'), ls = String(texto(bl).value).split('\n'), b = window.findBlock(texto(bl).getAttribute('data-b')), fl = g.getAttribute('data-fl');
+      var m = fl != null ? moverLibre(ls, b && b.titulo, +fl, dir) : mover(ls, gi, dir); if(!m) return;
+      var wk = parseInt(texto(bl).getAttribute('data-wk'), 10) || 0;
       try{ if(window.CoachUndo) window.CoachUndo.vigilar('Mover ejercicio'); }catch(x){}
       escribir(bl, m);
       var sem = [0, 1, 2, 3].filter(function(k){ return k !== wk && window.jpSemanaPropia && (k === 0 ? wk > 0 : window.jpSemanaPropia(b, k)); }).length;
       aviso('Orden cambiado' + (sem ? ' solo en S' + (wk + 1) : '') + (b && /\b[A-F][12]\b/.test(String(b.tips || '')) && grupos(m).some(function(x){ return x.cod; }) ? ' · revisá los tips: nombran A1 / A2' : ''));
-      var ng = bl.querySelector('.jpl-g[data-g="' + (gi + dir) + '"]'); if(ng){ if(g.classList.contains('on')) activar(ng); var bt = ng.querySelector('[data-jplm="' + dir + '"]:not([disabled])') || ng.querySelector('[data-jplm]:not([disabled])'); if(bt) try{ bt.focus({ preventScroll: true }); }catch(x){} }
+      var ngs = [].slice.call(bl.querySelectorAll('.jpl-lib')), ng = fl != null ? ngs[ngs.indexOf(g) + dir] : bl.querySelector('.jpl-g[data-g="' + (gi + dir) + '"]'); if(ng){ if(g.classList.contains('on')) activar(ng); var bt = ng.querySelector('[data-jplm="' + dir + '"]:not([disabled])') || ng.querySelector('[data-jplm]:not([disabled])'); if(bt) try{ bt.focus({ preventScroll: true }); }catch(x){} }
       return;
     }
     if(t.hasAttribute('data-jplc')){
@@ -364,5 +411,5 @@
   D.addEventListener('input', function(e){ var t = e.target; if(t && t.matches && t.matches('#dayPanel textarea[data-bf="items"]')) programar(); }, true);
   function montar(){ if(!D.getElementById('v-builder')) return; if(!obs && window.MutationObserver) obs = new MutationObserver(cambio); aplicar(); }
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', montar); else montar();
-  window.JPL = { leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
+  window.JPL = { libre: libre, moverLibre: moverLibre, leer: leer, grupos: grupos, aplicarCampo: aplicarCampo, paso: paso, mover: mover, html: html, ver: ver, aplicar: aplicar };
 })();

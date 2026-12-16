@@ -80,6 +80,12 @@
     if(!b) return '';
     var est = [], rest = '', rir = '', rirs = [], nombres = 0, letras = 0;
     var its = typeof window.jpItemsVista === 'function' ? window.jpItemsVista(b) : b.items;      /* v77: el renglón plegado muestra la semana que se está editando */
+    /* v83: un formato libre se resume con sus partes («EMOM de 16 min · 3 ejercicios») */
+    var fl = Array.isArray(its) && typeof jpFormatoBloque === 'function' ? jpFormatoBloque(its.map(String), b.titulo) : null;
+    if(fl && fl.libre){
+      var ps = jpFormatoPartes(fl).filter(function(q){ return !q.puente; }), ne = fl.secciones.reduce(function(x, s){ return x + s.filas.filter(function(y){ return y.k === 'ej'; }).length; }, 0);
+      return ps.slice(0, 3).map(function(q){ return (q.cod ? q.cod + ' ' : '') + q.cab.split(' · ').slice(0, ps.length > 1 ? 1 : 2).join(' · '); }).filter(Boolean).join(' / ') + (ps.length > 3 ? '…' : '') + ' · ' + ne + (ne === 1 ? ' ejercicio' : ' ejercicios') + (b.optional ? ' · Solo extendida' : '');
+    }
     if(Array.isArray(its) && its.length){
       its.forEach(function(l){
         var t = plano(l); if(!t) return;

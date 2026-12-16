@@ -205,3 +205,7 @@ Nota v30/v31: los casos que registran series borran sus claves de prueba (`tv30*
 ## Planilla editable del Builder (`cases-v82.js`)
 
 Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-planilla.js`). 4 casos: lectura de cada renglón (coincide en todo el Banco con el lector del PDF y no confunde consignas con dosis), escritura de un solo tramo sin tocar el resto del texto, edición con el bloque plegado y aislada por semana (mirar no escribe), y controles de 44 px o más (− / +, subir / bajar, «Cambiar», «Ver resumen»). `v75.bld.01` mide el título en las dos vistas.
+
+## Todos los formatos en un constructor (`cases-v83.js`)
+
+7 casos sobre los textos de `window.JP_V83`. `medirV83` corre en el Builder del sandbox: lectura de cada formato sin perder renglones (`src/shared/formatos.js`), dosis clásicas intactas, constructor sin «CrossFit & Hyrox», importación de una sesión pegada, plan viejo de CrossFit sin cambios y planilla que toca un solo tramo de una sola semana. `tableroV83` mide la app del alumno: tablero, reloj y registro por formato (índices 42+ y notas `__cont_` del almacenamiento de siempre) y la vista anterior cuando ya había cargas. `modoV83` mide el contraste real en Modo Oscuro y Modo Claro; la única clave nueva es `coachjp_alumno_tema`.

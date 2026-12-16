@@ -118,6 +118,16 @@
       var ls = lineasDe(b, wk).map(limpio).filter(Boolean); if(!ls.length) return null;
       return { titulo: limpio(b.titulo), libre: true, filas: ls, opcional: !!b.optional, notas: [] };
     }
+    var fl = b.tipo === 'list' && typeof jpFormatoBloque === 'function' ? jpFormatoBloque(lineasDe(b, wk).map(String), b.titulo) : null;
+    if(fl && fl.libre){      /* v83: cada parte con su cabecera, los ejercicios con su cantidad y las notas al pie */
+      var ps = jpFormatoPartes(fl), filas = [], unica = ps.length === 1 && !ps[0].cod && !ps[0].tit && ps[0].cab.length <= 44 ? ps[0].cab : '';
+      ps.forEach(function(q){
+        var cab = [q.cod, q.tit, q.cab].filter(Boolean).join(' · '); if(cab && !unica) filas.push({ cab: cab });
+        q.filas.forEach(function(x){ filas.push({ ej: (x.et ? x.et + ' · ' : '') + x.nombre, tag: '', series: x.sets || '', reps: x.sets ? x.cant.replace(/^.*? × /, '') : x.cant, cant: x.sets ? '' : x.cant, rir: '', rest: '', notas: x.det ? [x.det] : [] }); });
+        if(!unica) q.notas.forEach(function(n){ filas.push({ nota: n }); });
+      });
+      return { titulo: limpio(b.titulo).replace(/\s*\(\s*\d+\s*min\s*\)\s*$/i, ''), filas: filas, partes: ps, biset: false, rondas: unica, calor: window.jpFichaEsCalor(b), opcional: !!b.optional, notas: unica ? ps[0].notas : [] };
+    }
     var r = window.jpFichaFilas(b, wk); if(!r || !r.filas.length) return null;
     return { titulo: window.jpFichaTitulo(limpio(b.titulo), r.filas), filas: r.rondas ? r.filas.map(function(f){ return f.series === r.rondas ? Object.assign({}, f, { series: '' }) : f; }) : r.filas, biset: !!r.biset, rondas: r.rondas || '', calor: window.jpFichaEsCalor(b), opcional: !!b.optional, notas: (r.notas || []).filter(Boolean) };
   }
@@ -162,6 +172,8 @@
   function altoCifra(c){ return !c ? 0 : c.chico ? c.chico.length * 11.5 : c.ls.length * (c.t + 1.5) + (c.pie || []).length * 9; }
   var TAG = 26;      /* ancho fijo de la letra (A1, A2…): los nombres arrancan todos en la misma línea */
   function medirFila(f, calor){
+    if(f.cab){ var lc = partir(f.cab, 'B', 9.5, CW - PAD * 2 - 8); return { cab: lc, h: lc.length * 12.5 + 9 }; }
+    if(f.nota){ var ln = partir(limpio(f.nota), 'H', 8.5, CW - PAD * 2); return { nota: ln, h: ln.length * 11 + 8 }; }
     var suelta = typeof f === 'string' ? f : (!f.series && !f.reps && !f.rir && !f.rest && !f.tag && String(f.ej).length > 40) ? f.ej : '';      /* renglón de texto: a todo el ancho */
     if(suelta){ var l = partir(suelta, 'H', 10, CW - PAD * 2); return { libre: l, h: l.length * 13.5 + 8 }; }
     var tag = ansi(f.tag), tw = tag ? TAG : 0;
@@ -190,6 +202,8 @@
     (c.pie || []).forEach(function(s, i){ L.centrado(s, x, w, y0 + c.ls.length * (c.t + 1.5) - 2 + i * 9, 'H', 8, GRIS); });
   }
   function pintarFila(L, r, y, calor){
+    if(r.cab){ L.caja(X + PAD - 2, y + 2.5, CW - PAD * 2 + 4, r.h - 5, SUAVE, 4); L.caja(X + PAD - 2, y + 2.5, 2.5, r.h - 5, NARANJA); r.cab.forEach(function(s, i){ L.texto(s, X + PAD + 7, y + 13 + i * 12.5, 'B', 9.5, NARANJA_T); }); return; }
+    if(r.nota){ r.nota.forEach(function(s, i){ L.texto(s, X + PAD, y + 11.5 + i * 11, 'H', 8.5, GRIS); }); return; }
     if(r.libre){ r.libre.forEach(function(s, i){ L.texto(s, X + PAD, y + 12 + i * 13.5, 'H', 10, TINTA); }); return; }
     var pad = calor ? 3.5 : 5, y0 = y + pad, x = COL.ej[0];
     if(r.tag){ L.caja(x, y0 + (r.linea - 15) / 2, r.tw - 7, 15, null, 3, NARANJA, 0.9); L.centrado(r.tag, x, r.tw - 7, y0 + (r.linea - 15) / 2 + 10.8, 'C', 9, NARANJA_T); }
@@ -210,7 +224,7 @@
     L.caja(X, y, CW, h, BLANCO, 7, LINEA, 0.9);
     L.caja(X + 0.45, y + 0.45, CW - 0.9, CAB_B - 3, SUAVE, 6.6, null, 0, false);
     L.caja(X + PAD, y + 4.5, 17, 16, NOCHE, 4); L.centrado(String(n), X + PAD, 17, y + 16, 'C', 9.5, BLANCO);
-    var der = sigue ? 'continúa' : b.biset ? (b.filas.length > 2 ? 'van seguidos, sin pausa' : 'los dos seguidos, sin pausa') : (b.rondas || (b.calor && b.filas.every(function(f){ return !f.series && !f.rest; }) ? 'seguido, sin pausa' : ''));
+    var der = sigue ? 'continúa' : b.biset ? (b.filas.length > 2 ? 'van seguidos, sin pausa' : 'los dos seguidos, sin pausa') : (b.rondas || (b.calor && !b.partes && b.filas.every(function(f){ return !f.series && !f.rest; }) ? 'seguido, sin pausa' : ''));
     if(b.opcional) der = der ? 'opcional · ' + der : 'opcional';
     der = ansi(der);
     var wd = der ? ancho(der, 'H', 8.5) + 10 : 0, t = ansi((b.titulo || 'Bloque ' + n).toUpperCase()), w = CW - PAD * 2 - 25 - wd, tam = ajustar(t, 'C', 11, 8, w, 0.2);
@@ -219,7 +233,7 @@
     if(der) L.derecha(der, X + CW - PAD, y + 15.6, 'H', 8.5, b.biset ? NARANJA_T : GRIS);
     var yy = y + CAB_B;
     if(b.biset) L.linea(X + 2.6, yy + 5, X + 2.6, yy + filas.reduce(function(s, f){ return s + f.h; }, 0) - 5, NARANJA, 2);
-    filas.forEach(function(r, i){ if(i) L.linea(X + PAD, yy, X + CW - PAD, yy, LINEA, 0.6); pintarFila(L, r, yy, b.calor); yy += r.h; });
+    filas.forEach(function(r, i){ if(i && !r.cab && !filas[i - 1].cab) L.linea(X + PAD, yy, X + CW - PAD, yy, LINEA, 0.6); pintarFila(L, r, yy, b.calor); yy += r.h; });
     notas.forEach(function(s, i){ L.texto(s, X + PAD, yy + 11 + i * 11, 'H', 8.5, GRIS); });
     return h;
   }
@@ -263,7 +277,7 @@
       L.caja(X, y, 3.5, h + 1, NARANJA);
       L.texto(sup, X + 12, y + 8.5, 'C', ls.length ? 9.5 : 12, NARANJA_T, 1); ls.forEach(function(q, i){ L.texto(q, X + 12, y + 25 + i * 18, 'C', 16, TINTA, 0.2); });
       y += h + 15;
-      if(dia.bloques.every(function(b){ return b.libre; })){ y -= 3; return; }      /* CrossFit: renglones de texto, sin columnas */
+      if(dia.bloques.every(function(b){ return b.libre || b.partes; })){ y -= 3; return; }      /* CrossFit: renglones de texto, sin columnas */
       [['EJERCICIO', COL.ej, 0], ['SERIES', COL.ser, 1], ['REPS', COL.reps, 1], ['CARGA / RIR', COL.rir, 1], ['DESCANSO', COL.rest, 1]].forEach(function(c){ if(c[2]) L.centrado(c[0], c[1][0], c[1][1], y, 'B', 7, GRIS); else L.texto(c[0], c[1][0], y, 'B', 7, GRIS); });
       y += 6;
     }

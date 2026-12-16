@@ -99,8 +99,16 @@
     out.extra = out.extra.filter(Boolean);
     return out;
   }
+  /* v83 · bloque en formato libre (EMOM, For Time, rondas, escalera, acumulado…): se cuenta por partes, sin forzarlo a «series × reps» */
+  function libre(partes){
+    var b = { ejercicios: [], rondas: '', rest: 0, notas: [], partes: partes };
+    partes.forEach(function(p){ p.filas.forEach(function(f){ if(!f.desc) b.ejercicios.push({ tag: /^[A-Z]\d/.test(f.et) ? f.et : '', nombre: f.nombre, dosis: dosis(''), cantidad: f.cant, notas: f.det ? [f.det] : [] }); }); });
+    return b;
+  }
   /* un bloque → { ejercicios: [{ tag, nombre, dosis, cantidad, notas }], rondas, rest, notas } */
-  function bloque(lineas){
+  function bloque(lineas, titulo){
+    var fl = typeof jpFormatoBloque === 'function' ? jpFormatoBloque((lineas || []).map(String), titulo || '') : null;
+    if(fl && fl.libre) return libre(jpFormatoPartes(fl));
     var b = { ejercicios: [], rondas: '', rest: 0, notas: [] }, cur = null;
     (lineas || []).forEach(function(l0){
       var t = String(l0 == null ? '' : l0).trim(), m; if(!t) return;
@@ -147,8 +155,8 @@
       var bloques = [];
       (d.bloques || []).forEach(function(bl){
         var ls = lineasSemana(bl, wk); if(!ls.length) return;
-        var b = bloque(ls); if(!b.ejercicios.length && !b.notas.length) return;
-        b.titulo = tituloBloque(bl, bloques.length + 1); b.biset = esBiset(bl, b); b.opcional = !!bl.optional; b.calentamiento = bl.modalidad === 'calentamiento';
+        var b = bloque(ls, bl.titulo || bl.title); if(!b.ejercicios.length && !b.notas.length) return;
+        b.titulo = tituloBloque(bl, bloques.length + 1); b.biset = !b.partes && esBiset(bl, b); b.opcional = !!bl.optional; b.calentamiento = bl.modalidad === 'calentamiento';
         if(b.biset && !b.rest){ var ult = b.ejercicios[b.ejercicios.length - 1]; if(ult && ult.dosis.rest){ b.rest = ult.dosis.rest; ult.dosis.rest = 0; } }      /* en el biset el descanso es al cerrar la ronda */
         bloques.push(b);
       });
@@ -183,6 +191,14 @@
       L.push(''); L.push('*' + d.corto.toUpperCase() + (d.titulo ? ' · ' + d.titulo.toUpperCase() : '') + '*');
       d.bloques.forEach(function(b, bi){
         L.push(''); L.push('*' + (bi + 1) + '. ' + b.titulo + '*' + (b.opcional ? ' _(opcional)_' : ''));
+        if(b.partes){
+          b.partes.forEach(function(q){
+            var cab = [q.cod, q.tit, q.cab].filter(Boolean).join(' · '); if(cab) L.push('*' + cab + '*');
+            q.filas.forEach(function(f){ L.push((f.et ? f.et + ': ' : '• ') + (f.cant ? f.cant + ' · ' : '') + f.nombre); if(f.det) L.push('   ' + f.det); });
+            q.notas.forEach(function(n){ L.push('_' + n.replace(/_/g, ' ') + '_'); });
+          });
+          return;
+        }
         if(b.biset) L.push('_Los ejercicios con letra (A1, A2…) van seguidos, sin descanso entre ellos._');
         if(b.rondas) L.push(b.rondas);
         b.ejercicios.forEach(function(e){
@@ -211,13 +227,16 @@
           return '<div class="b"><h3><em>' + (bi + 1) + '</em>' + esc(b.titulo) + (b.opcional ? ' <small>(opcional)</small>' : '') + '</h3>' +
             (b.biset ? '<p class="bi">Los ejercicios con letra (A1, A2…) van seguidos, sin descanso entre ellos.</p>' : '') +
             (b.rondas ? '<p class="bi">' + esc(b.rondas) + '</p>' : '') +
-            b.ejercicios.map(function(e){
+            (b.partes ? b.partes.map(function(q){
+              var cab = [q.cod, q.tit, q.cab].filter(Boolean).join(' · ');
+              return (cab ? '<p class="bi">' + esc(cab) + '</p>' : '') + q.filas.map(function(f){ return '<div class="e"><div class="ec"><b>' + esc((f.et ? f.et + ': ' : '') + f.nombre) + '</b>' + (f.cant ? '<p class="dz">' + esc(f.cant) + '</p>' : '') + (f.det ? '<p class="dt">' + esc(f.det) + '</p>' : '') + '</div></div>'; }).join('') + q.notas.map(function(n){ return '<p class="nt">' + esc(n) + '</p>'; }).join('');
+            }) : b.ejercicios.map(function(e){
               var dz = lineaDosis(e), det = lineaDetalle(e);
               if(b.calentamiento && !e.dosis.series) return '<div class="w"><b>' + esc(e.nombre) + '</b>' + (e.cantidad ? '<span>' + esc(e.cantidad) + '</span>' : '') + '</div>';
               return '<div class="e">' + (e.tag ? '<span class="tg">' + esc(e.tag) + '</span>' : '') + '<div class="ec"><b>' + esc(e.nombre) + '</b>' +
                 (dz ? '<p class="dz">' + esc(dz) + '</p>' : '') + (det ? '<p class="dt">' + esc(det) + '</p>' : '') +
                 cajas(e.dosis.series) + '</div></div>';      /* v67: en el PDF solo lo necesario para entrenar (las notas quedan en la app y en el texto de WhatsApp) */
-            }).join('') +
+            })).join('') +
             (b.rest ? '<p class="rs">' + (b.biset ? 'Descanso al terminar la ronda: ' : 'Descanso: ') + esc(seg(b.rest)) + '</p>' : '') + '</div>';
         }).join('') + '</section>';
     }).join('');
