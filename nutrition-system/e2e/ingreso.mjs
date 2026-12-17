@@ -12,8 +12,12 @@ try {
 }
 const OUT = new URL('../out/', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.woff': 'font/woff', '.txt': 'text/plain', '.webmanifest': 'application/manifest+json' };
+// Igual que smoke.mjs: en CI el build lleva basePath (BASE_PATH=/repo/nutrition).
+const BASE = (process.env.BASE_PATH || '').replace(/\/$/, '');
 const srv = createServer((req, res) => {
-  const p = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '');
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (BASE && p.startsWith(BASE)) p = p.slice(BASE.length) || '/';
+  p = p.replace(/^\/+/, '');
   let f = normalize(join(OUT, p));
   if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
   if (!existsSync(f)) {
@@ -23,7 +27,7 @@ const srv = createServer((req, res) => {
   res.setHeader('Content-Type', TYPES[extname(f)] ?? 'application/octet-stream');
   res.end(readFileSync(f));
 }).listen(0);
-const ROOT = `http://127.0.0.1:${srv.address().port}`;
+const ROOT = `http://127.0.0.1:${srv.address().port}${BASE}`;
 
 let fails = 0;
 const check = (ok, msg) => {
