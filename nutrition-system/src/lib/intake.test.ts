@@ -1,6 +1,6 @@
 // Ficha de ingreso: texto para WhatsApp ⇄ lectura en el Builder ⇄ volcado al plan. Uso: npm run test:unit
 import { allergiesOf } from './allergens';
-import { applyIntake, emptyIntake, fichaText, fichaWaLink, parseFicha, stepErrors, type IntakeData } from './intake';
+import { applyIntake, cleanText, emptyIntake, fichaText, fichaWaLink, parseFicha, stepErrors, type IntakeData } from './intake';
 import { seedPlan } from './seed';
 
 const fails: string[] = [];
@@ -50,6 +50,8 @@ for (const [label, raw] of [['texto plano', SAMPLE], ['con formato de WhatsApp',
   eq([d.despertar, d.dormir, d.colacion, d.desayuno, d.almuerzo, d.merienda, d.cena, d.agua], ['07:30', '23:30', 'No', '08:00', '13:00', '18:00', '21:30', '2.5'], `${label} · horarios`);
   eq([d.noCome, d.salidas, d.notas], ['Mondongo, hígado, brócoli', '2', 'Prefiero almuerzos rápidos para llevar al trabajo.'], `${label} · preferencias`);
 }
+// Una ficha vieja (sin los campos nuevos) se sigue leyendo: vienen vacíos.
+{ const v = parseFicha(SAMPLE)!.data; eq([v.grasa, v.antojos, v.sueno], ['', [], ''], 'ficha sin campos nuevos'); }
 if (parseFicha('Hola, ¿cómo estás?')) fails.push('Un mensaje sin ficha no debería leerse como ficha');
 
 // 2 · Ida y vuelta: lo que arma el formulario se lee igual en el Builder.
@@ -72,6 +74,23 @@ eq([back.alergias, back.enfoque, back.medicacion, back.digestivo, back.infusione
 if (back.notas !== 'Viajo seguido los martes') fails.push(`Una «|» en las notas no debe romper la ficha: ${back.notas}`);
 if (!fichaWaLink(full, '381 444-5566').startsWith('https://wa.me/5493814445566?text=---%20FICHA')) fails.push(`Link de WhatsApp al número del coach: ${fichaWaLink(full, '381 444-5566').slice(0, 60)}`);
 if (!fichaWaLink(full, '').startsWith('https://wa.me/?text=')) fails.push('Sin número configurado, WhatsApp abre para elegir contacto');
+
+// 2b · Campos clínicos nuevos (opcionales) y limpieza del texto libre.
+const extra: IntakeData = { ...full, grasa: '18,5', antojos: ['Noche', 'Dulce'], sueno: 'Regular', favProteinas: ' Pollo,,  huevo , ', favCarbos: 'arroz,', noCome: 'hígado ,, mondongo,', notas: 'Viajo  mucho,' };
+const tx2 = fichaText(extra);
+if (!/^Grasa_%: 18,5 %$/m.test(tx2)) fails.push('Línea Grasa_%');
+if (!/^Antojos: Noche, Dulce$/m.test(tx2) || !/^Sueno: Regular$/m.test(tx2)) fails.push('Líneas Antojos / Sueno');
+if (!/^Favoritos: Pollo, huevo, arroz, Frutillas, Palta$/m.test(tx2)) fails.push(`Favoritos sin comas sobrantes: ${/^Favoritos: .*$/m.exec(tx2)?.[0]}`);
+if (!/^No_come: hígado, mondongo$/m.test(tx2) || !/^Notas: Viajo mucho$/m.test(tx2)) fails.push('No come / notas prolijos');
+if (/  |,\s*$|,,/m.test(tx2.split('\n').filter((l) => !l.startsWith('---')).join('\n'))) fails.push('Quedan espacios dobles o comas sobrantes en la ficha');
+eq([cleanText('2,5 L'), cleanText('a ,b,, c,'), cleanText('  ,hola  ')], ['2,5 L', 'a, b, c', 'hola'], 'cleanText no toca decimales');
+if (/^(Grasa_%|Antojos|Sueno):/m.test(txt)) fails.push('Sin completar, los campos nuevos no aparecen en la ficha');
+const b2 = parseFicha(tx2)!.data;
+eq([b2.grasa, b2.antojos, b2.sueno], ['18.5', ['Noche', 'Dulce'], 'Regular'], 'ida y vuelta · campos nuevos');
+const p2 = applyIntake(seedPlan(), b2).plan.profile;
+if (p2.bodyFatPct !== 18.5) fails.push(`% de grasa al perfil: ${p2.bodyFatPct}`);
+if (!/Grasa corporal informada: 18\.5 %/.test(p2.notes) || !/Hambre \/ antojos: Noche, Dulce/.test(p2.notes) || !/Sueño \/ estrés: Regular/.test(p2.notes)) fails.push(`Campos nuevos a las notas: ${p2.notes}`);
+if (!stepErrors({ ...full, grasa: '80' }, 0).grasa || stepErrors({ ...full, grasa: '' }, 0).grasa) fails.push('Validación del % de grasa (opcional, 3 a 60)');
 
 // 3 · Validación por paso.
 if (!stepErrors(emptyIntake(), 0).nombre || !stepErrors({ ...full, peso: '12' }, 0).peso || Object.keys(stepErrors(full, 0)).length) fails.push('Validación del paso 1');

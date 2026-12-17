@@ -16,6 +16,8 @@ export interface IntakeData {
   edad: string;
   peso: string;
   altura: string;
+  /** % de grasa corporal (opcional, si lo conoce por bioimpedancia, pliegues, DEXA…). */
+  grasa: string;
   whatsapp: string;
   ciudad: string;
   email: string;
@@ -45,6 +47,10 @@ export interface IntakeData {
   cena: string;
   agua: string;
   infusiones: string[];
+  /** Momentos de más hambre / antojos (opcional, varios). */
+  antojos: string[];
+  /** Calidad de sueño / estrés (opcional). */
+  sueno: '' | 'Bueno' | 'Regular' | 'Malo';
   // Paso 5 · gustos, rechazos y estilo de vida
   favProteinas: string;
   favCarbos: string;
@@ -63,14 +69,16 @@ export const NEAT = ['Escritorio', 'Moderado', 'Físico activo'] as const;
 export const ENFOQUES = ['Estándar / Balanceado', 'Low Carb', 'Keto', 'Vegetariano', 'Ayuno intermitente'] as const;
 export const ALERGIAS = ['TACC / Celíaco', 'Lactosa', 'APLV', 'Huevo', 'Frutos secos', 'Maní', 'Soja', 'Pescado / Mariscos'] as const;
 export const INFUSIONES = ['Mate', 'Café', 'Té'] as const;
+export const ANTOJOS = ['Mañana', 'Tarde', 'Noche', 'Dulce', 'Salado', 'No tengo'] as const;
+export const SUENO = ['Bueno', 'Regular', 'Malo'] as const;
 export const COCINA = ['Cocino a diario', 'Meal prep (cocino para varios días)', 'Casi no cocino'] as const;
 export const PRESUPUESTO = ['Estándar', 'Económico'] as const;
 
 export const emptyIntake = (): IntakeData => ({
-  nombre: '', sexo: '', edad: '', peso: '', altura: '', whatsapp: '', ciudad: '', email: '',
+  nombre: '', sexo: '', edad: '', peso: '', altura: '', grasa: '', whatsapp: '', ciudad: '', email: '',
   objetivo: '', deportes: [], deporteOtro: '', dias: '', duracion: '', horario: '', neat: '', lesiones: '',
   enfoque: '', alergias: [], medicacion: '', suplementos: '', digestivo: '',
-  despertar: '', dormir: '', colacion: '', comidas: '', desayuno: '', almuerzo: '', merienda: '', cena: '', agua: '', infusiones: [],
+  despertar: '', dormir: '', colacion: '', comidas: '', desayuno: '', almuerzo: '', merienda: '', cena: '', agua: '', infusiones: [], antojos: [], sueno: '',
   favProteinas: '', favCarbos: '', favFrutas: '', favGrasas: '', noCome: '', cocina: '', presupuesto: '', salidas: '', notas: '',
 });
 
@@ -106,6 +114,7 @@ export function stepErrors(d: IntakeData, i: number): Partial<Record<keyof Intak
     if (d.edad && !(num(d.edad) >= 12 && num(d.edad) <= 90)) e.edad = 'Edad entre 12 y 90 años';
     if (d.peso && !(num(d.peso) >= 30 && num(d.peso) <= 250)) e.peso = 'Peso en kg (30 a 250)';
     if (d.altura && !(num(d.altura) >= 120 && num(d.altura) <= 230)) e.altura = 'Altura en cm (120 a 230)';
+    if (d.grasa.trim() && !(num(d.grasa) >= 3 && num(d.grasa) <= 60)) e.grasa = 'Entre 3 y 60 %';
     if (d.whatsapp && d.whatsapp.replace(/\D/g, '').length < 8) e.whatsapp = 'Número con código de área';
     if (d.email && !/^\S+@\S+\.\S+$/.test(d.email)) e.email = 'Email no válido';
   }
@@ -114,11 +123,18 @@ export function stepErrors(d: IntakeData, i: number): Partial<Record<keyof Intak
 }
 
 const clean = (s: string) => String(s ?? '').replace(/[\r\n|]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-const orNone = (s: string) => clean(s) || 'Ninguna';
+/** Texto libre: además de lo anterior, comas repetidas o sueltas al final («pollo,, carne ,») quedan prolijas. No toca decimales («2,5»). */
+export const cleanText = (s: string) =>
+  clean(s)
+    .replace(/\s*,(?:\s*,)+/g, ',')
+    .replace(/\s+,/g, ',')
+    .replace(/,(?=[^\s\d])/g, ', ')
+    .replace(/^[\s,;.]+|[\s,;]+$/g, '');
+const orNone = (s: string) => cleanText(s) || 'Ninguna';
 
 /** Deportes elegidos + «otro» escrito a mano («CrossFit + Musculación»). */
-export const disciplinaText = (d: IntakeData) => [...d.deportes, ...(d.deporteOtro.trim() ? [clean(d.deporteOtro)] : [])].join(' + ');
-export const favoritosText = (d: IntakeData) => [d.favProteinas, d.favCarbos, d.favFrutas, d.favGrasas].map(clean).filter(Boolean).join(', ');
+export const disciplinaText = (d: IntakeData) => [...d.deportes, ...(cleanText(d.deporteOtro) ? [cleanText(d.deporteOtro)] : [])].join(' + ');
+export const favoritosText = (d: IntakeData) => [d.favProteinas, d.favCarbos, d.favFrutas, d.favGrasas].map(cleanText).filter(Boolean).join(', ');
 
 export const FICHA_START = '--- FICHA DE INGRESO NUTRIRCE & COACH JP ---';
 export const FICHA_END = '--- FIN FICHA ---';
@@ -132,8 +148,9 @@ export function fichaText(d: IntakeData): string {
   add('Edad', d.edad);
   add('Peso', `${clean(d.peso).replace(/\s*kg$/i, '')} kg`);
   add('Altura', `${clean(d.altura).replace(/\s*cm$/i, '')} cm`);
+  if (clean(d.grasa)) add('Grasa_%', `${clean(d.grasa).replace(/\s*%$/, '')} %`);
   add('WhatsApp', d.whatsapp);
-  if (clean(d.ciudad)) add('Ciudad', d.ciudad);
+  if (cleanText(d.ciudad)) add('Ciudad', cleanText(d.ciudad));
   if (clean(d.email)) add('Email', d.email);
   add('Objetivo', d.objetivo);
   L.push('[DEPORTE]');
@@ -148,12 +165,14 @@ export function fichaText(d: IntakeData): string {
   add('Alergias', d.alergias.length ? d.alergias.join(', ') : 'Ninguna');
   add('Medicacion', orNone(d.medicacion));
   add('Suplementos', orNone(d.suplementos));
-  if (clean(d.digestivo)) add('Digestivo', d.digestivo);
+  if (cleanText(d.digestivo)) add('Digestivo', cleanText(d.digestivo));
   L.push('[HORARIOS]');
   add('Despertar', hhmm(d.despertar));
   add('Dormir', hhmm(d.dormir));
   add('Colacion_media_manana', d.colacion);
   if (clean(d.comidas)) add('Comidas_dia', d.comidas);
+  if (d.antojos.length) add('Antojos', d.antojos.join(', '));
+  if (d.sueno) add('Sueno', d.sueno);
   L.push(`Desayuno: ${hhmm(d.desayuno)} | Almuerzo: ${hhmm(d.almuerzo)} | Merienda: ${hhmm(d.merienda)} | Cena: ${hhmm(d.cena)}`);
   add('Agua', `${clean(d.agua).replace(/\s*l(itros?)?$/i, '') || '-'} L`);
   if (d.infusiones.length) add('Infusiones', d.infusiones.join(', '));
@@ -163,7 +182,7 @@ export function fichaText(d: IntakeData): string {
   if (clean(d.cocina)) add('Cocina', d.cocina);
   if (clean(d.presupuesto)) add('Presupuesto', d.presupuesto);
   add('Salidas_semana', d.salidas || '0');
-  add('Notas', clean(d.notas) || '-');
+  add('Notas', cleanText(d.notas) || '-');
   L.push(FICHA_END);
   return L.join('\n');
 }
@@ -216,6 +235,7 @@ export function parseFicha(raw: string): ParsedFicha | null {
   d.edad = g('edad').replace(/\D+$/, '');
   d.peso = String(num(g('peso')) || '');
   d.altura = String(num(g('altura')) || '');
+  d.grasa = String(num(g('grasa', 'grasa_corporal')) || '');
   d.whatsapp = g('whatsapp');
   d.ciudad = g('ciudad', 'ciudad/pais');
   d.email = g('email');
@@ -242,6 +262,9 @@ export function parseFicha(raw: string): ParsedFicha | null {
   d.cena = hhmm(g('cena'));
   d.agua = String(num(g('agua')) || '');
   d.infusiones = list(g('infusiones'));
+  d.antojos = list(g('antojos', 'hambre', 'hambre/antojos'));
+  const sn = g('sueno', 'sueno/estres');
+  d.sueno = /^b/i.test(sn) ? 'Bueno' : /^r/i.test(sn) ? 'Regular' : /^m/i.test(sn) ? 'Malo' : '';
   d.favProteinas = none(g('favoritos')).replace(/^-$/, '');
   d.noCome = none(g('no_come'));
   d.cocina = g('cocina');
@@ -312,6 +335,8 @@ export function applyIntake(plan: AthletePlan, d: IntakeData): { plan: AthletePl
   if (edad >= 12 && edad <= 90) set('Edad', (pr.age = Math.round(edad)));
   if (peso >= 30 && peso <= 250) set('Peso', `${(pr.weightKg = Math.round(peso * 10) / 10)} kg`);
   if (alt >= 120 && alt <= 230) set('Altura', `${(pr.heightCm = Math.round(alt))} cm`);
+  const gr = num(d.grasa);
+  if (gr >= 3 && gr <= 60) set('% de grasa', `${(pr.bodyFatPct = Math.round(gr * 10) / 10)} %`);
   if (d.whatsapp.trim()) set('WhatsApp', (pr.phone = normalizePhone(d.whatsapp) || d.whatsapp.trim()));
   if (d.email.trim()) pr.email = d.email.trim();
   if (d.ciudad.trim()) pr.city = d.ciudad.trim();
@@ -372,15 +397,18 @@ export function applyIntake(plan: AthletePlan, d: IntakeData): { plan: AthletePl
   else if (/diario|no cocino/i.test(d.cocina)) an.cooking = 'quick' as CookingLevel;
   // Lo clínico y de hábitos va a las notas internas del perfil (no se muestra en la app del alumno).
   const notes = [
-    d.lesiones.trim() && `Lesiones / condiciones: ${clean(d.lesiones)}`,
-    d.medicacion.trim() && `Medicación: ${clean(d.medicacion)}`,
-    d.suplementos.trim() && `Suplementos: ${clean(d.suplementos)}`,
-    d.digestivo.trim() && `Digestivo: ${clean(d.digestivo)}`,
+    d.lesiones.trim() && `Lesiones / condiciones: ${cleanText(d.lesiones)}`,
+    d.medicacion.trim() && `Medicación: ${cleanText(d.medicacion)}`,
+    d.suplementos.trim() && `Suplementos: ${cleanText(d.suplementos)}`,
+    d.digestivo.trim() && `Digestivo: ${cleanText(d.digestivo)}`,
+    num(d.grasa) > 0 && `Grasa corporal informada: ${clean(d.grasa).replace(/\s*%$/, '')} %`,
+    d.antojos.length && `Hambre / antojos: ${d.antojos.join(', ')}`,
+    d.sueno && `Sueño / estrés: ${d.sueno}`,
     d.agua.trim() && `Agua: ${clean(d.agua)} L/día`,
     d.infusiones.length && `Infusiones: ${d.infusiones.join(', ')}`,
     d.comidas.trim() && `Comidas cómodas por día: ${clean(d.comidas)}`,
     d.salidas.trim() && `Salidas / comidas afuera por semana: ${clean(d.salidas)}`,
-    d.notas.trim() && `Nota del alumno: ${clean(d.notas)}`,
+    d.notas.trim() && `Nota del alumno: ${cleanText(d.notas)}`,
   ].filter(Boolean) as string[];
   if (notes.length) {
     const block = `[Ficha de ingreso]\n${notes.join('\n')}`;

@@ -36,7 +36,7 @@ const check = (ok, msg) => {
 };
 const browser = await chromium.launch();
 
-for (const w of [360, 430]) {
+for (const w of [360, 390, 430]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   const errs = [];
@@ -45,6 +45,27 @@ for (const w of [360, 430]) {
   const overflow = async () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   const small = async () =>
     page.evaluate(() => [...document.querySelectorAll('[data-ingreso] main input, [data-ingreso] main select, [data-ingreso] main textarea, [data-ingreso] main button, [data-ingreso] main a')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 44 && !e.closest('[data-progress]'); }).map((e) => e.getAttribute('name') || e.textContent.trim().slice(0, 20)));
+  // Ningún control se sale de su tarjeta (lo que en iOS Safari pasaba con las horas en 2 columnas).
+  const fuera = async () =>
+    page.evaluate(() => {
+      const card = document.querySelector('[data-step]');
+      if (!card) return ['sin tarjeta'];
+      const c = card.getBoundingClientRect();
+      return [...card.querySelectorAll('input, select, textarea, button, label')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > c.right - 1 || r.left < c.left + 1); }).map((e) => e.getAttribute('name') || e.textContent.trim().slice(0, 20));
+    });
+  // Reglas que evitan el desborde en Safari iOS: columnas con min-width 0 y horas sin apariencia nativa, al 100 % de su columna.
+  const reglas = async () =>
+    page.evaluate(() => {
+      const card = document.querySelector('[data-step]');
+      const malGrid = [...card.querySelectorAll('.grid > *')].filter((x) => getComputedStyle(x).minWidth !== '0px').length;
+      const malHora = [...card.querySelectorAll('input[type="time"]')].filter((x) => { const st = getComputedStyle(x); return st.minWidth !== '0px' || st.appearance !== 'none' || st.boxSizing !== 'border-box' || Math.abs(x.getBoundingClientRect().width - x.parentElement.getBoundingClientRect().width) > 1; }).length;
+      return { malGrid, malHora, oculto: getComputedStyle(card).overflowX };
+    });
+  const pasoOk = async (n) => {
+    const f = await fuera(), r = await reglas();
+    check(f.length === 0 && r.malGrid === 0 && r.malHora === 0 && r.oculto === 'hidden', `Ingreso ${w} px: paso ${n} sin controles fuera de la tarjeta${f.length ? ' · ' + f.join(', ') : ''}${r.malGrid || r.malHora ? ` · grid ${r.malGrid} / horas ${r.malHora}` : ''}`);
+  };
+  await pasoOk(1);
   if (w === 360) {
     // Co-branding: NutrirCe a la izquierda, Coach JP a la derecha con «JP» naranja, y el subtítulo.
     const cb = await page.locator('header [data-ingreso-cobrand]').evaluate((el) => {
@@ -65,6 +86,7 @@ for (const w of [360, 430]) {
   await page.fill('input[name="peso"]', '82');
   await page.fill('input[name="altura"]', '178');
   await page.fill('input[name="whatsapp"]', '381 555-1234');
+  await page.fill('input[name="grasa"]', '18');
   check((await small()).length === 0, `Ingreso ${w} px: controles táctiles ≥ 44 px (paso 1)${(await small()).length ? ' · ' + (await small()).join(', ') : ''}`);
   await page.locator('[data-next]').click();
   // Autoguardado: si cierra el navegador, vuelve al mismo paso con sus datos.
@@ -81,25 +103,41 @@ for (const w of [360, 430]) {
   await page.selectOption('select[name="duracion"]', '60');
   await page.fill('input[name="horario"]', '19:00');
   await page.locator('[data-chip="Moderado"]').click();
+  await pasoOk(2);
   check((await overflow()) <= 0, `Ingreso ${w} px: sin scroll horizontal (paso 2)`);
   await page.locator('[data-next]').click();
   // Paso 3.
   await page.locator('[data-chip="Estándar / Balanceado"]').click();
   await page.locator('[data-chip="Lactosa"]').click();
   await page.fill('input[name="suplementos"]', 'Creatina 5g, Whey');
+  await pasoOk(3);
   await page.locator('[data-next]').click();
+  // Paso 4: las horas arrancan con un valor sugerido visible (Safari iOS muestra vacío un input de hora sin valor).
+  const sugeridas = await page.evaluate(() => ['despertar', 'dormir', 'desayuno', 'almuerzo', 'merienda', 'cena'].map((k) => { const e = document.querySelector(`input[name="${k}"]`); return e.value + (getComputedStyle(e).color === 'rgba(0, 0, 0, 0)' ? '(oculto)' : ''); }).join(' '));
+  check(sugeridas === '08:00 23:30 09:00 13:00 18:00 21:30', `Ingreso ${w} px: horas sugeridas visibles (${sugeridas})`);
+  await pasoOk(4);
   // Paso 4.
   for (const [k, v] of [['despertar', '07:30'], ['dormir', '23:30'], ['desayuno', '08:00'], ['almuerzo', '13:00'], ['merienda', '18:00'], ['cena', '21:30']]) await page.fill(`input[name="${k}"]`, v);
   await page.locator('[data-chip="No"]').click();
+  await page.locator('[data-chip="4"]').click();
+  check(/4 comidas principales/.test(await page.locator('[data-step="4"]').innerText()), `Ingreso ${w} px: sin colación, ayuda «4 comidas principales» en comidas por día`);
   await page.locator('[data-chip="2.5"]').click();
+  // Hambre / antojos (varios; «No tengo» excluye a los demás) y sueño / estrés.
+  await page.locator('[data-chip="No tengo"]').click();
+  await page.locator('[data-chip="Noche"]').click();
+  await page.locator('[data-chip="Dulce"]').click();
+  check((await page.locator('[data-chip="No tengo"][aria-checked="true"]').count()) === 0, `Ingreso ${w} px: «No tengo» se desmarca al elegir un momento de antojo`);
+  await page.locator('[data-chip="Regular"]').click();
+  await pasoOk('4 completo');
   check((await overflow()) <= 0, `Ingreso ${w} px: sin scroll horizontal (paso 4)`);
   await page.locator('[data-next]').click();
   // Paso 5.
-  await page.fill('input[name="favProteinas"]', 'Pollo, carne, huevo');
+  await page.fill('input[name="favProteinas"]', 'Pollo,,  carne ,huevo,');
   await page.fill('input[name="favCarbos"]', 'arroz');
   await page.fill('textarea[name="noCome"]', 'Mondongo, hígado, brócoli');
   await page.locator('[data-chip="2"]').click();
   await page.fill('textarea[name="notas"]', 'Prefiero almuerzos rápidos para llevar al trabajo.');
+  await pasoOk(5);
   check((await small()).length === 0 && (await overflow()) <= 0, `Ingreso ${w} px: paso 5 sin desbordes y con controles ≥ 44 px`);
   await page.locator('[data-next]').click();
   // Confirmación: resumen + WhatsApp al número del coach + copiar.
@@ -109,7 +147,7 @@ for (const w of [360, 430]) {
   check(href.startsWith('https://wa.me/5493814445566?text='), `Ingreso ${w} px: «Enviar ficha a Coach JP por WhatsApp» va al número del coach`);
   const lines = msg.split('\n');
   check(lines[0] === '--- FICHA DE INGRESO NUTRIRCE & COACH JP ---' && lines.at(-1) === '--- FIN FICHA ---' && lines.includes('[DATOS]') && lines.includes('[PREFERENCIAS]'), `Ingreso ${w} px: bloque delimitado de la ficha`);
-  for (const l of ['Nombre: Juan Pérez', 'Sexo: Masculino', 'Peso: 82 kg', 'Altura: 178 cm', 'Objetivo: Recomposición corporal', 'Disciplina: CrossFit + Musculación / Gimnasio', 'Dias/semana: 5', 'Duracion: 60 min', 'Horario_entreno: 19:00', 'NEAT: Moderado', 'Enfoque: Estándar / Balanceado', 'Alergias: Lactosa', 'Suplementos: Creatina 5g, Whey', 'Colacion_media_manana: No', 'Desayuno: 08:00 | Almuerzo: 13:00 | Merienda: 18:00 | Cena: 21:30', 'Agua: 2.5 L', 'No_come: Mondongo, hígado, brócoli', 'Salidas_semana: 2']) check(lines.includes(l), `Ingreso ${w} px: «${l}»`);
+  for (const l of ['Nombre: Juan Pérez', 'Sexo: Masculino', 'Peso: 82 kg', 'Altura: 178 cm', 'Objetivo: Recomposición corporal', 'Disciplina: CrossFit + Musculación / Gimnasio', 'Dias/semana: 5', 'Duracion: 60 min', 'Horario_entreno: 19:00', 'NEAT: Moderado', 'Enfoque: Estándar / Balanceado', 'Alergias: Lactosa', 'Suplementos: Creatina 5g, Whey', 'Colacion_media_manana: No', 'Desayuno: 08:00 | Almuerzo: 13:00 | Merienda: 18:00 | Cena: 21:30', 'Agua: 2.5 L', 'Grasa_%: 18 %', 'Comidas_dia: 4', 'Antojos: Noche, Dulce', 'Sueno: Regular', 'Favoritos: Pollo, carne, huevo, arroz', 'No_come: Mondongo, hígado, brócoli', 'Salidas_semana: 2']) check(lines.includes(l), `Ingreso ${w} px: «${l}»`);
   await page.locator('[data-copy]').click();
   await page.waitForTimeout(150);
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ''));

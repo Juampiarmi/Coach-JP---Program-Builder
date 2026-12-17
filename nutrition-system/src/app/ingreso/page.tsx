@@ -5,6 +5,7 @@ import { CoachJpLogo, NutrirCeLogo } from '@/components/hud/NutrirCe';
 import { DEFAULT_NUTRITIONIST } from '@/lib/brand';
 import {
   ALERGIAS,
+  ANTOJOS,
   COCINA,
   DISCIPLINAS,
   emptyIntake,
@@ -17,6 +18,7 @@ import {
   OBJETIVOS,
   PRESUPUESTO,
   stepErrors,
+  SUENO,
   disciplinaText,
   type IntakeData,
 } from '@/lib/intake';
@@ -28,17 +30,20 @@ import {
  */
 const KEY = 'cjp-ingreso-v1';
 const GOLD = '#E5C378';
+// Horarios sugeridos al empezar (Safari iOS muestra vacío un <input type="time"> sin valor): el alumno los ajusta.
+const HORAS_SUGERIDAS = { despertar: '08:00', dormir: '23:30', desayuno: '09:00', almuerzo: '13:00', merienda: '18:00', cena: '21:30' } as const;
+const freshIntake = (): IntakeData => ({ ...emptyIntake(), ...HORAS_SUGERIDAS });
 const STEPS = ['Datos personales', 'Objetivo y deporte', 'Protocolo y alergias', 'Horarios reales', 'Gustos y estilo de vida'];
 
 const inputCls =
-  '!min-h-[48px] w-full rounded-xl border border-white/10 bg-[#0E1420] px-3.5 text-[16px] text-white outline-none transition placeholder:text-[#64748B] focus:border-[#F97316]/70 focus:ring-2 focus:ring-[#F97316]/20';
+  '!min-h-[48px] block w-full min-w-0 max-w-full box-border rounded-xl border border-white/10 bg-[#0E1420] px-3.5 text-[16px] text-white outline-none transition placeholder:text-[#64748B] focus:border-[#F97316]/70 focus:ring-2 focus:ring-[#F97316]/20';
 const cx = (...c: (string | false | undefined)[]) => c.filter(Boolean).join(' ');
 // Áreas de texto: misma estética, más altas y con padding vertical.
 const textCls = `${inputCls.replace('!min-h-[48px] ', '')} py-3`;
 
 function Field({ label, hint, error, children, opt }: { label: string; hint?: string; error?: string; children: React.ReactNode; opt?: boolean }) {
   return (
-    <label className="block">
+    <label className="block min-w-0 max-w-full">
       <span className="mb-1.5 flex items-baseline gap-2 text-[13px] font-semibold text-[#CBD5E1]">
         {label}
         {opt && <em className="text-[11px] font-normal not-italic text-[#64748B]">opcional</em>}
@@ -51,6 +56,22 @@ function Field({ label, hint, error, children, opt }: { label: string; hint?: st
         </span>
       )}
     </label>
+  );
+}
+
+/** Hora: en Safari iOS un <input type="time"> tiene ancho propio y se ve vacío sin valor; acá ocupa su columna y, vacío, muestra «Elegir hora». */
+function TimeInput({ value, onChange, name }: { value: string; onChange: (v: string) => void; name: string }) {
+  return (
+    <span className="relative block min-w-0 max-w-full">
+      <input
+        type="time"
+        className={cx(inputCls, 'ingreso-time [color-scheme:dark]', !value && 'text-transparent')}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        name={name}
+      />
+      {!value && <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-[15px] text-[#64748B]">Elegir hora</span>}
+    </span>
   );
 }
 
@@ -98,7 +119,7 @@ function CoBrand({ small }: { small?: boolean }) {
 }
 
 export default function Ingreso() {
-  const [d, setD] = useState<IntakeData>(emptyIntake);
+  const [d, setD] = useState<IntakeData>(freshIntake);
   const [step, setStep] = useState(0);
   const [tried, setTried] = useState<Record<number, boolean>>({});
   const [done, setDone] = useState(false);
@@ -161,7 +182,7 @@ export default function Ingreso() {
   const n = DEFAULT_NUTRITIONIST.name;
 
   return (
-    <div className="min-h-[100dvh] bg-[#0B0F17] text-[#E2E8F0]" data-ingreso>
+    <div className="min-h-[100dvh] overflow-x-hidden bg-[#0B0F17] text-[#E2E8F0]" data-ingreso>
       <div className="pointer-events-none fixed inset-0 opacity-[0.35] [background-image:linear-gradient(rgba(255,255,255,.035)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.035)_1px,transparent_1px)] [background-size:32px_32px]" />
       <main className="relative mx-auto w-full max-w-[560px] px-4 pb-[calc(env(safe-area-inset-bottom)+28px)] pt-[calc(env(safe-area-inset-top)+18px)]">
         <header className="text-center">
@@ -198,7 +219,7 @@ export default function Ingreso() {
               </div>
             </div>
 
-            <section className="mt-5 space-y-4 rounded-2xl border border-white/[0.08] bg-[#131B2A]/90 p-4 shadow-[0_20px_60px_-30px_rgba(0,0,0,.9)]" data-step={step + 1}>
+            <section className="mt-5 min-w-0 max-w-full space-y-4 overflow-x-hidden rounded-2xl border border-white/[0.08] bg-[#131B2A]/90 p-4 shadow-[0_20px_60px_-30px_rgba(0,0,0,.9)]" data-step={step + 1}>
               <h1 className="text-[19px] font-bold text-white">{STEPS[step]}</h1>
 
               {step === 0 && (
@@ -209,7 +230,7 @@ export default function Ingreso() {
                   <Field label="Sexo biológico" error={errors.sexo}>
                     <Chips name="Sexo biológico" options={['Femenino', 'Masculino']} value={d.sexo} onChange={(v) => up('sexo', v as IntakeData['sexo'])} />
                   </Field>
-                  <div className="grid grid-cols-3 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
                     <Field label="Edad" error={errors.edad}>
                       <input className={inputCls} value={d.edad} onChange={(e) => up('edad', e.target.value)} inputMode="numeric" name="edad" placeholder="años" />
                     </Field>
@@ -218,6 +239,9 @@ export default function Ingreso() {
                     </Field>
                     <Field label="Altura" error={errors.altura}>
                       <input className={inputCls} value={d.altura} onChange={(e) => up('altura', e.target.value)} inputMode="numeric" name="altura" placeholder="cm" />
+                    </Field>
+                    <Field label="% de grasa" opt error={errors.grasa}>
+                      <input className={inputCls} value={d.grasa} onChange={(e) => up('grasa', e.target.value)} inputMode="decimal" name="grasa" placeholder="si lo sabés" />
                     </Field>
                   </div>
                   <Field label="Tu WhatsApp" hint="Con código de área, ej. 381 555-1234" error={errors.whatsapp}>
@@ -243,7 +267,7 @@ export default function Ingreso() {
                   <Field label="Otro deporte" opt>
                     <input className={inputCls} value={d.deporteOtro} onChange={(e) => up('deporteOtro', e.target.value)} name="deporteOtro" placeholder="Ej. vóley, escalada" />
                   </Field>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
                     <Field label="Días de entreno por semana" error={errors.dias}>
                       <select className={inputCls} value={d.dias} onChange={(e) => up('dias', e.target.value)} name="dias">
                         <option value="">Elegí</option>
@@ -266,7 +290,7 @@ export default function Ingreso() {
                     </Field>
                   </div>
                   <Field label="Horario habitual de entreno" error={errors.horario}>
-                    <input type="time" className={cx(inputCls, '[color-scheme:dark]')} value={d.horario} onChange={(e) => up('horario', e.target.value)} name="horario" />
+                    <TimeInput value={d.horario} onChange={(v) => up('horario', v)} name="horario" />
                   </Field>
                   <Field label="Actividad fuera del gimnasio (trabajo y día a día)" error={errors.neat}>
                     <Chips name="NEAT" options={NEAT} value={d.neat} onChange={(v) => up('neat', v as string)} />
@@ -299,21 +323,31 @@ export default function Ingreso() {
 
               {step === 3 && (
                 <>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
                     <Field label="Me despierto" error={errors.despertar}>
-                      <input type="time" className={cx(inputCls, '[color-scheme:dark]')} value={d.despertar} onChange={(e) => up('despertar', e.target.value)} name="despertar" />
+                      <TimeInput value={d.despertar} onChange={(v) => up('despertar', v)} name="despertar" />
                     </Field>
                     <Field label="Me acuesto" error={errors.dormir}>
-                      <input type="time" className={cx(inputCls, '[color-scheme:dark]')} value={d.dormir} onChange={(e) => up('dormir', e.target.value)} name="dormir" />
+                      <TimeInput value={d.dormir} onChange={(v) => up('dormir', v)} name="dormir" />
                     </Field>
                   </div>
                   <Field label="¿Querés colación de media mañana?" error={errors.colacion}>
                     <Chips name="Colación de media mañana" options={['Sí', 'No']} value={d.colacion} onChange={(v) => up('colacion', v as IntakeData['colacion'])} />
                   </Field>
-                  <Field label="Comidas por día que te resultan cómodas" opt>
+                  <Field
+                    label="Comidas por día que te resultan cómodas"
+                    opt
+                    hint={
+                      d.colacion === 'No'
+                        ? Number(d.comidas) > 4
+                          ? `Sin colación de media mañana: las ${d.comidas} comidas se reparten entre la tarde y la noche.`
+                          : 'Sin colación de media mañana: 4 comidas principales (desayuno, almuerzo, merienda y cena).'
+                        : undefined
+                    }
+                  >
                     <Chips name="Comidas por día" options={['3', '4', '5', '6']} value={d.comidas} onChange={(v) => up('comidas', v as string)} />
                   </Field>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-2.5 [&>*]:min-w-0">
                     {(
                       [
                         ['desayuno', 'Desayuno'],
@@ -323,7 +357,7 @@ export default function Ingreso() {
                       ] as const
                     ).map(([k, l]) => (
                       <Field key={k} label={l} error={errors[k]} opt={k === 'merienda'}>
-                        <input type="time" className={cx(inputCls, '[color-scheme:dark]')} value={d[k]} onChange={(e) => up(k, e.target.value)} name={k} />
+                        <TimeInput value={d[k]} onChange={(v) => up(k, v)} name={k} />
                       </Field>
                     ))}
                   </div>
@@ -332,6 +366,22 @@ export default function Ingreso() {
                   </Field>
                   <Field label="Infusiones habituales" opt>
                     <Chips name="Infusiones" multi options={INFUSIONES} value={d.infusiones} onChange={(v) => up('infusiones', v as string[])} />
+                  </Field>
+                  <Field label="Momento de mayor hambre o antojos" opt>
+                    <Chips
+                      name="Hambre y antojos"
+                      multi
+                      options={ANTOJOS}
+                      value={d.antojos}
+                      onChange={(v) => {
+                        const a = v as string[];
+                        // «No tengo» excluye a los demás (y elegir otro lo saca).
+                        up('antojos', a.includes('No tengo') && !d.antojos.includes('No tengo') ? ['No tengo'] : a.filter((x) => x !== 'No tengo' || a.length === 1));
+                      }}
+                    />
+                  </Field>
+                  <Field label="Calidad de sueño y estrés" opt>
+                    <Chips name="Sueño y estrés" options={SUENO} value={d.sueno} onChange={(v) => up('sueno', v as IntakeData['sueno'])} />
                   </Field>
                 </>
               )}
@@ -403,11 +453,11 @@ export default function Ingreso() {
               <dl className="mt-3 grid grid-cols-2 gap-2 text-[13px]" data-summary>
                 {(
                   [
-                    ['Datos', `${d.sexo} · ${d.edad} años · ${d.peso} kg · ${d.altura} cm`],
+                    ['Datos', `${d.sexo} · ${d.edad} años · ${d.peso} kg · ${d.altura} cm${d.grasa.trim() ? ` · ${d.grasa.trim().replace(/\s*%$/, '')} % grasa` : ''}`],
                     ['Objetivo', d.objetivo],
                     ['Deporte', `${disciplinaText(d)} · ${d.dias} días · ${d.duracion} min`],
                     ['Enfoque', `${d.enfoque}${d.alergias.length ? ` · ${d.alergias.join(', ')}` : ''}`],
-                    ['Horarios', `${d.despertar}–${d.dormir} · colación ${d.colacion.toLowerCase()}`],
+                    ['Horarios', `${d.despertar}–${d.dormir} · colación ${d.colacion.toLowerCase()}${d.sueno ? ` · sueño ${d.sueno.toLowerCase()}` : ''}${d.antojos.length ? ` · antojos: ${d.antojos.join(', ').toLowerCase()}` : ''}`],
                     ['Favoritos', favoritosText(d) || '—'],
                   ] as const
                 ).map(([k, v], i) => (
