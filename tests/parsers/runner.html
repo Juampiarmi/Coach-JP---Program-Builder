@@ -3104,7 +3104,7 @@
             .then(function(){ return medirV74(w2, S2, a, r).catch(function(e){ r.v74Error = String(e && e.message || e); }); })
             .then(function(){ return medirV75(w2, S2, a, r).catch(function(e){ r.v75Error = String(e && e.message || e); }); })
             .then(function(){ return medirV77(w2, S2, a, r).catch(function(e){ r.v77Error = String(e && e.message || e); }); })
-            .then(function(){ return medirV82(w2, S2, a, r).catch(function(e){ r.v82Error = String(e && e.message || e) + ' @ ' + String(e && e.stack || '').slice(0, 600); }); })
+            .then(function(){ return medirV82(w2, S2, a, r).catch(function(e){ r.v82Error = String(e && e.message || e); }); })
             .then(function(){ return medirV83(w2, S2, a, r).catch(function(e){ r.v83Error = String(e && e.message || e); }); })
             .then(function(){ return medirV84(w2, S2, a, r).catch(function(e){ r.v84Error = String(e && e.message || e); }); })
             .then(function(){ return medirV85(w2, S2, a, r).catch(function(e){ r.v85Error = String(e && e.message || e); }); })
@@ -4867,6 +4867,8 @@
   /* pasada v86: progresión, cargas, sesión simple, orden del Builder e IA. Todo se deshace al final (plan, marcas y selección) */
   async function medirV86(w2, S2, a, r){
     var d2 = w2.document, J = JSON.stringify, o = {}, pl0 = J(S2.plans[a.id]), mar0 = J(a.marcas || null), espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, X = w2.JPX, EP = /\p{Extended_Pictographic}/u;
+    /* los retoques del Builder (planilla, paneles, orden) corren por MutationObserver con debounce: en una máquina cargada 120 ms no alcanzan, así que se espera a que el DOM quede quieto */
+    var quieto = function(){ return new Promise(function(res){ var t0 = Date.now(), ult = t0, mo = new w2.MutationObserver(function(){ ult = Date.now(); }); mo.observe(d2.getElementById('v-builder') || d2.body, { childList: true, subtree: true, attributes: true, characterData: true }); (function mira(){ var n = Date.now(); if(n - ult >= 200 || n - t0 > 3000){ mo.disconnect(); res(); } else setTimeout(mira, 40); })(); }); };
     var mk = function(t, it){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.category = 'strength'; b.titulo = t; b.items = it.slice(); return b; }, sinTs = function(){ return J(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); };
     var conf0 = w2.confirm; var dijo = ''; w2.confirm = function(m){ dijo = String(m); return true; }; var viva = function(){ return S2.athletes.filter(function(x){ return x.id === a.id; })[0]; };
     try{
@@ -4908,10 +4910,10 @@
       o.soloEsaSemana = J(B0.map(function(b){ return b.items; })) === s1 && B0.some(function(b){ return b.weekItems && b.weekItems[1] && /4x6 \| RPE 9/.test(b.weekItems[1].join('\n')); }) && B0.every(function(b){ return !(b.weekItems && (b.weekItems[2] || b.weekItems[3])); });
       o.listaLoQueFalta = /No están en el día[^\n]*hip thrust/i.test(dijo); S2.ui.week = 0;
       /* 5 · orden */
-      dia().bloques = [mk('Biset', ['A1. Jal\u00f3n al pecho en polea alta (Lat Pulldown)', '3 Series: 10-12 reps por lado | RPE 8', 'A2. Elevaciones laterales con mancuernas', '3x12 | RPE 8'])]; w2.JPOrden.cerrar(); w2.renderBuilder(); w2.JPOrden.aplicar(); await espera(150);
+      dia().bloques = [mk('Biset', ['A1. Jal\u00f3n al pecho en polea alta (Lat Pulldown)', '3 Series: 10-12 reps por lado | RPE 8', 'A2. Elevaciones laterales con mancuernas', '3x12 | RPE 8'])]; w2.JPOrden.cerrar(); w2.renderBuilder(); w2.JPOrden.aplicar(); await espera(150); await quieto();
       var ve = function(s){ var e = d2.querySelector(s); return !!e && !!e.offsetParent; }, IDS = ['#bHead', '#mesoDetails', '#alertsPanel', '#jpFichaRapida', '#volCard', '#cfObjSemana'], or = d2.getElementById('jpOrden');
       o.arrancaPlegado = IDS.every(function(s){ return !ve(s); }) && ve('#dayTabs') && ve('#impBox') && ve('.jp-dayactions') && or.getAttribute('aria-expanded') === 'false'; o.idsIntactos = IDS.every(function(s){ return !!d2.querySelector(s); });
-      o.primerBloqueArriba = d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom <= 450; if(!o.primerBloqueArriba) o._y = d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom;
+      o.primerBloqueArriba = d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom <= 450; if(!o.primerBloqueArriba) o._y = d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom; if(!o.primerBloqueArriba){ var wc = d2.getElementById('wuCard'), gap = function(){ return Math.round(d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom); }; o._wu = wc ? (wc.className + ' | h3=' + (wc.querySelector(':scope > h3') || {}).className + ' | h=' + Math.round(wc.getBoundingClientRect().height)) : 'sin wuCard'; o._hijos = [].map.call(d2.getElementById('dayPanel').children, function(x){ var q = x.getBoundingClientRect(); return (x.id || String(x.className).split(' ')[0]) + ':' + Math.round(q.height) + (x.classList.contains('jpb-pleg') ? 'P' : '') + (x.classList.contains('jpb-cerrado') ? 'C' : ''); }).slice(0, 12).join(','); await espera(1500); o._gap1500 = gap(); o._wu1500 = wc ? wc.className + ' h=' + Math.round(wc.getBoundingClientRect().height) + ' conectado=' + wc.isConnected : ''; w2.JPB.aplicar(); await espera(50); o._gapTrasAplicar = gap(); }
       o.resumen = /borrador|activa|publicad|entregad/i.test(or.textContent) && or.getBoundingClientRect().height >= 44; or.click(); await espera(60); o.seAbreConUnToque = ve('#bHead') && ve('#mesoDetails') && or.getAttribute('aria-expanded') === 'true'; or.click(); await espera(60); o.seAbreConUnToque = o.seAbreConUnToque && !ve('#bHead');
       var bl = d2.querySelector('#dayPanel .block'); if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(350); bl = d2.querySelector('#dayPanel .block'); } w2.JPOrden.mas(false);
       var ds = bl.querySelector('.jpm-dosis'), mb = bl.querySelector('.jp86-mas-b'), h0 = ds.offsetHeight; if(mb) mb.click(); o.masOpciones = !!mb && h0 === 0 && ds.offsetHeight > 0; w2.JPOrden.mas(false);
@@ -5023,6 +5025,8 @@
 /*M83fin*/  /* pasada v82: planilla editable de los bloques (lectura, escritura de un solo tramo, semanas aisladas y controles) */
   async function medirV82(w2, S2, a, r){
     var d2 = w2.document, L = w2.JPL, o = {}, J = JSON.stringify, pl0 = J(S2.plans[a.id]), espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
+    /* los retoques del Builder (planilla, paneles, orden) corren por MutationObserver con debounce: en una máquina cargada 120 ms no alcanzan, así que se espera a que el DOM quede quieto */
+    var quieto = function(){ return new Promise(function(res){ var t0 = Date.now(), ult = t0, mo = new w2.MutationObserver(function(){ ult = Date.now(); }); mo.observe(d2.getElementById('v-builder') || d2.body, { childList: true, subtree: true, attributes: true, characterData: true }); (function mira(){ var n = Date.now(); if(n - ult >= 200 || n - t0 > 3000){ mo.disconnect(); res(); } else setTimeout(mira, 40); })(); }); };
     var G = function(t){ return L.grupos(t.split('\n')); }, c = function(t, f, v, l, g){ var n = L.aplicarCampo(t.split('\n'), { f: f, l: l || 0, g: g || 0, t: null }, v); return n && n.join('\n'); };
     var EP = /\p{Extended_Pictographic}/u, dia = function(){ return S2.plans[a.id].dias[0]; };
     try{
@@ -5052,9 +5056,9 @@
       S2.activeId = a.id; S2.ui.day = 0; S2.ui.week = 0; w2.go('builder');
       var b1 = w2.newBlock('list'), b2 = w2.newBlock('list'), b3 = w2.newBlock('list'); [b1, b2, b3].forEach(function(b){ b.sportsPizarra = true; b.category = 'strength'; });
       b1.titulo = 'Fuerza'; b1.items = ['Press de banca plano con barra', '4x6-8 | Tempo 3010 | RIR 2', 'Rest 120s']; b2.titulo = 'Biset'; b2.items = ['A1. Curl martillo', '3x10 | RIR 2', 'A2. Press francés', '3x12 | RIR 2', 'Rest 60s']; b3.titulo = 'Calor'; b3.modalidad = 'calentamiento'; b3.items = ['- Apertura de banda x 15'];
-      dia().bloques = [b1, b2, b3]; w2.renderBuilder(); await espera(200);
+      dia().bloques = [b1, b2, b3]; w2.renderBuilder(); await espera(200); await quieto();
       var bl = function(b){ return d2.querySelector('#dayPanel textarea[data-bf="items"][data-b="' + b.id + '"]').closest('.block'); }, cel = function(b, f, i){ return bl(b).querySelectorAll('.jpl [data-jplf="' + f + '"]')[i || 0]; }, vis = function(x){ return !!x && x.getBoundingClientRect().height > 0; };
-      var poner = function(x, v){ x.focus(); x.value = v; x.dispatchEvent(new w2.Event('change', { bubbles: true })); }, semana = async function(k){ S2.ui.week = k; w2.renderBuilder(); await espera(120); };
+      var poner = function(x, v){ x.focus(); x.value = v; x.dispatchEvent(new w2.Event('change', { bubbles: true })); }, semana = async function(k){ S2.ui.week = k; w2.renderBuilder(); await espera(120); await quieto(); };
       var plegado = bl(b1).classList.contains('jp-col') || (bl(b1).querySelector('.jp-cv').click(), bl(b1).classList.contains('jp-col')), v1 = vis(cel(b1, 'reps')) && cel(b1, 'reps').value === '6-8' && !vis(bl(b1).querySelector('.block-body'));
       bl(b1).querySelector('.jp-cv').click(); await espera(60); o.plegadoYAbierto = plegado && v1 && vis(cel(b1, 'reps')) && vis(bl(b1).querySelector('textarea[data-bf="items"]')); bl(b1).querySelector('.jp-cv').click();
       var f0 = J(dia().bloques); for(var k = 0; k < 4; k++) await semana(k); await semana(0); L.aplicar(); w2.save(); o.mirarNoEscribe = J(dia().bloques) === f0;
