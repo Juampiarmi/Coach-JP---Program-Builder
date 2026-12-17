@@ -1,13 +1,15 @@
 'use client';
+import { adaptPage } from '@/lib/canvas/adapt';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { kindSpec } from '@/data/library';
 import { uid } from '@/lib/id';
-import type { Background, CopyPiece, FormatKey, Layer, Page, PillarKey, Project, StickerProps, ToneKey } from '@/lib/types';
+import type { Background, CopyPiece, FormatKey, Layer, Page, PillarKey, Project, ProjectAudio, StickerProps, ToneKey } from '@/lib/types';
+import { defaultAudio } from '@/lib/types';
 import { FORMATS } from '@/lib/types';
 import { renderSticker } from '@/lib/canvas/stickers';
 
-export type PanelKey = 'stickers' | 'fondo' | 'galeria' | 'copys' | 'paginas' | 'proyectos';
+export type PanelKey = 'ia' | 'plantillas' | 'reel' | 'stickers' | 'fondo' | 'galeria' | 'copys' | 'paginas' | 'proyectos';
 
 export type AssetCategory = 'suite' | 'jacuzzi' | 'bar' | 'confort';
 
@@ -76,8 +78,28 @@ export function newProject(format: FormatKey = 'story', name?: string): Project 
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
 
+/** Diseño propio guardado como plantilla ("Mis plantillas"). */
+export interface MyTemplate {
+  id: string;
+  name: string;
+  format: FormatKey;
+  pages: Page[];
+  thumb?: string;
+  createdAt: number;
+}
+
+/** Datos fijos del hotel para insertar en un toque en textos y banners. */
+export interface HotelKit {
+  address?: string;
+  whatsapp?: string;
+  instagram?: string;
+  hours?: string;
+}
+
 interface StudioState {
   projects: Project[];
+  myTemplates: MyTemplate[];
+  kit: HotelKit;
   currentId: string;
   pageIndex: number;
   selectedId: string | null;
@@ -126,6 +148,8 @@ interface StudioState {
   deleteProject: (id: string) => void;
   importProject: (p: Project) => void;
   setCopy: (c: CopyPiece) => void;
+  /** Voz, música, ducking, subtítulos y duración del Reel. */
+  setAudio: (patch: Partial<ProjectAudio>, opts?: { history?: boolean }) => void;
 
   addAsset: (a: Asset) => void;
   updateAsset: (id: string, patch: Partial<Asset>) => void;
@@ -133,6 +157,12 @@ interface StudioState {
   setWeek: (w: WeekPlan | null) => void;
   /** Agrega proyectos sin abrirlos (piezas de la semana). */
   addProjects: (ps: Project[]) => void;
+  saveAsTemplate: (name: string, thumb?: string) => void;
+  removeMyTemplate: (id: string) => void;
+  /** Crea un proyecto nuevo a partir de una plantilla propia. */
+  applyMyTemplate: (id: string) => void;
+  importMyTemplates: (t: MyTemplate[]) => void;
+  setKit: (k: HotelKit) => void;
 }
 
 const first = newProject('story', 'Primera pieza GEA');
@@ -141,16 +171,39 @@ export const useStudio = create<StudioState>()(
   persist(
     (set, get) => ({
       projects: [first],
+      myTemplates: [],
+      kit: {},
       currentId: first.id,
       pageIndex: 0,
       selectedId: null,
       guides: true,
       igUi: false,
-      panel: 'stickers',
+      panel: 'ia',
       assets: [],
       week: null,
       past: [],
       future: [],
+
+      saveAsTemplate: (name, thumb) => {
+        const p = get().current();
+        const t: MyTemplate = { id: uid('mt_'), name: name.trim() || p.name, format: p.format, pages: clone(p.pages), thumb, createdAt: Date.now() };
+        set((s) => ({ myTemplates: [t, ...s.myTemplates] }));
+      },
+      removeMyTemplate: (id) => set((s) => ({ myTemplates: s.myTemplates.filter((t) => t.id !== id) })),
+      applyMyTemplate: (id) => {
+        const t = get().myTemplates.find((x) => x.id === id);
+        if (!t) return;
+        const p = newProject(t.format, t.name);
+        // páginas y capas con ids nuevos para que la plantilla quede intacta
+        p.pages = clone(t.pages).map((pg) => ({ ...pg, id: uid('pg_'), layers: pg.layers.map((l) => ({ ...l, id: uid('ly_') })) }));
+        set((s) => ({ projects: [p, ...s.projects], currentId: p.id, pageIndex: 0, selectedId: null, past: [], future: [] }));
+      },
+      importMyTemplates: (ts) =>
+        set((s) => {
+          const have = new Set(s.myTemplates.map((t) => t.id));
+          return { myTemplates: [...s.myTemplates, ...ts.filter((t) => !have.has(t.id))] };
+        }),
+      setKit: (kit) => set({ kit }),
 
       current: () => {
         const s = get();
@@ -212,10 +265,8 @@ export const useStudio = create<StudioState>()(
 
       setFormat: (f) =>
         get().mutate((p) => {
-          // reubica las capas proporcionalmente al nuevo alto
-          const oldH = FORMATS[p.format].h;
-          const newH = FORMATS[f].h;
-          p.pages.forEach((pg) => pg.layers.forEach((l) => (l.y = (l.y / oldH) * newH)));
+          // reubica y reescala las capas dentro de la zona segura del nuevo aspecto
+          p.pages.forEach((pg) => adaptPage(pg, p.format, f));
           p.format = f;
         }),
 
@@ -357,6 +408,7 @@ export const useStudio = create<StudioState>()(
         p.pillar = copy.pillar;
       }),
 
+      setAudio: (patch, opts) => get().mutate((p) => (p.audio = { ...defaultAudio(), ...p.audio, ...patch }), opts),
       addAsset: (a) => set((s) => ({ assets: [a, ...s.assets] })),
       updateAsset: (id, patch) => set((s) => ({ assets: s.assets.map((a) => (a.id === id ? { ...a, ...patch } : a)) })),
       removeAsset: (id) => set((s) => ({ assets: s.assets.filter((a) => a.id !== id) })),
@@ -366,7 +418,7 @@ export const useStudio = create<StudioState>()(
     {
       name: 'gea-canvas:v1',
       storage: createJSONStorage(() => localStorage),
-      partialize: (s) => ({ projects: s.projects, currentId: s.currentId, guides: s.guides, igUi: s.igUi, assets: s.assets, week: s.week }),
+      partialize: (s) => ({ projects: s.projects, currentId: s.currentId, guides: s.guides, igUi: s.igUi, assets: s.assets, week: s.week, myTemplates: s.myTemplates, kit: s.kit }),
     },
   ),
 );

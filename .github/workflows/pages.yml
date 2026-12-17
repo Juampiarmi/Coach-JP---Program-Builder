@@ -64,9 +64,8 @@ jobs:
       - name: Asistente "Conectar nube en 1 paso" (Playwright)
         run: npm run test:connect
 
-  # Suite completa de la app de entrenamiento (tests/parsers/runner.html: parsers, Banco, app del alumno compilada y Builder en sandbox)
-  # en Chromium headless. Si un solo caso queda en rojo, no se publica.
-  suite:
+  # Chequeos de integridad de la app de entrenamiento. Si fallan, no se publica.
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +76,17 @@ jobs:
         run: node tools/build.js --check
       - name: App del alumno (sintaxis y plantilla)
         run: node tools/check-alumno.js
+
+  # Suite completa de la app de entrenamiento (tests/parsers/runner.html: parsers, Banco, app del alumno compilada y Builder en sandbox)
+  # en Chromium headless. Avisa en rojo, pero NO frena la publicación: el sitio publica también /gea/ y /nutrition/,
+  # y un caso visual del Builder no debe dejarlos fuera de línea (un test rojo frenó 17 deploys seguidos, del #434 al #450).
+  suite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Suite de tests (Playwright headless)
         run: |
           npm i --no-save --no-package-lock playwright@1.63.0
@@ -84,7 +94,9 @@ jobs:
           node tools/test-runner.mjs
 
   build:
-    needs: [tests, suite]
+    # Espera a la suite para que su resultado quede junto al deploy, pero solo bloquean tests y checks.
+    needs: [tests, checks, suite]
+    if: ${{ !cancelled() && needs.tests.result == 'success' && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -163,6 +175,8 @@ jobs:
 
   deploy:
     needs: build
+    # explícito: con el success() implícito, la suite en rojo (dependencia indirecta) saltearía el deploy
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

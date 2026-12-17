@@ -8,7 +8,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
 
   { id: 'v44.ci.01', area: 'CI · suite antes de publicar', fn: 'v42', input: { caso: 'ciSuite' },
     expect: { jobSuite: true, publicarEspera: true, scriptFallaSiHayRojo: true }, modo: 'subset',
-    nota: 'GitHub corre index.html = src/, el chequeo de la app del alumno y TODA esta suite en Chromium headless (tools/test-runner.mjs, 1440 × 900); el deploy de Pages espera al job «suite»: con un solo caso en rojo, no se publica' },
+    nota: 'GitHub corre index.html = src/, el chequeo de la app del alumno y TODA esta suite en Chromium headless (tools/test-runner.mjs, 1440 × 900); el deploy de Pages espera al job «suite» pero solo lo frenan los chequeos de integridad (job «checks»: index.html = src/ y app del alumno); la suite en rojo avisa sin dejar /gea/ y /nutrition/ fuera de línea (desde 2d7d403)' },
   { id: 'v44.hoja.01', area: 'Registro · referencias de carga', fn: 'v42', input: { caso: 'hojaV44' },
     expect: { discosPuros: true, aproximacionPura: true, referenciasEnLaHoja: true, mancuernasSinDiscos: true }, modo: 'subset',
     nota: 'Con barra (20 kg, en KG): «Discos por lado» (100 kg → 2×20; 62,5 → 20 + 1,25) y, en la serie 1, «Aproximación» 50 % × 8 · 70 % × 5 · 85 % × 2 (100 kg → 50×8 · 70×5 · 85×2; no se registran). Con mancuernas no aparecen. Todo es de solo lectura' },

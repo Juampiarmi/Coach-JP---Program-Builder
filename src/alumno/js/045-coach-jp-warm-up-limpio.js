@@ -107,6 +107,8 @@
     if(seg > 0) return seg;
     var slot = bl ? bl.querySelector('.timer-slot[data-rest]') : null;
     if(slot){ var s = parseInt(slot.dataset.rest, 10); if(s > 0) return s; }
+    /* v77: descanso en 0 o Pizarra sin «Rest» escrito = el coach no pautó descanso: el reloj no arranca solo */
+    if(seg === 0 || (b && Array.isArray(b.items)) || (bl && bl.querySelector('.jp-sb-board'))) return 0;
     try{ return parseInt(state.restSec, 10) || 90; }catch(e){ return 90; }
   }
   function nombreDe(bl, row){
@@ -214,7 +216,7 @@
   window.jpArrancarDescansoRonda = function(bl, caj){
     if(!bl || esCF()) return;
     var lb = (caj && etiquetaRonda(bl, caj.querySelector('.set-row'))) || ('Descanso · ' + nombreDe(bl));
-    arrancar(descansoDe(bl), lb);
+    var segR = descansoDe(bl); if(segR > 0) arrancar(segR, lb);      /* v77: sin descanso pautado no arranca */
   };
   /* directiva ("Reconstrucción total del tracker de series en Sports") --
      mismo puente que jpArrancarDescansoRonda: el nuevo botón de check
@@ -281,7 +283,8 @@
        nunca agrupado) sigue exactamente igual que siempre. */
     if(agrupado(bl)) return;
     var lb = 'Descanso · ' + nombreDe(bl, row);
-    setTimeout(function(){ arrancar(descansoDe(bl), lb, row); }, 90);
+    var segD = descansoDe(bl); if(!(segD > 0)) return;
+    setTimeout(function(){ arrancar(segD, lb, row); }, 90);
   });
   /* al cerrar un bloque de fuerza */
   document.addEventListener('change', function(e){
@@ -291,7 +294,8 @@
     var b = bloqueDe(bl ? bl.dataset.blockId : '');
     if(!b || !(b.isBlock || b.isSuperset || b.isFinisher)) return;
     if(bl.classList.contains('wu-card')) return;
-    setTimeout(function(){ arrancar(descansoDe(bl), 'Descanso de bloque'); }, 120);
+    var segB = descansoDe(bl); if(!(segB > 0)) return;
+    setTimeout(function(){ arrancar(segB, 'Descanso de bloque'); }, 120);
   });
 
   /* el HUD nunca tapa la navegación de la rutina */

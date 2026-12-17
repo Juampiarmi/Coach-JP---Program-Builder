@@ -1,13 +1,18 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
+import { createPortal } from 'react-dom'
 import { usePersistentState } from '../../hooks/usePersistentState'
 import { citeFromPaper, EMPTY_PAPERS, findInLibrary, loadPaperLibrary, mergePapers, newPaperId, paperFromMatch, PAPERS_KEY, PAPERS_UPDATED, weeklyPapers, type OwnPaper, type PaperLibrary } from '../../lib/paperLibrary'
 import { lookupDoi } from '../../lib/paperVerify'
 import type { CanvasState } from '../../types'
 import { TextInput, Toggle } from './primitives'
 
+type Store = readonly [PaperLibrary, Dispatch<SetStateAction<PaperLibrary>>]
+
 interface Props {
   state: CanvasState
   update: (patch: Partial<CanvasState>) => void
+  /** Estado compartido con quien lo abre (el switch «Sólo mi biblioteca» de la fuente científica) */
+  store?: Store
 }
 
 const pill = 'rounded-full border px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[0.1em] transition disabled:opacity-40'
@@ -17,8 +22,9 @@ const EMPTY_FORM = { title: '', authors: '', year: '', journal: '', finding: '' 
  * BIBLIOTECA DE PAPERS PROPIOS: la evidencia validada del coach. Se cargan por DOI (datos de Crossref)
  * o a mano; con el modo exclusivo, la IA sólo cita de acá.
  */
-export function PaperLibraryPanel({ state, update }: Props) {
-  const [lib, setLib] = usePersistentState<PaperLibrary>(PAPERS_KEY, EMPTY_PAPERS)
+export function PaperLibraryPanel({ state, update, store }: Props) {
+  const own = usePersistentState<PaperLibrary>(PAPERS_KEY, EMPTY_PAPERS)
+  const [lib, setLib] = store ?? own
   const [doi, setDoi] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
   const [manual, setManual] = useState(false)
@@ -138,6 +144,68 @@ export function PaperLibraryPanel({ state, update }: Props) {
         </div>
       )}
       {note && <p className="font-mono text-[9px] leading-relaxed text-steel">{note}</p>}
+    </div>
+  )
+}
+
+/**
+ * Dentro de «Fuente científica»: [ 📚 Elegir de mi Biblioteca (N) ] + switch «Sólo mi biblioteca».
+ * La lista de papers vive en un modal (no alarga la barra lateral).
+ */
+export function PaperPicker({ state, update }: Omit<Props, 'store'>) {
+  const store = usePersistentState<PaperLibrary>(PAPERS_KEY, EMPTY_PAPERS)
+  const [lib, setLib] = store
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    const reload = () => setLib(loadPaperLibrary())
+    window.addEventListener(PAPERS_UPDATED, reload)
+    return () => window.removeEventListener(PAPERS_UPDATED, reload)
+  }, [setLib])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open])
+  const inUse = findInLibrary(state.citeMain, lib.papers)
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="shrink-0 rounded-md border border-gold/50 px-2.5 py-1.5 font-mono text-[10px] font-semibold tracking-[0.08em] whitespace-nowrap text-gold transition hover:bg-gold/10"
+        >
+          [ 📚 Elegir de mi Biblioteca ({lib.papers.length}) ]
+        </button>
+        <div className="min-w-0 flex-1">
+          <Toggle checked={lib.exclusive} onChange={(exclusive) => setLib((l) => ({ ...l, exclusive }))} label="Sólo mi biblioteca" />
+        </div>
+      </div>
+      {inUse && <p className="truncate font-mono text-[9px] text-cyan">✓ De tu biblioteca: {inUse.title}</p>}
+      {open &&
+        createPortal(
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-3 backdrop-blur-sm sm:items-center" onClick={() => setOpen(false)}>
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Biblioteca de papers propios"
+              className="flex max-h-[85dvh] w-full max-w-lg flex-col rounded-2xl border border-line bg-surface shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3">
+                <h2 className="font-mono text-[11px] font-semibold tracking-[0.16em] text-gold">[ 📚 BIBLIOTECA DE PAPERS PROPIOS ]</h2>
+                <button type="button" onClick={() => setOpen(false)} aria-label="Cerrar" className="rounded-md border border-line px-2.5 py-1 font-mono text-[11px] text-steel hover:text-white">
+                  ✕
+                </button>
+              </div>
+              <div className="tc-scroll min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                <PaperLibraryPanel state={state} update={update} store={store} />
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

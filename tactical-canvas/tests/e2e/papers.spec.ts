@@ -59,8 +59,10 @@ test('cita verificada, inconsistente y no encontrada (badge + Doctor)', async ({
 })
 
 test('biblioteca de papers propios: carga manual, uso en la placa y modo exclusivo', async ({ page }) => {
-  await page.getByRole('button', { name: /Biblioteca de papers propios/ }).click()
-  const lib = page.getByTestId('paper-library')
+  // La biblioteca vive en un modal dentro de «Fuente científica» (no alarga la barra lateral).
+  await page.getByRole('button', { name: /Elegir de mi Biblioteca \(0\)/ }).click()
+  const modal = page.getByRole('dialog', { name: 'Biblioteca de papers propios' })
+  const lib = modal.getByTestId('paper-library')
   await lib.getByRole('button', { name: '+ CARGAR A MANO' }).click()
   await lib.getByPlaceholder('Título del paper').fill('The mechanisms of muscle hypertrophy')
   await lib.getByPlaceholder(/^Autores/).fill('Schoenfeld BJ')
@@ -80,4 +82,9 @@ test('biblioteca de papers propios: carga manual, uso en la placa y modo exclusi
 
   await lib.getByRole('button', { name: '+ PAPERS DEL PLAN SEMANAL' }).click()
   await expect(lib.locator('li')).toHaveCount(7)
+  // Al cerrar, el switch «Sólo mi biblioteca» de la fuente refleja el modo exclusivo y el contador.
+  await page.keyboard.press('Escape')
+  await expect(modal).toHaveCount(0)
+  await expect(page.getByRole('switch', { name: 'Sólo mi biblioteca' })).toHaveAttribute('aria-checked', 'true')
+  await expect(page.getByRole('button', { name: /Elegir de mi Biblioteca \(7\)/ })).toBeVisible()
 })

@@ -148,11 +148,10 @@ export function PhotoBankPanel({ api, currentId, onUse }: Props) {
         </ul>
       ) : (
         <p className="font-mono text-[9px] leading-relaxed text-steel/70">
-          {api.bank.photos.length ? 'Ninguna foto con esa etiqueta.' : 'Subí fotos reales (atletas, sala, técnica) y etiquetalas: el generador y el Plan Semanal van a usar una acorde al tema en vez del fondo genérico.'}
+          {api.bank.photos.length ? 'Ninguna foto con esa etiqueta.' : 'Todavía no hay fotos en el banco.'}
         </p>
       )}
       {note && <p className="font-mono text-[9px] text-cyan">{note}</p>}
-      <p className="font-mono text-[9px] leading-relaxed text-steel/60">Viven en este navegador y viajan en el respaldo .json de la Biblioteca de proyectos.</p>
     </div>
   )
 }

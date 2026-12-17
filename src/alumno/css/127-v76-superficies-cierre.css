@@ -1,0 +1,113 @@
+/* =========================================================
+   v76 · SUPERFICIES, RÓTULOS Y CIERRE (app del alumno, Sports / Bodybuilding) — solo presentación, va al final de la cascada.
+   1 · jerarquía de superficies: fondo (azul noche + grilla tenue, v75) → bloque (vidrio con brillo frío arriba y un brillo cálido
+       naranja muy tenue, el mismo del biset) → tarjetas internas (vidrio más liviano, borde fino) → paneles de registro (un tono
+       más claro, mismo borde). Sin marcos redundantes: la tarjeta interna no repite el borde fuerte del bloque.
+   2 · rótulo del bloque: los signos «[ », « ·» y « ]» (spans .jp-pt, JS 093) se ocultan y la categoría baja entera a su
+       renglón: «BIOMECÁNICA APLICADA» / «FUERZA // 17 MIN» (celular y escritorio; el texto del DOM no cambia).
+   3 · ACTIVACIÓN con más aire; textos secundarios de la versión de sesión más legibles; Cambiar y video del ejercicio con el
+       mismo vidrio, borde, radio y sombra.
+   4 · REGISTRO DEL WOD: rótulos, campos y placeholders con contraste; COMPLETADO RX / SCALED de 44 px con la elección activa
+       en vidrio naranja, texto blanco y un punto encendido.
+   5 · cierre: GENERAR STORY CARD más sobrio (no compite con FINALIZAR), un mismo ritmo de 12 px entre resumen, story, finalizar
+       y criterio, y menos vacío antes de la firma.
+   No toca las métricas de arriba (KG TONELAJE · BLOQUES · RPE OBJETIVO), ni planes ni claves guardadas. CrossFit tiene su piel.
+========================================================= */
+
+/* ---------- 1 · superficies ---------- */
+/* bloque: el brillo frío de v75 + un brillo cálido tenue en la esquina opuesta (el del biset, más suave) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .blocks-stack > .block{
+  background:
+    radial-gradient(70% 38% at 100% 0%, rgba(238,90,18,.055), rgba(238,90,18,0) 62%),
+    radial-gradient(90% 50% at 0% 0%, rgba(92,140,255,.08), rgba(92,140,255,0) 60%),
+    linear-gradient(180deg, rgba(21,36,78,.96) 0%, rgba(13,23,52,.97) 60%, rgba(9,16,38,.98) 100%) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .blocks-stack > .block:has(.jp-sb-biset){
+  background:
+    radial-gradient(70% 38% at 100% 0%, rgba(238,90,18,.055), rgba(238,90,18,0) 62%) padding-box,
+    radial-gradient(90% 50% at 0% 0%, rgba(92,140,255,.08), rgba(92,140,255,0) 60%) padding-box,
+    linear-gradient(180deg, rgba(21,36,78,.96) 0%, rgba(13,23,52,.97) 60%, rgba(9,16,38,.98) 100%) padding-box,
+    linear-gradient(180deg, rgba(128,158,240,.3), rgba(128,158,240,.1) 22%, rgba(128,158,240,.03) 70%, rgba(128,158,240,0)) border-box !important;
+}
+/* tarjeta interna (A1/A2, ejercicio): vidrio liviano con borde fino, sin repetir el marco fuerte del bloque */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-sb-board .jp-sb-ex{
+  background:linear-gradient(180deg, rgba(30,50,104,.42) 0%, rgba(16,28,64,.5) 100%) !important;
+  border:1px solid rgba(140,170,240,.2) !important;
+  box-shadow:inset 0 1px 0 rgba(190,210,255,.06), 0 8px 18px -14px rgba(2,6,18,.9) !important;
+}
+/* paneles de registro dentro de la tarjeta: un tono más claro y el mismo borde fino */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-sb-board .jp-tb-abrir{
+  border-color:rgba(140,170,240,.24) !important;
+}
+
+/* ---------- 2 · rótulo del bloque sin signos colgados ----------
+   La columna de la app es angosta también en escritorio (el rótulo comparte renglón con «02 / 07»), así que el rótulo va
+   siempre en dos renglones fijos y sin signos sueltos */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-sb-tag .jp-pt{ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-sb-tag .jp-cat::before{
+  content:'\A'; white-space:pre;
+}
+
+/* ---------- 3 · ACTIVACIÓN, textos secundarios y botones del ejercicio ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) details.jp-warm-acc > summary{
+  min-height:60px !important; padding-top:10px !important; padding-bottom:10px !important; box-sizing:border-box !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) details.jp-warm-acc .jp-warm-lb{ line-height:1.45 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) #jpVer p.jp-ver-h{
+  color:#CFD9F2 !important; font-size:12.5px !important; line-height:1.5 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) #jpVer p.jp-ver-est{
+  color:#AEBCDD !important; font-size:11.5px !important; line-height:1.5 !important;
+}
+/* Cambiar ejercicio y video: un solo lenguaje (mismo vidrio, borde, radio y sombra) */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) :is(.jp-sb-ex-head, .jp-sb-subex-head, .jp-ux-has-vid) > button:is(.jp-cambio-btn, .jp-ux-vid){
+  min-width:44px !important; min-height:44px !important; border-radius:12px !important;
+  background:linear-gradient(180deg, rgba(30,50,104,.62), rgba(12,22,52,.72)) !important;
+  border:1px solid rgba(150,178,240,.32) !important;
+  box-shadow:inset 0 1px 0 rgba(200,220,255,.08), 0 6px 14px -10px rgba(2,6,18,.9) !important;
+}
+
+/* ---------- 4 · REGISTRO DEL WOD ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-reg-lb{ color:#FF8A4C !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f{
+  color:#C3CFEC !important; font-size:10.5px !important; gap:5px !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f input,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f textarea{
+  min-height:44px !important; border-radius:10px !important;
+  background:rgba(18,32,70,.85) !important; border:1px solid rgba(140,170,245,.34) !important; color:#F4F7FF !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f input::placeholder,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f textarea::placeholder{ color:#8E9CC2 !important; opacity:1 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f input:focus,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-reg .jp-cont-f textarea:focus{
+  outline:none !important; border-color:rgba(92,225,255,.75) !important; box-shadow:0 0 0 3px rgba(92,225,255,.14) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-rx button{
+  min-height:44px !important; border-radius:10px !important; display:inline-flex !important; align-items:center !important; justify-content:center !important; gap:8px !important;
+  background:rgba(16,28,62,.6) !important; border:1px solid rgba(150,178,240,.3) !important; color:#C3CFEC !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-rx button::before{
+  content:''; width:8px; height:8px; border-radius:50%; flex:0 0 8px; box-sizing:border-box;
+  border:1.5px solid rgba(150,178,240,.55); background:transparent;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-rx button.on{
+  background:linear-gradient(180deg, rgba(238,90,18,.3), rgba(238,90,18,.16)) !important;
+  border-color:#EE5A12 !important; color:#FFFFFF !important;
+  box-shadow:inset 0 0 0 1px rgba(238,90,18,.35), 0 0 14px -4px rgba(238,90,18,.55) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-cont-rx button.on::before{
+  border-color:#EE5A12; background:#EE5A12; box-shadow:0 0 6px rgba(238,90,18,.8);
+}
+
+/* ---------- 5 · cierre de la sesión ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .info-card.jp-resumen-ses{ margin-top:20px !important; margin-bottom:12px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) #storyCtaBtn.story-cta{
+  margin-top:12px !important;
+  color:#A6ECFA !important; background:rgba(10,20,46,.6) !important; border-color:rgba(92,225,255,.3) !important;
+  box-shadow:inset 0 1px 0 rgba(200,240,255,.06) !important; text-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) #jpCerrarDiaBtn.jp-close-cta,
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) .jp-criterio.jp-criterio-dia{ margin-top:12px !important; }
+/* menos vacío antes de la firma: el contenido conserva sus 112 px para el botón flotante (v31/v63) y el pie deja de sumar 34 px más */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(.cf-disc) #mainContent.main + .site-footer{ margin-top:12px !important; }

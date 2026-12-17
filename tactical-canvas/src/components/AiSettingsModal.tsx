@@ -7,9 +7,11 @@ interface Props {
   settings: AiSettings
   onSave: (s: AiSettings) => void
   onClose: () => void
+  /** Aviso arriba del formulario (ej: «para generar necesitás tu API Key») */
+  notice?: string
 }
 
-export function AiSettingsModal({ settings, onSave, onClose }: Props) {
+export function AiSettingsModal({ settings, onSave, onClose, notice }: Props) {
   const [draft, setDraft] = useState<AiSettings>(settings)
   const [show, setShow] = useState(false)
   const p = draft.provider
@@ -58,6 +60,11 @@ export function AiSettingsModal({ settings, onSave, onClose }: Props) {
         className="w-full max-w-md rounded-2xl border border-line bg-surface p-5 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        {notice && (
+          <p role="alert" data-testid="api-key-notice" className="mb-3 rounded-lg border border-gold/60 bg-gold/10 px-3 py-2 font-mono text-[11px] leading-relaxed text-gold">
+            {notice}
+          </p>
+        )}
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-mono text-[12px] font-semibold tracking-[0.18em] text-cyan">[ MOTOR IA · API KEY ]</h2>
           <button type="button" onClick={onClose} aria-label="Cerrar" className="text-steel hover:text-white">

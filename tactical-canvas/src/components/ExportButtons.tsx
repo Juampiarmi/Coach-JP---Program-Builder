@@ -1,5 +1,6 @@
 import { useState, type RefObject } from 'react'
-import { canShareFiles, downloadBlob, renderPng, shareBlob, slugify } from '../lib/exporter'
+import { canShareFiles, downloadBlob, renderPng, shareBlob, slugify, type ExportFormat } from '../lib/exporter'
+import { withExt } from '../lib/exportBudget'
 import { ASPECTS } from '../lib/brand'
 import type { CanvasState } from '../types'
 
@@ -9,10 +10,14 @@ interface Props {
   target: RefObject<HTMLDivElement | null>
   state: CanvasState
   compact?: boolean
+  format?: ExportFormat
 }
 
-/** Exportación de la placa activa a PNG 4K (descarga o compartir). La usan el botón y el menú ⬇ Exportar. */
-export function useExportPng(target: RefObject<HTMLDivElement | null>, state: CanvasState) {
+/**
+ * Exportación de la placa activa en 2K (2160 px de ancho), descarga o compartir. La usan el botón y el
+ * menú ⬇ Exportar. `format`: PNG óptimo (< 5 MB garantizado) o JPG 95 % liviano.
+ */
+export function useExportPng(target: RefObject<HTMLDivElement | null>, state: CanvasState, format: ExportFormat = 'png') {
   const [status, setStatus] = useState<Status>('idle')
   const [note, setNote] = useState('')
   const [shareable] = useState(canShareFiles)
@@ -24,11 +29,13 @@ export function useExportPng(target: RefObject<HTMLDivElement | null>, state: Ca
     setStatus('busy')
     setNote('')
     try {
-      const { blob, ratio } = await renderPng(node, w, h)
-      const filename = `coachjp_${state.template}_${state.aspect}_${slugify(`${state.headlineA} ${state.headlineB}`)}.png`
+      const { blob, ratio, ext, fallback } = await renderPng(node, w, h, format)
+      const filename = withExt(`coachjp_${state.template}_${state.aspect}_${slugify(`${state.headlineA} ${state.headlineB}`)}`, ext)
       if (mode === 'share') await shareBlob(blob, filename)
       else downloadBlob(blob, filename)
-      setNote(`${Math.round(w * ratio)}×${Math.round(h * ratio)} px · ${(blob.size / 1024 / 1024).toFixed(1)} MB`)
+      setNote(
+        `${Math.round(w * ratio)}×${Math.round(h * ratio)} px · ${ext.toUpperCase()} · ${(blob.size / 1024 / 1024).toFixed(1)} MB${fallback ? ' (foto compleja: JPG 95 % para quedar < 5 MB)' : ''}`,
+      )
       setStatus('done')
       window.setTimeout(() => setStatus((s) => (s === 'done' ? 'idle' : s)), 3500)
     } catch (err) {
@@ -43,12 +50,12 @@ export function useExportPng(target: RefObject<HTMLDivElement | null>, state: Ca
   }
 
   const label =
-    status === 'busy' ? 'RENDERIZANDO 4X…' : status === 'done' ? 'PLACA DESCARGADA ✓' : 'DESCARGAR PLACA TÁCTICA [PNG 4K]'
+    status === 'busy' ? 'RENDERIZANDO 2K…' : status === 'done' ? 'PLACA DESCARGADA ✓' : `DESCARGAR PLACA TÁCTICA [${format === 'jpg' ? 'JPG LIGERO' : 'PNG 2K'}]`
   return { run, status, note, shareable, label }
 }
 
-export function ExportButtons({ target, state, compact }: Props) {
-  const { run, status, note, shareable, label } = useExportPng(target, state)
+export function ExportButtons({ target, state, compact, format }: Props) {
+  const { run, status, note, shareable, label } = useExportPng(target, state, format)
   return (
     <div className="flex w-full flex-col gap-1.5">
       <div className="flex gap-2">

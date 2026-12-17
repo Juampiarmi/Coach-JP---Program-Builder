@@ -48,7 +48,7 @@ function weekDetail(block, weekIdx){
   }
   const setsLabel = block.hasApprox ? (approxSets + ' aprox. + ' + efSets + ' Ef.') : (efSets + ' Ef.');
   const failNote = (wm.fail && block.failCapable) ? ' · última serie a FALLO TÉCNICO CONTROLADO' : '';
-  return { setsLabel: setsLabel, text: block.exerciseName + ' — ' + setsLabel + ' x ' + block.reps + ' (' + wm.rpe + failNote + ') · Tempo ' + block.tempo + ' · Descanso ' + block.restSeconds + 's', efSets: efSets, approxSets: approxSets };
+  return { setsLabel: setsLabel, text: block.exerciseName + ' — ' + setsLabel + ' x ' + block.reps + ' (' + wm.rpe + failNote + ') · Tempo ' + block.tempo + (block.restSeconds > 0 ? ' · Descanso ' + block.restSeconds + 's' : ''), efSets: efSets, approxSets: approxSets };
 }
 function supersetDetail(block, weekIdx){
   const wm = WEEKS_META[weekIdx];
@@ -2354,7 +2354,7 @@ function jpNombreBloqueCorto(b){
 function jpVersionHtml(day){
   const comp = jpBloquesComplementarios(day), ext = state.mode === 'complete';
   const hint = !comp.length ? jpT('app.ver.h.igual')
-    : (ext ? jpT('app.ver.h.ext', { n: comp.length })
+    : (ext ? jpT('app.ver.h.ext', { n: comp.length }).replace(/(s)/g, comp.length === 1 ? '' : 's')
            : jpT('app.ver.h.std', { n: comp.map(jpNombreBloqueCorto).filter(Boolean).slice(0, 3).join(', ') || comp.length }));
   const btn = function(modo, tit, min, on){
     return '<button type="button" class="jp-ver-b' + (on ? ' on' : '') + '" data-ver="' + modo + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + tit + '</b> <i aria-hidden="true">·</i> <span>' + min + '</span></button>';
@@ -3151,8 +3151,8 @@ function renderMain(){
     '<span class="dcc-ic">✓</span>' +
     '<span class="dcc-tx">' + (dayDone?'DÍA COMPLETO':'MARCAR DÍA COMPLETO') + '</span>' +
     '</button>';
-  html += '<button type="button" class="jp-wa-report" id="jpWaReportBtn">&#128242; ENVIAR REPORTE AL COACH POR WHATSAPP</button>' +
-    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? '\u2714 D\u00cdA CONCLUIDO \u00b7 ENVIAR REPORTE' : 'FINALIZAR D\u00cdA Y ENVIAR REPORTE') + '</button>';
+  html += '<button type="button" class="jp-wa-report" id="jpWaReportBtn">ENVIAR REPORTE AL COACH POR WHATSAPP</button>' +
+    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? ((window.__jpReporteEnviado || {})[weekIdx + '|' + day.id + '|__sesion'] ? 'DÍA CONCLUIDO · REPORTE ENVIADO' : 'DÍA CONCLUIDO · ENVIAR REPORTE') : 'FINALIZAR D\u00cdA Y ENVIAR REPORTE') + '</button>';
   html += '</div>';
   mainEl.innerHTML = html;
   wireBlockInteractions(day, weekIdx, blocks);
@@ -3413,11 +3413,19 @@ function wireBlockInteractions(day, weekIdx, blocks){
          no al desmarcar), con concordancia de género vía generoTxt() */
       if(pasaACompleto && window.CoachAviso && typeof window.CoachAviso.mostrar === 'function'){
         const quedaste = (typeof generoTxt === 'function') ? generoTxt('listo', 'lista') : 'listo';
-        window.CoachAviso.mostrar('ok', '🎉', '¡Sesión completada, felicitaciones!',
-          'Quedaste ' + quedaste + ' para lo que viene. Buen entrenamiento.', 5000);
+        window.CoachAviso.mostrar('ok', '✓', '¡Sesión completada!',
+          'Quedaste ' + quedaste + '. Marcá tu RPE, dejá un comentario y enviá el reporte desde el cierre.', 5000);
       }
       /* reporte completo de la sesion al coach: se abre WhatsApp con el mensaje armado (el alumno solo lo envia) */
-      if(pasaACompleto && typeof window.CoachReporteSesionWA === 'function'){ try{ window.CoachReporteSesionWA(); }catch(e){ console.warn('reporte WA', e); } }
+      /* v65: ya no se abre WhatsApp en el mismo toque (el alumno no llegaba a cargar RPE ni comentarios): la vista baja al panel de cierre
+         y el reporte se envía desde ahí. Si el panel no está (otra disciplina), se mantiene el envío directo de siempre. */
+      if(pasaACompleto){
+        setTimeout(function(){
+          var sc = document.getElementById('jpSesionCierre');
+          if(sc){ try{ sc.scrollIntoView({ behavior: 'smooth', block: 'start' }); }catch(e){} }
+          else if(typeof window.CoachReporteSesionWA === 'function'){ try{ window.CoachReporteSesionWA(); }catch(e){ console.warn('reporte WA', e); } }
+        }, 180);
+      }
     });
   }
 }

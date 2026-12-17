@@ -1,24 +1,7 @@
 import { useState } from 'react'
 import { formatInstagramCaption } from '../lib/captionFormat'
 import type { CanvasState } from '../types'
-
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    // Fallback para navegadores sin Clipboard API (o contexto no seguro)
-    const ta = document.createElement('textarea')
-    ta.value = text
-    ta.style.position = 'fixed'
-    ta.style.opacity = '0'
-    document.body.appendChild(ta)
-    ta.select()
-    const ok = document.execCommand('copy')
-    ta.remove()
-    return ok
-  }
-}
+import { copyText } from '../lib/clipboard'
 
 interface Props {
   caption: string
@@ -42,7 +25,7 @@ export function CaptionBar({ caption, onChange, slides, fallback }: Props) {
 
   return (
     <div className="w-full">
-      <div className="flex gap-2">
+      <div className="flex flex-col gap-1.5">
         <button
           type="button"
           onClick={async () => {
@@ -51,29 +34,29 @@ export function CaptionBar({ caption, onChange, slides, fallback }: Props) {
               window.setTimeout(() => setCopied(false), 2000)
             }
           }}
-          className={`flex flex-1 items-center justify-center gap-2 rounded-lg border py-2 font-mono text-[11px] font-semibold tracking-[0.12em] transition ${
+          className={`flex w-full items-center justify-center gap-1.5 rounded-lg border px-2 py-2 font-mono text-[10px] font-semibold tracking-[0.06em] whitespace-nowrap transition ${
             copied ? 'border-cyan bg-cyan text-carbon' : 'border-cyan/50 bg-cyan/5 text-cyan hover:bg-cyan/10'
           }`}
         >
           <svg viewBox="0 0 24 24" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
             {copied ? <path d="m5 12 5 5L20 7" /> : <path d="M9 9h10v12H9zM5 15V3h10" />}
           </svg>
-          {copied ? '¡COPIADO CON HASHTAGS!' : '[ COPIAR CAPTION + #HASHTAGS ]'}
+          <span className="whitespace-nowrap">{copied ? '¡COPIADO CON HASHTAGS!' : '[ 📋 COPIAR CAPTION + #HASHTAGS ]'}</span>
         </button>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="rounded-lg border border-line px-3 font-mono text-[10px] tracking-wider text-steel transition hover:text-white"
+          className="self-start rounded-md border border-line px-2.5 py-1 font-mono text-[10px] tracking-wide whitespace-nowrap text-steel transition hover:text-white"
         >
-          {open ? 'OCULTAR' : `VER · ${formatted.length} car.`}
+          {open ? 'Ocultar ▴' : `Ver / Editar (${formatted.length} car.)`}
         </button>
       </div>
       {open && (
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div className="mt-2 grid gap-2">
           <label className="block">
             <span className="mb-1 block font-mono text-[9px] tracking-[0.14em] text-steel/70 uppercase">Texto (editable)</span>
-            <textarea className="tc-input tc-scroll max-h-56 resize-y text-[13px] leading-relaxed" rows={8} value={source} onChange={(e) => onChange(e.target.value)} />
+            <textarea aria-label="Caption editable" className="tc-input tc-scroll max-h-72 resize-y text-[13px] leading-relaxed" rows={8} value={source} onChange={(e) => onChange(e.target.value)} />
           </label>
           <div>
             <span className="mb-1 block font-mono text-[9px] tracking-[0.14em] text-cyan/80 uppercase">Así se copia</span>

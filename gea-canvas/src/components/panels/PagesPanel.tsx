@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { ArrowDown, ArrowUp, Copy, GalleryHorizontal, Plus, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Copy, GalleryHorizontal, Plus, RefreshCcw, Trash2 } from 'lucide-react';
 import { useMedia } from '@/hooks/useMedia';
 import { renderScene } from '@/lib/canvas/render';
 import { FORMATS, type FormatKey, type Page } from '@/lib/types';
@@ -42,8 +42,15 @@ export function PagesPanel({ ready }: { ready: boolean }) {
   const isFeed = project.format === 'feed45' || project.format === 'feed11';
   const totalSlides = project.pages.reduce((a, p) => a + p.span, 0);
 
+  const setFormat = useStudio((s) => s.setFormat);
   return (
     <div>
+      <Section title="Formato">
+        <Btn className="w-full" onClick={() => setFormat(isFeed ? 'story' : 'feed45')}>
+          <RefreshCcw className="h-4 w-4" /> {isFeed ? 'Adaptar a Story 9:16' : 'Adaptar a Feed 4:5'}
+        </Btn>
+        <p className="mt-1.5 text-[10.5px] leading-snug text-white/40">Cambia el formato de todas las páginas y reacomoda los stickers dentro de la zona segura del nuevo aspecto, sin encimarlos.</p>
+      </Section>
       <Section title={isFeed ? 'Carrusel' : 'Secuencia de stories'} right={<span className="text-[10px] text-white/40">{totalSlides} / 20 slides</span>}>
         <ol className="space-y-2">
           {project.pages.map((pg, i) => (

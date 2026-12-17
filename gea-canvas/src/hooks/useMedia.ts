@@ -1,38 +1,22 @@
 'use client';
 import { useEffect, useState } from 'react';
-import { mediaUrl } from '@/lib/media';
+import { acquireMedia, releaseMedia } from '@/lib/mediaEls';
 import type { Background } from '@/lib/types';
 import type { MediaEl } from '@/lib/canvas/render';
 
-/** Carga la foto o video de fondo desde IndexedDB y devuelve el elemento listo para dibujar. */
-export function useMedia(bg: Background): MediaEl | null {
+/** Foto o video de fondo desde IndexedDB, compartido entre la pizarra y los paneles (un solo decodificador). */
+export function useMedia(bg: Pick<Background, 'mediaId' | 'kind'>): MediaEl | null {
   const [el, setEl] = useState<MediaEl | null>(null);
   useEffect(() => {
     let alive = true;
     setEl(null);
-    if (!bg.mediaId || bg.kind === 'none') return;
-    mediaUrl(bg.mediaId).then((url) => {
-      if (!url || !alive) return;
-      if (bg.kind === 'video') {
-        const v = document.createElement('video');
-        v.src = url;
-        v.muted = true;
-        v.loop = true;
-        v.playsInline = true;
-        v.crossOrigin = 'anonymous';
-        v.onloadeddata = () => {
-          if (!alive) return;
-          v.play().catch(() => undefined);
-          setEl(v);
-        };
-      } else {
-        const img = new Image();
-        img.onload = () => alive && setEl(img);
-        img.src = url;
-      }
-    });
+    const id = bg.mediaId;
+    if (!id || bg.kind === 'none') return;
+    const kind = bg.kind;
+    acquireMedia(id, kind).then((m) => alive && setEl(m));
     return () => {
       alive = false;
+      releaseMedia(id, kind);
     };
   }, [bg.mediaId, bg.kind]);
   return el;

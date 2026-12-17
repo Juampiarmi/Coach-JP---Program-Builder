@@ -6,6 +6,8 @@ import { isAnaphora, type MappedBlock } from '../copyMapping'
 import { DEFAULT_AUTHOR } from '../brand'
 import { JsonRepairError } from '../safeJson'
 import type { QuoteIntent } from '../quoteIntent'
+import { sectionLayoutRule } from './models'
+import { QUOTE_TAGS } from '../quoteFacts'
 import { type Discipline, type GenMode, type EditorialGoal, type ResolvedGoal, type EditorialOptions, type EditorialTone } from './config'
 
 export const DISCIPLINE_RULE: Record<Discipline, string> = {
@@ -93,6 +95,7 @@ export const TEMPLATE_SPECS: Record<string, string> = {
 
 /** Plantillas que un pedido puede usar, según objetivo, pilar, cita y formato. */
 export function templatesFor(goal: ResolvedGoal | null, mode: GenMode, editorial?: EditorialOptions): string[] {
+  if (editorial?.maxim && !editorial.quote) return mode === 'single' ? ['sentencia', 'opus'] : ['sentencia', 'opus', 'checklist', 'guardado']
   if (editorial?.quote) return mode === 'single' ? ['cita'] : ['cita', 'sentencia', 'checklist', 'guardado']
   if (editorial?.pillar === 'workout') return ['rutina']
   if (editorial?.pillar === 'mindset') return ['manifiesto_texto']
@@ -124,10 +127,26 @@ export function quoteRule(q: QuoteIntent, single: boolean) {
   const who = q.author ? `de ${q.author.toUpperCase()}` : `de una figura pertinente al tema (ej: ${QUOTE_ROSTER})`
   return `CITA CÉLEBRE (manda sobre objetivo, pilar y secuencias):
 - ${single ? 'EXACTAMENTE 1 placa' : 'La placa 1'} con templateId "cita" (nunca "manifiesto" ni "sentencia").
-- "cita.quote": UNA frase REAL y documentada ${who}, fiel al original, ≤ 22 palabras. Nunca inventes ni «mejores» la frase («Somos lo que hacemos repetidamente…» es de Will Durant, no de Aristóteles).
-- "cita.regla": la mentalidad del autor como UNA regla de sala para hoy, imperativo con voseo, ≤ 10 palabras (ej: Jordan → «ANOTÁ LA SERIE QUE FALLASTE: ES DATO, NO DERROTA»).
-- "text.parrafo": ≤ 24 palabras con una situación real (cumplir la sesión sin ganas, registrar cargas, dormir). Prohibido repetir la cita con otras palabras o bajadas de autoayuda.
+- "cita.quote": UNA frase TEXTUAL y verificable ${who}, ≤ 22 palabras: lo que dijo o escribió, no una paráfrasis ni un resumen de su filosofía. Si no recordás una frase textual de esa persona, elegí otra que sí lo sea. Nunca inventes ni «mejores» la frase («Somos lo que hacemos repetidamente…» es de Will Durant, no de Aristóteles).
+- "cita.source": medio, libro o evento + año cuando se conozca (ej «Entrevista TyC Sports, 2019», «"Mamba Mentality", 2018», «Discurso de Stanford, 2005»). Prohibido «Entrevista oficial», «Declaraciones» o «Redes sociales»: si no sabés la fuente concreta, "".
+- "cita.role": logro REAL y concreto con número o título (ej «8× Balón de Oro · Campeón del Mundo», «6× Mr. Olympia», «5× campeón de la NBA», «Emperador romano · "Meditaciones"»). Prohibido lo genérico: «Jugador de fútbol», «Atleta», «Deportista», «Filósofo».
+- "text.tagSuperior": un tag de MINDSET acorde a la cita: «${QUOTE_TAGS.join('», «')}». Prohibidos los tags técnicos (BIOMECÁNICA APLICADA, FISIOLOGÍA, HIPERTROFIA, BIOENERGÉTICA) en la placa de cita.
+- "cita.regla": la cita bajada a UNA regla de entrenamiento de hoy, imperativo con voseo argentino directo, ≤ 10 palabras, en MAYÚSCULAS. Nada de tono de traducción literaria ni de autoayuda.
+  Bien: «ANOTÁ LA SERIE QUE FALLASTE: ES DATO, NO DERROTA» · «CUMPLÍ EL BLOQUE AUNQUE NO TENGAS GANAS» · «SUBÍ 2,5 KG CUANDO COMPLETES TODAS LAS REPS».
+  Mal: «EL ÉXITO ES LA SUMA DE PEQUEÑOS ESFUERZOS» · «NUNCA DEJES DE SOÑAR».
+- "text.parrafo" (contexto, 12-18 palabras, NUNCA más de 18: son 2 renglones en la placa): la situación de sala donde se aplica, con voseo y concreta. Bien: «El que progresa no espera ganas: cumple el bloque igual y anota los kilos.» Prohibido repetir la cita con otras palabras o bajadas de autoayuda.
 - "text.titleWhite" / "text.titleAccent": la frase partida en premisa / remate.${single ? '' : '\n- El resto de las placas aplica la regla al entrenamiento.'}`
+}
+
+/**
+ * FRASE PROPIA (enfoque cita sin autor real): es una máxima del usuario / de Coach JP. Nunca se le
+ * atribuye a un atleta o filósofo: va como Sentencia (y Opus para desarrollarla), sin plantilla de cita.
+ */
+export function maximRule(single: boolean) {
+  return `FRASE PROPIA DE COACH JP (manda sobre objetivo, pilar y secuencias):
+- El texto del usuario es una máxima PROPIA. Prohibido atribuírsela a un atleta, entrenador o filósofo, inventar autor, fuente o rol, y usar templateId "cita".
+- ${single ? 'EXACTAMENTE 1 placa' : 'La placa 1'} con templateId "sentencia": la frase del usuario (podés pulirla sin cambiar la idea) partida en "titleWhite" (premisa) y "titleAccent" (remate), y "parrafo" de 12-18 palabras con la situación de sala donde se aplica.
+- "text.tagSuperior": un tag de MINDSET («${QUOTE_TAGS.join('», «')}»), nunca técnico.${single ? '' : '\n- El resto: "opus" (3 bloques numerados que la desarrollan con escenarios concretos de entrenamiento), "checklist" o "sentencia", y cierre "guardado".'}`
 }
 
 /** Regla de plantilla por pilar: manda sobre las secuencias tipo. */
@@ -230,7 +249,8 @@ export function expandBriefInput(text: string, goal: ResolvedGoal) {
 }
 
 export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discipline = 'general', editorial?: EditorialOptions) {
-  const focus = DISCIPLINE_RULE[discipline]
+  // Con cita célebre, los tags técnicos sugeridos por el pilar no aplican (la placa es de mindset).
+  const focus = editorial?.quote ? DISCIPLINE_RULE[discipline].replace(/\s*Tags sugeridos:.*$/, '') : DISCIPLINE_RULE[discipline]
   const text = topic.trim()
   const head =
     editorial?.inputMode === 'brief'
@@ -239,7 +259,7 @@ export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discip
   const resolved = detectGoal(text, editorial?.goal)
   const expanded = expandBriefInput(text, resolved)
   const benefits = editorial ? salesEnrichment(text, resolved) : null
-  const quote = editorial?.quote ? `${quoteRule(editorial.quote, mode === 'single')}\n\n` : ''
+  const quote = editorial?.quote ? `${quoteRule(editorial.quote, mode === 'single')}\n\n` : editorial?.maxim ? `${maximRule(mode === 'single')}\n\n` : ''
   // Con cita, el objetivo editorial y el tono no aplican: manda la regla de cita.
   const goal = editorial ? quote || `${GOAL_RULE[resolved]}\n\n${TONE_RULE[editorial.tone ?? 'viral']}\n\n` : ''
   const substance = resolved === 'mindset' || mode === 'single' ? `${SUBSTANCE_RULE}\n\n` : ''
@@ -247,7 +267,10 @@ export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discip
   const evidence = !editorial?.quote && (resolved === 'science' || PAPER_RX.test(text)) ? `${EVIDENCE_RULE}\n\n` : ''
   // Sólo las plantillas que este pedido puede usar (no el catálogo entero).
   const catalog = templateCatalog(templatesFor(editorial ? resolved : null, mode, editorial))
-  return `${head}\n\n${expanded ? `PREMISA: ${expanded}\n\n` : ''}${goal}${pillar}${evidence}${benefits ? `${benefits}\n\n` : ''}${substance}${focus ? `${focus}\n\n` : ''}${catalog}\n\n${MODE_RULE[mode]}`
+  // Modelos estructurales de la sección (esquemas, gráficos y stickers por placa): no aplica a una cita
+  // célebre ni a los pilares de plantilla única (rutina / mindset).
+  const layout = editorial?.section && !editorial.quote && editorial.pillar !== 'workout' && editorial.pillar !== 'mindset' ? sectionLayoutRule(editorial.section) : ''
+  return `${head}\n\n${expanded ? `PREMISA: ${expanded}\n\n` : ''}${goal}${pillar}${evidence}${benefits ? `${benefits}\n\n` : ''}${substance}${focus ? `${focus}\n\n` : ''}${catalog}\n\n${MODE_RULE[mode]}${layout ? `\n\n${layout}` : ''}`
 }
 
 /** Pedido de corrección sintáctica: mismo contenido, JSON válido. */

@@ -37,9 +37,11 @@ export interface KindSpec {
   defaults: Omit<StickerProps, 'kind' | 'text'> & { text: string };
   /** Rotación sugerida al insertar. */
   rotation?: number;
+  /** No aparece en la grilla de formatos (capas técnicas, como la sombra de lectura). */
+  hidden?: boolean;
   scale?: number;
   /** Etiquetas de los campos secundarios en el inspector. */
-  fields: { sub?: string; meta?: string; items?: { title: string; label: string; detail: string; price: string; max: number } };
+  fields: { sub?: string; meta?: string; items?: { title: string; label: string; detail: string; price?: string; max: number; icons?: boolean } };
 }
 
 export const KINDS: KindSpec[] = [
@@ -183,6 +185,97 @@ export const KINDS: KindSpec[] = [
       sub: 'Promo destacada (vacío = sin promo)',
       items: { title: 'Ítems de la carta', label: 'Nombre', detail: 'Descripción', price: 'Precio (opcional)', max: 8 },
     },
+  },
+  {
+    kind: 'features',
+    name: 'Placa de beneficios',
+    hint: 'Lista o grilla con íconos minimalistas: qué incluye la estadía, discreción, medios de pago.',
+    styles: ['glass', 'neon', 'solid', 'paper'],
+    defaults: {
+      text: 'Qué incluye tu estadía',
+      meta: 'HOTEL GEA · 24 HS',
+      accent: 'pink',
+      style: 'glass',
+      variant: 'list',
+      items: [
+        { label: 'Suite climatizada', detail: 'Frío o calor a tu gusto', icon: 'snow' },
+        { label: 'Higiene impecable', detail: 'Sábanas y toallas recién lavadas', icon: 'sparkle' },
+        { label: 'Carta de tragos 24 hs', detail: 'A la habitación', icon: 'drink' },
+        { label: 'Cochera privada', detail: 'Ingreso discreto', icon: 'car' },
+      ],
+    },
+    rotation: 0,
+    scale: 0.95,
+    fields: {
+      meta: 'Encabezado',
+      sub: 'Chips al pie (separados por ·)',
+      items: { title: 'Beneficios', label: 'Beneficio', detail: 'Detalle (solo en lista)', max: 7, icons: true },
+    },
+  },
+  {
+    kind: 'banner',
+    name: 'Banner informativo',
+    hint: 'Encabezado o zócalo para avisos operativos: isotipo, línea neón, texto y subtexto.',
+    styles: ['solid', 'neon', 'glass', 'paper'],
+    defaults: { text: 'Aviso importante', sub: 'ABIERTO 24 HS.', accent: 'pink', style: 'solid', boxW: 984, look: { logo: 'left', line: 'top' } },
+    rotation: 0,
+    scale: 1,
+    fields: { sub: 'Subtexto (vacío = sin subtexto)' },
+  },
+  {
+    kind: 'icon',
+    name: 'Ícono / señal',
+    hint: 'Pin, flechas, alerta, reloj 24 hs, copa, jacuzzi, cochera, check o cruz.',
+    styles: ['neon', 'solid', 'glass', 'paper'],
+    defaults: { text: '', icon: 'pin', accent: 'pink', style: 'solid' },
+    rotation: 0,
+    scale: 0.6,
+    hidden: true,
+    fields: {},
+  },
+  {
+    kind: 'frame',
+    name: 'Marco para foto o mapa',
+    hint: 'Ventana con borde neón o vidrio para encuadrar una foto o una captura de mapa.',
+    styles: ['neon', 'glass', 'solid', 'paper'],
+    defaults: { text: '', accent: 'pink', style: 'neon', boxW: 860, frameH: 860 },
+    rotation: 0,
+    scale: 1,
+    hidden: true,
+    fields: {},
+  },
+  {
+    kind: 'shape',
+    name: 'Forma / línea',
+    hint: 'Rectángulos, círculos, cápsulas, destellos, líneas, divisorias, esquineros y halos de luz.',
+    styles: ['neon', 'glass', 'solid', 'paper'],
+    defaults: { text: '', icon: 'rect', accent: 'pink', style: 'neon' },
+    rotation: 0,
+    scale: 1,
+    hidden: true,
+    fields: {},
+  },
+  {
+    kind: 'badge',
+    name: 'Sello / badge',
+    hint: 'Badges comerciales, etiqueta de precio, burbuja neón y sello circular giratorio.',
+    styles: ['neon', 'solid', 'glass', 'paper'],
+    defaults: { text: 'PROMO NOCHE', icon: 'rounded', accent: 'pink', style: 'neon' },
+    rotation: -4,
+    scale: 0.9,
+    hidden: true,
+    fields: { sub: 'Texto chico (vacío = sin texto)', meta: 'Texto inferior del sello' },
+  },
+  {
+    kind: 'shade',
+    name: 'Sombra de lectura',
+    hint: 'Degradado oscuro suave detrás de un sticker para que el texto se lea sobre fotos claras.',
+    styles: ['solid'],
+    defaults: { text: '', accent: 'white', style: 'solid', shade: { w: 900, h: 600, alpha: 0.55 } },
+    rotation: 0,
+    scale: 1,
+    hidden: true,
+    fields: {},
   },
 ];
 

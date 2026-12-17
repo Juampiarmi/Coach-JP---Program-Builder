@@ -15,14 +15,17 @@ interface MenuProps {
 
 /** Menú desplegable de la barra superior (se cierra con Escape, clic afuera o al elegir). */
 export function Menu({ label, ariaLabel, title, buttonClass, align = 'right', children }: MenuProps) {
-  const [pos, setPos] = useState<{ top: number; left?: number; right?: number } | null>(null)
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const open = pos !== null
   const toggle = () => {
     if (open) return setPos(null)
     const r = btn.current!.getBoundingClientRect()
-    setPos(align === 'right' ? { top: r.bottom + 6, right: Math.max(8, window.innerWidth - r.right) } : { top: r.bottom + 6, left: Math.max(8, r.left) })
+    // Abajo si hay lugar; si el botón está al pie de la pantalla (tira de placas), se abre hacia arriba.
+    const up = window.innerHeight - r.bottom < 320 && r.top > window.innerHeight - r.bottom
+    const v = up ? { bottom: window.innerHeight - r.top + 6 } : { top: r.bottom + 6 }
+    setPos(align === 'right' ? { ...v, right: Math.max(8, window.innerWidth - r.right) } : { ...v, left: Math.max(8, r.left) })
   }
   useEffect(() => {
     if (!open) return
@@ -46,7 +49,7 @@ export function Menu({ label, ariaLabel, title, buttonClass, align = 'right', ch
       {/* En un portal con posición fija: ninguna barra con scroll ni contexto de apilamiento lo recorta. */}
       {pos &&
         createPortal(
-          <div ref={panel} role="menu" aria-label={ariaLabel} style={{ position: 'fixed', top: pos.top, left: pos.left, right: pos.right }} className="z-[60] min-w-[240px] max-w-[calc(100vw-16px)] rounded-lg border border-line bg-surface p-1 shadow-2xl">
+          <div ref={panel} role="menu" aria-label={ariaLabel} style={{ position: 'fixed', top: pos.top, bottom: pos.bottom, left: pos.left, right: pos.right, maxHeight: 'calc(100dvh - 16px)', overflowY: 'auto' }} className="z-[60] min-w-[240px] max-w-[calc(100vw-16px)] rounded-lg border border-line bg-surface p-1 shadow-2xl">
             {children(() => setPos(null))}
           </div>,
           document.body,
@@ -56,12 +59,27 @@ export function Menu({ label, ariaLabel, title, buttonClass, align = 'right', ch
 }
 
 /** Opción de menú: acción simple o interruptor (menuitemcheckbox). */
-export function MenuItem({ onSelect, checked, hint, disabled, children }: { onSelect: () => void; checked?: boolean; hint?: string; disabled?: boolean; children: ReactNode }) {
+export function MenuItem({
+  onSelect,
+  checked,
+  radio,
+  hint,
+  disabled,
+  children,
+}: {
+  onSelect: () => void
+  checked?: boolean
+  /** Opción de un grupo excluyente (menuitemradio): muestra ● en vez de ON/OFF */
+  radio?: boolean
+  hint?: string
+  disabled?: boolean
+  children: ReactNode
+}) {
   const toggle = typeof checked === 'boolean'
   return (
     <button
       type="button"
-      role={toggle ? 'menuitemcheckbox' : 'menuitem'}
+      role={toggle ? (radio ? 'menuitemradio' : 'menuitemcheckbox') : 'menuitem'}
       aria-checked={toggle ? checked : undefined}
       disabled={disabled}
       onClick={onSelect}
@@ -71,7 +89,8 @@ export function MenuItem({ onSelect, checked, hint, disabled, children }: { onSe
         <span>{children}</span>
         {hint && <span className="font-normal tracking-normal text-steel/60 normal-case">{hint}</span>}
       </span>
-      {toggle && <span className={`shrink-0 rounded px-1.5 py-px text-[9px] ${checked ? 'bg-cyan text-carbon' : 'border border-line text-steel/60'}`}>{checked ? 'ON' : 'OFF'}</span>}
+      {toggle && radio && <span className={`grid size-3.5 shrink-0 place-items-center rounded-full border ${checked ? 'border-cyan' : 'border-line'}`}>{checked && <span className="size-1.5 rounded-full bg-cyan" />}</span>}
+      {toggle && !radio && <span className={`shrink-0 rounded px-1.5 py-px text-[9px] ${checked ? 'bg-cyan text-carbon' : 'border border-line text-steel/60'}`}>{checked ? 'ON' : 'OFF'}</span>}
     </button>
   )
 }

@@ -16,6 +16,8 @@ import type { QuoteIntent } from '../quoteIntent'
 import { cleanSlideLanguage, deAI } from '../language'
 import { CATALOG_INCLUDES, SERVICE_BY_ID } from '../services'
 import { type Discipline, type GenMode } from './config'
+import { schematicFromRaw, stickersFromRaw } from '../visuals'
+import { polishQuoteSlide } from '../quoteFacts'
 
 // ---------------------------------------------------------------------------
 // Normalización defensiva: la salida del modelo nunca se usa sin validar.
@@ -236,6 +238,8 @@ export interface SlideContext {
   topic?: string
   /** Cita célebre pedida: la plantilla 14 se respeta aunque la IA no traiga la fuente */
   quote?: QuoteIntent | null
+  /** Frase propia del usuario: ninguna placa sale como cita de un tercero */
+  maxim?: boolean
 }
 
 /**
@@ -289,6 +293,12 @@ export function slideToPatch(raw: unknown, ctx: SlideContext = {}): Partial<Canv
     .map((c) => upper(c).replace(/^[«"“\s]+|[»"”\s]+$/gu, ''))
     .filter((c) => c.length <= 24 && /\d/.test(c))
     .slice(0, 4)
+
+  // Visuales sugeridos por la IA (modelos estructurales de la sección): esquema vectorial y sticker.
+  const schematic = schematicFromRaw(s.esquema ?? s.schematic)
+  if (schematic) patch.schematic = schematic
+  const stickers = stickersFromRaw(s.sticker ?? s.stickers)
+  if (stickers.length) patch.tacticalStickers = stickers
 
   // 01 · Métrica
   const m = obj(s.metrica ?? s.metric)
@@ -622,7 +632,7 @@ export function enforceSubstance(p: Partial<CanvasState>, single: boolean): Part
  * último caso, su titular como frase (sin fuente: el panel lo marca para verificar).
  */
 export function enforceQuote(slides: Partial<CanvasState>[], q: QuoteIntent): Partial<CanvasState>[] {
-  if (slides.some((p) => p.template === 'quote' && p.quoteText)) return slides
+  if (slides.some((p) => p.template === 'quote' && p.quoteText)) return slides.map(polishQuoteSlide)
   const i = Math.max(0, slides.findIndex((p) => p.quoteText && p.quoteAuthor))
   const p = slides[i]
   const fromHead = `${p.headlineA ?? ''} ${p.headlineB ?? ''}`.replace(/\*/g, '').replace(/\s+/g, ' ').trim()
@@ -636,7 +646,7 @@ export function enforceQuote(slides: Partial<CanvasState>[], q: QuoteIntent): Pa
     quoteSource: p.quoteText ? (p.quoteSource ?? '') : '',
     quoteEmphasis: p.quoteText ? (p.quoteEmphasis ?? '') : (p.headlineB ?? '').replace(/\*/g, '').trim(),
   }
-  return slides.map((x, j) => (j === i ? fixed : x))
+  return slides.map((x, j) => (j === i ? polishQuoteSlide(fixed) : x))
 }
 
 export function parseGeneration(payload: unknown, mode: GenMode, ctx: SlideContext = {}): GenerationResult {
@@ -657,6 +667,10 @@ export function parseGeneration(payload: unknown, mode: GenMode, ctx: SlideConte
   const format = mode === 'auto' ? (slides.length === 1 ? 'single' : declared === 'single' ? 'carousel' : declared) : mode
   slides = slides.map((p) => enforceSubstance(p, format === 'single'))
   if (ctx.quote) slides = enforceQuote(slides, ctx.quote)
+  // Frase propia: si la IA igual armó una cita, va a Sentencia (sin autor inventado).
+  if (ctx.maxim) slides = slides.map((p) => (p.template === 'quote' ? { ...p, quoteAuthor: '', quoteRole: '', quoteSource: '' } : p))
+  // Placa de cita: tag de mindset, logro real en el rol y sin fuentes vagas; sin autor real → Sentencia.
+  slides = slides.map(polishQuoteSlide)
   // Blindaje de lenguaje: las muletillas de IA que se colaron se reemplazan por lenguaje de sala.
   slides = slides.map((p) => cleanSlideLanguage(p))
   const caption = deAI(cleanCaption(str(root.caption)))

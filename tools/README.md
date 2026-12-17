@@ -25,6 +25,7 @@ tools/
   estilos.js                expande los selectores "@est(N)" de los CSS de estilos (directiva @@estilo)
   check-alumno.js           controles de la app del alumno (sintaxis de cada JS, TEMPLATE_HTML idéntico)
   split.js                  index.html → src/ (paso 1; sirve para re-partir si alguien edita index.html a mano)
+  pdf-fuente.js             genera src/coach/pdf-fuente.js (Chakra Petch Bold recortada + anchos de Helvetica de pdf-helvetica.json) para el PDF de la planificación
   desescapar.js             paso 2 (ya aplicado): pasó los archivos de src/alumno/ de "texto del template literal" a JS/CSS real
 ```
 

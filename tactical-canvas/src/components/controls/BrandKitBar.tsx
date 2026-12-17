@@ -8,10 +8,12 @@ interface Props {
   /** Aplica el patch a TODAS las placas del carrusel */
   onApply: (patch: Partial<CanvasState>) => void
   slideCount: number
+  /** Dentro de una sección (sin borde ni padding propios) */
+  inline?: boolean
 }
 
 /** [ KIT DE MARCA ]: presets visuales de un clic (de fábrica + propios guardados en este navegador). */
-export function BrandKitBar({ state, onApply, slideCount }: Props) {
+export function BrandKitBar({ state, onApply, slideCount, inline = false }: Props) {
   const [saved, setSaved] = usePersistentState<{ kits: BrandKit[]; withTag: boolean }>('jp-tactical-canvas:brand-kits', { kits: [], withTag: true })
   const [naming, setNaming] = useState<string | null>(null)
   const [applied, setApplied] = useState<string | null>(null)
@@ -30,7 +32,7 @@ export function BrandKitBar({ state, onApply, slideCount }: Props) {
   const remove = (id: string) => setSaved({ ...saved, kits: saved.kits.filter((k) => k.id !== id) })
 
   return (
-    <div className="space-y-2 border-b border-line px-5 py-3">
+    <div className={inline ? 'space-y-2' : 'space-y-2 border-b border-line px-5 py-3'}>
       <div className="flex items-center justify-between">
         <p className="font-mono text-[10px] font-semibold tracking-[0.16em] text-steel uppercase">◆ Kit de marca</p>
         <label className="flex items-center gap-1.5 font-mono text-[9px] tracking-wider text-steel/80 uppercase">

@@ -2,6 +2,8 @@
    Para migrar otro texto: reemplazar el string del código por jpT('app.<zona>.<nombre>'), agregar la clave acá (es) y en en.app.js. */
 JP_I18N.add('es', {
   'app.card.tag': 'BIOMECÁNICA APLICADA',
+  'app.card.sig.a': 'BLOQUES CONSECUTIVOS',
+  'app.card.sig.b': 'PASÁ AL SIGUIENTE',
   'app.card.tips': 'PAUTAS TÉCNICAS & TIPS DEL BLOQUE',
   'app.card.tips.lb': 'ESTRATEGIA BIOMECÁNICA & TIPS',
   'app.card.obj.t': 'OBJETIVO FISIOLÓGICO',
