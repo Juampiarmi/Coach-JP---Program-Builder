@@ -49,6 +49,10 @@ export interface Profile {
   trainingWeekdays?: number[];
   sessionMinutes: number;
   notes: string;
+  /** Contacto del alumno (ficha de ingreso): WhatsApp en formato wa.me, email y ciudad. */
+  phone?: string;
+  email?: string;
+  city?: string;
 }
 
 export interface Periodization {

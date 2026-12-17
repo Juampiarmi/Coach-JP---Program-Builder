@@ -21,6 +21,7 @@ import { acceptForPlan, allergenConflicts, allergiesOf, fixPlanAllergens, planIs
 import { setDefaultCapDiet, setDefaultCapSex } from '@/lib/portionCaps';
 import { applyMidMorningPrefs, excludeMidMorning, includeMidMorning } from '@/lib/midMorning';
 import { closePlannedDay, dessertsFor } from '@/lib/dayClose';
+import { applyIntake, type IntakeData } from '@/lib/intake';
 import { equivalentOptions } from '@/lib/planBuild';
 import { applyBankPlan, BANK_GOALS, goalOf, type BankGoal, type BankSelection } from '@/lib/planBank';
 import { precalc, sessionKcalFor, sportOf } from '@/lib/precalc';
@@ -171,6 +172,8 @@ interface PlanState {
   injectItems: (target: { mealId: string } | { newMeal: { name: string; day: 'on' | 'off'; time: string } }, items: FoodItem[]) => void;
 
   newAthlete: () => void;
+  /** Ficha de ingreso (formulario público → WhatsApp): la carga en un alumno nuevo o en el activo. Devuelve el nombre. */
+  importIntake: (d: IntakeData, mode: 'new' | 'active') => string;
   /** Importa un perfil desde un backup JSON como atleta nuevo y activo. Devuelve el nombre o null si el archivo no es válido. */
   importAthlete: (raw: unknown) => string | null;
   switchAthlete: (id: string) => void;
@@ -752,6 +755,17 @@ export const usePlanStore = create<PlanState>()(
         return plan.profile.name;
       },
 
+      importIntake: (d, mode) => {
+        const s = get();
+        if (mode === 'active') {
+          const { plan } = applyIntake(s.plan, d);
+          set({ plan: touch(plan), builderTab: 'profile' });
+          return plan.profile.name;
+        }
+        const { plan } = applyIntake(seedPlan(), d);
+        set({ ...activate(s, plan, { ...s.roster, [s.plan.id]: s.plan }), builderTab: 'profile' });
+        return plan.profile.name;
+      },
       newAthlete: () =>
         set((s) => {
           const fresh = seedPlan();

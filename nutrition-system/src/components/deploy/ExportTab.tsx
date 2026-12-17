@@ -1,5 +1,6 @@
 'use client';
 
+import { IntakeLinkCard } from '@/components/builder/IntakeImport';
 import { useState } from 'react';
 import { Check, ClipboardCopy, Download, FileCode2, FolderGit2, MessageCircle, Rocket, WifiOff } from 'lucide-react';
 import { renderIconPng } from '@/lib/brand';
@@ -246,6 +247,7 @@ function CoachPhoneCard() {
         <input data-coach-phone value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Ej. 11 2233-4455" inputMode="tel" className="mt-1 w-full rounded-lg border border-line bg-carbon px-3 py-2 text-[14px] text-ink outline-none focus:border-cyan-hud/60" />
       </label>
       <p className="mt-1 text-[11.5px] text-mute">{norm ? `Se usa como wa.me/${norm} · publicá de nuevo para que les llegue a tus alumnos.` : 'Sin número: WhatsApp se abre y el alumno elige a quién mandárselo.'}</p>
+      <IntakeLinkCard className="mt-3" />
     </div>
   );
 }
