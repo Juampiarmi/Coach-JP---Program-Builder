@@ -66,7 +66,7 @@
     if(t.closest('[data-jp71conf]')){
       ev.preventDefault();
       if(typeof window.go === 'function') window.go('builder');
-      setTimeout(function(){ var ap = D.getElementById('alertsPanel'); if(ap) try{ ap.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(e){} }, 200);
+      setTimeout(function(){ if(window.JPOrden) window.JPOrden.abrir(); var ap = D.getElementById('alertsPanel'); if(ap) try{ ap.scrollIntoView({ block: 'center', behavior: 'smooth' }); }catch(e){} }, 200);
     }
   });
   D.addEventListener('keydown', function(ev){

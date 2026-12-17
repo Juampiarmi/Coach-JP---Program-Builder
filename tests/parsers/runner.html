@@ -114,6 +114,7 @@
 <script src="cases-v83.js"></script>
 <script src="cases-v84.js"></script>
 <script src="cases-v85.js"></script>
+<script src="cases-v86.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -2383,7 +2384,7 @@
           unaSolaEstacionSuelta: simple.length === 1 && simple[0].codigo === '' && /Sentadilla/.test(simple[0].nombre), bisetDosEstaciones: est2.length === 2 && est2[1].codigo === 'A2',
           completoNoSeToca: TI.procesar('SET-UP: Pies al ancho de los hombros y barra baja en el trapecio con el pecho alto.\nCUE EFICIENTE: Bajá en tres segundos hasta la paralela y subí empujando el piso.\nCUIDADO / ERROR COMÚN: Si las rodillas colapsan hacia adentro cortá la serie y bajá la carga.', simple, {}).cortada === false,
           demandaConNumeros: /4 series/.test(dem) && /RIR 1/.test(dem) && /3010/.test(dem) && /180 s/.test(dem) && /ALTA/.test(dem), demandaBiset: /A1 · Press de banca/.test(dem2) && /A2 · Remo con barra/.test(dem2) && /2011/.test(dem2),
-          reglasDeProfundidad: /25 y 45 palabras/.test(TI.REGLAS) && /CUIDADO \/ ERROR COMÚN/.test(TI.REGLAS) && /RIR/.test(TI.REGLAS) && /nunca dejes/i.test(TI.REGLAS),
+          reglasDeProfundidad: /UNA sola oración de hasta 16 palabras/.test(TI.REGLAS) && !/25 y 45/.test(TI.REGLAS) && /CUIDADO \/ ERROR COMÚN/.test(TI.REGLAS) && /RIR/.test(TI.REGLAS) && /nunca dejes/i.test(TI.REGLAS),
           recorteSinPuntosSuspensivos: !/…/.test(largo) && !/Segunda/.test(largo.split('\n')[0]) && largo.split('\n')[0].split(/\s+/).length > 20,
           masEspacioQueAntes: !/maxTokens: esBiset \? 560 : 320/.test(srcGen) && /esBiset \? 3400 : 2200/.test(srcGen) && /TI\.CORRECCION/.test(srcGen) };
       }
@@ -2979,7 +2980,7 @@
         out.tomarDetiene = !!c11 && segundo === null && c11.signal.aborted === true && b11.dataset.iaBusy === undefined && b11.innerHTML === 'IA' && b11.title === 'Generar';
         var c11b = win.jpIATomar(b11); win.jpIASoltar(b11, c11, 'IA'); out.viejaNoLiberaNueva = b11.dataset.iaBusy === '1'; win.jpIASoltar(b11, c11b, 'IA'); out.nuevaLibera = b11.dataset.iaBusy === undefined;
         out.generadoresConDetener = /jpIATomar/.test(String(win.generarTipsPacingIA)) && /jpIATomar/.test(String(win.generarObjetivoSemanaCF)) && /signal: senal/.test(String(win.generarTipsPacingIACore));
-        out.notasAcotadas = /maxTokens: 1400/.test(String(win.jpEstructurarNota)) && /notaCtrl/.test(String(win.jpEstructurarNota));
+        out.notasAcotadas = /maxTokens: 1400/.test(String(win.jpEstructurarNota.core)) && /notaCtrl/.test(String(win.jpEstructurarNota.core));
         /* 12) ficha rápida → «Regenerar este día con IA»: solo los bloques sin texto propio, uno por uno, sin toasts por bloque */
         var FR = win.CoachFichaRapida, gen0 = AIx.generarTexto, hay1 = AIx.hayClave, esp1 = AIx.esperaCooldown, pedidosIA = 0, avisos12 = [];
         AIx.hayClave = function(){ return true; }; AIx.esperaCooldown = function(){ return 0; }; win.toast = function(m){ avisos12.push(String(m)); };
@@ -3107,6 +3108,7 @@
             .then(function(){ return medirV83(w2, S2, a, r).catch(function(e){ r.v83Error = String(e && e.message || e); }); })
             .then(function(){ return medirV84(w2, S2, a, r).catch(function(e){ r.v84Error = String(e && e.message || e); }); })
             .then(function(){ return medirV85(w2, S2, a, r).catch(function(e){ r.v85Error = String(e && e.message || e); }); })
+            .then(function(){ return medirV86(w2, S2, a, r).catch(function(e){ r.v86Error = String(e && e.message || e); }); })
             .then(function(){ fin(r); });
         };
         if(!r.emojis.length) return seguir();
@@ -3122,6 +3124,7 @@
     /* el contenido del plan, sin _ts: el guardado blindado sella la hora de cada edición (acá se edita y se deshace a propósito) */
     var P = function(){ return JSON.stringify(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); }, dia = S2.plans[a.id].dias[0], M = function(){ return d2.getElementById('jpbMesa'); };
     var tecla = function(el, k, alt){ el.dispatchEvent(new w2.KeyboardEvent('keydown', { key: k, altKey: !!alt, bubbles: true })); };
+    if(w2.JPOrden) w2.JPOrden.cerrar();      /* v86: los paneles que abrió la prueba anterior vuelven a su renglón */
     w2.renderBuilder(); await espera(400); w2.scrollTo(0, 0);
     var inicio = P(), b1 = d2.querySelector('#dayPanel .block');
     /* 1 · la barra */
@@ -3769,6 +3772,20 @@
     if(c.caso === 'formatosV83'){
       if(!BLD_RES) return { error: 'el Builder no terminó de cargar' };
       return BLD_RES.v83 || { error: BLD_RES.v83Error || 'sin medidas v83' };
+    }
+    if(c.caso === 'builderV86') return BLD_RES.v86 || { error: BLD_RES.v86Error || 'sin medidas v86' };
+    if(c.caso === 'alumnoV86'){
+      var o86 = {}, pz = function(l){ return w.parsearPizarraSB(['Press de banca con barra', l], { titulo: 'Fuerza' }); }, e1 = pz('4x8 | RPE 8'), e2 = pz('4 Series: 8-10 reps | RPE 7-8,5 | Descanso 2 min');
+      o86.rpeNoEsEjercicio = e1.length === 1 && e1[0].sets === 4 && e1[0].reps === '8' && e1[0].rir === '2'; o86.rangoYDecimal = e2.length === 1 && e2[0].restSeconds === 120 && /^1[.,]5-3$/.test(e2[0].rir);
+      o86.porcentaje = pz('5x5 | 75%')[0].carga === '75 %'; var e3 = pz('5x5 | 75% (80 kg) | RPE 8'); o86.porcentajeConKilos = e3.length === 1 && /^75 % . 80 kg$/.test(e3[0].carga) && !e3[0].tramos && e3[0].rir === '2';
+      o86.rirEscritoManda = pz('4x8 | RPE 8 | RIR 1')[0].rir === '1'; o86.prosaIntacta = w.jpRpeARirSB('Llegá a RPE 8 sin perder la técnica') === 'Llegá a RPE 8 sin perder la técnica';
+      var LAR = 'Apretá las escápulas contra el banco y mantenelas así toda la serie. Si se sueltan, el hombro absorbe la carga y aparece la molestia que estuvimos tratando de evitar en las últimas semanas.', cx86 = poner('<div style="width:335px"><p id="b86a">Bajá en tres segundos y empujá fuerte.</p><p id="b86b">' + LAR + '</p></div>'), pa = cx86.querySelector('#b86a'), pb = cx86.querySelector('#b86b');
+      w.jpBreve(pa); w.jpBreve(pb); var ma = pb.querySelector('.jp-mas'), bb = pb.querySelector('.jp-mas-b'); o86.cortoQuedaIgual = pa.children.length === 0;
+      o86.ideaPrincipal = !!ma && ma.hidden && cs(ma).display === 'none' && pb.firstChild.nodeValue === 'Apretá las escápulas contra el banco y mantenelas así toda la serie.'; o86.nadaSePierde = pb.textContent === LAR; o86.tactil = !!bb && bb.getBoundingClientRect().height >= 44;
+      if(bb){ bb.click(); o86.verMasAbre = !ma.hidden && cs(ma).display !== 'none' && bb.getAttribute('aria-expanded') === 'true'; bb.click(); o86.verMasAbre = o86.verMasAbre && ma.hidden; } cx86.remove();
+      var hd = d.documentElement.innerHTML, fz = w.__jpMismaForma; o86.esperaElDiseno = !w.__jpHold && !d.documentElement.classList.contains('jp-hold'); o86.sinTopeCorto = !/__jpSoltarHold, 1100/.test(hd) && /__jpSoltarHold, 15000/.test(hd);
+      o86.comparaFormas = fz([10, 20, 900], [10, 21, 902]) && !fz([10, 20, 900], [10, 60, 900]) && !fz(null, [1]); o86.escudoConColorPropio = !!(BLD_RES && BLD_RES.v86 && BLD_RES.v86.escudo); o86.mismoFondo = /name="theme-color" content="#0A0A0A"/.test(hd) && /jpBootBg">html,body\{background:#0A0A0A/.test(hd);
+      return o86;
     }
     if(c.caso === 'builderV85') return BLD_RES.v85 || { error: BLD_RES.v85Error || 'sin medidas v85' };
     if(c.caso === 'videoV85'){
@@ -4847,6 +4864,68 @@
   /* pasada v46: Builder sin emojis en los desplegables y versiones de esta sesión (solo en memoria; volver deja el plan idéntico; ninguna clave nueva) */
   /* pasada v73: paso 1 de memoria — copias de planes de los scripts de carga y bloques abiertos como liberables, con archivo de resguardo ANTES de quitar */
 /*M83*/
+  /* pasada v86: progresión, cargas, sesión simple, orden del Builder e IA. Todo se deshace al final (plan, marcas y selección) */
+  async function medirV86(w2, S2, a, r){
+    var d2 = w2.document, J = JSON.stringify, o = {}, pl0 = J(S2.plans[a.id]), mar0 = J(a.marcas || null), espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }, X = w2.JPX, EP = /\p{Extended_Pictographic}/u;
+    var mk = function(t, it){ var b = w2.newBlock('list'); b.sportsPizarra = true; b.category = 'strength'; b.titulo = t; b.items = it.slice(); return b; }, sinTs = function(){ return J(S2.plans[a.id], function(k, v){ return k === '_ts' ? undefined : v; }); };
+    var conf0 = w2.confirm; var dijo = ''; w2.confirm = function(m){ dijo = String(m); return true; }; var viva = function(){ return S2.athletes.filter(function(x){ return x.id === a.id; })[0]; };
+    try{
+      /* 1 · reglas */
+      var L = function(l, n, op){ return [1, 2, 3].map(function(k){ return X.linea(l, n || 'Press de banca', k, op); }).join(' > '); };
+      o.rpeSube = L('4 Series: 8-10 reps | RPE 7-8 | Descanso 2 min') === '4 Series: 8-9 reps | RPE 8 | Descanso 2 min > 4 Series: 6-8 reps | RPE 9 | Descanso 2 min > 2 Series: 8-10 reps | RPE 6-7 | Descanso 2 min' && L('5x3 | RPE 8') === '5x3 | RPE 8-9 > 5x2 | RPE 9 > 3x3 | RPE 6-7'; if(!o.rpeSube) o._rpe = L('4 Series: 8-10 reps | RPE 7-8 | Descanso 2 min');
+      o.accesorios = L('3x12-15 | RPE 8', 'Curl con barra') === '3x12-13 | RPE 8-9 > 3x10-12 | RPE 9-10 > 2x12-15 | RPE 6-7' && L('3x15 | RPE 8-9', 'Face pull') === '3x15 | RPE 9 > 3x15 | RPE 9 > 2x15 | RPE 6-7';
+      o.porcentaje = L('5x5 | 75%') === '5x5 | 77,5% > 5x4 | 80% > 3x5 | 65%' && X.linea('4x8', 'Press de banca', 0, { modo: 'rpepct' }) === '4x8 | RPE 7-8 | 75%' && Math.round(X.pct(5, 8)) === 81; if(!o.porcentaje) o._pct = L('5x5 | 75%');
+      o.rirCompatible = L('4x8 | RIR 2') === '4x7 | RIR 1 > 4x6 | RIR 0-1 > 2x8 | RIR 3-4' && X.ondular('4x8 | RIR 2', 'Press', 2) === null && X.ondular('4x8', 'Press', 2) === null && /RPE 9/.test(X.ondular('4x8 | RPE 8', 'Press', 2));
+      o.sinTempoInventado = !/tempo/i.test(L('4x8 | RPE 8') + L('5x5 | 75%') + L('3x12')) && /Tempo 3010/.test(L('4x8 | Tempo 3010 | RPE 8')); o.escaleras = L('12-10-8-6 reps | RPE 8') === '12-10-8-6 reps | RPE 8-9 > 12-10-8-6 reps | RPE 9 > 12-10-8-6 reps | RPE 6-7';
+      /* 2 · reporte y marcas */
+      var R = X.leerReporte('\u26a1 REPORTE DE SESI\u00d3N // COACH JP\n\ud83d\udcc5 D\u00cdA 1 \u00b7 S2 \u2014 Empuje\n\u2022 Tonelaje total: 4.320 kg\n*Press de banca con barra*\n\u2514\u2500 80 kg \u00d7 8 reps (3 series)\n\u2514\u2500 82.5 kg \u00d7 6 reps \u00b7 Top Set\n\ud83d\udcdd Feedback / Notas: "Hombro bien"\n\ud83c\udfaf RPE de la sesi\u00f3n: 8/10');
+      o.reporteDeLaApp = R.ejercicios.length === 1 && R.ejercicios[0].series.length === 2 && R.ejercicios[0].series[0].n === 3 && Math.round(R.ejercicios[0].rm) === 101 && R.rpeSesion === 8 && R.nota === 'Hombro bien' && !R.sinLeer.length; if(!o.reporteDeLaApp) o._rep = J(R);
+      var R2 = X.leerReporte('Sentadilla 100 kg x 5 (RPE 9)\nPeso muerto 4x5 con 120 kg RPE 8\nHip thrust 60kg 10, 10, 9 reps RIR 2\nCurl: 80 lb x 10\nPress militar 100x1 RPE 10\nhoy dorm\u00ed mal.'), de = function(n){ return R2.ejercicios.filter(function(e){ return e.nombre === n; })[0] || {}; };
+      o.lineasLibres = Math.round(de('Sentadilla').rm) === 120 && Math.round(de('Peso muerto').rm) === 148 && (de('Hip thrust').series || []).length === 3 && Math.round(de('Hip thrust').rm) === 84 && Math.round(de('Curl').mejor.kg) === 36;
+      o.exactoOEstimado = de('Press militar').conf === 'exacto' && de('Press militar').rm === 100 && de('Sentadilla').conf === 'estimado' && X.leerReporte('Prensa 100x20').ejercicios[0].conf === 'orientativo'; o.listaLoQueNoLee = R2.sinLeer.join() === 'hoy dorm\u00ed mal.';
+      var AM = { marcas: [{ nombre: 'Sentadilla', kg: 120, reps: 1 }] };
+      o.noConfundeVariantes = !!X.marca(AM, 'Sentadilla con barra') && !X.marca(AM, 'Sentadilla b\u00falgara') && !X.marca({ marcas: [{ nombre: 'Peso muerto', kg: 100, reps: 1 }] }, 'Peso muerto rumano');
+      o.kilosDesdeElPct = X.conKilos('5x5 | 75% | RPE 8', 'Sentadilla con barra', AM) === '5x5 | 75% (90 kg) | RPE 8' && X.conKilos('5x5 | 75% (80 kg)', 'Sentadilla con barra', AM) === '5x5 | 75% (80 kg)';
+      /* 3 · la ventana */
+      S2.activeId = a.id; S2.ui.day = 0; S2.ui.week = 0; var dia = function(){ return S2.plans[a.id].dias[0]; };
+      dia().bloques = [mk('Fuerza', ['Press de banca con barra', '4x8 | RPE 8', 'Rest 120s']), mk('Pierna', ['Sentadilla con barra', '5x5 | 75% | RPE 8'])];
+      w2.go('builder'); w2.renderBuilder(); await espera(150); w2.jpEscribirSemana(dia().bloques[0], 1, ['Press de banca con barra', '6x4 | RPE 9,5', 'Rest 120s']);
+      var antes = sinTs(), ov = X.abrir(), cel = function(i, k){ return ov.querySelectorAll('.jpx-f')[i].querySelectorAll('.jpx-c')[k]; };
+      o.noEscribeSolo = sinTs() === antes; o.semanaPropiaSinMarcar = !cel(0, 1).classList.contains('on') && /Tuya/.test(cel(0, 1).textContent) && cel(0, 2).classList.contains('on') && cel(1, 1).classList.contains('on');
+      o.tactil = [].every.call(ov.querySelectorAll('button, select, summary, .jpx-ch label'), function(x){ return !x.offsetParent || x.getBoundingClientRect().height >= 43.5; }) && !EP.test(ov.textContent);
+      var ta = cel(1, 2).querySelector('textarea'); ta.value = '5x3 | 85% | RPE 9'; ta.dispatchEvent(new w2.Event('input', { bubbles: true })); ov.querySelector('[data-jpx="aplicar"]').click(); await espera(150);
+      var wk = function(i, k){ return dia().bloques[i].weekItems[k].map(String); };
+      o.escribeLoMarcado = wk(0, 2)[1] === '4x6 | RPE 9' && wk(0, 3)[1] === '2x8 | RPE 6-7' && wk(1, 3)[1].indexOf('3x5 | 65%') === 0; o.noPisaLoManual = wk(0, 1)[1] === '6x4 | RPE 9,5'; o.editable = wk(1, 2)[1] === '5x3 | 85% | RPE 9';
+      o.s1Intacta = dia().bloques[0].items[1] === '4x8 | RPE 8' && dia().bloques[1].items[1] === '5x5 | 75% | RPE 8'; if(!o.escribeLoMarcado) o._wk = J([dia().bloques[0].weekItems, dia().bloques[1].weekItems]);
+      viva().marcas = [{ nombre: 'Press de banca con barra', kg: 150, reps: 1, fecha: '2026-01-01' }]; var rep = ov.querySelector('[data-jpx="rep"]'); rep.value = 'Press de banca con barra 80x8 RPE 8\nSentadilla con barra 100 kg x 5 RPE 9'; rep.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(350);
+      var m1 = viva().marcas.length; ov.querySelector('[data-jpx="ficha"]').click(); o.guardaSoloConBoton = m1 === 1 && viva().marcas.length === 2 && viva().marcas[1].kg === 120 && viva().marcas[1].reps === 1; o.nuncaBaja = viva().marcas[0].kg === 150; rep.value = ''; rep.dispatchEvent(new w2.Event('input', { bubbles: true })); await espera(300); X.cerrar();
+      var pAntes = sinTs(), cod = w2.compile(viva()); o.compilaConKilos = cod.indexOf('75% (90 kg)') > 0; var gE = (cod.match(/<linearGradient id="spGold"[\s\S]*?<\/linearGradient>/i) || [''])[0]; o.escudo = /style="stop-color/.test(gE) && !/ stop-color="/.test(gE); o.planGuardadoIgual = sinTs() === pAntes && pAntes.indexOf('(90 kg)') < 0;
+      /* 4 · sesión simple */
+      var SES = 'Press de banca con barra\n4x8 RPE 8\ndescanso 2 min\n\nSentadilla con barra\n5x5 75%\n\nA1. Curl con barra 3x12 RPE 9\nA2. Press franc\u00e9s 3x12 RPE 9', op = { soloDia: true, enSemana: true };
+      dia().bloques = []; w2.renderBuilder(); w2.ejecutarImportacion(SES, 'dia', op); await espera(200); var tx = dia().bloques.map(function(b){ return (b.items || []).join('\n'); }), todo = tx.join('\n');
+      o.sinTempo = !/tempo/i.test(todo); o.rpeYPct = /4x8 \| RPE 8/.test(todo) && /5x5 \| 75%/.test(todo) && !/RIR/.test(todo); o.bisetArmado = tx.some(function(x){ return /A1\. Curl/.test(x) && /A2\. Press franc/.test(x); }); if(!o.sinTempo || !o.rpeYPct || !o.bisetArmado) o._ses = tx;
+      var s1 = J(dia().bloques.map(function(b){ return b.items; })); S2.ui.week = 1; w2.renderBuilder(); w2.ejecutarImportacion('Press de banca con barra\n4x6 RPE 9\n\nHip thrust con barra\n4x10 RPE 8', 'dia', op); await espera(200); var B0 = dia().bloques;
+      o.soloEsaSemana = J(B0.map(function(b){ return b.items; })) === s1 && B0.some(function(b){ return b.weekItems && b.weekItems[1] && /4x6 \| RPE 9/.test(b.weekItems[1].join('\n')); }) && B0.every(function(b){ return !(b.weekItems && (b.weekItems[2] || b.weekItems[3])); });
+      o.listaLoQueFalta = /No están en el día[^\n]*hip thrust/i.test(dijo); S2.ui.week = 0;
+      /* 5 · orden */
+      dia().bloques = [mk('Biset', ['A1. Jal\u00f3n al pecho en polea alta (Lat Pulldown)', '3 Series: 10-12 reps por lado | RPE 8', 'A2. Elevaciones laterales con mancuernas', '3x12 | RPE 8'])]; w2.JPOrden.cerrar(); w2.renderBuilder(); w2.JPOrden.aplicar(); await espera(150);
+      var ve = function(s){ var e = d2.querySelector(s); return !!e && !!e.offsetParent; }, IDS = ['#bHead', '#mesoDetails', '#alertsPanel', '#jpFichaRapida', '#volCard', '#cfObjSemana'], or = d2.getElementById('jpOrden');
+      o.arrancaPlegado = IDS.every(function(s){ return !ve(s); }) && ve('#dayTabs') && ve('#impBox') && ve('.jp-dayactions') && or.getAttribute('aria-expanded') === 'false'; o.idsIntactos = IDS.every(function(s){ return !!d2.querySelector(s); });
+      o.primerBloqueArriba = d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom <= 450; if(!o.primerBloqueArriba) o._y = d2.querySelector('#dayPanel .block').getBoundingClientRect().top - d2.getElementById('jpbMesa').getBoundingClientRect().bottom;
+      o.resumen = /borrador|activa|publicad|entregad/i.test(or.textContent) && or.getBoundingClientRect().height >= 44; or.click(); await espera(60); o.seAbreConUnToque = ve('#bHead') && ve('#mesoDetails') && or.getAttribute('aria-expanded') === 'true'; or.click(); await espera(60); o.seAbreConUnToque = o.seAbreConUnToque && !ve('#bHead');
+      var bl = d2.querySelector('#dayPanel .block'); if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(350); bl = d2.querySelector('#dayPanel .block'); } w2.JPOrden.mas(false);
+      var ds = bl.querySelector('.jpm-dosis'), mb = bl.querySelector('.jp86-mas-b'), h0 = ds.offsetHeight; if(mb) mb.click(); o.masOpciones = !!mb && h0 === 0 && ds.offsetHeight > 0; w2.JPOrden.mas(false);
+      o.porLadoNoEsEjercicio = w2.detectarEjerciciosSports(dia().bloques[0].items.join('\n')).length === 2;
+      var sup = w2.newBlock('superset'), polea = S2.exercises.filter(function(e){ return e.equipo === 'Polea'; }); sup.titulo = 'Cruce'; sup.ejercicios = polea.slice(0, 2).map(function(e){ return { exId: e.id, reps: '10', tempo: '2011' }; }); dia().bloques = [sup]; w2.renderBuilder(); await espera(150);
+      var av = d2.querySelector('#dayPanel details.alert.jp86-av'); o.logisticaEnUnRenglon = !!av && !av.open && /Log\u00edstica de sal\u00f3n/.test(av.querySelector('summary').textContent) && av.querySelectorAll('[data-lgfix]').length === 2;
+      /* 6 · IA */
+      var Z = w2.JPIA, can = 0; o.topePorTamano = Z.tope(800) === 75000 && Z.tope(5200) === 150000 && Z.tope(9000) === 300000;
+      var id = Z.abrir({ ms: 75000, demora: 0, cancelar: function(){ can++; } }); await espera(40); var ba = d2.getElementById('jpiaBarra'); o.barraConDetener = !!ba && ba.className === 'on' && /75 como m\u00e1ximo/.test(ba.textContent) && !!ba.querySelector('[data-jpia="stop"]'); if(ba && ba.querySelector('[data-jpia="stop"]')) ba.querySelector('[data-jpia="stop"]').click(); o.detenerCancela = can === 1; Z.cerrar(id);
+      var bt = d2.createElement('button'); bt.id = 'ia86'; d2.body.appendChild(bt); bt.click(); id = Z.abrir({ ms: 75000, demora: 0 }); Z.cerrar(id, new Error('Sin respuesta')); o.errorConReintentar = !!ba && /Sin respuesta/.test(ba.textContent) && !!ba.querySelector('[data-jpia="re"]') && Z.activos() === 0; bt.remove(); if(ba && ba.querySelector('[data-jpia="x"]')) ba.querySelector('[data-jpia="x"]').click();
+      var TI = w2.CoachAuto.tipsIA; o.promptsBreves = /hasta 20 palabras/.test(w2.JP_IA.breve) && TI.REGLAS.indexOf(w2.JP_IA.breve) === 0 && /16 palabras/.test(TI.CORRECCION); o.tipsCortosValidos = TI.procesar('SET-UP: Pies firmes en el piso.\nCUE EFICIENTE: Empuj\u00e1 el piso con fuerza.\nCUIDADO / ERROR COM\u00daN: No despegues los talones.', [{ codigo: '', nombre: 'Sentadilla', ex: null }], {}).cortada === false;
+    } finally { w2.confirm = conf0; X.cerrar(); S2.plans[a.id] = JSON.parse(pl0); if(mar0 === 'null') delete viva().marcas; else viva().marcas = JSON.parse(mar0); S2.ui.day = 0; S2.ui.week = 0; w2.JPOrden.cerrar(); w2.renderBuilder(); w2.save(); }
+    r.v86 = o;
+  }
   /* pasada v85: «por lado» se revisa al cambiar el nombre del ejercicio */
   async function medirV85(w2, S2, a, r){
     var d2 = w2.document, J = JSON.stringify, o = {}, pl0 = J(S2.plans[a.id]), espera = function(ms){ return new Promise(function(res){ setTimeout(res, ms); }); };
@@ -5171,7 +5250,7 @@
       /* 5 · acciones del día enteras y de 44 px */
       var acc = [].filter.call(d2.querySelectorAll('.jp-dayactions .btn'), function(b){ return b.offsetParent; });
       o.accionesEnteras = acc.length >= 3 && acc.every(function(b){ return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().height >= 44; }) &&
-        acc.some(function(b){ return /ONDULAR/i.test(b.textContent); });
+        acc.some(function(b){ return /PROGRESI/i.test(b.textContent); }) && !!d2.querySelector('#dayPanel [data-ondularmeso]');      /* v86: «Ondular» está en la ventana, en el menú Plan y en Ctrl+K */
       /* 7 · explicación técnica legible */
       var li = d2.querySelector('#mesoCard .jp71-expl-l li');
       o.explicacionLegible = !li || (parseFloat(cs(li).fontSize) >= 14 && parseFloat(cs(li).lineHeight) / parseFloat(cs(li).fontSize) >= 1.55 && parseFloat(cs(d2.querySelector('#mesoCard .jp71-expl')).maxWidth) <= 78 * 16);
@@ -6003,6 +6082,7 @@
     o.enCtrlK = cmds.some(function(t){ return /^Proyectar S1/.test(t); }) && cmds.some(function(t){ return /^Adaptar a la sede/.test(t); }) && cmds.some(function(t){ return /^Revisar todo el plan/.test(t); });
     var blq = function(){ return d2.querySelector('#dayPanel .block-h [data-b="' + b0.id + '"]').closest('.block'); }, bl = blq();
     if(bl.classList.contains('jp-col')){ bl.querySelector('.jp-cv').click(); await espera(400); bl = blq(); }
+    if(w2.JPOrden) w2.JPOrden.mas(true);      /* v86: las herramientas ocasionales viven en «Más opciones» */
     /* orden del editor: texto, dosis, herramientas y al final Objetivo + Tips / Notas (el botón de IA debajo de los dos) */
     var top = function(s){ var e = bl.querySelector(s); return e ? e.getBoundingClientRect().top : NaN; };
     var acc = bl.querySelector('.block-body > details.cf-acc');

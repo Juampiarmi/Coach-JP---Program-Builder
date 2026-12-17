@@ -853,7 +853,7 @@
       else if(ult && ult.kg != null && ult.kg !== ''){ f.kg = String(ult.kg); f.pre = true; }
       else if(prev && prev.kg){ f.kg = prev.kg; f.pre = true; }
       else if(e.carga){
-        var pm = String(e.carga).match(/^\s*([0-9]+(?:[.,][0-9]+)?)\s*(?:kgs?)?\s*$/i);
+        var pm = String(e.carga).match(/^\s*(?:[^%]*%\s*\u00b7\s*)?([0-9]+(?:[.,][0-9]+)?)\s*(?:kgs?)?\s*$/i);
         if(pm){ f.kg = pm[1].replace(',', '.'); f.pre = true; }
       }
     }
@@ -998,6 +998,8 @@
   /* v36 · RPE para el alumno: esfuerzo percibido del 1 al 10. Se deriva del RIR pautado (RPE = 10 − RIR): RIR 1 → RPE 9, RIR 1-2 → RPE 8-9, RIR 3+ → RPE ≤7 */
   function jpRpeDeRir(rir){
     var s = jpRirLimpio(rir); if(!s) return '';
+    var dr = /^(\d+(?:[.,]\d)?)\s*[-–]\s*(\d+(?:[.,]\d)?)$/.exec(s);
+    if(dr && /[.,]/.test(s)){ var dd = [dr[1], dr[2]].map(function(x){ return Math.max(1, 10 - parseFloat(x.replace(',', '.'))); }).sort(function(x, y){ return x - y; }); return dd.map(function(x){ return String(x).replace('.', ','); }).join('-'); }      /* v86: «RPE 8-8,5» */
     var dec = /^\d+[.,]\d$/.exec(s); if(dec) return String(Math.max(1, Math.round((10 - parseFloat(s.replace(',', '.'))) * 10) / 10)).replace('.', ',');      /* v78: «1,5» → RPE 8,5 */
     var m = /^(\d+)\s*(?:[-–]\s*(\d+))?\s*(\+)?$/.exec(s); if(!m) return '';
     if(m[3]) return '\u2264' + Math.max(1, 10 - (+m[1]));
@@ -1372,6 +1374,38 @@
   }
   function jpPrevRotulosSB(lbs){ return lbs.length > 3 ? lbs.slice(0, 3).join(' · ') + ' · +' + (lbs.length - 3) : lbs.join(' · '); }
   window.jpPrevPalabras = jpPrevPalabrasSB;
+  /* v86 · TEXTOS BREVES: un tip u objetivo largo muestra su primera idea completa y «Ver más» abre el resto en el lugar. Solo presentación: el texto entero sigue en el DOM y en el plan.
+     jpCorteBreve(t) = posición donde termina la idea (-1 = ya es corto). Corta al final de una oración; si la primera es muy larga, en un punto y coma, raya, dos puntos o coma. */
+  function jpCorteBreveSB(t){
+    var pal = function(s){ return (String(s).match(/\S+/g) || []).length; }, total = pal(t), m, rx = /[.!?](?=\s)/g, fin = -1;
+    if(total <= 24) return -1;
+    while((m = rx.exec(t))){
+      if(/(?:\b(?:ej|aprox|min|max|seg|rep|reps|vs|etc|sr|dr|n|s)|\d)\.$/i.test(t.slice(0, m.index + 1)) && !/^\s+[A-ZÁÉÍÓÚÑ¿¡]/.test(t.slice(m.index + 1))) continue;
+      var n = pal(t.slice(0, m.index + 1)); if(n < 5) continue;
+      if(n <= 26){ fin = m.index + 1; if(n >= 12) break; } else break;
+    }
+    if(fin < 0){ rx = /[;:,](?=\s)|\s[\u2014\u2013](?=\s)/g; while((m = rx.exec(t))){ var q = pal(t.slice(0, m.index + 1)); if(q > 20) break; if(q >= 8) fin = m.index + (/[;:,]/.test(m[0]) ? 1 : 0); } }
+    return fin > 0 && pal(t.slice(fin)) >= 5 ? fin : -1;
+  }
+  function jpBreveSB(el, saltar){
+    if(!el || el.getAttribute('data-breve') || el.querySelector('.jp-mas, .jp-mas-b')) return false;
+    var ns = [], tx = '', tw = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null), n;
+    while((n = tw.nextNode())){ if(saltar && saltar.contains(n)) continue; ns.push([n, tx.length]); tx += n.nodeValue; }
+    var c = jpCorteBreveSB(tx); if(c < 0) return false;
+    for(var i = ns.length - 1; i >= 0 && ns[i][1] >= c; i--){}
+    var r = document.createRange(), mas = document.createElement('span'), b = document.createElement('button');
+    r.setStart(ns[i][0], c - ns[i][1]); r.setEnd(el, el.childNodes.length);
+    mas.className = 'jp-mas'; mas.hidden = true; mas.appendChild(r.extractContents()); el.appendChild(mas);
+    b.type = 'button'; b.className = 'jp-mas-b'; b.setAttribute('data-lb', jpT('app.verMas')); b.setAttribute('aria-label', jpT('app.verMas')); b.setAttribute('aria-expanded', 'false'); el.appendChild(b);
+    el.setAttribute('data-breve', '1'); return true;
+  }
+  document.addEventListener('click', function(e){
+    var b = e.target && e.target.closest ? e.target.closest('button.jp-mas-b') : null; if(!b) return;
+    e.preventDefault(); e.stopPropagation();
+    var mas = b.previousElementSibling, abre = !!(mas && mas.hidden); if(!mas) return;
+    mas.hidden = !abre; var lb = jpT(abre ? 'app.verMenos' : 'app.verMas'); b.setAttribute('data-lb', lb); b.setAttribute('aria-label', lb); b.setAttribute('aria-expanded', String(abre));
+  }, true);
+  window.jpBreve = jpBreveSB; window.jpCorteBreve = jpCorteBreveSB;
   function jpTipPlegableSB(row){
     if(row.getAttribute('data-tipdet') === '1') return;
     var b = null;
@@ -1389,6 +1423,7 @@
       var lb = document.createElement('b'); lb.className = 'jp-tip-k'; lb.textContent = 'Nota'; sum.appendChild(lb);
       var pv = document.createElement('span'); pv.className = 'jp-tip-prev'; pv.textContent = jpPrevPalabrasSB(plano, 78); sum.appendChild(pv);
     }
+    jpBreveSB(tx);
     det.appendChild(sum); det.appendChild(tx); row.appendChild(det);
     row.classList.add('jp-tip-pleg'); if(row.title) row.removeAttribute('title');
   }
@@ -1405,6 +1440,7 @@
       var sm = dn.querySelector(':scope > summary'); if(!sm){ sm = document.createElement('summary'); dn.insertBefore(sm, dn.firstChild); }
       sm.className = 'jp-tip-sum'; sm.innerHTML = '<span class="jp-tip-k">' + (lb ? lb.innerHTML : escSB(k)) + '</span>';
       if(lb) sec.removeChild(lb);
+      if(k === 'obj') jpBreveSB(dn.querySelector(':scope > .jp-ex-box-b'));
       dn.open = false; dn.classList.add('jp-tip-det'); dn.setAttribute('data-tipdet', '1');
     });
     try{ jpPautasDelBloqueUnicasSB(cont); }catch(eU){}
@@ -1442,7 +1478,7 @@
       var lbs = G.filas.map(function(r){ var b = r.querySelector(':scope > b'); return b ? String(b.textContent || '').replace(/^[^A-Za-zÁÉÍÓÚÑáéíóúñ]+/, '').trim() : ''; }).filter(Boolean);
       det.innerHTML = '<summary class="jp-tip-sum"><b class="jp-tip-lb">' + escSB(G.def.lb) + '</b><span class="jp-tip-prev">' + escSB(jpPrevRotulosSB(lbs.map(function(x){ return x.charAt(0) + x.slice(1).toLowerCase(); }))) + '</span><em class="jp-tip-n">' + G.filas.length + '</em></summary>';
       var cuerpo = document.createElement('div'); cuerpo.className = 'jp-tip-tx jp-tip-items';
-      G.filas.forEach(function(r){ r.classList.add('jp-tip-it'); r.setAttribute('data-tipdet', '1'); cuerpo.appendChild(r); });
+      G.filas.forEach(function(r){ r.classList.add('jp-tip-it'); r.setAttribute('data-tipdet', '1'); jpBreveSB(r, r.querySelector(':scope > b')); cuerpo.appendChild(r); });
       det.appendChild(cuerpo); cont.appendChild(det); txt.appendChild(cont);
     });
   }
@@ -3157,7 +3193,7 @@
           '</details>' : '') +
       '</div>';
     const body = blockEl.querySelector('.block-body');
-    if(body && !body.querySelector('[data-wodb]')) body.insertAdjacentHTML('afterbegin', html);
+    if(body && !body.querySelector('[data-wodb]')){ body.insertAdjacentHTML('afterbegin', html); if(typeof window.jpBreve === 'function') Array.prototype.forEach.call(body.querySelectorAll('.jp-cf-accrow > p'), function(x){ window.jpBreve(x); }); }
     if(body && (block.category === 'strength' || block.category === 'accessory')){
       var rowsEl = body.querySelector('[data-wodb="' + block.id + '"] .jp-cf-rows');
       if(rowsEl && !rowsEl.querySelector('[data-est]')){
@@ -3335,6 +3371,8 @@
     if((m = t.match(/tempo\s*([\d\u00a7]{3,4})/i))) out.tempo = m[1];
     /* carga prescripta en kilos: "| 80 kg" o "@ 80 kg" (tambien rango "70-75 kg") */
     if((m = t.match(/(?:@|\|)\s*(?:carga\s*:?\s*)?(\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?)\s*kgs?\b/i))) out.carga = m[1].replace(/\s+/g, '').replace(',', '.') + ' kg';
+    /* v86 · porcentaje del máximo: «| 75%», «@ 70-75 %», «| 75% (80 kg)» (los kilos los calcula el Builder con las marcas del alumno) */
+    if((m = t.match(RX_PCT_SB))) out.carga = m[1].replace(/\s+/g, '').replace('\u2013', '-') + ' %' + (m[2] ? ' \u00b7 ' + m[2].replace(/\s+/g, '') + ' kg' : (out.carga ? ' \u00b7 ' + out.carga : ''));
     /* directiva ("Impresión completa de dosis en el header") -- antes
        sólo capturaba UN dígito ("RIR 2-1" perdía el "-1"): el header del
        alumno necesita el RIR EXACTO que escribió el coach, rango u
@@ -3401,7 +3439,7 @@
     var resto = linea.replace(/\d+\s*(?:x|×|sets?\s*(?:x|×|de|:)?|series?\s*(?:x|×|de|:)?|rondas?\s*(?:x|×|de|:)?)\s*\d+(?:(?:\s*[-\u2013\u2014]\s*|\s+a\s+)\d+)*(?:\s*(?:reps?|repeticiones)\b)?/gi, '')
       .replace(/\d+(?:\s*[-\u2013\u2014]\s*\d+)?\s*(?:reps?|repeticiones)\b/gi, '').replace(/\d+\s*(?:sets?|series?|rondas?)\b/gi, '')
       .replace(/tempo\s*(?:[\d\u00a7]{3,4}|isom[eé]tric[oa]|continuo)/gi, '').replace(/rir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '')
-      .replace(/(?:@|\|)\s*(?:carga\s*:?\s*)?\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?\s*kgs?\b/gi, '')
+      .replace(RX_PCT_SB, '').replace(/(?:@|\|)\s*(?:carga\s*:?\s*)?\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?\s*kgs?\b/gi, '')
       .replace(/\bdrop[\s-]?set\b|\brest[\s-]?pause\b|\bmyo[\s-]?reps?\b|\bal\s+fallo\b/gi, '')
       .replace(/(?:rest|descanso)\s*[^|]+/gi, '')
       .replace(/\bpor\s*pierna\b|\bpor\s*lado\b|\bc\/u\b|\bcada\s*lado\b|\bisom[eé]tric[oa]\b/gi, '')
@@ -3745,13 +3783,27 @@
     Object.keys(o).forEach(function(k){ o[k] = restaurarTempoSB(o[k], vistos); });
     return o;
   }
+  /* v86 · «4x8 | RPE 8» y «5x5 | 75%» se leen igual que una dosis con RIR (antes el RPE abría un ejercicio fantasma llamado «RPE 8» y el % se perdía). Solo en renglones
+     de dosis: RPE pasa al RIR equivalente (la tarjeta ya muestra RPE = 10 − RIR) y, si están los dos, manda el RIR escrito. Una consigna en prosa queda como está. */
+  var RX_RPE_SB = /\s*(?:[|@,(]\s*)?\brpe\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?:\s*(?:[-\u2013]|a)\s*(\d+(?:[.,]\d+)?))?(?:\s*\/\s*10)?\s*\)?/i;
+  var RX_PCT_SB = /(?:@|\|)\s*(\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?)\s*%(?:\s*(?:del\s*)?1?\s*RM\b)?(?:\s*\(\s*[\u2248~]?\s*(\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?)\s*kg\s*\))?(?=\s*(?:\||$))/i;
+  function jpRpeARirSB(linea){
+    var l = String(linea == null ? '' : linea), m = RX_RPE_SB.exec(l);
+    if(!m || !(RX_DOSIS_SB.test(l) || RX_REPS_SUELTAS_SB.test(l) || /^\s*rpe\b/i.test(l))) return l;
+    var resto = l.slice(0, m.index) + l.slice(m.index + m[0].length);
+    if(/\brir\s*\d/i.test(resto)) return resto;
+    var num = function(x){ return Math.max(0, Math.round((10 - parseFloat(String(x).replace(',', '.'))) * 2) / 2); }, a = num(m[1]), b = m[2] != null ? num(m[2]) : a;
+    var v = a === b ? String(a) : Math.min(a, b) + '-' + Math.max(a, b);
+    return l.slice(0, m.index) + (l.slice(0, m.index).trim() ? ' | ' : '') + 'RIR ' + v.replace(/\./g, ',') + ' ' + l.slice(m.index + m[0].length);
+  }
+  window.jpRpeARirSB = jpRpeARirSB;
   function parsearPizarraSB(lineas, opts){
     /* v83 · formatos libres (EMOM, For Time, rondas, escalera, acumulado...): los lee el mismo lector del Builder */
     var fLib = window.jpLibre ? window.jpLibre.leer(lineas, opts && opts.titulo) : null;
     if(fLib) return window.jpLibre.entradas(fLib, opts && opts.titulo);
     var entries = [], actual = null;
     lineas = separarMetaPizarraSB(lineas).lineas.map(function(l){
-      return String(l == null ? '' : l).replace(/(tempo\s*:?\s*)([0-9Xx]{3,4})\b/gi, function(m, a, b){ return /[Xx]/.test(b) ? a + b.replace(/[Xx]/g, '\u00a7') : m; });
+      return jpRpeARirSB(l).replace(/(%(?:\s*(?:del\s*)?1?\s*RM)?)\s*\(\s*[\u2248~]?\s*(\d[\d.,]*(?:\s*[-\u2013]\s*\d[\d.,]*)?)\s*kgs?\s*\)/gi, '$1 | $2 kg').replace(/(tempo\s*:?\s*)([0-9Xx]{3,4})\b/gi, function(m, a, b){ return /[Xx]/.test(b) ? a + b.replace(/[Xx]/g, '\u00a7') : m; });
     });
     var hayIntSB = false;
     lineas = lineas.reduce(function(a, l){

@@ -64,6 +64,7 @@
   function alternar(k, ab){
     if(ab == null) ab = !ABIERTOS[k];
     if(ab) ABIERTOS[k] = 1; else delete ABIERTOS[k];
+    if(ab && window.JPOrden && /^(?:vol|ld|obj|ficha)$/.test(k)) window.JPOrden.abrir();      /* v86: esos paneles viven detrás de «Datos del plan y del alumno» */
     PANELES.forEach(function(def){ if(def.k === k) panelesDe(def).forEach(function(p){ marcarPanel(def, p); }); });
   }
 

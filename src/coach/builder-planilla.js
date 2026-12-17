@@ -285,7 +285,7 @@
     var gs = grupos(lineas), hayEj = gs.some(function(g){ return g.k === 'ej'; }), hayItem = gs.some(function(g){ return g.k === 'item'; });
     var letras = gs.filter(function(g){ return g.k === 'ej' && g.cod; }).length, n = 0;
     var S0 = sem ? '<b>' + esc(sem) + '</b>' : '';
-    var h = hayEj ? '<div class="jpl-h"><span>' + S0 + 'Ejercicio</span><span>Series</span><span>Reps</span><span><i>Carga / </i>RIR</span><span>Tempo</span><span>Descanso</span><span class="jpl-hx"></span></div>'
+    var h = hayEj ? '<div class="jpl-h"><span>' + S0 + 'Ejercicio</span><span>Series</span><span>Reps</span><span><i>Carga / </i>RPE</span><span>Tempo</span><span>Descanso</span><span class="jpl-hx"></span></div>'
       : '<div class="jpl-h jpl-h2"><span>' + S0 + (hayItem ? 'Ejercicio' : 'Consigna') + '</span>' + (hayItem ? '<span>Cantidad</span>' : '') + '</div>';
     gs.forEach(function(g, gi){
       if(g.k === 'txt'){ h += '<div class="jpl-g jpl-txt" data-g="' + gi + '"><div class="jpl-r">' + celda('linea', g.l, g.o.L.trim(), { largo: 1, lb: 'Renglón del bloque' }) + '</div></div>'; return; }
@@ -307,7 +307,7 @@
           h += '<div class="jpl-c" data-lb="Series">' + (f.d.sets ? celda('sets', f.l, f.d.sets.v, { t: f.t, num: 1, pasos: 1, lb: 'Series' }) : '<span class="jpl-sp">' + f.d.reps.v.split(/[-–]/).length + '</span>') + '</div>' +
             '<div class="jpl-c jpl-reps" data-lb="Reps">' + celda('reps', f.l, f.d.reps.v, { t: f.t, lb: 'Repeticiones' }) + (unica && o.lado ? '<small>' + esc(o.lado) + '</small>' : '') + '</div>';
           if(!unica) h += '<div class="jpl-c"></div><div class="jpl-c"></div>';
-          else h += '<div class="jpl-c" data-lb="Carga / RIR">' + (o.carga ? celda('carga', f.l, o.carga.v, { lb: 'Carga' }) : '') + (o.rirTexto ? '<span class="jpl-sp" title="Escrito a mano: se edita en el texto del bloque">en el texto</span>' : celda('rir', f.l, o.rir ? o.rir.u + ' ' + o.rir.v : '', { pasos: 1, lb: o.rir && o.rir.u === 'RPE' ? 'RPE' : 'RIR' }) + (o.rir && o.rir.u !== 'RPE' ? '<small>' + rpe(o.rir.v) + '</small>' : '')) + '</div>' +
+          else h += '<div class="jpl-c" data-lb="Carga / RPE">' + (o.carga ? celda('carga', f.l, o.carga.v, { lb: 'Carga' }) : '') + (o.rirTexto ? '<span class="jpl-sp" title="Escrito a mano: se edita en el texto del bloque">en el texto</span>' : celda('rir', f.l, o.rir ? o.rir.u + ' ' + o.rir.v : '', { pasos: 1, lb: o.rir && o.rir.u === 'RPE' ? 'RPE' : 'RIR' }) + (o.rir && o.rir.u !== 'RPE' ? '<small>' + rpe(o.rir.v) + '</small>' : '')) + '</div>' +
             '<div class="jpl-c" data-lb="Tempo">' + celda('tempo', f.l, o.tempo ? o.tempo.v : '', { lb: 'Tempo' }) + '</div>';
         }
         if(f) h += pri ? '<div class="jpl-c jpl-d" data-lb="Descanso">' + (enlace && !g.rest ? '<span class="jpl-sp">sin pausa</span>' : celda('rest', g.l, g.rest && g.rest.o.seg ? verSeg(g.rest.o.seg) : '', { g: gi, pasos: 1, lb: 'Descanso' }) + (letras > 1 && g.cod && g.rest ? '<small>tras ' + esc(g.cod) + '</small>' : '')) + '</div>' : '<div class="jpl-c"></div>';

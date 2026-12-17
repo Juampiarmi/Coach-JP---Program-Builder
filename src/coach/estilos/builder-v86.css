@@ -1,0 +1,86 @@
+/* v86 · estado de la IA: una barra chica abajo, con tiempo, Detener y Reintentar */
+#jpiaBarra{ position:fixed; z-index:9600; left:50%; bottom:22px; transform:translateX(-50%); display:none; align-items:center; gap:12px; width:max-content; max-width:min(520px, calc(100vw - 20px)); padding:8px 8px 8px 16px;
+  border-radius:14px; border:1px solid rgba(92,225,255,.35); background:#0E1938; box-shadow:0 14px 34px rgba(0,0,0,.5); color:#fff; font-family:'Chakra Petch',system-ui,sans-serif; }
+#jpiaBarra.on{ display:flex; }
+#jpiaBarra.mal{ border-color:rgba(238,90,18,.6); }
+#jpiaBarra .jpia-g{ flex:none; width:16px; height:16px; border-radius:50%; border:2px solid rgba(92,225,255,.25); border-top-color:#5CE1FF; animation:jpiaG .8s linear infinite; }
+@keyframes jpiaG{ to{ transform:rotate(360deg); } }
+#jpiaBarra .jpia-t{ min-width:0; display:grid; gap:2px; }
+#jpiaBarra .jpia-t b{ font-size:14px; font-weight:600; line-height:1.2; }
+#jpiaBarra .jpia-t small{ font-size:12.5px; line-height:1.35; color:#B9C6E8; }
+#jpiaBarra button{ flex:none; min-height:44px; min-width:44px; padding:0 14px; border-radius:10px; border:1px solid rgba(128,158,240,.35); background:rgba(128,158,240,.1); color:#fff; font:600 14px/1 'Chakra Petch',system-ui,sans-serif; cursor:pointer; }
+#jpiaBarra.mal button[data-jpia="re"]{ background:#EE5A12; border-color:#EE5A12; }
+#jpiaBarra button.x{ padding:0; display:grid; place-items:center; }
+#jpiaBarra button.x svg{ width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+@media (max-width:900px){ #jpiaBarra{ bottom:calc(84px + env(safe-area-inset-bottom, 0px)); width:calc(100vw - 20px); } #jpiaBarra .jpia-t{ flex:1; } }
+@media (prefers-reduced-motion:reduce){ #jpiaBarra .jpia-g{ animation-duration:2.4s; } }
+/* v86 · pegar sesión: a qué día y semana va */
+#impBox .imp-dest{ display:flex; flex-wrap:wrap; align-items:flex-end; gap:10px 12px; margin:0 0 10px; }
+#impBox .imp-dest label{ display:grid; gap:5px; flex:0 1 220px; font:600 13px/1.2 'Chakra Petch',system-ui,sans-serif; color:#B9C6E8; text-transform:none; letter-spacing:0; }
+#impBox .imp-dest select{ min-height:44px; width:100%; font-size:15px; }
+#impBox .imp-dest p{ flex:1 1 220px; margin:0; align-self:center; font-size:13px; line-height:1.4; color:#B9C6E8; }
+#impBox .imp-mas{ margin-top:8px; }
+#impBox .imp-mas > summary{ min-height:44px; display:flex; align-items:center; cursor:pointer; font:600 13px/1.3 'Chakra Petch',system-ui,sans-serif; color:#9FE9FF; }
+@media (max-width:600px){ #impBox .imp-dest label{ flex:1 1 100%; } }
+#impBox .imp-actions .btn{ min-height:44px; white-space:normal; }
+#impBox .imp-actions .imp-sep:has(+ [style*="none"]){ display:none; }
+/* v86 · ventana «Progresión y cargas» */
+#jpxOv{ position:fixed; inset:0; z-index:10050; display:grid; place-items:center; padding:16px; background:rgba(4,8,20,.78); }
+.jpx{ width:min(1080px, 100%); max-height:calc(100dvh - 32px); display:flex; flex-direction:column; border-radius:18px; border:1px solid rgba(128,158,240,.28); background:#0C1636; color:#fff; box-shadow:0 26px 60px -20px rgba(0,0,0,.9); font-family:Inter,system-ui,sans-serif; overflow:hidden; }
+.jpx b, .jpx h4, .jpx select, .jpx button, .jpx summary, .jpx textarea, .jpx .jpx-c p{ font-family:'Chakra Petch',system-ui,sans-serif; }
+.jpx-h{ flex:none; display:flex; align-items:center; gap:12px; padding:14px 14px 12px 20px; border-bottom:1px solid rgba(128,158,240,.16); }
+.jpx-h > div{ flex:1; min-width:0; } .jpx-h b{ display:block; font-size:20px; font-weight:600; line-height:1.2; } .jpx-h small{ font-size:13.5px; color:#B9C6E8; }
+.jpx-h button{ flex:none; width:44px; height:44px; display:grid; place-items:center; border:0; border-radius:12px; background:transparent; color:#C9D6F5; cursor:pointer; }
+.jpx-h svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+.jpx-s{ flex:1; min-height:0; overflow:auto; padding:16px 20px 20px; display:grid; gap:14px; align-content:start; }
+.jpx-o{ display:flex; flex-wrap:wrap; gap:12px; } .jpx-o label{ flex:1 1 220px; max-width:320px; display:grid; gap:5px; font-size:13px; color:#B9C6E8; }
+.jpx select{ width:100%; min-height:44px; padding:0 12px; border-radius:10px; border:1px solid rgba(128,158,240,.3); background:#111F48; color:#fff; font-size:15px; }
+.jpx-d{ border-radius:12px; background:rgba(128,158,240,.07); } .jpx-d > summary{ min-height:44px; display:flex; align-items:center; gap:8px; padding:0 14px; cursor:pointer; font-size:15px; font-weight:600; list-style:none; }
+.jpx-d > summary::-webkit-details-marker{ display:none; } .jpx-d > summary::after{ content:''; width:8px; height:8px; margin-left:auto; border-right:2px solid #9FB0D8; border-bottom:2px solid #9FB0D8; transform:rotate(45deg) translate(-2px,-2px); } .jpx-d[open] > summary::after{ transform:rotate(225deg) translate(-2px,-2px); }
+.jpx-d > p, .jpx-r{ margin:0 14px 12px; font-size:14px; line-height:1.5; color:#C9D6F5; } .jpx-d > textarea{ display:block; width:calc(100% - 28px); margin:0 14px 12px; }
+.jpx textarea{ box-sizing:border-box; padding:9px 11px; border-radius:10px; border:1px solid rgba(128,158,240,.3); background:#0A1330; color:#fff; font-size:15px; line-height:1.4; resize:vertical; }
+.jpx textarea::placeholder{ color:#8C9CC6; opacity:1; } .jpx :is(select,textarea,button,summary,input):focus-visible{ outline:2px solid #5CE1FF; outline-offset:2px; }
+.jpx-r ul{ margin:0 0 10px; padding:0; list-style:none; } .jpx-r li{ display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 12px; padding:8px 0; border-bottom:1px solid rgba(128,158,240,.14); }
+.jpx-r li b{ font-weight:600; } .jpx-r li span{ color:#9FE9FF; font-variant-numeric:tabular-nums; } .jpx-r li small{ grid-column:1 / -1; font-size:13px; color:#B9C6E8; } .jpx-r p{ margin:0 0 10px; } .jpx-r .mal{ color:#FFB48C; }
+.jpx-r button{ min-height:44px; padding:0 16px; border-radius:10px; border:1px solid rgba(128,158,240,.35); background:rgba(128,158,240,.1); color:#fff; font-size:14.5px; font-weight:600; cursor:pointer; }
+.jpx-t{ display:grid; gap:16px; } .jpx-t h4{ margin:4px 0 -6px; font-size:15px; font-weight:600; color:#9FE9FF; } .jpx-v{ margin:0; color:#B9C6E8; }
+.jpx-f header{ display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 12px; margin-bottom:8px; } .jpx-f header b{ font-size:16.5px; font-weight:600; } .jpx-f header small{ font-size:13px; color:#B9C6E8; font-variant-numeric:tabular-nums; }
+.jpx-g{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; }
+.jpx-c{ display:flex; flex-direction:column; min-width:0; padding:2px 10px 8px; border-radius:12px; background:rgba(128,158,240,.07); } .jpx-c.on{ background:rgba(238,90,18,.1); box-shadow:inset 0 0 0 1px rgba(238,90,18,.4); }
+.jpx-ch{ display:flex; align-items:center; gap:8px; min-height:44px; } .jpx-ch b{ font-size:15px; } .jpx-ch > span{ margin-left:auto; font-size:13px; color:#B9C6E8; }
+.jpx-ch label{ margin-left:auto; display:flex; align-items:center; gap:8px; min-height:44px; cursor:pointer; font-size:13px; color:#DCE5FC; } .jpx-ch input{ width:20px; height:20px; margin:0; accent-color:#EE5A12; order:2; }
+.jpx-c p{ margin:0; padding:9px 0; font-size:15px; line-height:1.4; color:#C9D6F5; overflow-wrap:anywhere; } .jpx-c textarea{ width:100%; min-height:62px; } .jpx-c > small{ margin-top:5px; min-height:18px; font-size:13px; color:#9FE9FF; font-variant-numeric:tabular-nums; }
+.jpx-p{ flex:none; padding:12px 20px calc(12px + env(safe-area-inset-bottom, 0px)); border-top:1px solid rgba(128,158,240,.16); display:flex; justify-content:flex-end; }
+.jpx-p button{ min-height:48px; min-width:220px; padding:0 22px; border:0; border-radius:12px; background:#EE5A12; color:#fff; font-size:16px; font-weight:600; cursor:pointer; } .jpx-p button:disabled{ background:rgba(128,158,240,.16); color:#B9C6E8; cursor:default; }
+@media (max-width:900px){ .jpx-g{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+@media (max-width:600px){ #jpxOv{ padding:0; place-items:end stretch; } .jpx{ max-height:94dvh; border-radius:18px 18px 0 0; } .jpx-s{ padding:14px 14px 18px; } .jpx-h{ padding-left:14px; } .jpx-g{ grid-template-columns:minmax(0,1fr); } .jpx-c{ display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; } .jpx-ch, .jpx-c textarea, .jpx-c p{ grid-column:1 / -1; } .jpx-c textarea{ min-height:48px; } .jpx-o label{ max-width:none; } .jpx-p{ padding-inline:14px; } .jpx-p button{ width:100%; } }
+.jpx select{ appearance:none; padding-right:38px; background:#111F48 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239FB0D8' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center / 16px; }
+.jpx-p{ gap:10px; } .jpx-p button.sec{ min-width:0; margin-right:auto; background:transparent; border:1px solid rgba(128,158,240,.35); font-size:14.5px; }
+@media (max-width:600px){ .jpx-p{ flex-direction:column-reverse; } .jpx-p button.sec{ margin:0; } .jpx-o{ display:grid; grid-template-columns:1fr 1fr; } }
+/* v86 · la planilla primero: los datos del plan y del alumno detrás de un renglón */
+#v-builder.jp86-simple #builderWrap > :is(#bHead, #alertsPanel, #jpFichaRapida, #volCard, #jpLecturaDia, .card:has(> #mesoDetails)),
+#v-builder.jp86-simple #dayPanel > :is(.cf-obj-card, .card[data-jpb="ficha"]){ display:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____) #builderWrap > #jpOrden{ grid-column:1 / -1; display:flex; align-items:center; gap:14px; width:100%; min-height:48px; margin:0 0 10px; padding:0 16px; border:1px solid rgba(128,158,240,.18); border-radius:12px; background:rgba(16,28,66,.55); color:#fff; text-align:left; cursor:pointer; text-transform:none; letter-spacing:0; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpOrden b{ flex:none; font:600 15px/1.2 'Chakra Petch',system-ui,sans-serif; color:#fff; }
+html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ flex:1; min-width:0; display:flex; gap:14px; overflow:hidden; white-space:nowrap; font:400 13.5px/1.3 Inter,system-ui,sans-serif; color:#B9C6E8; }
+#jpOrden .jp86-res > span{ flex:0 0 auto; } #jpOrden .jp86-res > span:last-child{ flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+#jpOrden .jp86-res .mal{ color:#FF9A63; font-weight:600; } #jpOrden .jp86-res .ojo{ color:#F0B59C; }
+#jpOrden i{ flex:none; width:9px; height:9px; margin-left:auto; border-right:2px solid #9FB0D8; border-bottom:2px solid #9FB0D8; transform:rotate(45deg) translate(-2px,-2px); } #jpOrden[aria-expanded="true"] i{ transform:rotate(225deg) translate(-2px,-2px); }
+#jpOrden:hover{ border-color:rgba(128,158,240,.4) !important; } #jpOrden:focus-visible{ outline:2px solid #5CE1FF; outline-offset:2px; }
+#jpOrden[aria-expanded="true"] .jp86-res > span:not(.mal){ display:none; }
+@media (min-width:901px){
+  #v-builder.jp86-simple #dayPanel > .jp-dayactions{ grid-column:1 / span 4 !important; grid-row:1; align-self:center; }
+  #v-builder.jp86-simple #dayPanel > #impBox:not([open]){ grid-column:5 / span 2 !important; grid-row:1; }
+  #v-builder.jp86-simple #dayPanel:has(> #impBox[open]) > .jp-dayactions{ grid-column:1 / -1 !important; }
+  #v-builder.jp86-simple #dayPanel > #impBox[open]{ grid-row:2; }
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa{ gap:6px; } html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-b{ padding-inline:9px; }
+}
+@media (max-width:600px){ html body:not(#_):not(#__):not(#___):not(#____) #builderWrap > #jpOrden{ flex-wrap:wrap; gap:2px 12px; padding:9px 14px; } html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ order:3; flex:1 1 100%; } }
+/* v86 · avisos largos en un renglón: se abren para ver el detalle y las soluciones */
+#v-builder details.alert{ display:block; } #v-builder details.alert > summary{ display:flex; align-items:center; gap:10px; min-height:44px; margin:-4px 0; cursor:pointer; list-style:none; }
+#v-builder details.alert > summary::-webkit-details-marker{ display:none; } #v-builder details.alert > summary b{ margin:0; } #v-builder details.alert > summary small{ flex:1; min-width:0; font-size:13px; opacity:.85; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#v-builder details.alert > summary::after{ content:''; flex:none; width:8px; height:8px; margin-left:auto; border-right:2px solid currentColor; border-bottom:2px solid currentColor; opacity:.7; transform:rotate(45deg) translate(-2px,-2px); } #v-builder details.alert[open] > summary::after{ transform:rotate(225deg) translate(-2px,-2px); }
+#v-builder details.alert > div{ padding:4px 0 6px; } #v-builder details.alert .lg-fix .btn{ min-height:44px; }
+#alertsPanel .jp86-que > summary{ min-height:44px; display:flex; align-items:center; cursor:pointer; font-size:13.5px; }
+#v-builder:not(.jp86-mas) #dayPanel .block.jpl-on > .block-body:has(.jp86-mas-b) > :is(.jpm-dosis, .jps-row){ display:none !important; }
+@media (min-width:1300px){ html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa{ flex-wrap:nowrap; } html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-guard{ flex:0 1 auto; min-width:14px; overflow:hidden; white-space:nowrap; } html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa > :is(.jpm-b, .jpm-menu, .jpm-sem, .jpm-dia, .jpm-vol){ flex-shrink:0; } }

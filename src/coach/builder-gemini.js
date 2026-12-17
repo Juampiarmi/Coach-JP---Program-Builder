@@ -97,11 +97,11 @@
     });
     P.push('Respondé SOLO con este formato, en texto plano, sin introducción, sin cierre, sin emojis y sin asteriscos' + (varios ? ', un [BLOQUE N] por cada bloque y con el mismo número' : '') + ':');
     P.push('[BLOQUE ' + (varios ? 'N' : lista[0].n) + ']');
-    P.push('OBJETIVO: una o dos oraciones con la adaptación que busca el bloque.');
+    P.push('OBJETIVO: una sola oración, hasta 20 palabras.');
     P.push('TIPS:');
     P.push('SET-UP: …'); P.push('EJECUCIÓN: …'); P.push('CUIDADO: …');
     if(cf){ P.push('PACING: …'); P.push('ESCALADO: …'); } else P.push('PROGRESIÓN: …');
-    P.push('Un tip por renglón, siempre con su rótulo en mayúsculas.' + (cf ? '' : ' En un biset o triset poné la estación adelante: «A1 · SET-UP: …».'));
+    P.push('Un tip por renglón, siempre con su rótulo en mayúsculas: una sola oración de hasta 16 palabras, con una única indicación.' + (cf ? '' : ' En un biset o triset poné la estación adelante: «A1 · SET-UP: …».'));
     return P.join('\n');
   }
   function bloquesDia(){ var d = dia(); return ((d && d.bloques) || []).map(function(b, i){ return { b: b, n: i + 1 }; }).filter(function(x){ return editable(x.b); }); }
