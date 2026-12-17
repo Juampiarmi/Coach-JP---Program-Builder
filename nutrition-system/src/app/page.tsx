@@ -6,7 +6,7 @@ import { Brain, Users, Library, Crosshair, Database, Dna, Globe2, Download, Imag
 import { AthleteSheet } from '@/components/builder/AthleteSheet';
 import { QuickAssignButton } from '@/components/builder/QuickAssign';
 import { FoodBrandDatabase } from '@/components/builder/FoodBrandDatabase';
-import { CoachJpLogo, NutrirCeLogo } from '@/components/hud/NutrirCe';
+import { CoachJpLogo, CobrandAmp, NutrirCeLogo } from '@/components/hud/NutrirCe';
 import { MobileMacroBar, MobileTabBar } from '@/components/builder/MobileBars';
 import { nutriOf } from '@/lib/brand';
 import { GlobalBank } from '@/components/builder/GlobalBank';
@@ -125,7 +125,7 @@ function CoBrandHeader() {
       {n && (
         <>
           <span className="-mb-0.5 -mt-2.5" data-cobrand-first="nutrirce"><NutrirCeLogo size={56} logo={n.logo} /></span>
-          <span className="text-[15px] text-steel/60">{'&'}</span>
+          <CobrandAmp className="mx-0.5" />
         </>
       )}
       <span className="flex items-center gap-2" data-cobrand-coach>

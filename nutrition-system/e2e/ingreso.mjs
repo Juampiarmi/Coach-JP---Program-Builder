@@ -66,6 +66,10 @@ for (const w of [360, 390, 430]) {
     check(f.length === 0 && r.malGrid === 0 && r.malHora === 0 && r.oculto === 'hidden', `Ingreso ${w} px: paso ${n} sin controles fuera de la tarjeta${f.length ? ' · ' + f.join(', ') : ''}${r.malGrid || r.malHora ? ` · grid ${r.malGrid} / horas ${r.malHora}` : ''}`);
   };
   await pasoOk(1);
+  for (const q of ['header [data-ingreso-cobrand]', 'footer [data-ingreso-cobrand]']) {
+    const r = await page.locator(q).evaluate((el, sel) => { const a = el.querySelector('[data-cobrand-amp]'); if (!a) return 'sin conector'; const [L, Rr] = sel.map((q) => el.querySelector(q)); if (!L || !Rr) return 'sin logos'; const ra = a.getBoundingClientRect(), rl = L.getBoundingClientRect(), rr = Rr.getBoundingClientRect(), ring = a.querySelector('circle').getBoundingClientRect(); const mid = (r) => r.top + r.height / 2; const txt = a.querySelector('text'); if (!(rl.right <= ra.left + 1 && ra.right <= rr.left + 1)) return 'no está entre los logos'; if (Math.abs(mid(ra) - mid(rl)) > 6 || Math.abs(mid(ra) - mid(rr)) > 6) return `descentrado ${Math.round(mid(ra) - mid(rl))}/${Math.round(mid(ra) - mid(rr))} px`; if (ring.width < 17 || ring.width > 30) return `anillo ${Math.round(ring.width)} px`; if (getComputedStyle(txt).fill !== 'rgb(229, 195, 120)' || getComputedStyle(txt).fontWeight < 700) return 'el «&» no es dorado en negrita'; if (Math.min(ra.left - rl.right, rr.left - ra.right) < 2) return 'sin respiro lateral'; return 'ok'; }, ['[data-nc-logo]', '[data-cj-logo]']);
+    check(r === 'ok', `Ingreso ${w} px: conector «&» en ${q.split(' ')[0]} centrado entre los logos (${r})`);
+  }
   if (w === 360) {
     // Co-branding: NutrirCe a la izquierda, Coach JP a la derecha con «JP» naranja, y el subtítulo.
     const cb = await page.locator('header [data-ingreso-cobrand]').evaluate((el) => {

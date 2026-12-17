@@ -1,7 +1,7 @@
 import { COACH_JP_LOGO } from './coachJpLogo';
 import { NUTRIRCE_LOGO } from './nutrirceLogo';
 import { computeTelemetry, fmt0, fmt1, isMpsMeal, LEUCINE_THRESHOLD, mealTotals, PHASE_LABEL } from './bioenergetics';
-import { BRAND, drawNutritionIcon, drawNutrirceIcon, NC, ncLogoSrc, nutriOf, shortSpecialty, storySignature } from './brand';
+import { AMP, BRAND, drawCobrandAmp, drawNutritionIcon, drawNutrirceIcon, NC, ncLogoSrc, nutriOf, shortSpecialty, storySignature } from './brand';
 import { CITES } from './evidence';
 import { DISCIPLINE_LABEL } from './exportHtml';
 import type { AthletePlan } from './types';
@@ -118,12 +118,14 @@ function badge(ctx: Ctx, label: string, x: number, y: number, color: string, siz
   return { w, h };
 }
 
-/** Encabezado 50/50: [ NUTRIRCE & COACH JP ] con el mismo tamaño y peso para las dos marcas. */
+/** Encabezado 50/50: [ NUTRIRCE ⟨&⟩ COACH JP ] con el mismo tamaño y peso para las dos marcas; al medio, el conector gráfico del co-branding. */
 function cobrandBadge(ctx: Ctx, x: number, y: number, size = 26) {
   ctx.font = `700 ${size}px ${CHAKRA}`;
-  const segs: [string, string][] = [['[ ', C.cyan], ['NUTRIR', NC.green], ['CE', NC.orange], ['  &  ', 'rgba(203,213,225,.6)'], ['COACH ', '#FFFFFF'], ['JP', C.fire], [' ]', C.cyan]];
-  const w = segs.reduce((a, [t]) => a + width(ctx, t, 5), 0) + 44;
-  const h = size + 26;
+  const AK = 1.45, AMP_SLOT = AMP.w * AK + 28;
+  const segs: [string, string][] = [['[ ', C.cyan], ['NUTRIR', NC.green], ['CE', NC.orange], ['&', ''], ['COACH ', '#FFFFFF'], ['JP', C.fire], [' ]', C.cyan]];
+  const segW = (t: string, col: string) => (col ? width(ctx, t, 5) : AMP_SLOT);
+  const w = segs.reduce((a, [t, col]) => a + segW(t, col), 0) + 44;
+  const h = Math.max(size + 26, Math.ceil(AMP.h * AK) + 8);
   const g = ctx.createLinearGradient(x, 0, x + w, 0);
   g.addColorStop(0, 'rgba(56,189,248,.35)');
   g.addColorStop(1, 'rgba(34,197,94,.35)');
@@ -137,9 +139,16 @@ function cobrandBadge(ctx: Ctx, x: number, y: number, size = 26) {
   ctx.textBaseline = 'middle';
   let cx = x + 22;
   for (const [t, col] of segs) {
-    ctx.fillStyle = col;
-    text(ctx, t, cx, y + h / 2 + 1, 5);
-    cx += width(ctx, t, 5);
+    if (!col) {
+      drawCobrandAmp(ctx, cx + AMP_SLOT / 2, y + h / 2, AK);
+      ctx.font = `700 ${size}px ${CHAKRA}`;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+    } else {
+      ctx.fillStyle = col;
+      text(ctx, t, cx, y + h / 2 + 1, 5);
+    }
+    cx += segW(t, col);
   }
   ctx.textBaseline = 'alphabetic';
 }
@@ -400,7 +409,7 @@ export function drawStoryCard(canvas: HTMLCanvasElement, plan: AthletePlan) {
   ctx.fillStyle = C.mute;
   text(ctx, `[ ${CITES.morton.label} ]`, PAD_X, footerTop + 26, 2);
   if (nutri) {
-    // Bloque de firma 50/50: [NutrirCe] & [Coach JP] con el mismo tamaño y peso, y la firma de la nutricionista.
+    // Bloque de firma 50/50: [NutrirCe] ⟨&⟩ [Coach JP] con el mismo tamaño y peso, y la firma de la nutricionista.
     const sepY = footerTop + 50;
     const grad = ctx.createLinearGradient(PAD_X, 0, STORY_W - PAD_X, 0);
     grad.addColorStop(0, 'rgba(56,189,248,.45)');
@@ -423,8 +432,10 @@ export function drawStoryCard(canvas: HTMLCanvasElement, plan: AthletePlan) {
     const cL = STORY_W / 2 + 30;
     const LH = IS * 1.1;
     const cj = logoImage(COACH_JP_LOGO);
+    let cjLeft = cL - 4;
     if (cj) {
       const cwI = (LH * cj.naturalWidth) / cj.naturalHeight;
+      cjLeft = cL + IS / 2 - cwI / 2;
       ctx.drawImage(cj, cL + IS / 2 - cwI / 2, iy + IS / 2 - LH / 2, cwI, LH);
     } else {
       const icon = document.createElement('canvas');
@@ -441,21 +452,18 @@ export function drawStoryCard(canvas: HTMLCanvasElement, plan: AthletePlan) {
     subOf('HIGH PERFORMANCE SYSTEM', half - IS - 20);
     ctx.fillStyle = C.steel;
     text(ctx, 'HIGH PERFORMANCE SYSTEM', ax, iy + 100, 2);
-    // Centro: &.
-    ctx.font = `400 ${fs}px ${CHAKRA}`;
-    ctx.fillStyle = 'rgba(203,213,225,.6)';
-    ctx.textAlign = 'center';
-    text(ctx, '&', STORY_W / 2, iy + 66);
     ctx.textAlign = 'left';
     // Izquierda: NutrirCe (logo oficial si el coach lo subió).
     const bx = PAD_X;
     const img = logoImage(ncLogoSrc(nutri));
+    let ncRight = bx + half;
     if (img) {
       // Logo oficial apilado: ocupa el mismo ancho que el bloque de Coach JP, centrado en la fila (sin texto extra).
       const k = Math.min((half - 10) / img.naturalWidth, (IS * 1.38) / img.naturalHeight);
       const lw = img.naturalWidth * k;
       const lh = img.naturalHeight * k;
       ctx.drawImage(img, bx + (half - lw) / 2, iy + IS / 2 - lh / 2, lw, lh);
+      ncRight = bx + (half + lw) / 2;
     } else {
       drawNutrirceIcon(ctx, bx, iy, IS);
       const tx = bx + IS + 20;
@@ -468,7 +476,11 @@ export function drawStoryCard(canvas: HTMLCanvasElement, plan: AthletePlan) {
       subOf(spec, half - IS - 20);
       ctx.fillStyle = C.steel;
       text(ctx, spec, tx, iy + 100, 2);
+      ctx.font = `700 ${fs}px ${CHAKRA}`;
+      ncRight = tx + width(ctx, 'NUTRIRCE', 3);
     }
+    // Conector del co-branding (anillo + «&» dorado + micro-líneas): en el eje de los logos y a igual distancia de los dos.
+    drawCobrandAmp(ctx, (ncRight + cjLeft) / 2, iy + IS / 2, 1.9);
     // Firma de la nutricionista, centrada.
     const sig = storySignature(nutri);
     let ss = 26;

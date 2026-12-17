@@ -1211,6 +1211,11 @@ const runtime = String.raw`
     if (D.nutri.logo) return '<img src="' + esc(D.nutri.logo) + '" alt="NutrirCe" class="nc-img' + (small ? ' sm' : '') + '">';
     return small ? D.nutri.markSm : D.nutri.mark + '<b class="brand ncw"><i>Nutrir</i><em>Ce</em></b>';
   }
+  // Conector del co-branding (SVG del Builder: anillo naranja fino con «&» dorado y micro-líneas). Payload viejo: «&» de texto.
+  function ampHtml(small) {
+    var a = small ? D.nutri.ampSm : D.nutri.amp;
+    return a ? '<span class="cbamp">' + a + '</span>' : '<span class="cbx">&amp;</span>';
+  }
 
   // Desglose táctico: ingredientes de los platos (receta escalada a la porción), técnica y condimentos.
   function desglose(m, x) {
@@ -1743,6 +1748,18 @@ const runtime = String.raw`
     if (!NCIMG) { NCIMG = new Image(); NCIMG.onload = function () { if (S.panel === 'story') drawStory(); }; NCIMG.src = D.nutri.logo; }
     return NCIMG.complete && NCIMG.naturalWidth ? NCIMG : null;
   }
+  // Conector del co-branding en canvas: mismas medidas y colores que el SVG del Builder (caja 28 × 48 a escala k).
+  function drawAmp(x, cx, cy, k) {
+    var top = cy - 24 * k, lw = Math.max(1, k), GL = 'rgba(229,195,120,0.45)', GT = 'rgba(229,195,120,0)';
+    x.save();
+    var seg = function (y0, y1, up) { var g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, up ? GT : GL); g.addColorStop(1, up ? GL : GT); x.fillStyle = g; x.fillRect(cx - lw / 2, y0, lw, y1 - y0); };
+    seg(top, top + 9 * k, true); seg(top + 39 * k, top + 48 * k, false);
+    x.beginPath(); x.arc(cx, cy, 12.5 * k, 0, Math.PI * 2);
+    x.fillStyle = 'rgba(249,115,22,0.08)'; x.fill(); x.lineWidth = lw; x.strokeStyle = 'rgba(249,115,22,0.45)'; x.stroke();
+    x.font = '800 ' + (15 * k) + 'px Inter, "Helvetica Neue", Arial, sans-serif'; x.fillStyle = '#E5C378'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillText('&', cx, cy + 0.5 * k);
+    x.restore();
+  }
   function drawLogo(x, cx, cy, s) {
     x.save(); x.translate(cx, cy); x.scale(s / 100, s / 100);
     x.beginPath(); x.moveTo(0, -50); x.lineTo(42, -34); x.lineTo(42, 6); x.quadraticCurveTo(38, 36, 0, 52); x.quadraticCurveTo(-38, 36, -42, 6); x.lineTo(-42, -34); x.closePath();
@@ -1792,15 +1809,16 @@ const runtime = String.raw`
     x.fillStyle = FLUOR; x.fillRect(L, 262, 150, 6);
     var dateTxt = pad2(dd.getDate()) + ' ' + MO[dd.getMonth()] + ' ' + dd.getFullYear();
     if (D.nutri) {
-      // Encabezado 50/50: NUTRIRCE & COACH JP con el mismo tamaño y peso; la fecha pasa debajo del rótulo.
+      // Encabezado 50/50: NUTRIRCE ⟨&⟩ COACH JP (conector gráfico) con el mismo tamaño y peso; la fecha pasa debajo del rótulo.
       font(500, 26); x.fillStyle = GRAY; x.fillText(dateTxt, L + 170, 270);
       font(600, 34); var tagW = x.measureText('[ DÍA ' + pd.day + ' · SEMANA ' + pd.week + ' ]').width, hs = 30; font(700, hs);
-      var cbW = function () { return x.measureText('NUTRIRCE  &  COACH JP').width; };
+      var AK = function () { return hs / 22; }, slot = function () { return 28 * AK() + 22; };
+      var cbW = function () { return x.measureText('NUTRIRCECOACH JP').width + slot(); };
       while (hs > 20 && L + tagW + 40 + cbW() > R) { hs -= 1; font(700, hs); }
       var hx = R - cbW();
       x.fillStyle = '#22C55E'; x.fillText('NUTRIR', hx, 236); hx += x.measureText('NUTRIR').width;
       x.fillStyle = '#F97316'; x.fillText('CE', hx, 236); hx += x.measureText('CE').width;
-      x.fillStyle = 'rgba(203,213,225,.6)'; x.fillText('  &  ', hx, 236); hx += x.measureText('  &  ').width;
+      drawAmp(x, hx + slot() / 2, 236 - hs * 0.36, AK()); hx += slot();
       x.fillStyle = WHITE; x.fillText('COACH ', hx, 236); hx += x.measureText('COACH ').width;
       x.fillStyle = '#F97316'; x.fillText('JP', hx, 236);
     } else { x.textAlign = 'right'; font(500, 32); x.fillStyle = GRAY; x.fillText(dateTxt, R, 236); x.textAlign = 'left'; }
@@ -1860,21 +1878,22 @@ const runtime = String.raw`
       font(700, fsz);
       var wA = x.measureText('COACH JP').width, wB = x.measureText('NUTRIRCE').width;
       while (fsz > 30 && IS * 2 + GAP * 2 + wA + wB + XG * 2 + 30 > CW) { fsz -= 2; font(700, fsz); wA = x.measureText('COACH JP').width; wB = x.measureText('NUTRIRCE').width; }
-      var lw = Math.max(IS + GAP + wA, IS + GAP + wB), xw = x.measureText('&').width;
+      var lw = Math.max(IS + GAP + wA, IS + GAP + wB), xw = 28 * 1.7;
       // Orden: [logo] NUTRIRCE  &  [escudo] COACH JP (NutrirCe a la izquierda, Coach JP a la derecha).
-      var nx = W / 2 - lw - XG - xw / 2, yb = H - 300, iy = yb - IS + 10, cx0 = W / 2 + xw / 2 + XG, img = ncImg();
+      var ncR = W / 2 - XG - xw / 2, cjL = W / 2 + xw / 2 + XG, nx = W / 2 - lw - XG - xw / 2, yb = H - 300, iy = yb - IS + 10, cx0 = W / 2 + xw / 2 + XG, img = ncImg();
       if (img) {
         // Logo oficial apilado (isotipo + NUTRIR Ce.): mismo ancho visual que el bloque de Coach JP, centrado en su mitad.
         var k = Math.min(lw / img.naturalWidth, (IS * 1.65) / img.naturalHeight), lwI = img.naturalWidth * k, lhI = img.naturalHeight * k;
-        x.drawImage(img, nx + (lw - lwI) / 2, iy + IS / 2 - lhI / 2, lwI, lhI);
+        x.drawImage(img, nx + (lw - lwI) / 2, iy + IS / 2 - lhI / 2, lwI, lhI); ncR = nx + (lw + lwI) / 2;
       } else {
         drawNc(x, nx, iy, IS);
-        x.fillStyle = '#22C55E'; x.fillText('NUTRIR', nx + IS + GAP, yb); x.fillStyle = '#F97316'; x.fillText('CE', nx + IS + GAP + x.measureText('NUTRIR').width, yb);
+        x.fillStyle = '#22C55E'; x.fillText('NUTRIR', nx + IS + GAP, yb); x.fillStyle = '#F97316'; x.fillText('CE', nx + IS + GAP + x.measureText('NUTRIR').width, yb); ncR = nx + IS + GAP + wB;
       }
-      x.fillStyle = 'rgba(203,213,225,.6)'; font(400, fsz); x.fillText('&', W / 2 - xw / 2, yb); font(700, fsz);
       // Escudo oficial (PNG) con la misma altura que el logo de NutrirCe; si todavía no cargó, el vector.
       var cjI = cjImg(), LH = IS * 1.3;
-      if (cjI) { var cwI = LH * cjI.naturalWidth / cjI.naturalHeight; x.drawImage(cjI, cx0 + IS / 2 - cwI / 2, iy + IS / 2 - LH / 2, cwI, LH); } else drawLogo(x, cx0 + IS / 2, iy + IS / 2, IS);
+      if (cjI) { var cwI = LH * cjI.naturalWidth / cjI.naturalHeight; cjL = cx0 + IS / 2 - cwI / 2; x.drawImage(cjI, cjL, iy + IS / 2 - LH / 2, cwI, LH); } else drawLogo(x, cx0 + IS / 2, iy + IS / 2, IS);
+      // Conector del co-branding en el eje de los logos, a igual distancia de los dos.
+      drawAmp(x, (ncR + cjL) / 2, iy + IS / 2, 1.7); font(700, fsz);
       x.fillStyle = WHITE; x.fillText('COACH ', cx0 + IS + GAP, yb); x.fillStyle = '#F97316'; x.fillText('JP', cx0 + IS + GAP + x.measureText('COACH ').width, yb);
       x.textAlign = 'center'; font(600, 25); x.fillStyle = '#CBD5E1';
       x.fillText(clip(x, D.nutri.story, CW), W / 2, H - 236);
@@ -1985,7 +2004,7 @@ const runtime = String.raw`
 
     // Fila 1 · HUD: logo + marca + fase + guía.
     // Co-branding 50/50: [Coach JP] & [NutrirCe] con el mismo peso visual (o el logo oficial que subió el coach).
-    if (D.nutri) h += '<header class="top cob"><div class="cobrand" data-cobrand><span class="cb">' + ncLogo() + '</span><span class="cbx">&amp;</span><span class="cb"><img src="' + esc(D.nutri.cj) + '" alt="Coach JP" class="cj-img"><b class="brand">COACH <span class="jp">JP</span></b></span></div><button class="guide-btn" data-panel="guide" aria-label="Ayuda: cómo usar tu plan">?<span class="gbt"> Ayuda</span></button></header>';
+    if (D.nutri) h += '<header class="top cob"><div class="cobrand" data-cobrand><span class="cb">' + ncLogo() + '</span>' + ampHtml(false) + '<span class="cb"><img src="' + esc(D.nutri.cj) + '" alt="Coach JP" class="cj-img"><b class="brand">COACH <span class="jp">JP</span></b></span></div><button class="guide-btn" data-panel="guide" aria-label="Ayuda: cómo usar tu plan">?<span class="gbt"> Ayuda</span></button></header>';
     else h += '<header class="top">' + D.markSm + '<div class="tb"><div class="brand">COACH <span class="jp">JP</span></div><div class="badge">[ NUTRICIÓN DE ALTO RENDIMIENTO ]</div></div><div class="phase">' + esc(D.athlete.phase) + '</div><button class="guide-btn" data-panel="guide" aria-label="Ayuda: cómo usar tu plan">? Ayuda</button></header>';
     // Fila 2 · atleta + selector de fecha.
     h += '<div class="idrow"><div class="who"><b>' + esc(D.athlete.name) + '</b><span>' + esc(D.athlete.discipline) + (D.nutri ? ' · ' + esc(D.athlete.phase) : '') + '</span></div>';
@@ -2088,7 +2107,7 @@ const runtime = String.raw`
       return c.doi ? '<a href="https://doi.org/' + esc(c.doi) + '" target="_blank" rel="noopener">[ ' + esc(c.label) + ' ]</a>' : '[ ' + esc(c.label) + ' ]';
     }).join('<br>') + '</div>';
     h += '<div class="reset-row"><button id="reset" class="reset-link">↺ Reiniciar checklist e hidratación de este día</button></div>';
-    if (D.nutri) h += '<footer class="foot cob" data-cobrand-foot><div class="fmarks">' + ncLogo(true) + '<span class="cbx">&amp;</span><img src="' + esc(D.nutri.cj) + '" alt="Coach JP" class="cj-img sm"></div><div><div class="brand" style="font-size:12.5px"><span class="ncw"><i>Nutrir</i><em>Ce</em></span> <span class="cbx">&amp;</span> COACH <span class="jp">JP</span> <span class="muted" style="font-weight:500">HIGH PERFORMANCE SYSTEM</span></div><div class="handle">' + esc(D.handle) + ' · ACTUALIZADO ' + esc(D.generatedLabel) + '</div><div class="credit" data-nutri-credit>' + esc(D.nutri.credit) + '</div></div></footer>';
+    if (D.nutri) h += '<footer class="foot cob" data-cobrand-foot><div class="fmarks">' + ncLogo(true) + ampHtml(true) + '<img src="' + esc(D.nutri.cj) + '" alt="Coach JP" class="cj-img sm"></div><div><div class="brand" style="font-size:12.5px"><span class="ncw"><i>Nutrir</i><em>Ce</em></span> <span class="cbx">&amp;</span> COACH <span class="jp">JP</span> <span class="muted" style="font-weight:500">HIGH PERFORMANCE SYSTEM</span></div><div class="handle">' + esc(D.handle) + ' · ACTUALIZADO ' + esc(D.generatedLabel) + '</div><div class="credit" data-nutri-credit>' + esc(D.nutri.credit) + '</div></div></footer>';
     else h += '<footer class="foot">' + D.shieldSm + '<div><div class="brand" style="font-size:13px">COACH <span class="jp">JP</span> · <span class="muted" style="font-weight:500">HIGH PERFORMANCE SYSTEM</span></div><div class="handle">' + esc(D.handle) + ' · ACTUALIZADO ' + esc(D.generatedLabel) + '</div>' + (D.nutri ? '<div class="credit" data-nutri-credit>' + esc(D.nutri.credit) + '</div>' : '') + '</div></footer>';
 
     if (!D.preview && !store.get('welcomed', false)) h += welcomeCard();

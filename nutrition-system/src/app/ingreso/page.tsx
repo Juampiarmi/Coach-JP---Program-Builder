@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { CoachJpLogo, NutrirCeLogo } from '@/components/hud/NutrirCe';
+import { CoachJpLogo, CobrandAmp, NutrirCeLogo } from '@/components/hud/NutrirCe';
 import { DEFAULT_NUTRITIONIST } from '@/lib/brand';
 import {
   ALERGIAS,
@@ -107,7 +107,7 @@ function CoBrand({ small }: { small?: boolean }) {
       <span data-cobrand-first="nutrirce" className="-my-1">
         <NutrirCeLogo size={small ? 40 : 52} />
       </span>
-      <span className="text-[15px] text-white/40">&amp;</span>
+      <CobrandAmp scale={small ? 0.8 : 1} className="mx-1" />
       <span className="flex items-center gap-2" data-cobrand-coach>
         <CoachJpLogo size={h} />
         <b className="text-[16px] tracking-[0.05em] text-white">

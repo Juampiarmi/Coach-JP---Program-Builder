@@ -236,6 +236,8 @@ body.standalone .dock{display:none}
 .cobrand svg{width:28px;height:28px;flex:none}.cj-img{height:36px;width:auto;display:block;flex:none;margin:-4px 0}.cj-img.sm{height:30px;margin:0}
 .cobrand .brand{font-size:14.5px;white-space:nowrap}
 .cbx{color:rgba(148,163,184,.55);font-weight:400;font-size:13px}
+/* conector del co-branding: SVG fijo (anillo + micro-líneas); medidas explícitas para que no lo pisen las reglas de los isotipos */
+.cbamp{display:flex;align-items:center;justify-content:center;flex:none;margin:0 3px;line-height:0}.cobrand .cbamp svg,.cbamp svg{width:24px;height:41px;flex:none;display:block}.foot .fmarks .cbamp svg{width:20px;height:35px}
 .brand{color:#FFFFFF}.brand .jp{color:#F97316}
 .oc-light{flex:none;width:10px;height:10px;border-radius:50%;margin:5px 8px 0 0;align-self:flex-start}.oc-light.ok{background:#22C55E}.oc-light.mid{background:#FACC15}.oc-light.hi{background:#EF4444}.oc-tip{display:block;margin-top:3px;text-decoration:none;color:#FCD34D;font-size:11.5px;line-height:1.35}
 .close-card p{font-size:13.5px;line-height:1.45;margin-top:6px}.close-card.over{border-color:rgba(250,204,21,.45)}.close-card.short{border-color:rgba(34,197,94,.45)}.close-adv{margin:8px 0 0 18px;font-size:13px;line-height:1.45;color:var(--text)}.close-adv li{margin-top:4px}.dessert-opt{display:flex;gap:10px;align-items:center;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg2)}.dessert-opt>div{flex:1;min-width:0}.dessert-opt b{display:block;color:var(--title);font-size:13.5px}.dessert-opt span{display:block;font-size:12px;color:var(--text);margin-top:2px}.dessert-opt button{flex:none;min-height:40px;padding:0 12px;border-radius:10px;border:0;background:#22C55E;color:#0B0F17;font-weight:700}
@@ -245,7 +247,7 @@ body.standalone .dock{display:none}
 .ncw i{font-style:normal;color:var(--nc-green)}.ncw em{font-style:normal;color:var(--nc-orange)}
 .nc-img{height:50px;width:auto;max-width:110px;object-fit:contain;display:block;margin:-11px 0}.nc-img.sm{height:40px;max-width:84px;margin:-5px 0}
 .top.cob .guide-btn{margin-left:auto;flex:none}
-@media (max-width:370px){.nc-img{height:46px;margin:-9px 0}.cj-img{height:32px}.cobrand{gap:5px}.cobrand .cb{gap:4px}.cobrand svg{width:24px;height:24px}.cobrand .brand{font-size:12.5px}.cobrand .cbx{font-size:11px}.top.cob .gbt{display:none}}
+@media (max-width:370px){.cobrand .cbamp svg{width:22px;height:38px}.cbamp{margin:0 1px}.nc-img{height:46px;margin:-9px 0}.cj-img{height:32px}.cobrand{gap:5px}.cobrand .cb{gap:4px}.cobrand svg{width:24px;height:24px}.cobrand .brand{font-size:12.5px}.cobrand .cbx{font-size:11px}.top.cob .gbt{display:none}}
 .foot.cob{border-top:1px solid transparent;border-image:linear-gradient(90deg,rgba(56,189,248,.3),rgba(34,197,94,.3),rgba(249,115,22,.3)) 1}
 .foot .fmarks{display:flex;align-items:center;gap:4px;flex:none}.foot .fmarks svg{width:24px;height:24px}
 .nutri-line svg{color:var(--nc-green)!important}

@@ -7,7 +7,7 @@ import { allergiesOf, CELIAC_PLATE_WARNING, foodIsSafe, planIsMeatFree, sealsFor
 import { computeTelemetry, isMpsMeal, LEUCINE_THRESHOLD, PHASE_LABEL, trainingWeekdays } from './bioenergetics';
 import { NUTRIRCE_LOGO_RATIO } from './nutrirceLogo';
 import { COACH_JP_LOGO } from './coachJpLogo';
-import { BRAND, cobrandHeader, ncLogoSrc, NC_CREASE, NC_FORK, NC_HAND, nutriCredit, nutriOf, nutrirceSvg, nutritionSvg, shieldSvg, storySignature } from './brand';
+import { BRAND, cobrandAmpSvg, cobrandHeader, ncLogoSrc, NC_CREASE, NC_FORK, NC_HAND, nutriCredit, nutriOf, nutrirceSvg, nutritionSvg, shieldSvg, storySignature } from './brand';
 import { CITES } from './evidence';
 import { FOOD_BY_ID, FOODS, GROUP_ANCHOR, GROUP_LABEL, matchFood, unitStep, type SwapGroup } from './foods';
 import { SCAN_PROMPT } from './scanner';
@@ -198,7 +198,7 @@ export function buildPayload(plan: AthletePlan, opts: { preview: boolean; mode: 
     // Co-branding 50/50 NutrirCe & Coach JP + firma de la nutricionista (cabecera, pie y storycard de la app).
     nutri: (() => {
       const n = nutriOf(plan);
-      return n ? { name: n.name.trim(), header: cobrandHeader(n), credit: nutriCredit(n), story: storySignature(n), logo: ncLogoSrc(n), logoRatio: NUTRIRCE_LOGO_RATIO, cj: COACH_JP_LOGO, mark: nutrirceSvg(28), markSm: nutrirceSvg(24), fork: NC_FORK, hand: NC_HAND, crease: NC_CREASE } : null;
+      return n ? { name: n.name.trim(), header: cobrandHeader(n), credit: nutriCredit(n), story: storySignature(n), logo: ncLogoSrc(n), logoRatio: NUTRIRCE_LOGO_RATIO, cj: COACH_JP_LOGO, mark: nutrirceSvg(28), markSm: nutrirceSvg(24), amp: cobrandAmpSvg(0.86, 'cjpampH'), ampSm: cobrandAmpSvg(0.72, 'cjpampF'), fork: NC_FORK, hand: NC_HAND, crease: NC_CREASE } : null;
     })(),
     targets: {
       on: { kcal: Math.round(t.kcalOn), ...t.gramsOn },
