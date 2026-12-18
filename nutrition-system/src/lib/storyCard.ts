@@ -118,10 +118,10 @@ function badge(ctx: Ctx, label: string, x: number, y: number, color: string, siz
   return { w, h };
 }
 
-/** Encabezado 50/50: [ NUTRIRCE ⟨&⟩ COACH JP ] con el mismo tamaño y peso para las dos marcas; al medio, el conector gráfico del co-branding. */
+/** Encabezado 50/50: [ NUTRIRCE ⟨&⟩ COACH JP ] con el mismo tamaño y peso para las dos marcas; al medio, el «&» dorado del co-branding. */
 function cobrandBadge(ctx: Ctx, x: number, y: number, size = 26) {
   ctx.font = `700 ${size}px ${CHAKRA}`;
-  const AK = 1.45, AMP_SLOT = AMP.w * AK + 28;
+  const AK = 1.15, AMP_SLOT = AMP.w * AK + 26;
   const segs: [string, string][] = [['[ ', C.cyan], ['NUTRIR', NC.green], ['CE', NC.orange], ['&', ''], ['COACH ', '#FFFFFF'], ['JP', C.fire], [' ]', C.cyan]];
   const segW = (t: string, col: string) => (col ? width(ctx, t, 5) : AMP_SLOT);
   const w = segs.reduce((a, [t, col]) => a + segW(t, col), 0) + 44;
@@ -479,8 +479,8 @@ export function drawStoryCard(canvas: HTMLCanvasElement, plan: AthletePlan) {
       ctx.font = `700 ${fs}px ${CHAKRA}`;
       ncRight = tx + width(ctx, 'NUTRIRCE', 3);
     }
-    // Conector del co-branding (anillo + «&» dorado + micro-líneas): en el eje de los logos y a igual distancia de los dos.
-    drawCobrandAmp(ctx, (ncRight + cjLeft) / 2, iy + IS / 2, 1.9);
+    // Conector del co-branding («&» dorado en Chakra Petch): en el eje de los logos y a igual distancia de los dos.
+    drawCobrandAmp(ctx, (ncRight + cjLeft) / 2, iy + IS / 2, 2);
     // Firma de la nutricionista, centrada.
     const sig = storySignature(nutri);
     let ss = 26;

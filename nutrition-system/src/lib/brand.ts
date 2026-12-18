@@ -163,64 +163,38 @@ export function drawNutrirceIcon(ctx: CanvasRenderingContext2D, x: number, y: nu
 }
 
 // ---------- CONECTOR DEL CO-BRANDING «&» (NutrirCe & Coach JP) ----------
-// Divisoria vertical: micro-línea dorada arriba y abajo (se desvanece hacia afuera) y, al centro, un «&» dorado en negrita
-// dentro de un anillo fino naranja. Caja de 28 × 48 (escala 1); el mismo dibujo en SVG (web, app, offline) y en canvas
-// (storycards exportadas a PNG).
+// Solo el «&» en la tipografía de Coach JP (Chakra Petch 700), dorado #E5C378 y más grande que el texto que lo rodea,
+// centrado entre los dos logos. Caja de 22 × 34 (escala 1, «&» de 26 px); el mismo dibujo en SVG (web, app, offline)
+// y en canvas (storycards exportadas a PNG).
 export const AMP = {
-  w: 28,
-  h: 48,
-  line: 9,
-  r: 12.5,
+  w: 22,
+  h: 34,
   gold: '#E5C378',
-  goldLine: 'rgba(229,195,120,0.45)',
-  ring: 'rgba(249,115,22,0.45)',
-  ringFill: 'rgba(249,115,22,0.08)',
-  // Inter / Arial: un «&» clásico y legible (el de Chakra Petch, en chico, se lee como un 8).
-  font: 'Inter, "Helvetica Neue", Arial, sans-serif',
-  size: 15,
+  font: '"Chakra Petch", sans-serif',
+  weight: 700,
+  size: 26,
 } as const;
 
-/** Conector «&» en SVG inline. `id` distinto por instancia (degradados); `scale` 1 = 28 × 48 px. */
-export function cobrandAmpSvg(scale = 1, id = 'cjpamp') {
-  const { w, h, line, r, gold, goldLine, ring, ringFill, font, size } = AMP;
-  const c = h / 2;
+/** Conector «&» en SVG inline. `scale` 1 = 22 × 34 px («&» de 26 px). `_id` se mantiene por compatibilidad de firma. */
+export function cobrandAmpSvg(scale = 1, _id = 'cjpamp') {
+  const { w, h, gold, font, weight, size } = AMP;
   return (
     `<svg class="cjp-amp" width="${+(w * scale).toFixed(1)}" height="${+(h * scale).toFixed(1)}" viewBox="0 0 ${w} ${h}" role="img" aria-label="y" data-cobrand-amp>` +
-    `<defs><linearGradient id="${id}t" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${goldLine}" stop-opacity="0"/><stop offset="1" stop-color="${goldLine}"/></linearGradient>` +
-    `<linearGradient id="${id}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${goldLine}"/><stop offset="1" stop-color="${goldLine}" stop-opacity="0"/></linearGradient></defs>` +
-    `<rect x="${w / 2 - 0.5}" y="0" width="1" height="${line}" fill="url(#${id}t)"/>` +
-    `<circle cx="${w / 2}" cy="${c}" r="${r}" fill="${ringFill}" stroke="${ring}" stroke-width="1"/>` +
-    `<text x="${w / 2}" y="${c + 0.5}" text-anchor="middle" dominant-baseline="central" fill="${gold}" font-family='${font}' font-weight="800" font-size="${size}">&amp;</text>` +
-    `<rect x="${w / 2 - 0.5}" y="${h - line}" width="1" height="${line}" fill="url(#${id}b)"/></svg>`
+    `<text x="${w / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" fill="${gold}" font-family='${font}' font-weight="${weight}" font-size="${size}">&amp;</text></svg>`
   );
 }
 
-/** Conector «&» en canvas (storycards): centrado en (cx, cy), `scale` 1 = 28 × 48. Mismas medidas y colores que el SVG. */
+/** Conector «&» en canvas (storycards): centrado en (cx, cy) por el contorno real del glifo; `scale` 1 = «&» de 26 px. */
 export function drawCobrandAmp(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number) {
-  const { h, line, r, gold, goldLine, ring, ringFill, font, size } = AMP;
-  const k = scale, top = cy - (h / 2) * k, lw = Math.max(1, k);
+  const { gold, font, weight, size } = AMP;
   ctx.save();
-  const seg = (y0: number, y1: number, fadeUp: boolean) => {
-    const g = ctx.createLinearGradient(0, y0, 0, y1);
-    g.addColorStop(0, fadeUp ? 'rgba(229,195,120,0)' : goldLine);
-    g.addColorStop(1, fadeUp ? goldLine : 'rgba(229,195,120,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(cx - lw / 2, y0, lw, y1 - y0);
-  };
-  seg(top, top + line * k, true);
-  seg(top + (h - line) * k, top + h * k, false);
-  ctx.beginPath();
-  ctx.arc(cx, cy, r * k, 0, Math.PI * 2);
-  ctx.fillStyle = ringFill;
-  ctx.fill();
-  ctx.lineWidth = lw;
-  ctx.strokeStyle = ring;
-  ctx.stroke();
-  ctx.font = `800 ${size * k}px ${font}`;
+  ctx.font = `${weight} ${size * scale}px ${font}`;
   ctx.fillStyle = gold;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('&', cx, cy + 0.5 * k);
+  ctx.textBaseline = 'alphabetic';
+  const m = ctx.measureText('&');
+  const asc = m.actualBoundingBoxAscent || size * scale * 0.72, desc = m.actualBoundingBoxDescent || 0;
+  ctx.fillText('&', cx, cy + (asc - desc) / 2);
   ctx.restore();
 }
 
