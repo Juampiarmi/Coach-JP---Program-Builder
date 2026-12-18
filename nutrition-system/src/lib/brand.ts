@@ -162,39 +162,38 @@ export function drawNutrirceIcon(ctx: CanvasRenderingContext2D, x: number, y: nu
   ctx.restore();
 }
 
-// ---------- CONECTOR DEL CO-BRANDING «&» (NutrirCe & Coach JP) ----------
-// Solo el «&» en la tipografía de Coach JP (Chakra Petch 700), dorado #E5C378 y más grande que el texto que lo rodea,
-// centrado entre los dos logos. Caja de 22 × 34 (escala 1, «&» de 26 px); el mismo dibujo en SVG (web, app, offline)
-// y en canvas (storycards exportadas a PNG).
+// ---------- CONECTOR DEL CO-BRANDING (NutrirCe | Coach JP) ----------
+// Sin símbolo: una línea vertical fina dorada que se desvanece arriba y abajo (transparente → #E5C378 al 85 % → transparente),
+// centrada entre los dos logos con aire a los costados. Caja de 17 × 46 (escala 1); el mismo dibujo en SVG (web, app,
+// offline) y en canvas (storycards exportadas a PNG). Para lectores de pantalla se anuncia como «y».
 export const AMP = {
-  w: 22,
-  h: 34,
-  gold: '#E5C378',
-  font: '"Chakra Petch", sans-serif',
-  weight: 700,
-  size: 26,
+  w: 17,
+  h: 46,
+  gold: '229,195,120',
+  peak: 0.85,
 } as const;
 
-/** Conector «&» en SVG inline. `scale` 1 = 22 × 34 px («&» de 26 px). `_id` se mantiene por compatibilidad de firma. */
-export function cobrandAmpSvg(scale = 1, _id = 'cjpamp') {
-  const { w, h, gold, font, weight, size } = AMP;
+/** Conector en SVG inline. `id` distinto por instancia (degradado); `scale` 1 = 17 × 46 px. */
+export function cobrandAmpSvg(scale = 1, id = 'cjpamp') {
+  const { w, h, gold, peak } = AMP;
   return (
     `<svg class="cjp-amp" width="${+(w * scale).toFixed(1)}" height="${+(h * scale).toFixed(1)}" viewBox="0 0 ${w} ${h}" role="img" aria-label="y" data-cobrand-amp>` +
-    `<text x="${w / 2}" y="${h / 2}" text-anchor="middle" dominant-baseline="central" fill="${gold}" font-family='${font}' font-weight="${weight}" font-size="${size}">&amp;</text></svg>`
+    `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgb(${gold})" stop-opacity="0"/><stop offset=".5" stop-color="rgb(${gold})" stop-opacity="${peak}"/><stop offset="1" stop-color="rgb(${gold})" stop-opacity="0"/></linearGradient></defs>` +
+    `<rect x="${(w - 1) / 2}" y="0" width="1" height="${h}" fill="url(#${id})"/></svg>`
   );
 }
 
-/** Conector «&» en canvas (storycards): centrado en (cx, cy) por el contorno real del glifo; `scale` 1 = «&» de 26 px. */
+/** Conector en canvas (storycards): línea centrada en (cx, cy); `scale` 1 = 46 px de alto (el grosor crece con la escala). */
 export function drawCobrandAmp(ctx: CanvasRenderingContext2D, cx: number, cy: number, scale: number) {
-  const { gold, font, weight, size } = AMP;
+  const { h, gold, peak } = AMP;
+  const H = h * scale, lw = Math.max(1, scale * 1.4), top = cy - H / 2;
   ctx.save();
-  ctx.font = `${weight} ${size * scale}px ${font}`;
-  ctx.fillStyle = gold;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  const m = ctx.measureText('&');
-  const asc = m.actualBoundingBoxAscent || size * scale * 0.72, desc = m.actualBoundingBoxDescent || 0;
-  ctx.fillText('&', cx, cy + (asc - desc) / 2);
+  const g = ctx.createLinearGradient(0, top, 0, top + H);
+  g.addColorStop(0, `rgba(${gold},0)`);
+  g.addColorStop(0.5, `rgba(${gold},${peak})`);
+  g.addColorStop(1, `rgba(${gold},0)`);
+  ctx.fillStyle = g;
+  ctx.fillRect(cx - lw / 2, top, lw, H);
   ctx.restore();
 }
 

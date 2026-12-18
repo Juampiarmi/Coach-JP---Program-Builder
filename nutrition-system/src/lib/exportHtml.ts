@@ -198,7 +198,7 @@ export function buildPayload(plan: AthletePlan, opts: { preview: boolean; mode: 
     // Co-branding 50/50 NutrirCe & Coach JP + firma de la nutricionista (cabecera, pie y storycard de la app).
     nutri: (() => {
       const n = nutriOf(plan);
-      return n ? { name: n.name.trim(), header: cobrandHeader(n), credit: nutriCredit(n), story: storySignature(n), logo: ncLogoSrc(n), logoRatio: NUTRIRCE_LOGO_RATIO, cj: COACH_JP_LOGO, mark: nutrirceSvg(28), markSm: nutrirceSvg(24), amp: cobrandAmpSvg(0.92), ampSm: cobrandAmpSvg(0.8), fork: NC_FORK, hand: NC_HAND, crease: NC_CREASE } : null;
+      return n ? { name: n.name.trim(), header: cobrandHeader(n), credit: nutriCredit(n), story: storySignature(n), logo: ncLogoSrc(n), logoRatio: NUTRIRCE_LOGO_RATIO, cj: COACH_JP_LOGO, mark: nutrirceSvg(28), markSm: nutrirceSvg(24), amp: cobrandAmpSvg(0.92, 'cjpampH'), ampSm: cobrandAmpSvg(0.8, 'cjpampF'), fork: NC_FORK, hand: NC_HAND, crease: NC_CREASE } : null;
     })(),
     targets: {
       on: { kcal: Math.round(t.kcalOn), ...t.gramsOn },

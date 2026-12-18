@@ -1211,7 +1211,7 @@ const runtime = String.raw`
     if (D.nutri.logo) return '<img src="' + esc(D.nutri.logo) + '" alt="NutrirCe" class="nc-img' + (small ? ' sm' : '') + '">';
     return small ? D.nutri.markSm : D.nutri.mark + '<b class="brand ncw"><i>Nutrir</i><em>Ce</em></b>';
   }
-  // Conector del co-branding (SVG del Builder: «&» dorado en Chakra Petch 700). Payload viejo: «&» de texto.
+  // Conector del co-branding (SVG del Builder: línea dorada que se desvanece). Payload viejo: «&» de texto.
   function ampHtml(small) {
     var a = small ? D.nutri.ampSm : D.nutri.amp;
     return a ? '<span class="cbamp">' + a + '</span>' : '<span class="cbx">&amp;</span>';
@@ -1748,13 +1748,11 @@ const runtime = String.raw`
     if (!NCIMG) { NCIMG = new Image(); NCIMG.onload = function () { if (S.panel === 'story') drawStory(); }; NCIMG.src = D.nutri.logo; }
     return NCIMG.complete && NCIMG.naturalWidth ? NCIMG : null;
   }
-  // Conector del co-branding en canvas: el mismo «&» del Builder (Chakra Petch 700, dorado), centrado por el contorno del glifo; k 1 = 26 px.
+  // Conector del co-branding en canvas: la misma línea dorada del Builder (se desvanece arriba y abajo); k 1 = 46 px de alto.
   function drawAmp(x, cx, cy, k) {
-    x.save();
-    x.font = '700 ' + (26 * k) + 'px "Chakra Petch", sans-serif'; x.fillStyle = '#E5C378'; x.textAlign = 'center'; x.textBaseline = 'alphabetic';
-    var m = x.measureText('&'), asc = m.actualBoundingBoxAscent || 26 * k * 0.72, desc = m.actualBoundingBoxDescent || 0;
-    x.fillText('&', cx, cy + (asc - desc) / 2);
-    x.restore();
+    var H = 46 * k, lw = Math.max(1, k * 1.4), top = cy - H / 2, g = x.createLinearGradient(0, top, 0, top + H);
+    g.addColorStop(0, 'rgba(229,195,120,0)'); g.addColorStop(0.5, 'rgba(229,195,120,0.85)'); g.addColorStop(1, 'rgba(229,195,120,0)');
+    x.save(); x.fillStyle = g; x.fillRect(cx - lw / 2, top, lw, H); x.restore();
   }
   function drawLogo(x, cx, cy, s) {
     x.save(); x.translate(cx, cy); x.scale(s / 100, s / 100);
@@ -1808,7 +1806,7 @@ const runtime = String.raw`
       // Encabezado 50/50: NUTRIRCE ⟨&⟩ COACH JP (conector gráfico) con el mismo tamaño y peso; la fecha pasa debajo del rótulo.
       font(500, 26); x.fillStyle = GRAY; x.fillText(dateTxt, L + 170, 270);
       font(600, 34); var tagW = x.measureText('[ DÍA ' + pd.day + ' · SEMANA ' + pd.week + ' ]').width, hs = 30; font(700, hs);
-      var AK = function () { return hs / 24; }, slot = function () { return 22 * AK() + 20; };
+      var AK = function () { return hs / 38; }, slot = function () { return 17 * AK() + 26; };
       var cbW = function () { return x.measureText('NUTRIRCECOACH JP').width + slot(); };
       while (hs > 20 && L + tagW + 40 + cbW() > R) { hs -= 1; font(700, hs); }
       var hx = R - cbW();
@@ -1874,7 +1872,7 @@ const runtime = String.raw`
       font(700, fsz);
       var wA = x.measureText('COACH JP').width, wB = x.measureText('NUTRIRCE').width;
       while (fsz > 30 && IS * 2 + GAP * 2 + wA + wB + XG * 2 + 30 > CW) { fsz -= 2; font(700, fsz); wA = x.measureText('COACH JP').width; wB = x.measureText('NUTRIRCE').width; }
-      var lw = Math.max(IS + GAP + wA, IS + GAP + wB), xw = 22 * 1.9;
+      var lw = Math.max(IS + GAP + wA, IS + GAP + wB), xw = 17 * 1.9;
       // Orden: [logo] NUTRIRCE  &  [escudo] COACH JP (NutrirCe a la izquierda, Coach JP a la derecha).
       var ncR = W / 2 - XG - xw / 2, cjL = W / 2 + xw / 2 + XG, nx = W / 2 - lw - XG - xw / 2, yb = H - 300, iy = yb - IS + 10, cx0 = W / 2 + xw / 2 + XG, img = ncImg();
       if (img) {
