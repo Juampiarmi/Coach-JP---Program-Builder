@@ -223,7 +223,7 @@
       m.addEventListener('click', function(e){ if(e.target === m || e.target.tagName === 'BUTTON') m.classList.remove('on'); });
     }
     m.querySelector('h3').textContent = tit;
-    m.querySelector('p').textContent = txt;
+    var pD = m.querySelector('p'); pD.removeAttribute('data-breve'); pD.textContent = txt; if(typeof window.jpBreve === 'function') window.jpBreve(pD);
     m.classList.add('on');
   }
   /* Stealth Pro: los emojis a color rompen la paleta; se envuelven en .jp-emo para teñirlos en un solo tono (ver CSS) */
@@ -256,7 +256,6 @@
     if(obs) obs.disconnect();
     try{ idBar(); semana(); diaMenu(); dias(); if(ES_SPORTS) brief(); }catch(e){}
     try{ emojis(); }catch(e){}
-    try{ if(window.__jpSoltarHold) window.__jpSoltarHold(); }catch(e){}
     if(obs) obs.observe(document.body, { childList:true, subtree:true, characterData:true });
   }
   function programar(){ if(pend) return; pend = setTimeout(aplicar, 90); }

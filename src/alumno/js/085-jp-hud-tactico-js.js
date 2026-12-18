@@ -638,6 +638,7 @@
     (day.blocks || []).forEach(function(block){
       var lineas = (typeof itemsDeSemana === 'function') ? itemsDeSemana(block, state.currentWeek) : (block.items || []);
       if(!lineas.length || typeof window.parsearPizarraSB !== 'function') return;
+      var fL = window.jpLibre ? window.jpLibre.leer(lineas, block.title) : null; if(fL){ tot += fL.minutos; return; }      /* v83: el reloj del propio formato */
       var entries; try{ entries = window.parsearPizarraSB(lineas, { titulo: block.title }); }catch(err){ return; }
       entries.forEach(function(en){
         if(en.tipo === 'simple' && en.sets){ tot += en.sets * (tut(en.reps) + (en.restSeconds || 90) / 60); }

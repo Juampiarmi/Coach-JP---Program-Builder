@@ -30,6 +30,17 @@
   /* ejercicios y series de un bloque, con la misma lectura que las filas de dosis del editor */
   function ejerciciosDeBloque(b){
     var out = [], nombre = '', cur = null;      /* cur = el ejercicio de la última línea de nombre: una segunda línea de dosis (back-off) le suma series */
+    /* v83 · formatos libres: cada ronda o escalón es una serie; los trabajos contra reloj (AMRAP, For Time, intervalos) no cuentan como hipertrofia */
+    var fl = b && typeof jpFormatoBloque === 'function' ? jpFormatoBloque((b.items || []).map(String), b.titulo) : null;
+    if(fl && fl.libre){
+      fl.secciones.forEach(function(s){
+        if(/^(?:amrap|fortime|chipper|onoff|tabata|continuo)$/.test(s.fmt)) return;
+        var ej = s.filas.filter(function(x){ return x.k === 'ej' && x.nombre && !/^(?:metros|cal)$/.test(x.tipo); }), n = parseInt(s.rondas && s.rondas.v, 10) || 0;
+        if(s.fmt === 'emom' && s.min) n = Math.max(1, Math.floor(parseInt(s.min.v, 10) * 60 / (s.cada || 60) / Math.max(1, s.filas.length)));
+        ej.forEach(function(x){ var t = n || (s.esquema ? s.esquema.v.split(/[-–—\/]/).length : x.tipo === 'escalera' ? x.cant.v.split(/[-–—\/]/).length : 1), k = limpiarNombre(x.nombre.v), y = out.filter(function(z){ return z.nombre === k; })[0]; t *= parseInt(x.sets && x.sets.v, 10) || 1; if(y) y.sets += t; else out.push({ nombre: k, sets: t }); });
+      });
+      return out;
+    }
     (b && b.items || []).forEach(function(l){
       var t = plano(l); if(!t || RX_RESTO.test(t)) return;
       var d = dosis(t);

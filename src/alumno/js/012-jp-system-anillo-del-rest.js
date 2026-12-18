@@ -90,8 +90,18 @@
     var g = c.getContext('2d');
     g.setTransform(S, 0, 0, S, 0, 0);
     g.imageSmoothingEnabled = true;
-    try{ g.imageSmoothingQuality = 'high'; }catch(e){}
+    try{ g.imageSmoothingQuality = 'high'; g.textRendering = 'geometricPrecision'; g.fontKerning = 'normal'; }catch(e){}      /* v85: letra con su trazo exacto, sin ajustarla a la grilla */
     return g;
+  };
+  /* v85 · la imagen que se comparte se pinta de nuevo en el momento, a 2160×3840 y con las fuentes ya cargadas: nunca sale un cuadro con la letra de reserva
+     ni el lienzo vacío que deja el iPhone al volver de otra app. No vuelve a abrir la ventana */
+  window.jpStoryRepintar = function(){
+    var l = window.__storyLast; if(!l || !l.d) return false;
+    try{
+      var cf = l.tipo === 'cf', f = cf ? window.CoachStoryMarcaCF : window.CoachStoryMarca;
+      if(typeof f !== 'function' || cf === (window.COACH_DISCIPLINA === 'sports')) return false;
+      f(l.d); return true;
+    }catch(e){ return false; }
   };
   var _storyFuentes = null;
   window.jpStoryFuentes = function(){
@@ -748,7 +758,7 @@
     const c = document.getElementById('storyCanvas');
     btn.disabled = true;
     /* HD: si las fuentes todavía no terminaron de cargar, se espera (la Story se repinta sola al cargarlas) y recién ahí se exporta */
-    const exportar = function(cb){ if(window.__jpStoryFuentesOk) cb(); else window.jpStoryFuentes().then(function(){ setTimeout(cb, 30); }); };
+    const exportar = function(cb){ const ya = function(){ window.jpStoryRepintar(); cb(); }; if(window.__jpStoryFuentesOk) ya(); else window.jpStoryFuentes().then(ya); };
     exportar(function(){ c.toBlob(function(blob){
       btn.disabled = false;
       if(!blob){ sTx(btn).textContent = 'No se pudo generar'; restaurar(textoOriginal, 2200); return; }
@@ -779,7 +789,8 @@
           .then(function(){ sTx(b).textContent = 'Copiada ✓'; setTimeout(function(){ sTx(b).textContent = 'Copiar'; }, 2200); })
           .catch(fallo);
       }, 'image/png'); };
-      if(window.__jpStoryFuentesOk) copiar(); else window.jpStoryFuentes().then(function(){ setTimeout(copiar, 30); });
+      const ya = function(){ window.jpStoryRepintar(); copiar(); };
+      if(window.__jpStoryFuentesOk) ya(); else window.jpStoryFuentes().then(ya);
     }catch(e){ fallo(); }
   });
 

@@ -2256,8 +2256,9 @@ function renderWeekInfo(){
     var objSem = String(w.objetivo || '').trim();
     var objEl = document.createElement('div'); objEl.textContent = objSem;
     mText.innerHTML = objSem
-      ? '<b>🎯 Objetivo de la semana</b><br>' + objEl.innerHTML.replace(/\n/g, '<br>') + (w.note ? '<br><br>' : '') + (w.note || '')
+      ? '<b>Objetivo de la semana</b><div class="jp-obj-sem">' + objEl.innerHTML.replace(/\n/g, '<br>') + '</div>' + (w.note ? '<br>' : '') + (w.note || '')
       : w.note;
+    if(objSem && typeof window.jpBreve === 'function') window.jpBreve(mText.querySelector('.jp-obj-sem'));      /* v86: la idea principal y «Ver más» */
   }
   renderWeekActiveBadge();
 }

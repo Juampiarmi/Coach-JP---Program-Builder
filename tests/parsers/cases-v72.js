@@ -9,7 +9,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: '«[ BIOMECÁNICA APLICADA · HIPERTROFIA ] // 13 MIN» en grupos que no se parten: el renglón corta después del «·» (nunca «· HIPERTROFIA ]» suelto); ACTIVACIÓN con su conteo en un span que en el celular baja sin el «·». El texto no cambia' },
   { id: 'v72.bis.01', area: 'Alumno · biset con profundidad', fn: 'v42', input: { caso: 'v72Biset' },
     expect: { bisetConProfundidad: true, conectorSuave: true }, modo: 'subset',
-    nota: 'Fondo del biset azul noche en degradado con brillo naranja tenue y sombra (no pálido ni plano), un solo recuadro naranja tenue; cajas A1/A2 en vidrio más claro; «SIN PAUSA · PASÁ AL A2» con borde naranja más suave' },
+    nota: 'Fondo del biset azul noche en degradado con brillo naranja tenue, más oscuro que el bloque y sin recuadro (v81); cajas A1/A2 en vidrio más claro; «SIN PAUSA · PASÁ AL A2» con borde naranja más suave' },
   { id: 'v72.bis.02', area: 'Alumno · registro y tips armonizados', fn: 'v42', input: { caso: 'v72Biset' },
     expect: { registroArmonizado: true, tipsSinNaranjaFueraDePaleta: true, nadaGuardado: true }, modo: 'subset',
     nota: 'Ronda pendiente en vidrio neutro con su estado apagado y en curso en cian; ESTRATEGIA BIOMECÁNICA & TIPS en el naranja de la marca con filete dorado fino (sin #FF5500); nada se guarda' },

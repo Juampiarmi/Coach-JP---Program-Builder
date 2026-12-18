@@ -5,7 +5,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
 
   { id: 'v75.bld.01', area: 'Builder · bloque y días', fn: 'v42', input: { caso: 'builderV75' },
     expect: { tituloEntero: true, diasParejos: true, accionesEnteras: true }, modo: 'subset',
-    nota: 'Bloque plegado: el título largo se lee entero (las acciones pasan al renglón del resumen); pestañas de días del mismo alto con las flechas en la esquina; AGREGAR BLOQUE / DESDE PRESET / ONDULAR MESOCICLO / VACIAR DÍA enteros y de 44 px' },
+    nota: 'Bloque plegado: el título largo se lee entero (las acciones pasan al renglón del resumen); pestañas de días del mismo alto con las flechas en la esquina; AGREGAR BLOQUE / DESDE PRESET / PROGRESIÓN Y CARGAS / VACIAR DÍA enteros y de 44 px' },
   { id: 'v75.bld.02', area: 'Builder · alertas y lectura', fn: 'v42', input: { caso: 'builderV75' },
     expect: { alertasVisiblesPlegado: true, explicacionLegible: true, fondoEnCapas: true, chipsIntactos: true }, modo: 'subset',
     nota: 'Un bloque con alertas (logística de salón, lesiones) dice REVISAR ALERTAS o CONFLICTO aunque esté plegado; explicación técnica con medida e interlineado cómodos; fondo en capas con la marca de agua casi imperceptible y bloques con cuerpo; los chips de arriba quedan iguales' },

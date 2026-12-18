@@ -27,6 +27,7 @@
     if(hist) h += '<button type="button" role="menuitem" data-uxm="hist"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg></span><span>' + (esCf() ? 'PRs y 1RM' : 'Historial y marcas') + '</span></button>';
     if(window.jpRM) h += '<button type="button" role="menuitem" data-uxm="rm"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6.5 6.5v11"/><path d="M17.5 6.5v11"/><path d="M3.5 9v6"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/></svg></span><span>Cargas de RM y %</span></button>';
     if(fz) h += '<button type="button" role="menuitem" data-uxm="fz"><span class="jp-ux-mi">Aa</span><span>Tama&ntilde;o de letra</span><span class="jp-ux-mv">' + (NIVEL_FZ[fz.getAttribute('data-fz-lvl')] || 'Normal').toUpperCase() + '</span></button>';
+    if(window.jpTema) h += '<button type="button" role="menuitem" data-uxm="tema"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg></span><span>Modo de pantalla</span><span class="jp-ux-mv">' + window.jpTema.actual().toUpperCase() + '</span></button>';      /* v83 */
     if(info) h += '<button type="button" role="menuitem" data-uxm="info"><span class="jp-ux-mi"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span><span>Perfil, credencial y archivos</span></button>';
     m.innerHTML = h;
     D.body.appendChild(bg); D.body.appendChild(m);
@@ -50,6 +51,7 @@
       var fz = $('#hdcFzBtn'); if(fz){ fz.click(); var v = it.querySelector('.jp-ux-mv'); if(v) v.textContent = (NIVEL_FZ[fz.getAttribute('data-fz-lvl')] || 'Normal').toUpperCase(); }
       return;
     }
+    if(k === 'tema'){ window.jpTema.poner(window.jpTema.actual() === 'claro' ? 'oscuro' : 'claro'); var vt = it.querySelector('.jp-ux-mv'); if(vt) vt.textContent = window.jpTema.actual().toUpperCase(); return; }
     cerrarMenu();
     var el = k === 'hist' ? (top && $('.jp-hist-btn', top)) : $('#hdcInfoBtn');
     /* El toque en el ítem sigue su camino por el documento: el cierre por "clic afuera" del panel de Perfil (075) lo veía como un clic fuera del panel y lo cerraba en el acto,
@@ -140,6 +142,16 @@
      cajón del bloque. Ahora, en tres pasadas: 1) coincidencia fuerte (≥ 60 %), 2) cualquier palabra en común, la mejor primero, 3) si quedan tantos videos como
      ejercicios sin video, por orden. Un video real reemplaza la lupa; una búsqueda repetida simplemente no se muestra. El cajón queda solo para un video
      que no corresponde a ningún ejercicio del bloque. */
+  /* v85 · la miniatura se muestra solo si cargó y es real: para un video sin miniatura YouTube manda igual una imagen gris de 120 px. Sin conexión no se
+     anota nada, así la próxima vez se vuelve a intentar */
+  var MINI = {};
+  function miniatura(th, yt){
+    if(!th || !yt) return;
+    var url = 'https://img.youtube.com/vi/' + yt + '/mqdefault.jpg', poner = function(){ th.style.backgroundImage = 'url(' + url + ')'; th.classList.add('jp-vth-ok'); };
+    if(MINI[yt] === 1){ poner(); return; } if(MINI[yt] === 0) return;
+    var im = new Image(); im.onload = function(){ MINI[yt] = im.naturalWidth > 120 ? 1 : 0; if(MINI[yt]) poner(); }; im.src = url;
+  }
+  window.jpMiniatura = miniatura;
   function videosEnLinea(root){
     $$('.jp-sb-board', root).forEach(function(bd){
       /* un video que ya está en línea (en la cabecera de su ejercicio) no se vuelve a pegar en otro */
@@ -162,7 +174,8 @@
         var bt = D.createElement('button'); bt.type = 'button'; bt.className = 'jp-ux-vid' + (yt ? '' : ' jp-ver-busca');
         if(yt) bt.setAttribute('data-yt', yt); else bt.setAttribute('data-vsearch', q || etq);
         bt.setAttribute('aria-label', 'Ver técnica de ' + etq.replace(/"/g, ''));
-        bt.innerHTML = (yt ? '<span class="jp-ux-vth" style="background-image:url(https://img.youtube.com/vi/' + yt + '/mqdefault.jpg)"></span>' : '') + '<span class="jp-ux-vp">&#9654;&#65038;</span>';
+        bt.innerHTML = (yt ? '<span class="jp-ux-vth"></span>' : '') + '<span class="jp-ux-vp">&#9654;&#65038;</span>';
+        miniatura($('.jp-ux-vth', bt), yt);
         if(previo) head.replaceChild(bt, previo); else head.appendChild(bt);
         head.classList.add('jp-ux-has-vid');
         c.classList.add('jp-ux-gone');

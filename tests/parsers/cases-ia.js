@@ -28,7 +28,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     expect: { bloques: 2, dias: 1, tieneSquat: true, tieneFran: true, sinWarmup: true, sinVacio: true }, modo: 'subset',
     nota: 'La IA lee los levantamientos y WODs de la semana; la entrada en calor y los bloques vacíos quedan afuera' },
   { id: 'stu.obj.01', area: 'App del alumno · objetivo de la semana', fn: 'alumnoObjetivo', input: 'Potencia y capacidad aeróbica.\nCerrá fuerte.',
-    expect: ['🎯 Objetivo de la semana', 'Potencia y capacidad aeróbica.<br>Cerrá fuerte.'], modo: 'contiene',
+    expect: ['<b>Objetivo de la semana</b>', 'Potencia y capacidad aeróbica.<br>Cerrá fuerte.'], modo: 'contiene',
     nota: 'El alumno lee el objetivo de la semana arriba en la información de la semana (los saltos de línea se respetan)' },
   { id: 'stu.obj.02', area: 'App del alumno · objetivo de la semana', fn: 'alumnoObjetivo', input: 'Semana <script>alert(1)</script> pesada',
     expect: ['<script', 'alert(1)</'], modo: 'noContiene',
