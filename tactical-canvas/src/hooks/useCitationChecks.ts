@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { citationKey, parseCitation, verifyCitation, type CitationStatus } from '../lib/paperVerify'
+import { preVerified } from '../lib/verifiedPapers'
 
 const CACHE_KEY = 'jp-tactical-canvas:paper-checks'
 /** Espera tras la última tecla antes de consultar (no se busca a mitad de una palabra). */
@@ -42,7 +43,8 @@ export function useCitationChecks(cites: string[]) {
   const signature = wanted.map(([k]) => k).join('\n')
 
   useEffect(() => {
-    const todo = wanted.filter(([k]) => !resultsRef.current[k] || resultsRef.current[k].state === 'pending')
+    // Los papers del registro verificado no se consultan: ya están verificados.
+    const todo = wanted.filter(([k, c]) => !preVerified(c) && (!resultsRef.current[k] || resultsRef.current[k].state === 'pending'))
     if (!todo.length) return
     const ctrl = new AbortController()
     const set = (k: string, v: Cached | null) =>
@@ -79,6 +81,8 @@ export function useCitationChecks(cites: string[]) {
   const get = useCallback(
     (cite: string | undefined): CitationStatus | null => {
       if (!cite?.trim() || !parseCitation(cite)) return null
+      const known = preVerified(cite)
+      if (known) return { state: 'verified', match: known }
       return results[citationKey(cite)] ?? { state: 'pending' }
     },
     [results],

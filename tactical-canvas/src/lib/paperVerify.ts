@@ -23,7 +23,7 @@ export interface PaperMatch {
   journal: string
   doi?: string
   pmid?: string
-  source: 'crossref' | 'pubmed'
+  source: 'crossref' | 'pubmed' | 'registry'
 }
 
 export type CitationStatus =

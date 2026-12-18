@@ -970,7 +970,7 @@ export function ControlPanel({ state, update, brandKit, bgImage, setBgImage, bgP
             />
           </Field>
           {state.theme === 'paper' && !PAPER_TEMPLATES.includes(state.template) && (
-            <p className="font-mono text-[9px] leading-relaxed text-gold/80">Minimal Paper aplica a Diagrama y Repetición; el resto queda en Táctico Dark.</p>
+            <p className="font-mono text-[9px] leading-relaxed text-gold/80">Minimal Paper aplica a Sentencia, Métrica, A/B, Gráfico, Mito, Diagrama, Repetición y estructuras; esta plantilla queda en Táctico Dark.</p>
           )}
           <div className="flex flex-wrap gap-1.5">
             <button

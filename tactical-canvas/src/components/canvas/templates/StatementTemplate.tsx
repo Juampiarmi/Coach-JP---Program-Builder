@@ -2,6 +2,7 @@ import { BRAND, FONT_BRAND } from '../../../lib/brand'
 import { useAccent } from '../../../lib/accent'
 import type { CanvasState } from '../../../types'
 import { Paragraph } from '../Paragraph'
+import { PAPER_INK, useCanvasTheme } from '../../../lib/canvasTheme'
 
 interface Props {
   state: CanvasState
@@ -14,6 +15,7 @@ interface Props {
  */
 export function StatementTemplate({ state, scale }: Props) {
   const A = useAccent()
+  const paper = useCanvasTheme() === 'paper'
   // Auto-escalado: un cuerpo largo (más de 40 palabras o ~250 caracteres) baja de tamaño y gana
   // interlineado para que todo entre en la placa sin apretarse.
   const body = state.body.trim()
@@ -33,7 +35,7 @@ export function StatementTemplate({ state, scale }: Props) {
             fontSize: 40 * scale,
             lineHeight: 1.24,
             letterSpacing: '0',
-            color: BRAND.white,
+            color: paper ? PAPER_INK.strong : BRAND.white,
             textWrap: 'balance',
           }}
         >

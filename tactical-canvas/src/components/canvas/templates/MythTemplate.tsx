@@ -11,6 +11,8 @@ interface Props {
   scale: number
 }
 
+import { PAPER_INK, useCanvasTheme } from '../../../lib/canvasTheme'
+
 export const MYTH_RED = '#EF4444'
 const TRUTH_ORANGE = '#F97316'
 const TRUTH_GREEN = '#22C55E'
@@ -36,14 +38,15 @@ function Icon({ ok, size, color }: { ok: boolean; size: number; color: string })
  */
 export function MythTemplate({ state, palette, contentWidth, scale: s }: Props) {
   const A = useAccent()
+  const paper = useCanvasTheme() === 'paper'
   const split = state.mythLayout === 'split'
   const truthColor = state.truthAccent === 'green' ? TRUTH_GREEN : A.swap ? BRAND.cyan : TRUTH_ORANGE
   const gap = (split ? 24 : 22) * s
   const cardW = split ? (contentWidth - gap) / 2 : contentWidth
   const border = Math.max(2, 4 * s)
   const sides = [
-    { ok: false, label: state.mythLabel || 'MITO POPULAR', text: (state.mythText ?? '').trim(), color: MYTH_RED, bg: '#0D1117' },
-    { ok: true, label: state.truthLabel || 'FISIOLOGÍA REAL', text: (state.truthText ?? '').trim(), color: truthColor, bg: '#151B24' },
+    { ok: false, label: state.mythLabel || 'MITO POPULAR', text: (state.mythText ?? '').trim(), color: MYTH_RED, bg: paper ? PAPER_INK.cardAlt : '#0D1117' },
+    { ok: true, label: state.truthLabel || 'FISIOLOGÍA REAL', text: (state.truthText ?? '').trim(), color: truthColor, bg: paper ? PAPER_INK.card : '#151B24' },
   ]
   return (
     <div data-part="myth" style={{ display: 'flex', flexDirection: split ? 'row' : 'column', gap, width: contentWidth, textShadow: 'none' }}>
@@ -61,7 +64,7 @@ export function MythTemplate({ state, palette, contentWidth, scale: s }: Props) 
             display: 'flex',
             flexDirection: 'column',
             gap: 18 * s,
-            boxShadow: side.ok ? `0 0 ${40 * s}px -${12 * s}px ${side.color}` : undefined,
+            boxShadow: side.ok && !paper ? `0 0 ${40 * s}px -${12 * s}px ${side.color}` : undefined,
           }}
         >
           <div
@@ -95,7 +98,7 @@ export function MythTemplate({ state, palette, contentWidth, scale: s }: Props) 
                 fontWeight: side.ok ? 500 : 600,
                 fontSize: (side.ok ? (split ? 27 : 31) : split ? 30 : 36) * s,
                 lineHeight: side.ok ? 1.38 : 1.18,
-                color: side.ok ? palette.ink : '#9AA4B2',
+                color: side.ok ? palette.ink : paper ? PAPER_INK.label : '#9AA4B2',
                 textDecoration: side.ok ? 'none' : 'line-through',
                 textDecorationColor: 'rgba(239,68,68,0.55)',
                 textDecorationThickness: Math.max(2, 3 * s),

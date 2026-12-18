@@ -75,6 +75,10 @@ export interface EditorialOptions {
   maxim?: boolean
   /** Sección temática: sus carruseles modelo viajan como few-shot de layout (esquemas y stickers) */
   section?: SectionId | null
+  /** Estudio IA · carrusel de 5 placas: secuencia de plantillas variada (portada → contraste → visual → datos → cierre) */
+  structured?: boolean
+  /** Papers de la Biblioteca del usuario pertinentes al tema (citas permitidas además del registro verificado) */
+  library?: { citeMain: string; finding: string }[]
 }
 
 /** Tono editorial: viral / contrarian (por defecto) o académico / paper. */

@@ -3,6 +3,7 @@ import { useAccent } from '../../../lib/accent'
 import { ACCENT_HEX, BRAND, FONT_BODY, FONT_MONO } from '../../../lib/brand'
 import type { CanvasState, CompareCard } from '../../../types'
 import { Paragraph } from '../Paragraph'
+import { PAPER_INK, useCanvasTheme } from '../../../lib/canvasTheme'
 
 interface Props {
   state: CanvasState
@@ -42,6 +43,7 @@ function useFitWidth(deps: unknown[]) {
 
 function Card({ card, fontFamily, scale }: { card: CompareCard; fontFamily: string; scale: number }) {
   const A = useAccent()
+  const paper = useCanvasTheme() === 'paper'
   const len = [...card.value.trim()].length
   const baseSize = Math.round((len > 14 ? 46 : len > 10 ? 54 : 66) * scale)
   const { ref: valueRef, fit } = useFitWidth([card.value, fontFamily, baseSize])
@@ -51,11 +53,11 @@ function Card({ card, fontFamily, scale }: { card: CompareCard; fontFamily: stri
       style={{
         flex: 1,
         minWidth: 0,
-        background: BRAND.surface,
-        border: `2px solid ${BRAND.border}`,
+        background: paper ? PAPER_INK.card : BRAND.surface,
+        border: `2px solid ${paper ? PAPER_INK.border : BRAND.border}`,
         borderRadius: 26 * scale,
         padding: `${46 * scale}px ${32 * scale}px`,
-        boxShadow: '0 24px 60px -24px rgba(0,0,0,.8)',
+        boxShadow: paper ? '0 18px 40px -28px rgba(20,20,20,.35)' : '0 24px 60px -24px rgba(0,0,0,.8)',
       }}
     >
       <p
@@ -65,7 +67,7 @@ function Card({ card, fontFamily, scale }: { card: CompareCard; fontFamily: stri
           fontSize: 21 * scale,
           letterSpacing: '0.12em',
           textTransform: 'uppercase',
-          color: BRAND.gray,
+          color: paper ? PAPER_INK.label : BRAND.gray,
         }}
       >
         {card.label}
@@ -87,7 +89,7 @@ function Card({ card, fontFamily, scale }: { card: CompareCard; fontFamily: stri
       >
         {card.value}
       </p>
-      <p style={{ margin: 0, fontFamily: FONT_BODY, fontSize: 26 * scale, lineHeight: 1.4, color: BRAND.gray }}>
+      <p style={{ margin: 0, fontFamily: FONT_BODY, fontSize: 26 * scale, lineHeight: 1.4, color: paper ? PAPER_INK.label : BRAND.gray }}>
         {card.caption}
       </p>
     </div>
@@ -96,6 +98,7 @@ function Card({ card, fontFamily, scale }: { card: CompareCard; fontFamily: stri
 
 /** Dos tarjetas flotantes comparativas + veredicto en oro. */
 export function CompareTemplate({ state, fontFamily, scale }: Props) {
+  const paper = useCanvasTheme() === 'paper'
   return (
     <div style={{ display: 'flex', flexDirection: 'column' }}>
       <div style={{ display: 'flex', gap: 38 * scale, alignItems: 'stretch' }}>
@@ -111,7 +114,7 @@ export function CompareTemplate({ state, fontFamily, scale }: Props) {
             fontSize: 23 * scale,
             letterSpacing: '0.1em',
             textTransform: 'uppercase',
-            color: BRAND.gold,
+            color: paper ? PAPER_INK.gold : BRAND.gold,
           }}
         >
           {state.verdict.trim()}

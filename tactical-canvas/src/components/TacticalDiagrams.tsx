@@ -392,12 +392,12 @@ function Body({ s, top, accent }: { s: Schematic; top: number; accent: string })
               </g>
             )
           })}
-          {n >= 3 && (
+          {n >= 3 && s.loopLabel !== '' && (
             <>
               <path d={`M ${VB_W - w / 2} ${y + 108} C ${VB_W - w / 2} ${y + 180}, ${w / 2} ${y + 180}, ${w / 2} ${y + 118}`} fill="none" stroke={SLATE} strokeWidth={STROKE} strokeDasharray="6 8" />
               <polyline points={`${w / 2 - 12},${y + 132} ${w / 2},${y + 112} ${w / 2 + 12},${y + 132}`} fill="none" stroke={SLATE} strokeWidth={STROKE} />
               <Label x={VB_W / 2} y={y + 182} size={18} anchor="middle" fill={SLATE} mono>
-                CICLO SIGUIENTE · MÁS CARGA
+                {s.loopLabel ?? 'CICLO SIGUIENTE · MÁS CARGA'}
               </Label>
             </>
           )}

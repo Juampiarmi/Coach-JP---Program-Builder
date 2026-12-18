@@ -33,6 +33,7 @@ import { StructTemplate } from './templates/StructTemplate'
 import { BookmarkTemplate } from './templates/BookmarkTemplate'
 import { STRUCT_TEMPLATES } from '../../lib/structPillar'
 import { effectiveTheme, PALETTES } from '../../lib/theme'
+import { CanvasThemeContext, PAPER_INK } from '../../lib/canvasTheme'
 import { AccentSwapContext, swapHex } from '../../lib/accent'
 import { TacticalDiagram } from '../TacticalDiagrams'
 import { AnchoredStickers, InlineStickers } from './TacticalStickers'
@@ -286,6 +287,7 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
   }
 
   return (
+    <CanvasThemeContext.Provider value={theme}>
     <AccentSwapContext.Provider value={swap}>
     <BodyScaleContext.Provider value={(state.bodyScale ?? 100) / 100}>
     <div
@@ -477,7 +479,14 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
                     {!nativeVisual && <Paragraph text={state.body} scale={scale} color={palette.muted} />}
                     {schematic && (
                       <div style={{ marginTop: (nativeVisual && state.template !== 'statement' ? 40 : state.body.trim() ? 34 : 8) * scale }}>
-                        <TacticalDiagram schematic={schematic} width={contentWidth} scale={scale} swap={swap} />
+                        {theme === 'paper' ? (
+                          // Minimal Paper: el esquema vectorial (trazo claro) va en un panel oscuro sobre el papel.
+                          <div data-part="schematic-panel" style={{ background: PAPER_INK.panel, borderRadius: 18 * scale, padding: 26 * scale }}>
+                            <TacticalDiagram schematic={schematic} width={contentWidth - 52 * scale} scale={scale} swap={swap} />
+                          </div>
+                        ) : (
+                          <TacticalDiagram schematic={schematic} width={contentWidth} scale={scale} swap={swap} />
+                        )}
                       </div>
                     )}
                     {(state.dataChips ?? []).length > 0 && <DataChips chips={state.dataChips} scale={scale} width={contentWidth} />}
@@ -501,5 +510,6 @@ export const TacticalCanvas = forwardRef<HTMLDivElement, Props>(function Tactica
     </div>
     </BodyScaleContext.Provider>
     </AccentSwapContext.Provider>
+    </CanvasThemeContext.Provider>
   )
 })

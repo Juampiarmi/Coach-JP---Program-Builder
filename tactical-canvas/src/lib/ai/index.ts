@@ -86,9 +86,12 @@ export async function generateContent(
   // Biblioteca de papers en modo exclusivo: lista cerrada de citas en el prompt + guardia en la salida.
   const papers = loadPaperLibrary()
   const libRule = paperLibraryRule(papers, topic)
+  // Carrusel estructurado: los papers pertinentes de la Biblioteca se suman a las citas permitidas.
+  const library = editorial?.structured ? relevantPapers(papers.papers, topic).map((p) => ({ citeMain: citeFromPaper(p).citeMain, finding: p.finding || p.title })) : undefined
+  if (editorial?.structured) editorial = { ...editorial, library }
   const user = buildUserPrompt(topic, mode, discipline, editorial) + (libRule ? `\n\n${libRule}` : '')
   const guard = (r: GenerationResult): GenerationResult => (libRule ? { ...r, slides: r.slides.map((x) => enforceLibrary(x, papers)) } : r)
-  const ctx: SlideContext = { discipline, topic, quote: editorial?.quote ?? null, maxim: Boolean(editorial?.maxim) }
+  const ctx: SlideContext = { discipline, topic, quote: editorial?.quote ?? null, maxim: Boolean(editorial?.maxim), structured: Boolean(editorial?.structured), academic: editorial?.tone === 'academic', library }
   const ask = makeAsk(settings, { signal, onStatus, onModelChange })
   const text = await ask(user)
   try {

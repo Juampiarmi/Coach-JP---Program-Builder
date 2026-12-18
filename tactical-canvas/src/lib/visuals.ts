@@ -29,6 +29,8 @@ export interface Schematic {
   unit?: string
   items: SchematicItem[]
   accent: SchematicAccent
+  /** Flujo: rótulo de la flecha de vuelta ('' = flujo lineal, sin ciclo) */
+  loopLabel?: string
 }
 
 export type SchematicGroup = 'datos' | 'esquema' | 'ilustracion'

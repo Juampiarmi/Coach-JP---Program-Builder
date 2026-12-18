@@ -144,3 +144,82 @@ test('set en blanco: bienvenida con 3 caminos sobre el lienzo vacío', async ({ 
   await page.keyboard.type('MI PRIMERA PLACA')
   await expect.poll(async () => (await deck(page))?.slides[0].headlineA).toBe('MI PRIMERA PLACA')
 })
+
+/**
+ * Bug real (Doctor 47): «ayuno intermitente» en Científico / Paper + OPUS PAPER devolvió 5 placas
+ * «athletic» oscuras, con citas sin formato («SCHOENFELD & ARAGON») y «ELAYUNO» en el titular.
+ */
+const athleticSlide = (i: number, extra: Record<string, unknown> = {}) => ({
+  templateId: 'athletic',
+  text: { tagSuperior: 'RECOMPOSICIÓN', titleWhite: i === 0 ? 'ELAYUNO NO' : `PUNTO ${i + 1}:`, titleAccent: i === 0 ? 'QUEMA MÁS GRASA.' : 'EL DÉFICIT MANDA.', parrafo: 'El déficit manda. La proteína sostiene el músculo. El horario es preferencia.' },
+  athletic: { theme: 'dark', nr: i === 0 || i === 4 ? '' : String(i), cta: i === 4 ? 'COMENTÁ «AYUNO» Y TE PASO LA GUÍA' : '', mode: 'list', rows: [{ k: 'Déficit:', v: '300-500 kcal' }, { k: 'Proteína:', v: '1,6-2,2 g/kg' }, { k: 'Ventana:', v: '16:8 o 12:12' }] },
+  datos_clave: ['DÉFICIT 300-500 KCAL', 'PROTEÍNA 1,6 G/KG'],
+  ...extra,
+})
+const FASTING_PAYLOAD = {
+  format: 'carousel',
+  caption: 'El ayuno no quema más grasa.\n\n▸ Déficit 300-500 kcal\n▸ Proteína 1,6 g/kg\n\nComentá «AYUNO» y te paso la guía.\n#recomposicion #coachjp',
+  slides: [
+    athleticSlide(0),
+    athleticSlide(1),
+    athleticSlide(2, { citation: 'SCHOENFELD & ARAGON, 2014 · J INT SOC SPORTS NUTR', description: 'Cardio en ayunas vs comido: misma pérdida de grasa' }),
+    athleticSlide(3, { citation: 'ARAGON & SCHOENFELD, 2013 · J INT SOC SPORTS NUTR' }),
+    athleticSlide(4),
+  ],
+}
+
+test('Científico / Paper + OPUS PAPER: 4+ plantillas, tema claro en las 5 placas, cita visible y Doctor > 85', async ({ page }) => {
+  await openApp(page, { [`${KEY}:ai`]: { provider: 'openai', keys: { openai: 'sk-test', anthropic: '', gemini: '' }, models: { openai: 'gpt-4o-mini' } } })
+  let prompt = ''
+  await page.route('https://api.openai.com/v1/chat/completions', async (r) => {
+    prompt = JSON.parse(r.request().postData() ?? '{}').messages?.map((m: { content: string }) => m.content).join('\n') ?? ''
+    await r.fulfill({ json: { choices: [{ message: { content: JSON.stringify(FASTING_PAYLOAD) } }] } })
+  })
+  await studioTab(page, /GENERAR CON IA/).click()
+  const studio = page.getByTestId('ai-studio')
+  await studio.getByLabel('¿Sobre qué querés crear hoy?').fill('ayuno intermitente')
+  await studio.getByRole('button', { name: '🔬 Científico / Paper' }).click()
+  await studio.locator('[data-kit="opus-paper"]').click()
+  await studio.getByRole('button', { name: 'Carrusel 5 Placas' }).click()
+  await studio.getByRole('button', { name: 'Recomposición' }).click()
+  await studio.getByRole('button', { name: '[ ✨ GENERAR CARRUSEL ]' }).click()
+  await expect(studioTab(page, /EDITAR LIENZO/)).toHaveAttribute('aria-selected', 'true')
+  await expect.poll(async () => (await deck(page))?.slides?.length).toBe(5)
+
+  // El prompt pide la secuencia variada y lista las citas verificadas.
+  expect(prompt).toContain('SECUENCIA OBLIGATORIA DE 5 PLACAS')
+  expect(prompt).toContain('CITAS PERMITIDAS')
+
+  type Slide = { template: string; theme?: string; athleticTheme?: string; headlineA: string; citeMain?: string }
+  const slides: Slide[] = (await deck(page)).slides
+  // 1 · Variedad: al menos 4 plantillas distintas y ninguna repetida en placas seguidas.
+  const ts = slides.map((s) => s.template)
+  expect(new Set(ts).size, ts.join(' → ')).toBeGreaterThanOrEqual(4)
+  ts.forEach((t, i) => i && expect(t, ts.join(' → ')).not.toBe(ts[i - 1]))
+  // 2 · OPUS PAPER en las 5 placas: Minimal Paper (y Athletic en su versión clara).
+  expect(slides.every((s) => s.theme === 'paper' && s.athleticTheme === 'light')).toBe(true)
+  // Typo corregido y citas con el formato exacto del registro verificado.
+  expect(slides[0].headlineA).toBe('EL AYUNO NO')
+  const cites = slides.map((s) => s.citeMain).filter(Boolean)
+  expect(cites).toContain('SCHOENFELD Y COL., 2014 · J INT SOC SPORTS NUTR')
+  expect(cites.join(' ')).not.toContain('&')
+
+  // Cada placa se ve en papel claro (fondo marfil o el claro de Athletic, nunca negro).
+  let citeShown = 0
+  for (let i = 0; i < 5; i++) {
+    await page.getByRole('tab', { name: `PLACA ${i + 1}`, exact: true }).click()
+    const bg = await canvas(page).evaluate((el) => getComputedStyle(el).backgroundColor)
+    const [r, g, b] = bg.match(/\d+/g)!.map(Number)
+    expect((r + g + b) / 3, `placa ${i + 1}: ${bg}`).toBeGreaterThan(200)
+    const cite = canvas(page).locator('[data-part="cite"]')
+    if (await cite.count()) {
+      await expect(cite.first()).toBeVisible()
+      await expect(cite.first()).toContainText(/Y COL\.|Y SCHOENFELD/)
+      citeShown++
+    }
+  }
+  // 3 · Al menos una cita en el lienzo, verificada (sin △) y Doctor por encima de 85.
+  expect(citeShown).toBeGreaterThan(0)
+  await expect(page.getByText('△')).toHaveCount(0)
+  await expect.poll(() => doctorScore(page)).toBeGreaterThan(85)
+})

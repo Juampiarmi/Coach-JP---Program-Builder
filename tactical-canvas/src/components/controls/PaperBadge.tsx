@@ -39,7 +39,7 @@ export function PaperBadge({ status, onRecheck, onFix }: Props) {
       <div className={`${base} border-cyan/50 bg-cyan/10 text-cyan`} data-paper-status="verified">
         <p className="font-bold">✓ PAPER VERIFICADO</p>
         <p className="text-steel normal-case">
-          {status.match.title} · {status.match.source === 'crossref' ? 'Crossref' : 'PubMed'}
+          {status.match.title} · {status.match.source === 'crossref' ? 'Crossref' : status.match.source === 'registry' ? 'Registro verificado' : 'PubMed'}
           {href && (
             <>
               {' · '}

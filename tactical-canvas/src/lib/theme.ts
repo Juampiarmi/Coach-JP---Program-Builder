@@ -31,7 +31,7 @@ export const PALETTES: Record<ThemeId, CanvasPalette> = {
     ink: '#141414',
     muted: '#5F5A52',
     tag: '#8A847A',
-    accent: '#EA580C',
+    accent: '#C2410C', // naranja 700: ≥ 4,5:1 sobre el marfil (el titular grande se lee en el celular)
     line: '#DDD7CD',
     overlayRgb: '250,248,245',
     textShadow: 'none',
@@ -40,8 +40,8 @@ export const PALETTES: Record<ThemeId, CanvasPalette> = {
 
 export const THEME_LABEL: Record<ThemeId, string> = { dark: 'TÁCTICO DARK', paper: 'MINIMAL PAPER' }
 
-/** Plantillas que admiten Minimal Paper; las 01–05 siguen siempre en Táctico Dark. */
-export const PAPER_TEMPLATES: TemplateId[] = ['diagram', 'repeat', 'matrix', 'pipeline', 'pyramid', 'checklist', 'bookmark']
+/** Plantillas que admiten Minimal Paper (kit OPUS PAPER): las de datos, esquemas y cierre. */
+export const PAPER_TEMPLATES: TemplateId[] = ['diagram', 'repeat', 'matrix', 'pipeline', 'pyramid', 'checklist', 'bookmark', 'statement', 'metric', 'compare', 'chart', 'myth']
 
 export function effectiveTheme(state: Pick<CanvasState, 'theme' | 'template'>): ThemeId {
   return state.theme === 'paper' && PAPER_TEMPLATES.includes(state.template) ? 'paper' : 'dark'

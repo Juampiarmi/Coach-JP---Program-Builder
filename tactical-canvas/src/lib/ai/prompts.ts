@@ -2,6 +2,7 @@
  * IA · prompts: system prompts, reglas editoriales (tono, objetivo, pilar, cita, evidencia, lenguaje)
  * y armado del pedido del usuario. Todo texto que recibe el modelo nace acá.
  */
+import { sequenceRule } from './structure'
 import { isAnaphora, type MappedBlock } from '../copyMapping'
 import { DEFAULT_AUTHOR } from '../brand'
 import { JsonRepairError } from '../safeJson'
@@ -95,6 +96,7 @@ export const TEMPLATE_SPECS: Record<string, string> = {
 
 /** Plantillas que un pedido puede usar, según objetivo, pilar, cita y formato. */
 export function templatesFor(goal: ResolvedGoal | null, mode: GenMode, editorial?: EditorialOptions): string[] {
+  if (isStructured(mode, editorial)) return ['sentencia', 'metrica', 'mito_fisiologia', 'ab', 'diagrama', 'grafico', 'checklist', 'guardado', 'athletic']
   if (editorial?.maxim && !editorial.quote) return mode === 'single' ? ['sentencia', 'opus'] : ['sentencia', 'opus', 'checklist', 'guardado']
   if (editorial?.quote) return mode === 'single' ? ['cita'] : ['cita', 'sentencia', 'checklist', 'guardado']
   if (editorial?.pillar === 'workout') return ['rutina']
@@ -106,6 +108,11 @@ export function templatesFor(goal: ResolvedGoal | null, mode: GenMode, editorial
   if (goal === 'science') return mode === 'single' ? ['sentencia', 'metrica', 'error_correccion', 'mito_fisiologia'] : ['athletic', 'error_correccion', 'mito_fisiologia']
   // Sin objetivo (re-generación, ráfagas): el set de uso general.
   return ['sentencia', 'metrica', 'ab', 'grafico', 'error_correccion', 'mito_fisiologia', 'checklist', ...close]
+}
+
+/** Carrusel estructurado del Estudio IA (no aplica a cita célebre ni frase propia, que tienen su propia regla). */
+export function isStructured(mode: GenMode, editorial?: EditorialOptions) {
+  return Boolean(editorial?.structured) && mode === 'carousel' && !editorial?.quote && !editorial?.maxim
 }
 
 /** Bloque de plantillas permitidas para el pedido. */
@@ -261,9 +268,12 @@ export function buildUserPrompt(topic: string, mode: GenMode, discipline: Discip
   const benefits = editorial ? salesEnrichment(text, resolved) : null
   const quote = editorial?.quote ? `${quoteRule(editorial.quote, mode === 'single')}\n\n` : editorial?.maxim ? `${maximRule(mode === 'single')}\n\n` : ''
   // Con cita, el objetivo editorial y el tono no aplican: manda la regla de cita.
-  const goal = editorial ? quote || `${GOAL_RULE[resolved]}\n\n${TONE_RULE[editorial.tone ?? 'viral']}\n\n` : ''
+  // Carrusel estructurado: la secuencia de 5 slots reemplaza la regla de objetivo (nunca 5 «athletic»).
+  const structured = isStructured(mode, editorial)
+  const goalRule = structured ? sequenceRule(editorial?.tone === 'academic', text, editorial?.library) : GOAL_RULE[resolved]
+  const goal = editorial ? quote || `${goalRule}\n\n${TONE_RULE[editorial.tone ?? 'viral']}\n\n` : ''
   const substance = resolved === 'mindset' || mode === 'single' ? `${SUBSTANCE_RULE}\n\n` : ''
-  const pillar = editorial?.pillar && !editorial.quote ? `${PILLAR_RULE[editorial.pillar]}\n\n` : ''
+  const pillar = editorial?.pillar && !editorial.quote && !structured ? `${PILLAR_RULE[editorial.pillar]}\n\n` : ''
   const evidence = !editorial?.quote && (resolved === 'science' || PAPER_RX.test(text)) ? `${EVIDENCE_RULE}\n\n` : ''
   // Sólo las plantillas que este pedido puede usar (no el catálogo entero).
   const catalog = templateCatalog(templatesFor(editorial ? resolved : null, mode, editorial))

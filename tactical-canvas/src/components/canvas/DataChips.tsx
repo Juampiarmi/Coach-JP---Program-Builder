@@ -1,5 +1,6 @@
 import { BRAND, FONT_MONO } from '../../lib/brand'
 import { useAccent } from '../../lib/accent'
+import { PAPER_INK, useCanvasTheme } from '../../lib/canvasTheme'
 
 interface Props {
   chips: string[]
@@ -15,6 +16,7 @@ const CHIP_ORANGE = '#F97316'
  */
 export function DataChips({ chips, scale: s, width }: Props) {
   const A = useAccent()
+  const paper = useCanvasTheme() === 'paper'
   const orange = A.swap ? BRAND.cyan : CHIP_ORANGE
   const list = chips.map((c) => c.trim()).filter(Boolean).slice(0, 4)
   if (!list.length) return null
@@ -35,15 +37,15 @@ export function DataChips({ chips, scale: s, width }: Props) {
               alignItems: 'baseline',
               gap: 10 * s,
               padding: `${12 * s}px ${18 * s}px`,
-              background: '#0D1117',
+              background: paper ? PAPER_INK.card : '#0D1117',
               border: `${Math.max(2, 3 * s)}px solid ${i === 0 ? orange : 'rgba(249,115,22,0.45)'}`,
               borderRadius: 8 * s,
               fontFamily: FONT_MONO,
               textTransform: 'uppercase',
             }}
           >
-            {label && <span style={{ fontWeight: 600, fontSize: 19 * s, letterSpacing: '0.14em', color: '#94A3B8' }}>{label}</span>}
-            <span style={{ fontWeight: 700, fontSize: 29 * s, letterSpacing: '0.04em', color: i === 0 ? orange : '#FFFFFF' }}>{label ? value : c}</span>
+            {label && <span style={{ fontWeight: 600, fontSize: 19 * s, letterSpacing: '0.14em', color: paper ? PAPER_INK.label : '#94A3B8' }}>{label}</span>}
+            <span style={{ fontWeight: 700, fontSize: 29 * s, letterSpacing: '0.04em', color: i === 0 ? orange : paper ? PAPER_INK.strong : '#FFFFFF' }}>{label ? value : c}</span>
           </div>
         )
       })}

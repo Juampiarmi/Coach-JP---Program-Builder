@@ -18,6 +18,7 @@ export const KIT_KEYS = [
   'athleticTheme',
   'athleticBg',
   'slideCounter',
+  'theme',
 ] as const
 
 export type KitKey = (typeof KIT_KEYS)[number]
@@ -39,7 +40,7 @@ export const BUILT_IN_KITS: BrandKit[] = [
     id: 'jp-dark',
     name: 'Coach JP Dark',
     builtIn: true,
-    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: false, remateNewLine: true, bgStyle: 'photo', bgMono: true, bgOverlay: 75, bgGradient: true, bgVignette: 20, athleticTheme: 'dark', athleticBg: 'auto' },
+    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: false, remateNewLine: true, bgStyle: 'photo', bgMono: true, bgOverlay: 75, bgGradient: true, bgVignette: 20, athleticTheme: 'dark', athleticBg: 'auto', theme: 'dark' },
     tag: 'GUÍA DE RENDIMIENTO // COACH JP',
     swatch: { bg: '#0B0E14', fg: '#FFFFFF', accent: '#F97316' },
   },
@@ -47,7 +48,7 @@ export const BUILT_IN_KITS: BrandKit[] = [
     id: 'opus-paper',
     name: 'Opus Paper',
     builtIn: true,
-    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: false, remateNewLine: true, bgStyle: 'radial', athleticTheme: 'light', athleticBg: 'rings' },
+    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: false, remateNewLine: true, bgStyle: 'radial', athleticTheme: 'light', athleticBg: 'rings', theme: 'paper' },
     tag: 'GUÍA DE RENDIMIENTO // COACH JP',
     swatch: { bg: '#EFEFEF', fg: '#0F0F0F', accent: '#F97316' },
   },
@@ -55,7 +56,7 @@ export const BUILT_IN_KITS: BrandKit[] = [
     id: 'tactical-concrete',
     name: 'Tactical Concrete',
     builtIn: true,
-    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: false, remateNewLine: true, bgStyle: 'concrete', athleticTheme: 'dark', athleticBg: 'concrete' },
+    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: false, remateNewLine: true, bgStyle: 'concrete', athleticTheme: 'dark', athleticBg: 'concrete', theme: 'dark' },
     tag: 'ESTÁNDAR OPERATIVO // COACH JP',
     swatch: { bg: '#121212', fg: '#E5E5E5', accent: '#F97316' },
   },
@@ -63,7 +64,7 @@ export const BUILT_IN_KITS: BrandKit[] = [
     id: 'blueprint-cyan',
     name: 'Blueprint Cian',
     builtIn: true,
-    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: true, remateNewLine: true, bgStyle: 'blueprint', athleticTheme: 'dark', athleticBg: 'grid' },
+    style: { headlineFont: 'chakra', typePreset: 'none', accentSwap: true, remateNewLine: true, bgStyle: 'blueprint', athleticTheme: 'dark', athleticBg: 'grid', theme: 'dark' },
     tag: 'PROTOCOLO // COACH JP',
     swatch: { bg: '#0B0E14', fg: '#FFFFFF', accent: '#38BDF8' },
   },
@@ -73,7 +74,7 @@ export const BUILT_IN_KITS: BrandKit[] = [
 export function kitFromSlide(state: CanvasState, name: string, withTag: boolean): BrandKit {
   const style: BrandKit['style'] = {}
   for (const k of KIT_KEYS) Object.assign(style, { [k]: state[k] })
-  const dark = state.athleticTheme !== 'light' && state.bgStyle !== 'radial'
+  const dark = state.athleticTheme !== 'light' && state.bgStyle !== 'radial' && state.theme !== 'paper'
   return {
     id: `kit-${Date.now().toString(36)}`,
     name: name.trim() || 'Mi kit',

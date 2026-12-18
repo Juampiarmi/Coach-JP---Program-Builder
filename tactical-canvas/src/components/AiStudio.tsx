@@ -65,7 +65,8 @@ export function studioRequest(topic: string, p: StudioPrefs): { mode: StudioForm
     mode: p.format,
     discipline: d.discipline,
     section,
-    editorial: { inputMode: 'concept', goal: 'auto', tone: p.focus === 'science' ? 'academic' : 'viral', quote, maxim, section },
+    // Carrusel de 5 placas: secuencia de plantillas variada (portada, contraste, visual, datos, cierre).
+    editorial: { inputMode: 'concept', goal: 'auto', tone: p.focus === 'science' ? 'academic' : 'viral', quote, maxim, section, structured: p.format === 'carousel' && !quote && !maxim },
   }
 }
 

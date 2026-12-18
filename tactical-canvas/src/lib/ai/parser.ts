@@ -2,6 +2,7 @@
  * IA · parser: convierte la respuesta JSON del modelo en placas de la app, con las guardas de
  * plantilla, sustancia, cita, datos y lenguaje.
  */
+import { enforceCitations, enforceSequence, fixSlideSpacing } from './structure'
 import type { Accent, CanvasState, ChartMode, CurveShape, DiagramData, DiagramKind, RepeatMode, ServiceSport, StructData, TemplateId } from '../../types'
 import { DEFAULT_STATE } from '../../defaults'
 import { coreToPatch, readCoreSlide } from '../slideSchema'
@@ -240,6 +241,11 @@ export interface SlideContext {
   quote?: QuoteIntent | null
   /** Frase propia del usuario: ninguna placa sale como cita de un tercero */
   maxim?: boolean
+  /** Estudio IA · carrusel de 5 placas: secuencia variada obligatoria */
+  structured?: boolean
+  /** Enfoque Científico / Paper: citas sólo del registro verificado o de la Biblioteca */
+  academic?: boolean
+  library?: { citeMain: string; finding: string }[]
 }
 
 /**
@@ -673,6 +679,12 @@ export function parseGeneration(payload: unknown, mode: GenMode, ctx: SlideConte
   slides = slides.map(polishQuoteSlide)
   // Blindaje de lenguaje: las muletillas de IA que se colaron se reemplazan por lenguaje de sala.
   slides = slides.map((p) => cleanSlideLanguage(p))
+  // Espaciado: artículos pegados al sustantivo del tema («ELAYUNO») y puntuación sin espacio.
+  slides = slides.map((p) => fixSlideSpacing(p, ctx.topic))
+  if (ctx.structured && format === 'carousel' && !ctx.quote && !ctx.maxim) {
+    slides = enforceSequence(slides)
+    if (ctx.academic) slides = enforceCitations(slides, ctx.topic ?? '', ctx.library)
+  }
   const caption = deAI(cleanCaption(str(root.caption)))
   const rawPlan = obj(root.plan)
   const plan = Object.keys(rawPlan).length

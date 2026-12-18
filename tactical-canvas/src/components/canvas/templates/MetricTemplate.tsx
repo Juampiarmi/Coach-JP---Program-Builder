@@ -2,6 +2,7 @@ import { ACCENT_HEX, BRAND, FONT_MONO, TEXT_SHADOW } from '../../../lib/brand'
 import { useAccent } from '../../../lib/accent'
 import type { CanvasState } from '../../../types'
 import { Paragraph } from '../Paragraph'
+import { PAPER_INK, useCanvasTheme } from '../../../lib/canvasTheme'
 
 interface Props {
   state: CanvasState
@@ -12,6 +13,7 @@ interface Props {
 /** Número masivo + subtítulo técnico + párrafo. */
 export function MetricTemplate({ state, fontFamily, scale }: Props) {
   const A = useAccent()
+  const paper = useCanvasTheme() === 'paper'
   const value = state.metricValue.trim() || '—'
   const len = [...value].length
   // El número ocupa todo el ancho útil (904 px) sin desbordar.
@@ -30,7 +32,7 @@ export function MetricTemplate({ state, fontFamily, scale }: Props) {
           color,
           marginLeft: -size * 0.04,
           whiteSpace: 'nowrap',
-          textShadow: `${TEXT_SHADOW}, 0 0 ${60 * scale}px ${color}33`,
+          textShadow: paper ? 'none' : `${TEXT_SHADOW}, 0 0 ${60 * scale}px ${color}33`,
         }}
       >
         {value}
@@ -44,7 +46,7 @@ export function MetricTemplate({ state, fontFamily, scale }: Props) {
             fontSize: 24 * scale,
             letterSpacing: '0.16em',
             textTransform: 'uppercase',
-            color: BRAND.gold,
+            color: paper ? PAPER_INK.gold : BRAND.gold,
             lineHeight: 1.4,
           }}
         >
