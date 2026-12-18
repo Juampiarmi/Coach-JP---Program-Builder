@@ -1444,7 +1444,24 @@
       dn.open = false; dn.classList.add('jp-tip-det'); dn.setAttribute('data-tipdet', '1');
     });
     try{ jpPautasDelBloqueUnicasSB(cont); }catch(eU){}
+    try{ jpPautasPlanasSB(cont); }catch(eL){}
   }
+  /* v87 · PAUTAS COMO LISTA PLANA: el único desplegable es «Pautas técnicas & tips del bloque». Adentro, cada tip (objetivo, temas agrupados,
+     set-up, ejecución, cuidado, tempo…) queda abierto y su rótulo pasa a ser un título chico (no se pliega ni recibe foco). Los textos largos siguen
+     cortados por jpBreve con «Ver más». Mismo DOM y mismo texto: solo cambia que no hay acordeones adentro. Idempotente. */
+  function jpPautasPlanasSB(cont){
+    if(!cont || !cont.querySelectorAll) return;
+    cont.classList.add('jp87-plano');
+    Array.prototype.forEach.call(cont.querySelectorAll('details.jp-tip-det, details.jp-ex-tips, details.jp-pauta-ex-nota'), function(d){
+      d.open = true; d.setAttribute('data-plano', '1');
+      var sm = d.querySelector(':scope > summary'); if(sm){ sm.setAttribute('tabindex', '-1'); sm.setAttribute('aria-disabled', 'true'); }
+    });
+  }
+  window.jpPautasPlanas = jpPautasPlanasSB;
+  document.addEventListener('click', function(e){
+    var sm = e.target && e.target.closest ? e.target.closest('.jp87-plano summary') : null;
+    if(sm && sm.parentNode && sm.parentNode.getAttribute('data-plano') === '1') e.preventDefault();
+  }, true);
   /* v40 · TIPS DEL BLOQUE AGRUPADOS POR TEMA: en vez de un acordeón por renglón (NOTA DEL DÍA, SERIES DE APROXIMACIÓN, POR QUÉ ESTA CANTIDAD DE SERIES,
      PROGRESIÓN, SENSACIÓN, TRANSICIÓN...), los del mismo tema van juntos en UN desplegable con cada tip como renglón (rótulo + texto completo):
        Nota del día · Programación y carga · Técnica · Transición y descanso · Notas del coach
@@ -1522,6 +1539,7 @@
   /* al abrir un tip, si su final queda debajo del botón flotante se desplaza lo justo para leerlo entero */
   document.addEventListener('toggle', function(ev){
     var d = ev.target; if(!d || !d.classList || !d.classList.contains('jp-tip-det')) return;
+    if(d.getAttribute('data-plano') === '1') return;      /* v87: las pautas planas se abren solas al dibujar; no se desplaza la página */
     try{ jpFabRevisar(); }catch(eF){}
     if(!d.open) return;
     (window.requestAnimationFrame || setTimeout)(function(){

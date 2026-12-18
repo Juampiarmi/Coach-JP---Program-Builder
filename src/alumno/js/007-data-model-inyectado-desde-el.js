@@ -3034,7 +3034,7 @@ function renderMain(){
       '</summary><div class="tb-body">' + day.briefing + '</div></details>';
   }
   html += '<div class="day-header">';
-  html += '<div><div class="jp-session-pretag">[ ' + day.short + ' · SEMANA ' + (weekIdx + 1) + ' ]</div>';
+  html += '<div><div class="jp-session-pretag">' + day.short + ' · SEMANA ' + (weekIdx + 1) + '</div>';
   html += '<div class="day-title jp-session-main">' + partesTitulo.principal + '</div>';
   if(partesTitulo.enfasis){
     html += '<div class="jp-session-emphasis">// ' + partesTitulo.enfasis.toUpperCase() + '</div>';

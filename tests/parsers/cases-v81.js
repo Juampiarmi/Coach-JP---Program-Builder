@@ -6,7 +6,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     expect: { unSoloMargen: true, encabezadoEnLinea: true, sinMarcosRepetidos: true, bisetCompacto: true }, modo: 'subset',
     nota: 'Rótulo, biset, Pautas y COMPLETAR BLOQUE comparten margen; rótulo, placa y flecha en el mismo eje; el biset no repite recuadros y A1 → A2 queda junto' },
   { id: 'v81.alu.02', area: 'Alumno · bloque y biset (v81)', fn: 'v42', input: { caso: 'v81Bloque' },
-    expect: { botonesIguales: true, completarConPresencia: true, completadoDistinto: true }, modo: 'subset',
+    expect: { botonesEnFila: true, completarConPresencia: true, completadoDistinto: true }, modo: 'subset',
     nota: 'Video (con miniatura, v85) y Cambiar del mismo ancho y 44 px o más; COMPLETAR BLOQUE en naranja pleno con contraste ≥ 4,5; completado se distingue' },
   { id: 'v81.lec.01', area: 'Builder · lector de dosis (v81)', fn: 'v42', input: { caso: 'envioV81' },
     expect: { seriesEscritas: true, escalerasYTramos: true, parentesisCerrado: true }, modo: 'subset',

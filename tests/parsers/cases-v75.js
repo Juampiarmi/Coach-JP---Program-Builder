@@ -13,6 +13,6 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     expect: { exportarClaro: true, fichaYMensaje: true }, modo: 'subset',
     nota: 'Conflictos y alertas con su color, WhatsApp vacío resaltado con su aviso, Deploy en GitHub Pages legible y fijo al costado; la ficha imprimible y el mensaje de entrega salen del alumno elegido, sin «undefined», con botones de 44 px' },
   { id: 'v75.alu.01', area: 'Alumno · fondo en capas', fn: 'v42', input: { caso: 'v75Fondos' },
-    expect: { grillaUnaYTenue: true, bloqueConCuerpo: true, bisetSinTrama: true }, modo: 'subset',
+    expect: { grillaUnaYTenue: true, bloqueConCuerpo: true, bisetSoloRiel: true }, modo: 'subset',
     nota: 'Una sola grilla de fondo, tenue y abierta (32 px), sobre un degradado azul noche; bloque y tablero sin trama propia, con brillo y sombra; el biset conserva su cuerpo naranja tenue sin renglones' }
 ]);

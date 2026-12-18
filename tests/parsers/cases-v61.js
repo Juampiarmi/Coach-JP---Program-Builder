@@ -13,6 +13,6 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     expect: { descansoMasFino: true }, modo: 'subset',
     nota: 'INICIAR DESCANSO sigue en píldora de 44 px, con filete cian más sutil, sin resplandor exterior, ícono de trazo fino y separador discreto' },
   { id: 'v61.nom.01', area: 'App del alumno · nombres, SIN PAUSA, pautas y videos', fn: 'v42', input: { caso: 'refinadoHud' },
-    expect: { nombreGanaAncho: true, sinPalabrasPartidas: true, sinPausaVidrioFino: true, iconoPautasFino: true, miniaturaSobria: true }, modo: 'subset',
+    expect: { nombreEntreVideoYCambiar: true, sinPalabrasPartidas: true, sinPausaVidrioFino: true, iconoPautasFino: true, miniaturaSobria: true }, modo: 'subset',
     nota: '«Cambiar» pasa a ícono debajo del video y el nombre gana ancho; ninguna palabra se parte (PRESS INCLINADO CON MANCUERNAS); SIN PAUSA, el ícono de pautas y el botón de video con el play sobre un disco oscuro (v85)' }
 ]);
