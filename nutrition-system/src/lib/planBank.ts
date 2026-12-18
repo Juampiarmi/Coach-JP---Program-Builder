@@ -5,6 +5,7 @@ import { CITES } from './evidence';
 import { CATALOG, catalogRecipe, type CatCategory } from './catalog';
 import { FOOD_BY_ID, netCarbs, unitStep } from './foods';
 import { comboSteps, type Combo, type ComboPart } from './menuOptions';
+import { missingPromises } from './coherence';
 import { isLiquid, mealVolumeCap, portionCap, solidGrams, type CapCtx } from './portionCaps';
 import { itemFromFood, uid } from './seed';
 import type { AthletePlan, FoodItem, Macros, Meal, MealDay, MealRole, Phase, Sex } from './types';
@@ -152,6 +153,10 @@ export interface BankPrefs {
   quick?: boolean;
   /** Antojos frecuentes: colaciones proteicas (saciedad) y postre saludable para cerrar el día. */
   cravings?: boolean;
+  /** Días sin colación de media mañana (ficha: «Colación de media mañana: No»): ni se crea. */
+  noMidMorning?: MealDay[];
+  /** Hora de acostarse («HH:MM»): con la cena a menos de 2 h, la cena es más liviana. */
+  bedTime?: string;
 }
 
 /** Texto libre de la ficha («pollo, carne, atún, pan negro…») → ids de alimentos de la base. */
@@ -197,9 +202,12 @@ export function foodIdsFromText(text: string | undefined): string[] {
 /** Antojos en la ficha o en las notas («tengo muchos antojos», ansiedad por lo dulce, picoteo). */
 export const CRAVINGS_RE = /antojo|ansiedad por (lo )?dulce|picote|picoteo/i;
 /** Preferencias del alumno para el banco, desde su anamnesis y perfil. */
-export function bankPrefsOf(plan: { anamnesis?: Partial<{ favorites: string; aversions: string; noCook: boolean; cravings: boolean }>; profile?: { notes?: string } }): BankPrefs {
+export function bankPrefsOf(plan: { anamnesis?: Partial<{ favorites: string; aversions: string; noCook: boolean; cravings: boolean; noMidMorning: MealDay[]; bedTime: string; mealTimesAuto: boolean }>; profile?: { notes?: string } }): BankPrefs {
   const an = plan.anamnesis ?? {};
   return {
+    noMidMorning: an.noMidMorning ?? [],
+    // La hora de dormir cuenta cuando la cargó el alumno / coach (horarios fijados), no la de fábrica.
+    bedTime: an.mealTimesAuto === false ? an.bedTime : undefined,
     favorites: foodIdsFromText(an.favorites),
     aversions: foodIdsFromText(an.aversions),
     quick: an.noCook === true,
@@ -242,11 +250,11 @@ const STD: Record<SlotKind, R[]> = {
     { title: 'Yogur con granola y banana[ con proteína|whey][ y nueces|nueces]', parts: [X('yogur', 200), P('whey', { min: 0 }), C('granola'), F('nueces'), X('banana', 100)], steps: ['Poné {yogur} de yogur en un bowl[ y mezclá {whey} de proteína en polvo].', 'Sumá {granola} de granola y {banana} de banana en rodajas.', '[Terminá con {nueces} de nueces picadas.] Con mate o café.'] },
     { title: 'Tostado de jamón y queso con café con leche y una mandarina', parts: [P('jamon'), C('pan'), X('queso-light', 30), X('leche', 200), X('naranja', 150)], steps: ['Armá el tostado con {pan} de pan integral, {jamon} de jamón cocido natural y {queso-light} de queso light.', 'Tostalo en sandwichera o sartén hasta que se derrita el queso.', 'Acompañá con café con {leche} de leche y {naranja} de mandarina.'] },
     { title: 'Mate con tostadas, ricota y miel + huevos duros', parts: [P('huevo'), C('pan'), X('ricota', 60), X('miel', 10)], steps: ['Herví {huevo} 9-10 min.', 'Tostá {pan} de pan integral y untalo con {ricota} de ricota y {miel} de miel.', 'Con mate amargo o café.'] },
-    { title: 'Mate con tostadas integrales, palta y tomate + una mandarina', parts: [C('pan'), F('palta'), X('vegetales', 50), X('naranja', 150)], steps: ['Tostá {pan} de pan integral.', 'Pisá {palta} de palta con limón y sal, untá las tostadas y sumá {vegetales} de tomate.', 'Acompañá con {naranja} de mandarina. Con mate o café.'] },
+    { title: 'Mate con tostadas integrales, palta y tomate + una mandarina', parts: [C('pan'), F('palta'), X('tomate', 50), X('naranja', 150)], steps: ['Tostá {pan} de pan integral.', 'Pisá {palta} de palta con limón y sal, untá las tostadas y sumá {tomate} de tomate.', 'Acompañá con {naranja} de mandarina. Con mate o café.'] },
   ],
   mid: [
     { title: 'Yogur con avena y frutillas', parts: [P('yogur', { min: 150 }), C('avena'), X('frutillas', 100)], steps: ['Mezclá {yogur} de yogur con {avena} de avena.', 'Sumá {frutillas} de frutillas cortadas.'] },
-    { title: 'Sándwich integral de atún con tomate', parts: [P('atun'), C('pan'), X('vegetales', 50)], steps: ['Escurrí {atun} de atún al natural.', 'Armá el sándwich con {pan} de pan integral, el atún y {vegetales} de tomate y lechuga.'] },
+    { title: 'Sándwich integral de atún con tomate', parts: [P('atun'), C('pan'), X('tomate', 50)], steps: ['Escurrí {atun} de atún al natural.', 'Armá el sándwich con {pan} de pan integral, el atún y {tomate} de tomate y lechuga.'] },
     { title: 'Mate con galletas de arroz, pasta de maní y banana', parts: [C('galletas-arroz'), F('mani'), X('banana', 120)], steps: ['Untá {galletas-arroz} de galletas de arroz con {mani} de pasta de maní.', 'Acompañá con {banana} de banana. Con mate.'] },
     { title: 'Frutos secos, fruta y un vaso de leche', parts: [P('leche', { min: 200 }), F('nueces'), X('manzana', 180)], steps: ['Serví {nueces} de nueces y {manzana} de manzana.', 'Tomá {leche} de leche descremada.'] },
     { title: 'Yogur bebible y una banana', parts: [P('yogur-proteico', { min: 150 }), C('banana')], steps: ['Llevá {yogur-proteico} de yogur bebible y {banana} de banana: se toma en cualquier lado.'] },
@@ -255,7 +263,7 @@ const STD: Record<SlotKind, R[]> = {
   lunch: [
     { title: 'Pechuga grillada con arroz yamaní y ensalada mixta', parts: [P('pollo'), C('yamani'), F('oliva'), X('vegetales', 200)], steps: ['Grillá {pollo} de pechuga 5-6 min por lado.', 'Serví con {yamani} de arroz yamaní cocido.', 'Ensalada mixta con {vegetales} de verduras y {oliva} de aceite de oliva.'] },
     { title: 'Peceto al horno con papas al natural y ensalada', parts: [P('nalga'), C('papa'), F('oliva'), X('vegetales', 200)], steps: ['Cociná {nalga} de peceto al horno a 200 °C, 25-30 min.', 'Herví {papa} de papa con cáscara.', 'Ensalada de {vegetales} de tomate y lechuga con {oliva} de aceite de oliva.'] },
-    { title: 'Fideos con bolognesa magra', parts: [P('picada'), C('fideos'), F('oliva', { max: 10 }), X('vegetales', 100)], steps: ['Dorá {picada} de carne picada especial con cebolla[ y {oliva} de aceite].', 'Sumá {vegetales} de salsa de tomate natural y cociná 10 min.', 'Mezclá con {fideos} de fideos cocidos al dente.'] },
+    { title: 'Fideos con bolognesa magra', parts: [P('picada'), C('fideos'), F('oliva', { max: 10 }), X('tomate', 100)], steps: ['Dorá {picada} de carne picada especial con cebolla[ y {oliva} de aceite].', 'Sumá {tomate} de salsa de tomate natural y cociná 10 min.', 'Mezclá con {fideos} de fideos cocidos al dente.'] },
     { title: 'Merluza a la plancha con puré de calabaza y papa', parts: [P('merluza'), C('papa'), F('oliva'), X('calabaza', 150)], steps: ['Cociná {merluza} de merluza a la plancha 3-4 min por lado.', 'Pisá {papa} de papa y {calabaza} de calabaza hervidas con {oliva} de aceite de oliva.'] },
     { title: 'Ensalada completa de pollo, huevo y arroz', parts: [P('pollo'), C('arroz'), F('oliva'), X('huevo', 60), X('vegetales', 200)], steps: ['Cortá {pollo} de pollo grillado en tiras y {huevo} de huevo duro.', 'Mezclá con {arroz} de arroz frío y {vegetales} de verduras.', 'Condimentá con {oliva} de aceite de oliva y limón.'] },
   ],
@@ -269,10 +277,10 @@ const STD: Record<SlotKind, R[]> = {
   ],
   merienda: [
     { title: 'Mate con yogur y frutillas[ + nueces|nueces]', parts: [P('yogur', { min: 150 }), F('nueces'), X('frutillas', 150)], steps: ['Serví {yogur} de yogur con {frutillas} de frutillas.', '[Sumá {nueces} de nueces.] Con mate.'] },
-    { title: 'Tostadas de arroz con ricota y tomate', parts: [P('ricota'), C('tostadas-arroz'), X('vegetales', 50)], steps: ['Untá {tostadas-arroz} de tostadas de arroz con {ricota} de ricota.', 'Sumá {vegetales} de tomate en rodajas, sal y orégano.'] },
+    { title: 'Tostadas de arroz con ricota y tomate', parts: [P('ricota'), C('tostadas-arroz'), X('tomate', 50)], steps: ['Untá {tostadas-arroz} de tostadas de arroz con {ricota} de ricota.', 'Sumá {tomate} de tomate en rodajas, sal y orégano.'] },
     { title: 'Mate, huevo duro y fruta', parts: [P('huevo'), X('manzana', 180)], steps: ['Herví {huevo} 9-10 min.', 'Acompañá con {manzana} de manzana. Con mate.'] },
     { title: 'Café con leche y tostado de jamón y queso', parts: [P('jamon'), C('pan'), X('leche', 200), X('queso-light', 30)], steps: ['Armá el tostado con {pan} de pan integral, {jamon} de jamón y {queso-light} de queso light.', 'Acompañá con café con {leche} de leche.'] },
-    { title: 'Mate con tostadas integrales, palta y tomate', parts: [C('pan'), F('palta'), X('vegetales', 50)], steps: ['Tostá {pan} de pan integral.', 'Pisá {palta} de palta con limón y sal, untá las tostadas y sumá {vegetales} de tomate en rodajas.', 'Con mate o té.'] },
+    { title: 'Mate con tostadas integrales, palta y tomate', parts: [C('pan'), F('palta'), X('tomate', 50)], steps: ['Tostá {pan} de pan integral.', 'Pisá {palta} de palta con limón y sal, untá las tostadas y sumá {tomate} de tomate en rodajas.', 'Con mate o té.'] },
     { title: 'Mate con fruta y frutos secos', parts: [C('manzana'), F('nueces')], steps: ['Comé {manzana} de manzana (o la fruta de estación) con {nueces} de nueces.', 'Con mate o té.'] },
   ],
   dinner: [
@@ -302,7 +310,7 @@ const STACC: Record<SlotKind, R[]> = {
     { title: 'Yogur con frutillas y banana[ + nueces|nueces]', parts: [P('yogur', { min: 150 }), C('banana'), F('nueces'), X('frutillas', 100)], steps: ['Serví {yogur} de yogur con {banana} de banana y {frutillas} de frutillas.', '[Sumá {nueces} de nueces.]', SELLO] },
     { title: 'Café con leche y tostadas de pan sin TACC con jamón y queso', parts: [P('jamon'), C('pan-sin-tacc'), X('leche', 200), X('queso-light', 30)], steps: ['Tostá {pan-sin-tacc} de pan sin TACC en tostadora propia.', 'Armá con {jamon} de jamón y {queso-light} de queso light.', 'Acompañá con café con {leche} de leche.', SELLO] },
     { title: 'Tostadas de arroz con ricota y miel + huevos duros', parts: [P('huevo'), C('tostadas-arroz'), X('ricota', 60), X('miel', 10)], steps: ['Herví {huevo} 9-10 min.', 'Untá {tostadas-arroz} de tostadas de arroz con {ricota} de ricota y {miel} de miel.', SELLO] },
-    { title: 'Mate con tostadas de arroz, palta y tomate + una mandarina', parts: [C('tostadas-arroz'), F('palta'), X('vegetales', 50), X('naranja', 150)], steps: ['Pisá {palta} de palta con limón y sal.', 'Untá {tostadas-arroz} de tostadas de arroz y sumá {vegetales} de tomate.', 'Acompañá con {naranja} de mandarina. Con mate o café.', SELLO] },
+    { title: 'Mate con tostadas de arroz, palta y tomate + una mandarina', parts: [C('tostadas-arroz'), F('palta'), X('tomate', 50), X('naranja', 150)], steps: ['Pisá {palta} de palta con limón y sal.', 'Untá {tostadas-arroz} de tostadas de arroz y sumá {tomate} de tomate.', 'Acompañá con {naranja} de mandarina. Con mate o café.', SELLO] },
   ],
   mid: [
     { title: 'Yogur con banana', parts: [P('yogur', { min: 150 }), C('banana')], steps: ['Serví {yogur} de yogur con {banana} de banana en rodajas.', SELLO] },
@@ -314,9 +322,9 @@ const STACC: Record<SlotKind, R[]> = {
   ],
   lunch: [
     { title: 'Pechuga grillada con arroz y ensalada mixta', parts: [P('pollo'), C('arroz'), F('oliva'), X('vegetales', 200)], steps: ['Grillá {pollo} de pechuga 5-6 min por lado.', 'Serví con {arroz} de arroz cocido.', 'Ensalada mixta con {vegetales} de verduras y {oliva} de aceite de oliva.'] },
-    { title: 'Peceto al horno con papas y batatas al natural', parts: [P('nalga'), C('papa'), F('oliva'), X('batata', 100), X('vegetales', 150)], steps: ['Cociná {nalga} de peceto al horno a 200 °C, 25-30 min.', 'Herví {papa} de papa y {batata} de batata.', 'Ensalada de {vegetales} de verduras con {oliva} de aceite de oliva.'] },
+    { title: 'Peceto al horno con papas al natural', parts: [P('nalga'), C('papa'), F('oliva'), X('vegetales', 150)], steps: ['Cociná {nalga} de peceto al horno a 200 °C, 25-30 min.', 'Herví {papa} de papa con cáscara.', 'Ensalada de {vegetales} de verduras con {oliva} de aceite de oliva.'] },
     { title: 'Merluza a la plancha con polenta cremosa y ensalada', parts: [P('merluza'), C('polenta'), F('oliva'), X('vegetales', 150)], steps: ['Cociná {merluza} de merluza a la plancha 3-4 min por lado.', 'Prepará {polenta} de polenta cremosa con agua y sal.', 'Ensalada de {vegetales} de verduras con {oliva} de aceite de oliva.'] },
-    { title: 'Fideos de arroz sin TACC con bolognesa magra', parts: [P('picada'), C('fideos-sin-tacc'), F('oliva', { max: 10 }), X('vegetales', 100)], steps: ['Dorá {picada} de carne picada con cebolla[ y {oliva} de aceite].', 'Sumá {vegetales} de salsa de tomate (con sello Sin TACC) y cociná 10 min.', 'Mezclá con {fideos-sin-tacc} de fideos sin TACC, cocidos en una olla y colador propios.'] },
+    { title: 'Fideos de arroz sin TACC con bolognesa magra', parts: [P('picada'), C('fideos-sin-tacc'), F('oliva', { max: 10 }), X('tomate', 100)], steps: ['Dorá {picada} de carne picada con cebolla[ y {oliva} de aceite].', 'Sumá {tomate} de salsa de tomate (con sello Sin TACC) y cociná 10 min.', 'Mezclá con {fideos-sin-tacc} de fideos sin TACC, cocidos en una olla y colador propios.'] },
     { title: 'Milanesas de peceto rebozadas en harina de arroz, al horno, con puré de calabaza', parts: [P('nalga'), C('papa'), X('harina-arroz', 20), X('huevo', 60), X('calabaza', 150)], steps: ['Pasá {nalga} de peceto en finas láminas por {huevo} batido y {harina-arroz} de harina de arroz.', 'Hornealas a 200 °C, 10 min por lado.', 'Pisá {papa} de papa y {calabaza} de calabaza hervidas.'] },
   ],
   pre: [
@@ -327,16 +335,16 @@ const STACC: Record<SlotKind, R[]> = {
   ],
   merienda: [
     { title: 'Mate con yogur y frutillas[ + nueces|nueces]', parts: [P('yogur', { min: 150 }), F('nueces'), X('frutillas', 150)], steps: ['Serví {yogur} de yogur con {frutillas} de frutillas.', '[Sumá {nueces} de nueces.] Con mate.', SELLO] },
-    { title: 'Tostadas de arroz con ricota y tomate', parts: [P('ricota'), C('tostadas-arroz'), X('vegetales', 50)], steps: ['Untá {tostadas-arroz} de tostadas de arroz con {ricota} de ricota.', 'Sumá {vegetales} de tomate, sal y orégano.', SELLO] },
+    { title: 'Tostadas de arroz con ricota y tomate', parts: [P('ricota'), C('tostadas-arroz'), X('tomate', 50)], steps: ['Untá {tostadas-arroz} de tostadas de arroz con {ricota} de ricota.', 'Sumá {tomate} de tomate, sal y orégano.', SELLO] },
     { title: 'Mate, huevo duro y fruta', parts: [P('huevo'), X('manzana', 180)], steps: ['Herví {huevo} 9-10 min.', 'Acompañá con {manzana} de manzana. Con mate.'] },
     { title: 'Café con leche y pan sin TACC con queso', parts: [P('queso-light'), C('pan-sin-tacc'), X('leche', 200)], steps: ['Tostá {pan-sin-tacc} de pan sin TACC con {queso-light} de queso light.', 'Acompañá con café con {leche} de leche.', SELLO] },
-    { title: 'Mate con tostadas de arroz, palta y tomate', parts: [C('tostadas-arroz'), F('palta'), X('vegetales', 50)], steps: ['Pisá {palta} de palta con limón y sal.', 'Untá {tostadas-arroz} de tostadas de arroz y sumá {vegetales} de tomate en rodajas.', 'Con mate o té.', SELLO] },
+    { title: 'Mate con tostadas de arroz, palta y tomate', parts: [C('tostadas-arroz'), F('palta'), X('tomate', 50)], steps: ['Pisá {palta} de palta con limón y sal.', 'Untá {tostadas-arroz} de tostadas de arroz y sumá {tomate} de tomate en rodajas.', 'Con mate o té.', SELLO] },
     { title: 'Mate con fruta y frutos secos', parts: [C('manzana'), F('nueces')], steps: ['Comé {manzana} de manzana (o la fruta de estación) con {nueces} de nueces.', 'Con mate o té.'] },
   ],
   dinner: [
     { title: 'Wok de pollo con verduras y arroz', parts: [P('pollo'), C('arroz'), F('oliva'), X('vegetales', 200)], steps: ['Saltá {pollo} de pollo en tiras con {oliva} de aceite.', 'Sumá {vegetales} de verduras 3-4 min (salsa de soja con sello Sin TACC).', 'Serví con {arroz} de arroz.'] },
     { title: 'Hamburguesas caseras de carne pura con batata al horno', parts: [P('picada'), C('batata'), F('oliva'), X('vegetales', 150)], steps: ['Formá las hamburguesas con {picada} de carne picada pura (sin pan rallado) y cocinalas a la plancha.', 'Asá {batata} de batata en gajos con {oliva} de aceite.', 'Sumá {vegetales} de ensalada.'] },
-    { title: 'Pizza de polenta con pollo, queso y tomate', parts: [P('pollo'), C('polenta'), X('queso-light', 30), X('vegetales', 100)], steps: ['Extendé {polenta} de polenta firme en una placa y dorala 15 min a 200 °C.', 'Cubrí con {vegetales} de tomate, {pollo} de pollo desmenuzado y {queso-light} de queso light.', 'Gratiná 5 min.', SELLO] },
+    { title: 'Pizza de polenta con pollo, queso y tomate', parts: [P('pollo'), C('polenta'), X('queso-light', 30), X('tomate', 100)], steps: ['Extendé {polenta} de polenta firme en una placa y dorala 15 min a 200 °C.', 'Cubrí con {tomate} de tomate, {pollo} de pollo desmenuzado y {queso-light} de queso light.', 'Gratiná 5 min.', SELLO] },
     { title: 'Merluza al horno con papas rústicas', parts: [P('merluza'), C('papa'), F('oliva'), X('vegetales', 150)], steps: ['Hacé {merluza} de merluza al horno con limón, 15 min.', 'Asá {papa} de papa en gajos con {oliva} de aceite de oliva.', 'Sumá {vegetales} de ensalada.'] },
     { title: 'Omelette con queso y verduras + pan sin TACC', parts: [P('claras', { min: 66 }), C('pan-sin-tacc'), X('huevo', 120), X('queso-light', 30), X('vegetales', 150)], steps: ['Batí {huevo} con {claras}.', 'Cociná el omelette con {vegetales} de verduras y {queso-light} de queso light.', 'Acompañá con {pan-sin-tacc} de pan sin TACC.', SELLO] },
   ],
@@ -357,13 +365,13 @@ const VEG: Record<SlotKind, R[]> = {
     STD.breakfast[0],
     STD.breakfast[1],
     STD.breakfast[2],
-    { title: 'Tostado de queso y tomate con café con leche', parts: [P('queso-light'), C('pan'), X('leche', 200), X('vegetales', 50)], steps: ['Armá el tostado con {pan} de pan integral, {queso-light} de queso light y {vegetales} de tomate.', 'Acompañá con café con {leche} de leche.'] },
+    { title: 'Tostado de queso y tomate con café con leche', parts: [P('queso-light'), C('pan'), X('leche', 200), X('tomate', 50)], steps: ['Armá el tostado con {pan} de pan integral, {queso-light} de queso light y {tomate} de tomate.', 'Acompañá con café con {leche} de leche.'] },
     STD.breakfast[4],
     STD.breakfast[5],
   ],
   mid: [
     STD.mid[0],
-    { title: 'Sándwich integral de huevo duro y tomate', parts: [P('huevo'), C('pan'), X('vegetales', 50)], steps: ['Herví {huevo} 9-10 min y cortalo en rodajas.', 'Armá el sándwich con {pan} de pan integral y {vegetales} de tomate y lechuga.'] },
+    { title: 'Sándwich integral de huevo duro y tomate', parts: [P('huevo'), C('pan'), X('tomate', 50)], steps: ['Herví {huevo} 9-10 min y cortalo en rodajas.', 'Armá el sándwich con {pan} de pan integral y {tomate} de tomate y lechuga.'] },
     STD.mid[2],
     STD.mid[3],
     STD.mid[4],
@@ -373,9 +381,9 @@ const VEG: Record<SlotKind, R[]> = {
     { title: 'Guiso de lentejas con arroz y huevo duro + yogur de postre', parts: [P('huevo'), C('lentejas'), F('oliva', { max: 10 }), X('arroz', 80), X('vegetales', 150), X('yogur', 150)], steps: ['Cociná {lentejas} de lentejas con {vegetales} de cebolla, morrón y zanahoria[ y {oliva} de aceite].', 'Serví con {arroz} de arroz y {huevo} de huevo duro.', 'De postre, {yogur} de yogur (suma la proteína que le falta a la legumbre).'] },
     { title: 'Tofu grillado con arroz yamaní y verduras salteadas', parts: [P('tofu'), C('yamani'), F('oliva'), X('vegetales', 200)], steps: ['Grillá {tofu} de tofu firme en cubos con salsa de soja.', 'Saltá {vegetales} de verduras con {oliva} de aceite.', 'Serví con {yamani} de arroz yamaní.'] },
     { title: 'Milanesas de soja al horno con puré de papa', parts: [P('soja-texturizada'), C('papa'), F('oliva'), X('huevo', 60), X('pan-rallado', 20)], steps: ['Mezclá {soja-texturizada} de soja texturizada hidratada con {huevo} y formá las milanesas.', 'Pasalas por {pan-rallado} de pan rallado y hornealas 10 min por lado.', 'Serví con puré de {papa} de papa y {oliva} de aceite de oliva.'] },
-    { title: 'Ensalada completa de garbanzos, huevo, queso y arroz', parts: [P('huevo'), C('garbanzos'), F('oliva'), X('queso-light', 30), X('vegetales', 200)], steps: ['Mezclá {garbanzos} de garbanzos cocidos con {vegetales} de verduras.', 'Sumá {huevo} de huevo duro y {queso-light} de queso light en cubos.', 'Condimentá con {oliva} de aceite de oliva.'] },
+    { title: 'Ensalada completa de garbanzos, huevo y queso', parts: [P('huevo'), C('garbanzos'), F('oliva'), X('queso-light', 30), X('vegetales', 200)], steps: ['Mezclá {garbanzos} de garbanzos cocidos con {vegetales} de verduras.', 'Sumá {huevo} de huevo duro y {queso-light} de queso light en cubos.', 'Condimentá con {oliva} de aceite de oliva.'] },
     { title: 'Omelette de claras con queso, papas al horno y ensalada', parts: [P('claras', { min: 66 }), C('papa'), F('oliva'), X('huevo', 60), X('queso-light', 30), X('vegetales', 150)], steps: ['Batí {huevo} con {claras} y cociná el omelette con {queso-light} de queso light.', 'Asá {papa} de papa en gajos con {oliva} de aceite.', 'Sumá {vegetales} de ensalada.'] },
-    { title: 'Polenta cremosa con salsa de tomate, huevo poché y queso', parts: [P('huevo'), C('polenta'), X('queso-light', 30), X('vegetales', 100)], steps: ['Prepará {polenta} de polenta cremosa con agua y sal.', 'Cociná {huevo} poché en la salsa de {vegetales} de tomate.', 'Serví con {queso-light} de queso por encima.'] },
+    { title: 'Polenta cremosa con salsa de tomate, huevo poché y queso', parts: [P('huevo'), C('polenta'), X('queso-light', 30), X('tomate', 100)], steps: ['Prepará {polenta} de polenta cremosa con agua y sal.', 'Cociná {huevo} poché en la salsa de {tomate} de tomate.', 'Serví con {queso-light} de queso por encima.'] },
     { title: 'Papas al horno con huevo, queso y ensalada', parts: [P('huevo'), C('papa'), F('oliva'), X('queso-light', 30), X('vegetales', 150)], steps: ['Asá {papa} de papa en gajos con {oliva} de aceite, 30 min a 200 °C.', 'Sumá {huevo} a la plancha y {queso-light} de queso.', 'Acompañá con {vegetales} de ensalada.'] },
   ],
   pre: [STD.pre[0], STD.pre[1], { title: 'Tostadas de pan lactal con queso untable y miel', parts: [P('untable'), C('pan-lactal'), X('miel', 10)], steps: ['Untá {pan-lactal} de pan lactal con {untable} de queso untable y {miel} de miel.'] }, STD.pre[3], STD.pre[4]],
@@ -385,11 +393,11 @@ const VEG: Record<SlotKind, R[]> = {
     { title: 'Pizza casera de pan árabe con queso, huevo y verduras', parts: [P('huevo'), C('pan-arabe'), X('queso-light', 40), X('vegetales', 100)], steps: ['Cubrí {pan-arabe} de pan árabe con {vegetales} de tomate y verduras.', 'Sumá {queso-light} de queso light y {huevo} de huevo.', 'Horneá 8-10 min a 220 °C.'] },
     STD.dinner[2],
     { title: 'Guiso de porotos y calabaza con huevo', parts: [P('huevo'), C('porotos'), F('oliva', { max: 10 }), X('calabaza', 150), X('vegetales', 100)], steps: ['Cociná {porotos} de porotos con {calabaza} de calabaza y {vegetales} de verduras[ con {oliva} de aceite].', 'Serví con {huevo} de huevo duro o poché.'] },
-    { title: 'Ñoquis de papa con salsa de tomate y ricota', parts: [P('ricota'), C('noquis'), F('oliva', { max: 10 }), X('vegetales', 100)], steps: ['Herví {noquis} de ñoquis hasta que floten.', 'Serví con {vegetales} de salsa de tomate[, {oliva} de aceite] y {ricota} de ricota por encima.'] },
+    { title: 'Ñoquis de papa con salsa de tomate y ricota', parts: [P('ricota'), C('noquis'), F('oliva', { max: 10 }), X('tomate', 100)], steps: ['Herví {noquis} de ñoquis hasta que floten.', 'Serví con {tomate} de salsa de tomate[, {oliva} de aceite] y {ricota} de ricota por encima.'] },
   ],
   dessert: STD.dessert,
   extra: [
-    { title: 'Sándwich integral de queso y tomate', parts: [P('queso-light'), C('pan'), X('vegetales', 50)], steps: ['Armá el sándwich con {pan} de pan integral, {queso-light} de queso light y {vegetales} de tomate.'] },
+    { title: 'Sándwich integral de queso y tomate', parts: [P('queso-light'), C('pan'), X('tomate', 50)], steps: ['Armá el sándwich con {pan} de pan integral, {queso-light} de queso light y {tomate} de tomate.'] },
     STD.extra[1],
     STD.extra[2],
     STD.extra[3],
@@ -561,7 +569,7 @@ interface Placed extends SlotDef {
  * Cena. La cena siempre cierra el día. A la mañana el desayuno pasa a después de entrenar y la colación
  * queda a media mañana; a la tarde-noche la merienda se refuerza como pre-entreno.
  */
-function daySlots(n: number, day: MealDay, tr: BankTraining = DEFAULT_TRAINING, fixed: BankMainTimes = {}): Placed[] {
+function daySlots(n: number, day: MealDay, tr: BankTraining = DEFAULT_TRAINING, fixed: BankMainTimes = {}, noMid = false): Placed[] {
   const on = day === 'on';
   const a = mainAnchors(on, tr, fixed);
   const at = (kind: SlotKind, t: number, name = SLOT[kind].name): Placed => ({ ...SLOT[kind], name, time: hhmm(t), at: t });
@@ -570,6 +578,10 @@ function daySlots(n: number, day: MealDay, tr: BankTraining = DEFAULT_TRAINING, 
   const n0 = n - 3;
   let order: ('mid' | 'merienda' | 'pre')[] = n0 === 1 ? (evening ? ['pre', 'merienda'] : ['merienda', 'mid']) : n0 === 2 ? (evening ? ['mid', 'pre', 'merienda'] : ['mid', 'merienda']) : evening ? ['mid', 'pre', 'merienda'] : ['mid', 'merienda', 'pre'];
   if (!on) order = order.filter((k) => k !== 'pre');
+  // «Colación de media mañana: No» en la ficha: esa toma no existe (la energía va a las otras).
+  if (noMid) order = order.filter((k) => k !== 'mid');
+  // Merienda fijada en la ficha: va primero para quedarse con su horario exacto.
+  if (fixed.merienda !== undefined && order.includes('merienda')) order = ['merienda', ...order.filter((k) => k !== 'merienda')];
   const taken = [...mains];
   let left = n0;
   for (const kind of order) {
@@ -579,7 +591,7 @@ function daySlots(n: number, day: MealDay, tr: BankTraining = DEFAULT_TRAINING, 
     // La colación de media mañana va a mitad de camino entre el desayuno y el almuerzo (no pegada al desayuno),
     // salvo que entrene a la mañana (ahí la agenda la usa como toma de después de entrenar).
     const mid = (a.B + a.L) / 2;
-    const times = kind === 'mid' && !(on && tr.start < 13 * 60) ? [...tries.times].sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid)) : tries.times;
+    const times = kind === 'merienda' && fixed.merienda !== undefined ? [fixed.merienda, ...tries.times] : kind === 'mid' && !(on && tr.start < 13 * 60) ? [...tries.times].sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid)) : tries.times;
     const t = times.find((x) => x > lo && x < hi && fits(x, taken.map((p) => p.at), a, tr, on));
     if (t === undefined) continue;
     taken.push(at(kind, t));
@@ -682,7 +694,8 @@ function solve(rec: R, T: Tot, ctx: Ctx): Record<string, number> {
     const cap = portionCap(p.id, ctx);
     // La proteína y el carbo que dan nombre al plato siempre van (al menos su porción mínima real);
     // la grasa y lo marcado con min: 0 (proteína en polvo opcional, nueces) pueden quedar afuera.
-    const lo = p.min !== undefined && p.min > 0 ? Math.min(p.min, cap.min) : (p.min ?? (p.r === 'p' || p.r === 'c' ? cap.min : 0));
+    // Lo que nombra el título (la palta de «tostadas con palta») también va siempre.
+    const lo = p.min !== undefined && p.min > 0 ? Math.min(p.min, cap.min) : (p.min ?? (p.r === 'p' || p.r === 'c' || promised(rec.title, p.id) ? cap.min : 0));
     return { lo: Math.min(lo, cap.max), hi: Math.min(p.max ?? Infinity, cap.max), capMin: cap.min };
   };
   rec.parts.forEach((p) => (g[p.id] = p.r === 'x' ? Math.min(fixedGrams(p, ctx), portionCap(p.id, ctx).max) : 0));
@@ -723,7 +736,7 @@ function fitVolume(rec: R, g: Record<string, number>, ctx: Ctx, cap = mealVolume
   const order: { id: string; floor: number }[] = [
     ...rec.parts.filter((p) => p.r === 'x' && ['veg', 'fruit'].includes(FOOD_BY_ID[p.id]?.group ?? '')).map((p) => ({ id: p.id, floor: Math.round(fixedGrams(p, ctx) * 0.6) })),
     ...rec.parts.filter((p) => p.r === 'c').map((p) => ({ id: p.id, floor: p.min ?? portionCap(p.id, ctx).min })),
-    ...rec.parts.filter((p) => p.r === 'f').map((p) => ({ id: p.id, floor: 0 })),
+    ...rec.parts.filter((p) => p.r === 'f').map((p) => ({ id: p.id, floor: promised(rec.title, p.id) ? portionCap(p.id, ctx).min : 0 })),
     ...rec.parts.filter((p) => p.r === 'p').map((p) => ({ id: p.id, floor: p.min !== undefined && p.min > 0 ? Math.min(p.min, portionCap(p.id, ctx).min) : (p.min ?? portionCap(p.id, ctx).min) })),
   ];
   for (const { id, floor } of order) {
@@ -786,6 +799,8 @@ interface Work {
   post?: boolean;
   /** Comida principal 1-4 h antes de entrenar: sin agregar grasas (palta, aceite extra). */
   preMain?: boolean;
+  /** Todas las recetas aptas de la comida (de acá salen alternativas parejas con la opción 1). */
+  pool?: R[];
 }
 
 /** Energía de lo que se come en la toma (la isotónica es para durante el entreno). */
@@ -907,7 +922,7 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
   // Sólo en la toma de ANTES (para tomar durante la sesión): después de entrenar la recarga es comida de verdad.
   const preTraining = (w: Work) => !!w.pre;
   // Una colación suma como mucho 2 módulos de densidad (nada de «galletas + banana + miel + nueces + fruta»).
-  const snackFull = (w: Work, id: string) => !ctx.diet && w.kcalCap !== undefined && w.added.size >= 2 && !w.added.has(id);
+  const snackFull = (w: Work, id: string) => !ctx.diet && !w.added.has(id) && ((w.kcalCap !== undefined && w.added.size >= (w.post ? 3 : 2)) || (w.slot.kind === 'breakfast' && w.added.size >= 3));
   const mods = (k: 'c' | 'f'): Move[] => [
     ...ws.flatMap((w) => (k === 'c' && preTraining(w) && !ctx.diet && (!ctx.ok || ctx.ok('isotonica')) ? [[w, 'isotonica', { allowNew: true, max: 500 }] as Move] : [])),
     ...ws.flatMap((w) =>
@@ -919,6 +934,8 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
         // Con postre en la cena, nada de fruta de postre aparte (un solo postre).
         .filter((id) => !(w.slot.kind === 'dinner' && ws.some((d) => d.slot.kind === 'dessert')))
         .filter((id) => !(k === 'f' && noFat(w)) && !snackFull(w, id))
+        // Miel o dulce de membrillo no van sobre un plato salado (tostadas con tomate, jamón, palta…).
+        .filter((id) => !(SWEET_MODS.has(id) && isSavory(w.recipes[0])))
         .map((id): Move => [w, id, { allowNew: true, max: ctx.diet ? undefined : MODULE_MAX[id] }]),
     ),
   ];
@@ -926,7 +943,7 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
   const late = [...ws].sort((a, b) => ((b.slot as Placed).at ?? 0) - ((a.slot as Placed).at ?? 0));
   const down = (k: 'p' | 'c' | 'f'): Move[] => [
     ...late.filter((w) => !(w.post && k !== 'f')).flatMap((w) => [...w.added].filter((id) => (k === 'f' ? [...modsOf(w.slot.kind, ctx).f, 'semillas'] : [...modsOf(w.slot.kind, ctx).c, 'isotonica']).includes(id)).map((id): Move => [w, id, { floor: 0 }])),
-    ...late.filter((w) => !(w.post && k !== 'f')).flatMap((w) => adjustable(w, k).map((id): Move => [w, id, k === 'f' ? { floor: 0 } : {}])),
+    ...late.filter((w) => !(w.post && k !== 'f')).flatMap((w) => adjustable(w, k).map((id): Move => [w, id, k === 'f' && !promised(w.recipes[0].title, id) ? { floor: 0 } : {}])),
   ];
   const kpgOf = (id: string) => kcalOf(FOOD_BY_ID[id]) / 100;
   // Antes de cerrar: proteína muy por encima de la meta (varias comidas en su porción mínima) se recorta una vez
@@ -1019,7 +1036,9 @@ function fitAlt(rec: R, g: Record<string, number>, kcal: number, slot: SlotDef, 
       for (const id of adjustable(w, k)) {
         // Al recortar, el carbo / grasa que da nombre al plato no baja de su mínimo explícito (el arroz del arroz con leche).
         const pm = rec.parts.find((p) => p.id === id)?.min;
-        moved = nudge(w, id, gap, ctx, { floor: gap < 0 && k !== 'p' ? (pm && pm > 0 ? pm : 0) : undefined });
+        // Lo que nombra el título (la palta de «tostadas con palta») no se quita: baja hasta su porción mínima.
+        const keepIt = promised(rec.title, id);
+        moved = nudge(w, id, gap, ctx, { floor: gap < 0 && k !== 'p' ? (pm && pm > 0 ? pm : keepIt ? undefined : 0) : undefined });
         if (moved) break;
       }
       if (moved) break;
@@ -1027,6 +1046,42 @@ function fitAlt(rec: R, g: Record<string, number>, kcal: number, slot: SlotDef, 
     if (!moved) return;
   }
 }
+
+/**
+ * Alternativa pareja con la opción 1: primero la proteína (el ingrediente proteico se acerca a la de la opción 1),
+ * después las calorías con carbos y grasas. Las opciones de una comida quedan a ±10 % kcal y ±15 % proteína.
+ */
+function fitAltPK(rec: R, g: Record<string, number>, tgt: { kcal: number; p: number }, slot: SlotDef, ctx: Ctx, volCap?: number): string[] {
+  const w: Work = { slot, T: { p: tgt.p, c: 0, f: 0, kcal: tgt.kcal }, recipes: [rec], grams: [g], added: new Set(), vol: volCap === undefined ? undefined : () => volCap };
+  if (volCap !== undefined) fitVolume(rec, g, ctx, volCap);
+  for (let round = 0; round < 3; round++) {
+    const gp = tgt.p - totals(toItems(g)).p;
+    if (Math.abs(gp) > Math.max(tgt.p * 0.08, 2))
+      for (const id of adjustable(w, 'p')) {
+        const per = FOOD_BY_ID[id].p / 100;
+        if (!(per > 0)) continue;
+        if (nudge(w, id, (gp / per) * (kcalOf(FOOD_BY_ID[id]) / 100), ctx, {})) break;
+      }
+    fitAlt(rec, g, tgt.kcal, slot, ctx, volCap);
+  }
+  // Si con su receta no llega a las calorías de la opción 1: los mismos módulos de densidad de la comida (fruta,
+  // frutos secos, miel), como mucho 2 (3 en el desayuno, como la opción 1), y quedan nombrados en el título.
+  const added: string[] = [];
+  for (const id of [...modsOf(slot.kind, ctx).c, ...modsOf(slot.kind, ctx).f]) {
+    if (added.length >= (slot.kind === 'breakfast' ? 3 : 2) || totals(toItems(g)).kcal >= tgt.kcal * 0.95) break;
+    if (rec.parts.some((p) => p.id === id) || (ctx.ok && !ctx.ok(id)) || (SWEET_MODS.has(id) && isSavory(rec))) continue;
+    if (nudge(w, id, tgt.kcal - totals(toItems(g)).kcal, ctx, { allowNew: true, max: ctx.diet ? undefined : MODULE_MAX[id] })) added.push(id);
+  }
+  return added;
+}
+/** ¿La alternativa queda pareja con la opción 1? (±10 % kcal y ±15 % proteína, o 5 g en tomas chicas). */
+/** En la toma de antes de entrenar (carbos simples) la proteína es mínima: tolerancia absoluta de 8 g. */
+export const OPTION_PARITY = { kcal: 0.1, p: 0.15, pAbs: 5, pAbsPre: 8 };
+const parityErr = (main: { kcal: number; p: number }, alt: { kcal: number; p: number }) => ({ k: Math.abs(alt.kcal / Math.max(1, main.kcal) - 1), p: Math.abs(alt.p - main.p) });
+const parityOk = (main: { kcal: number; p: number }, alt: { kcal: number; p: number }, pre = false) => {
+  const e = parityErr(main, alt);
+  return e.k <= OPTION_PARITY.kcal && e.p <= Math.max(OPTION_PARITY.p * main.p, pre ? OPTION_PARITY.pAbsPre : OPTION_PARITY.pAbs);
+};
 
 /**
  * Orden de las opciones según el objetivo: en hipertrofia y rendimiento (más carbos, proteína 1,8-2 g/kg) las
@@ -1114,6 +1169,17 @@ const postScore = (r: R) =>
   (r.parts.some((p) => p.r === 'c') || r.parts.some((p) => p.r === 'x' && ['fruit', 'carb'].includes(FOOD_BY_ID[p.id]?.group ?? '')) ? 2 : 0) -
   (r.parts.some((p) => p.r === 'f' && PRE_FATS.has(p.id)) ? 1 : 0);
 
+/** ¿El título nombra este ingrediente? (entonces no se puede quitar al ajustar la opción). */
+const promised = (title: string, id: string) => missingPromises(title, [{ foodId: id, grams: 1 }]).length < missingPromises(title, []).length;
+/** Ingredientes salados: a un plato con estos no se le suman miel ni dulce de membrillo. */
+const SAVORY = new Set(['tomate', 'vegetales', 'lechuga', 'jamon', 'atun', 'pollo', 'queso-light', 'queso-fetas', 'palta', 'hummus', 'aceitunas']);
+const SWEET_MODS = new Set(['miel', 'dulce-membrillo']);
+const isSavory = (r: R) => r.parts.some((p) => SAVORY.has(p.id));
+/** Merienda argentina (2.º desayuno): infusión + pan / tostadas / galletas / avena / yogur / huevo / queso, no fruta sola. */
+const BREAKFAST_NO = new Set(['arroz', 'yamani', 'arroz-integral', 'fideos', 'fideos-integrales', 'fideos-sin-tacc', 'lentejas', 'garbanzos', 'porotos']);
+const MERIENDA_BASE = new Set(['cereal', 'dairy-protein', 'eggs', 'protein-snack', 'whey']);
+const argMerienda = (r: R) => r.parts.some((p) => MERIENDA_BASE.has(FOOD_BY_ID[p.id]?.group ?? '') && (p.r !== 'x' || (p.g ?? 0) >= 15));
+
 /** Sin cafeína de noche (≥ 19:30 o la cena): el mate y el café pasan a té de hierbas / leche sola. */
 const NIGHT_FROM = 19 * 60 + 30;
 function decaf(text: string) {
@@ -1143,7 +1209,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
   // Alergias: recetas aptas primero; si no alcanzan, las otras con el ingrediente sustituido por un equivalente seguro.
   // Como mucho 5 opciones por comida (la sugerida + 4 alternativas): 3 clásicas del banco + 2 del Recetario Coach JP,
   // que rotan entre el día de entreno y el de descanso y entre almuerzo y cena (más variedad en la semana).
-  type Moment = { pre?: boolean; post?: boolean; preMain?: boolean };
+  type Moment = { pre?: boolean; post?: boolean; preMain?: boolean; merienda?: boolean; late?: boolean };
   const fav = new Set(prefs.favorites ?? []);
   const avoid = new Set(prefs.aversions ?? []);
   const prefScore = (r: R) => Math.min(2, r.parts.filter((p) => fav.has(p.id)).length) - (prefs.quick && ELABORATE.test(r.title) ? 2 : 0);
@@ -1153,6 +1219,9 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     let xs = keep((r) => hasPart(r, avoid), list);
     if (m.preMain) xs = keep((r) => hasPart(r, LEGUMES), xs);
     if (m.pre && !diet) xs = keep((r) => !preFriendly(r), xs);
+    if (m.merienda) xs = keep((r) => !argMerienda(r), xs);
+    // Postre de una cena a menos de 2 h de dormir: liviano y sin proteína agregada (fruta), la proteína ya está en la cena.
+    if (m.late && k === 'dessert') xs = keep((r) => r.parts.some((p) => p.r === 'p' && (p.min ?? 1) > 0), xs);
     xs = xs.map((r, i) => ({ r, i, s: prefScore(r) + (m.post ? postScore(r) * 2 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.r);
     return xs;
   };
@@ -1160,13 +1229,15 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
   // hipertrofia no: ahí los carbos mandan (rendimiento y recuperación) y la estrategia es el postre que cierra el día.
   const proteinFirst = !!prefs.cravings && goalId !== 'ren' && goalId !== 'hip';
   const cache = new Map<string, R[]>();
+  const poolCache = new Map<string, R[]>();
   const recipesFor = (k: SlotKind, m: Moment = {}): R[] => {
-    const key = `${k}|${m.pre ? 1 : 0}${m.post ? 1 : 0}${m.preMain ? 1 : 0}`;
+    const key = `${k}|${m.pre ? 1 : 0}${m.post ? 1 : 0}${m.preMain ? 1 : 0}${m.merienda ? 1 : 0}${m.late ? 1 : 0}`;
     const hit = cache.get(key);
     if (hit) return hit;
       const opt = { veg, role: SLOT[k].role, sex };
-      const orig = tune(ordered(goalId, k, safeRecipes(base[k], allergies, opt), lightF, proteinFirst || (k === 'dessert' && !!prefs.cravings)), k, m);
-      const fromCat = tune(ordered(goalId, k, safeRecipes(cat[k] ?? [], allergies, opt), lightF, proteinFirst || (k === 'dessert' && !!prefs.cravings)), k, m);
+      const pf = proteinFirst || (k === 'dessert' && !!prefs.cravings && !m.late);
+      const orig = tune(ordered(goalId, k, safeRecipes(base[k], allergies, opt), lightF, pf), k, m);
+      const fromCat = tune(ordered(goalId, k, safeRecipes(cat[k] ?? [], allergies, opt), lightF, pf), k, m);
       // Cada plan maestro (objetivo × sexo) arranca en otro punto del recetario: entre los 24 planes se usa completo.
       const seed = BANK_GOALS.findIndex((g) => g.id === goalId) * 2 + (sex === 'F' ? 0 : 1);
       const off = fromCat.length ? (seed * 4 + (day === 'off' ? 2 : 0) + (k === 'dinner' ? 2 * 8 + 4 : 0) + (k === 'extra' ? 3 : 0)) % fromCat.length : 0;
@@ -1175,21 +1246,46 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       const rest = [...orig.slice(3), ...rot.slice(2)];
       const out = [...pick, ...rest].slice(0, 5);
       cache.set(key, out);
+      poolCache.set(key, [...pick, ...rest]);
       return out;
+  };
+  /** Todas las recetas aptas de la comida (para encontrar alternativas que queden parejas con la opción 1). */
+  // Comidas equivalentes de donde también salen alternativas (con los filtros del momento: pre liviano, merienda
+  // argentina, sin lo que no come): almuerzo ↔ cena, merienda ↔ desayuno ↔ colaciones.
+  const RELATED: Record<SlotKind, SlotKind[]> = { breakfast: ['merienda'], mid: ['extra', 'merienda'], merienda: ['mid', 'extra', 'breakfast'], extra: ['mid', 'merienda'], pre: ['mid', 'extra'], lunch: ['dinner'], dinner: ['lunch'], dessert: [] };
+  const poolFor = (k: SlotKind, m: Moment = {}) => {
+    const key = (kk: SlotKind) => `${kk}|${m.pre ? 1 : 0}${m.post ? 1 : 0}${m.preMain ? 1 : 0}${m.merienda ? 1 : 0}${m.late ? 1 : 0}`;
+    const out: R[] = [];
+    const seen = new Set<string>();
+    for (const kk of [k, ...RELATED[k]]) {
+      recipesFor(kk, m);
+      for (const r of poolCache.get(key(kk)) ?? []) {
+        // Desayuno: de la merienda no se toman platos con arroz, fideos o legumbres (arroz con leche).
+        if (k === 'breakfast' && kk !== k && r.parts.some((p) => BREAKFAST_NO.has(p.id))) continue;
+        if (!seen.has(r.title)) (seen.add(r.title), out.push(r));
+      }
+    }
+    return out;
   };
   const recipes = Object.fromEntries((Object.keys(base) as SlotKind[]).map((k) => [k, recipesFor(k)])) as Record<SlotKind, R[]>;
   /** Momento de cada toma respecto del entreno (sólo el día de entreno). */
+  const bedAt = prefs.bedTime && /^\d{2}:\d{2}$/.test(prefs.bedTime) ? +prefs.bedTime.slice(0, 2) * 60 + +prefs.bedTime.slice(3, 5) : undefined;
   const momentOf = (slot: SlotDef): Moment => {
-    if (day !== 'on') return {};
     const at = (slot as Placed).at ?? +slot.time.slice(0, 2) * 60 + +slot.time.slice(3, 5);
+    const base: Moment = {};
+    if (slot.kind === 'merienda' && /^Merienda/.test(slot.name)) base.merienda = true;
+    if ((slot.kind === 'dinner' || slot.kind === 'dessert') && bedAt !== undefined && (((bedAt - at) % 1440) + 1440) % 1440 < 120) base.late = true;
+    if (day !== 'on') return base;
+    const withBase = (m: Moment): Moment => ({ ...base, ...m });
     const snack = slot.role === 'snack' || slot.role === 'peri';
-    if (snack && at < tr.start && tr.start - at <= 120) return { pre: true };
-    if (snack && at >= tr.end && at <= tr.end + 120) return { post: true };
-    if ((slot.role === 'lunch' || slot.role === 'breakfast') && at < tr.start && tr.start - at >= 60 && tr.start - at <= 240) return { preMain: true };
-    return {};
+    if (snack && at < tr.start && tr.start - at <= 120) return withBase({ pre: true });
+    if (snack && at >= tr.end && at <= tr.end + 120) return withBase({ post: true });
+    if ((slot.role === 'lunch' || slot.role === 'breakfast') && at < tr.start && tr.start - at >= 60 && tr.start - at <= 240) return withBase({ preMain: true });
+    return base;
   };
   // La comida principal 1-4 h antes de entrenar: un poco más de carbos y menos grasa (digestión más rápida).
-  const slots = daySlots(mealCount(sex, tierB, day, tr), day, tr, fixed).map((p) => (momentOf(p).preMain ? { ...p, w: [p.w[0], p.w[1] * 1.1, p.w[2] * 0.75] as [number, number, number] } : p));
+  const noMid = (prefs.noMidMorning ?? []).includes(day);
+  const slots = daySlots(mealCount(sex, tierB, day, tr), day, tr, fixed, noMid).map((p) => (momentOf(p).preMain ? { ...p, w: [p.w[0], p.w[1] * 1.1, p.w[2] * 0.75] as [number, number, number] } : p));
   const wsum = slots.reduce((a, k) => [a[0] + k.w[0], a[1] + k.w[1], a[2] + k.w[2]], [0, 0, 0]);
   const mkWork = (slot: SlotDef, share?: [number, number, number], only?: R[]): Work => {
     const s = share ?? [slot.w[0] / wsum[0], slot.w[1] / wsum[1], slot.w[2] / wsum[2]];
@@ -1199,16 +1295,22 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     const at = (slot as Placed).at ?? 0;
     // Tope: el mayor entre el fijo por sexo y una fracción del día (colación ≤ 15 %, pre ≤ 9 %, post ≤ 18 %), para que
     // un atleta de 4.000 kcal tenga colaciones proporcionadas sin que ninguna se vuelva un plato principal.
-    const kcalCap =
-      snack && slot.kind !== 'dessert'
+    // Cena a menos de 2 h de dormir: ≤ 22 % del día (mín. 560 / 720 kcal) contando el postre, proteína ≤ 0,55 g/kg.
+    if (m.late && slot.kind === 'dinner') T.p = Math.min(T.p, 0.55 * weightKg);
+    const lateCap = Math.max(sex === 'F' ? 560 : 720, target.kcal * 0.22);
+    const kcalCap = m.late && slot.kind === 'dinner'
+      ? lateCap
+      : m.late && slot.kind === 'dessert'
+        ? Math.round(lateCap * 0.2)
+        : snack && slot.kind !== 'dessert'
         ? m.pre && tr.start - at <= 75 && !ctx.diet
           ? Math.max(SNACK_KCAL[sex].pre, target.kcal * 0.09)
           : m.post
-            ? Math.max(SNACK_KCAL[sex].post, target.kcal * 0.18)
+            ? Math.max(SNACK_KCAL[sex].post, target.kcal * 0.22)
             : Math.max(SNACK_KCAL[sex].snack, target.kcal * 0.15)
         : undefined;
     // Después de entrenar: proteína para recuperar (~0,3 g/kg) y carbos para reponer glucógeno (≥ 0,7 g/kg).
-    if (m.post) T.p = Math.max(T.p, Math.min(40, 0.3 * weightKg));
+    if (m.post) T.p = Math.max(T.p, Math.min(40, (sex === 'F' ? 0.25 : 0.3) * weightKg) + 0.5);
     if (m.post && !ctx.diet) {
       T.c = Math.max(T.c, 0.8 * weightKg);
       T.f = Math.min(T.f, 8);
@@ -1229,7 +1331,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       T.kcal = kcalOf(T);
     }
     const recs = only ?? recipesFor(slot.kind, m);
-    const w: Work = { slot, T, recipes: recs, grams: recs.map((r) => solve(r, T, { ...ctx, role: slot.role })), added: new Set(), kcalCap, ...m };
+    const w: Work = { slot, T, recipes: recs, grams: recs.map((r) => solve(r, T, { ...ctx, role: slot.role })), added: new Set(), kcalCap, ...m, pool: only ? undefined : poolFor(slot.kind, m) };
     // Comida principal antes de entrenar: un plato más chico (85 % del volumen) para no entrenar pesado.
     if (m.preMain) {
       const vc = Math.round(mealVolumeCap(sex, slot.role) * 0.85);
@@ -1238,11 +1340,17 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     }
     // Las porciones mínimas pueden pasar el tope: se recorta primero la grasa, después el carbo y la proteína.
     const c2 = { ...ctx, role: slot.role };
-    if (kcalCap !== undefined)
-      for (const k of ['f', 'c', 'p'] as const)
-        for (const id of adjustable(w, k)) {
-          for (let i = 0; i < 6 && eatenKcal(w.grams[0]) > kcalCap; i++) if (!nudge(w, id, kcalCap - eatenKcal(w.grams[0]), c2, k === 'f' ? { floor: 0 } : {})) break;
+    trimToCap(w);
+    // Después de entrenar la proteína es un piso: con porciones enteras (huevos de a uno) se redondea para arriba.
+    if (m.post)
+      for (const id of adjustable(w, 'p')) {
+        const per = FOOD_BY_ID[id].p / 100;
+        for (let i = 0; i < 3 && per > 0 && totals(toItems(w.grams[0])).p < T.p; i++) {
+          const before = w.grams[0][id] ?? 0;
+          nudge(w, id, ((T.p - totals(toItems(w.grams[0])).p) / per) * (kcalOf(FOOD_BY_ID[id]) / 100) + kcalOf(FOOD_BY_ID[id]) / 4, c2);
+          if ((w.grams[0][id] ?? 0) <= before) break;
         }
+      }
     // La de después de entrenar es la comida de recuperación: un poco más de volumen que una colación común.
     if (m.post) {
       const vp = mealVolumeCap(sex, 'snack') + 60;
@@ -1264,6 +1372,18 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
         for (let i = 0; i < 6 && totals(toItems(w.grams[0])).f > PRE_FAT_MAX; i++) if (!nudge(w, id, -(totals(toItems(w.grams[0])).f - PRE_FAT_MAX) * 9, c2, { floor: 0 })) break;
     return w;
   };
+  /** Recorta una toma hasta su tope de energía (grasa → carbo → proteína; lo que nombra el título no se quita). */
+  function trimToCap(w: Work) {
+    const cap = w.kcalCap;
+    if (cap === undefined) return;
+    const c2 = { ...ctx, role: w.slot.role };
+    // Después de entrenar la proteína es un piso (recuperación): el recorte sale de grasa y carbos.
+    for (const k of (w.post ? ['f', 'c'] : ['f', 'c', 'p']) as ('f' | 'c' | 'p')[])
+      for (const id of adjustable(w, k)) {
+        const floor = k === 'f' && !promised(w.recipes[0].title, id) ? 0 : undefined;
+        for (let i = 0; i < 6 && eatenKcal(w.grams[0]) > cap; i++) if (!nudge(w, id, cap - eatenKcal(w.grams[0]), c2, floor === 0 ? { floor: 0 } : {})) break;
+      }
+  }
   const ws = slots.map((k) => mkWork(k));
   // Atletas grandes que con los topes no llegan: primero una colación de tarde (o de media mañana) donde entre en la
   // agenda; si no hay lugar, un postre saludable dentro de la cena. Nunca una comida suelta después de cenar.
@@ -1274,7 +1394,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     const placed = ws.map((w) => (w.slot as Placed).at).filter((x) => x !== undefined);
     const lunchAt = slots.find((x) => x.kind === 'lunch')!.at;
     const t = [16 * 60, 15 * 60 + 30, 15 * 60, 11 * 60, 11 * 60 + 30, 18 * 60 + 30, 19 * 60, r15(tr.end + 30)].find(
-      (x) => ws.length < 6 && x >= 9 * 60 && x <= dinnerAt - 120 && !busy(x) && placed.every((y) => Math.abs(y - x) >= 120),
+      (x) => ws.length < 6 && x >= 9 * 60 && x <= dinnerAt - 120 && !busy(x) && placed.every((y) => Math.abs(y - x) >= 120) && !(noMid && x < slots.find((q) => q.kind === 'lunch')!.at),
     );
     if (t !== undefined) {
       const name = t < lunchAt ? 'Colación de media mañana' : 'Colación de tarde';
@@ -1291,10 +1411,18 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       dinner.added.delete('naranja');
     }
     // El postre de los antojos es chico (≈ 5 % del día): cierra el día con algo dulce y medido, no es otra comida.
-    const dw = mkWork({ ...SLOT.dessert, at: dinnerAt, time: hhmm(dinnerAt) } as Placed, small ? [0.05, 0.05, 0.04] : [0.08, 0.1, 0.08], [recipes.dessert[0]]);
+    const dSlot = { ...SLOT.dessert, at: dinnerAt, time: hhmm(dinnerAt) } as Placed;
+    const dLate = !!momentOf(dSlot).late;
+    const dw = mkWork(dSlot, small ? [0.05, dLate ? 0.02 : 0.05, 0.04] : [0.08, dLate ? 0.03 : 0.1, 0.08], [recipesFor('dessert', momentOf(dSlot))[0]]);
     // El postre comparte el volumen de la cena (es parte de la misma toma): la cena le hace lugar.
     fitVolume(dinner.recipes[0], dinner.grams[0], { ...ctx, role: 'dinner' }, mealVolumeCap(sex, 'dinner') - solidGrams(dw.grams[0]));
     dw.vol = () => mealVolumeCap(sex, 'dinner') - solidGrams(dinner.grams[0]);
+    // Cena tardía: el postre entra dentro del tope de la cena (la cena le hace lugar en energía también).
+    if (dinner.kcalCap !== undefined && dw.kcalCap !== undefined) {
+      dinner.kcalCap = Math.max(0, dinner.kcalCap - dw.kcalCap);
+      trimToCap(dinner);
+      trimToCap(dw);
+    }
     dinner.vol = () => mealVolumeCap(sex, 'dinner') - solidGrams(dw.grams[0]);
     fitVolume(dw.recipes[0], dw.grams[0], { ...ctx, role: 'dinner' }, dw.vol());
     return dw;
@@ -1351,7 +1479,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
   if (sex === 'F' || ctx.diet === 'keto') {
     const pMax = Math.min(sex === 'F' ? PROTEIN_MAX_F : Infinity, ctx.diet === 'keto' ? 2.0 : Infinity) * weightKg * 0.98;
     const pOf = (g: Record<string, number>) => totals(toItems(g)).p;
-    for (let round = 0; round < 8 && dayMacros(ws).p > pMax; round++) {
+    for (let round = 0; round < 12 && dayMacros(ws).p > pMax; round++) {
       let best: { w: Work; i: number; save: number } | null = null;
       for (const w of ws) {
         // La toma de después de entrenar conserva su proteína (recuperación), también en keto.
@@ -1363,6 +1491,25 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
         });
       }
       if (!best) {
+        // Entre las 5 no hay una más liviana: se busca en todas las recetas aptas de esa comida.
+        let alt: { w: Work; r: R; g: Record<string, number>; save: number } | null = null;
+        for (const w of ctx.diet ? [] : ws) {
+          if (w.slot.role === 'lunch' || w.slot.role === 'dinner' || w.post || !w.pool?.length) continue;
+          const cur = pOf(w.grams[0]);
+          for (const r of w.pool) {
+            if (w.recipes.includes(r)) continue;
+            const g = solve(r, w.T, { ...ctx, role: w.slot.role });
+            const save = cur - pOf(g);
+            if (save > 2 && (!alt || save > alt.save)) alt = { w, r, g, save };
+          }
+        }
+        if (alt) {
+          alt.w.recipes = [alt.r, ...alt.w.recipes];
+          alt.w.grams = [alt.g, ...alt.w.grams];
+          alt.w.added = new Set();
+          closeDay(ws, target, ctx, extraLeft, mkExtra);
+          continue;
+        }
         // Sin una opción más liviana: el desayuno y las colaciones bajan su proteína a la porción mínima real.
         let cut = 0;
         for (const w of ws) if (w.slot.role !== 'lunch' && w.slot.role !== 'dinner' && !w.post) for (const id of adjustable(w, 'p')) cut += Math.abs(nudge(w, id, -400, ctx, {}));
@@ -1399,14 +1546,61 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       const suffix = [...w.added].map((id) => moduleTitle(id, w.slot.kind)).join('');
       const withDessert = w.slot.kind === 'dinner' && dessert;
       const night = ((w.slot as Placed).at ?? 0) >= NIGHT_FROM || w.slot.role === 'dinner';
-      const opts = w.recipes.map((rec, i) => {
-        const g = i === 0 ? w.grams[0] : { ...w.grams[i] };
-        // Con postre, cada alternativa de la cena deja lugar para el postre (es la misma toma).
-        if (i > 0) fitAlt(rec, g, kcal, w.slot, { ...ctx, role: w.slot.role }, withDessert ? mealVolumeCap(sex, 'dinner') - solidGrams(dItems) : undefined);
+      const ctxR = { ...ctx, role: w.slot.role };
+      const mainT = totals(toItems(Object.fromEntries(Object.entries(w.grams[0]).filter(([id]) => id !== 'isotonica'))));
+      const tgt = { kcal, p: mainT.p };
+      const lateDinner = w.slot.kind === 'dinner' && !!momentOf(w.slot).late;
+      const dessertVol = withDessert ? mealVolumeCap(sex, 'dinner') - solidGrams(dItems) : undefined;
+      // Alternativas: de todas las recetas aptas de la comida, las que quedan parejas con la opción 1 (hasta 4).
+      const chosen: { rec: R; g: Record<string, number>; mods?: string[] }[] = [{ rec: w.recipes[0], g: w.grams[0] }];
+      const spare: { rec: R; g: Record<string, number>; e: number; mods?: string[] }[] = [];
+      const titles = new Set([w.recipes[0].title]);
+      for (const rec of [...w.recipes.slice(1), ...(w.pool ?? []).filter((r) => !w.recipes.includes(r))]) {
+        if (chosen.length >= 5) break;
+        if (titles.has(rec.title)) continue;
+        titles.add(rec.title);
+        const g = solve(rec, { p: mainT.p, c: mainT.c, f: mainT.f, kcal }, ctxR);
+        const mods = fitAltPK(rec, g, tgt, w.slot, ctxR, dessertVol);
+        const t = totals(toItems(g));
+        if (!(t.kcal > 0)) continue;
+        // Cena tardía: ninguna alternativa con más proteína que la opción 1 (que ya está topeada para antes de dormir).
+        if (parityOk(tgt, t, !!w.pre) && !(lateDinner && t.p > tgt.p + 3)) chosen.push({ rec, g, mods });
+        else {
+          const e = parityErr(tgt, t);
+          spare.push({ rec, g, mods, e: e.k + e.p / Math.max(1, tgt.p) });
+        }
+      }
+      // Paridad estricta: una alternativa que no queda pareja con la opción 1 no se ofrece (mejor menos opciones que
+      // una opción 2 de 60 kcal frente a una opción 1 de 1.150). En el banco, menos del 1 % de las comidas queda con
+      // menos de 3 opciones (atletas muy grandes, donde ninguna otra receta llega dentro de sus topes).
+      // Menos de 3 opciones parejas: se prueba anclar la opción 1 en otra receta del grupo (con la misma energía, ±4 %)
+      // que deje más opciones parejas entre sí. Pasa cuando la opción 1 quedó corta de proteína por el tope del día y
+      // las otras recetas, por sus mínimos (huevo, carne), no bajan hasta ahí.
+      let anchor = chosen;
+      if (chosen.length < 3 && !w.pre && !lateDinner) {
+        const all = [...chosen, ...spare];
+        const tot = (g: Record<string, number>) => totals(toItems(Object.fromEntries(Object.entries(g).filter(([id]) => id !== 'isotonica'))));
+        for (const a of all) {
+          const ta = tot(a.g);
+          if (Math.abs(ta.kcal / Math.max(1, kcal) - 1) > 0.04) continue;
+          // Después de entrenar la proteína de la opción 1 es un piso: el ancla no puede bajarla.
+          if (w.post && ta.p < tgt.p) continue;
+          // Ni subir la proteína del día (el tope de g/kg ya está cerrado con la opción 1).
+          if (ta.p > tgt.p + Math.max(4, tgt.p * 0.1)) continue;
+          const group = [a, ...all.filter((b) => b !== a && parityOk(ta, tot(b.g)))].slice(0, 5);
+          if (group.length > anchor.length) anchor = group;
+        }
+      }
+      if (anchor !== chosen) {
+        chosen.length = 0;
+        chosen.push(...anchor.map(({ rec, g, mods }) => ({ rec, g, mods: mods ?? [...w.added] })));
+      }
+      void spare;
+      const opts = chosen.map(({ rec, g, mods }, i) => {
         const items = toItems(g);
         const combo: Combo = { ...rec, roles: [w.slot.role] };
         const base = titleFor(rec.title, g);
-        const title = base + (i === 0 ? suffix : '');
+        const title = base + (i === 0 && rec === w.recipes[0] ? suffix : (mods ?? []).map((id) => moduleTitle(id, w.slot.kind)).join(''));
         const yieldInfo = recipeYield(rec, base);
         const nt = (t: string) => (night ? decaf(t) : t);
         if (!withDessert) return { title: nt(title), items, steps: comboSteps(combo, items).map(nt), yieldInfo };
@@ -1578,6 +1772,20 @@ export function fitRecipeToMeal(base: R, meal: Meal, plan: Pick<AthletePlan, 'an
       if (wasNew) w.added.delete(id);
     }
   }
+  // Pasado de largo (los ingredientes que nombra el título no bajan de su porción mínima): se achican carbo y proteína.
+  for (const k of ['c', 'p'] as const)
+    for (const id of adjustable(w, k))
+      for (let i = 0; i < 6 && totals(toItems(g)).kcal > T.kcal * 1.06; i++) {
+        const before = { ...g };
+        const was = totals(toItems(g)).kcal;
+        if (!nudge(w, id, T.kcal - was, ctx, {})) break;
+        // Porciones enteras (1 huevo, 1 rebanada): si el paso deja el plato más lejos de la comida, no se da.
+        if (Math.abs(totals(toItems(g)).kcal - T.kcal) > Math.abs(was - T.kcal)) {
+          for (const k2 of Object.keys(g)) if (!(k2 in before)) delete g[k2];
+          Object.assign(g, before);
+          break;
+        }
+      }
   const items = toItems(g);
   const recItems = items.filter((i) => !w.added.has(i.foodId ?? ''));
   const extra = items.filter((i) => w.added.has(i.foodId ?? '')).map((i) => `Sumá ${i.grams} g de ${FOOD_BY_ID[i.foodId!].name.split(' (')[0].toLowerCase()} para completar la comida.`);

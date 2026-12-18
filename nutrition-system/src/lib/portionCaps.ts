@@ -126,7 +126,8 @@ export const PORTION_CAPS: Record<string, SexRange> = {
   banana: both(60, 240),
   manzana: both(90, 300),
   naranja: both(75, 300),
-  frutillas: both(100, 300),
+  // Frutillas: hasta 1 taza por toma (no 300 g de una sola fruta).
+  frutillas: both(100, 150),
   // Verduras
   vegetales: bySex([100, 220], [150, 250]),
   // Grasas

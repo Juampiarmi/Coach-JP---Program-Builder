@@ -12,7 +12,7 @@ import { CITES } from './evidence';
 import { FOOD_BY_ID, FOODS, GROUP_ANCHOR, GROUP_LABEL, matchFood, unitStep, type SwapGroup } from './foods';
 import { SCAN_PROMPT } from './scanner';
 import { byTime, consolidateMeal } from './schedule';
-import { autoTechnique, autoTitle, fixTechnique, optionSteps, prepMinutes } from './menuOptions';
+import { autoTechnique, autoTitle, badgeMinutes, fixTechnique, optionSteps } from './menuOptions';
 import { fitsSlot, foodSlots } from './mealSlots';
 import { friendlyMealName, modernizeName, uniqueMealNames } from './foodBrandDb';
 import { portionCap } from './portionCaps';
@@ -217,13 +217,13 @@ export function buildPayload(plan: AthletePlan, opts: { preview: boolean; mode: 
         title: c.title || autoTitle(c.items),
         technique: fixTechnique(c.technique, c.items, c.title) || autoTechnique(c.items),
         ...withYield({ title: c.title || autoTitle(c.items), yieldInfo: c.yieldInfo }, optionSteps(c)),
-        prepMin: prepMinutes(c.items),
+        prepMin: badgeMinutes(c.items, optionSteps(c)),
         seals: sealsFor(c.items, allergies, veg),
         // Opciones 2 a 5 con nombre, técnica y preparación paso a paso (automáticos si el coach no los cargó).
         // Las alternativas fuera de la franja del día (planes viejos) no llegan al atleta.
         alts: (c.alts ?? [])
           .filter((a) => a.items.length && a.items.every((i) => !i.foodId || fitsSlot(FOOD_BY_ID[i.foodId], m.role)))
-          .map((a) => ({ ...a, title: a.title || autoTitle(a.items), technique: fixTechnique(a.technique, a.items, a.title) || autoTechnique(a.items), ...withYield({ title: a.title || autoTitle(a.items), yieldInfo: a.yieldInfo }, optionSteps(a)), prepMin: prepMinutes(a.items), seals: sealsFor(a.items, allergies, veg) })),
+          .map((a) => ({ ...a, title: a.title || autoTitle(a.items), technique: fixTechnique(a.technique, a.items, a.title) || autoTechnique(a.items), ...withYield({ title: a.title || autoTitle(a.items), yieldInfo: a.yieldInfo }, optionSteps(a)), prepMin: badgeMinutes(a.items, optionSteps(a)), seals: sealsFor(a.items, allergies, veg) })),
       };
     }),
     // Marca sugerida (Nivel 1 / 2 / 3 según presupuesto) sólo en procesados clave; el resto, «marca a elección».

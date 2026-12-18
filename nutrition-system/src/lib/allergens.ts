@@ -1,3 +1,5 @@
+import { missingPromises } from './coherence';
+import { autoTitle } from './menuOptions';
 import { allergenHits, sanitizeAnamnesis } from './anamnesisPro';
 import { FOOD_BY_ID, unitStep } from './foods';
 import { portionCap } from './portionCaps';
@@ -282,9 +284,30 @@ function protocolSubs(foodId: string, allergies: Allergen[]): string[] {
   return [];
 }
 
+/** Sustitutos que sólo tienen sentido en un plato principal (verdura de guarnición). */
+const MAIN_ONLY_SUBS = new Set(['vegetales', 'zapallito', 'brocoli', 'calabaza']);
+/** Restricciones que justifican una bebida vegetal en lugar de la leche. */
+const DAIRY_FREE: Allergen[] = ['dairy', 'lactose', 'veg'];
+
 export function pickSub(foodId: string, c: SubCtx, allergies: Allergen[], taken: string[] = []): string | null {
-  const list = [...(SUBS[foodId]?.(c) ?? []), ...protocolSubs(foodId, allergies)];
-  return list.find((id) => FOOD_BY_ID[id] && !taken.includes(id) && foodIsSafe(id, allergies) && !(c.veg && MEAT.has(id))) ?? null;
+  // Si lo que excluye al alimento es sólo el protocolo (keto / low carb), primero sus sustitutos propios.
+  const onlyProtocol = (FOOD_ALLERGENS[foodId] ?? []).every((a) => !allergies.includes(a) || a === 'keto' || a === 'lowcarb') && !foodIsSafe(foodId, allergies.filter((a) => a === 'keto' || a === 'lowcarb'));
+  const proto = protocolSubs(foodId, allergies);
+  const list = onlyProtocol ? [...proto, ...(SUBS[foodId]?.(c) ?? [])] : [...(SUBS[foodId]?.(c) ?? []), ...proto];
+  const main = !!c.role && MAIN_ROLES.includes(c.role);
+  const dairyFree = allergies.some((a) => DAIRY_FREE.includes(a));
+  return (
+    list.find(
+      (id) =>
+        FOOD_BY_ID[id] &&
+        !taken.includes(id) &&
+        foodIsSafe(id, allergies) &&
+        !(c.veg && MEAT.has(id)) &&
+        // Nada de comodines: verdura de guarnición sólo en almuerzo y cena; bebida de soja sólo sin lácteos.
+        !(MAIN_ONLY_SUBS.has(id) && !main) &&
+        !(id === 'bebida-soja' && !dairyFree),
+    ) ?? null
+  );
 }
 
 const stepOf = (id: string) => {
@@ -320,6 +343,7 @@ const TERMS: Record<string, RegExp> = {
   huevo: /huevos? (?:revueltos?|duros?|poch[eé]s?|enteros?)|huevos?/gi,
   claras: /claras(?: de huevo)?/gi,
   leche: /leche(?! deslactosada)/gi,
+  'bebida-soja': /bebida de soja/gi,
   yogur: /yogur(?:t)?(?: griego)?(?! deslactosado| bebible)/gi,
   'yogur-proteico': /yogur (?:bebible|proteico)/gi,
   whey: /proteína en polvo|whey(?: protein)?/gi,
@@ -524,8 +548,17 @@ function fixOption(o: MealOption, role: MealRole, allergies: Allergen[], veg: bo
   let changed = false;
   // Pasos: se reescriben si el cambio es del mismo tipo (leche → deslactosada); si no, se regeneran.
   let regen = false;
+  let addedSide = false;
   const taken = o.items.map((i) => i.foodId ?? '');
+  // Sin restricción a lácteos (se sacó la alergia), la bebida de soja de una reparación anterior vuelve a ser leche.
+  const backToMilk = !allergies.some((a) => DAIRY_FREE.includes(a));
   const items = o.items.flatMap((it): FoodItem[] => {
+    if (backToMilk && it.foodId === 'bebida-soja') {
+      changed = true;
+      title = retitle(title, 'bebida-soja', 'leche');
+      if (steps) steps = steps.map((st) => retitle(st, 'bebida-soja', 'leche'));
+      return [{ ...itemFromFood('leche', it.grams), id: it.id }];
+    }
     if (!conflictOf(it, allergies).length || !it.foodId || !FOOD_BY_ID[it.foodId]) return [it];
     changed = true;
     const to = pickSub(it.foodId, { r: anchorOf(it.foodId), role, veg, title }, allergies, taken);
@@ -536,12 +569,23 @@ function fixOption(o: MealOption, role: MealRole, allergies: Allergen[], veg: bo
       regen = true;
       return [];
     }
+    // Un carbo que pasaría a ser verdura en un plato que ya tiene su guarnición: se quita (no dos guarniciones).
+    if (MAIN_ONLY_SUBS.has(to) && (addedSide || o.items.some((x) => x !== it && !conflictOf(x, allergies).length && FOOD_BY_ID[x.foodId ?? '']?.group === 'veg' && x.grams >= 100))) {
+      regen = true;
+      return [];
+    }
+    if (MAIN_ONLY_SUBS.has(to)) addedSide = true;
     taken.push(to);
     title = retitle(title, it.foodId, to);
     if (!keepsSteps(it.foodId, to)) regen = true;
     else if (steps && re) steps = steps.map((st) => retitle(st, it.foodId!, to));
     return [{ ...itemFromFood(to, subGrams(it.foodId, it.grams, to, { sex, role })), id: it.id }];
   });
+  // Plato rearmado (sustituto de otro tipo o ingrediente quitado): título, pasos, tip y rendimiento salen SÓLO de
+  // los ingredientes finales (nada de «Banana con galletas de arroz» que ya no tiene banana ni galletas).
+  if (changed && (regen || missingPromises(title, items).length)) {
+    return { opt: { title: autoTitle(items), items, steps: undefined, technique: undefined, yieldInfo: undefined }, changed };
+  }
   return { opt: { ...o, title, items, steps: regen ? undefined : steps }, changed };
 }
 
@@ -551,14 +595,23 @@ function fixOption(o: MealOption, role: MealRole, allergies: Allergen[], veg: bo
  */
 export function fixPlanAllergens<P extends Pick<AthletePlan, 'meals' | 'anamnesis' | 'profile'>>(plan: P, veg = false): { plan: P; fixed: number } {
   const allergies = allergiesOf(plan);
-  if (!allergies.length) return { plan, fixed: 0 };
+  const soy = plan.meals.some((m) => [m.items, ...(m.alts ?? []).map((a) => a.items)].some((xs) => xs.some((i) => i.foodId === 'bebida-soja')));
+  if (!allergies.length && !soy) return { plan, fixed: 0 };
   let fixed = 0;
   const meals = plan.meals.map((m) => {
     const main = fixOption({ title: m.title ?? m.name, items: m.items, steps: m.steps }, m.role, allergies, veg, plan.profile.sex);
     const alts = m.alts?.map((a) => fixOption(a, m.role, allergies, veg, plan.profile.sex));
     fixed += (main.changed ? 1 : 0) + (alts?.filter((a) => a.changed).length ?? 0);
     if (!main.changed && !alts?.some((a) => a.changed)) return m;
-    return { ...m, items: main.opt.items, title: m.title ? main.opt.title : m.title, steps: main.opt.steps, alts: alts?.map((a) => a.opt) };
+    const rebuilt = main.changed && !main.opt.technique && !main.opt.yieldInfo && main.opt.title !== (m.title ?? m.name);
+    return {
+      ...m,
+      items: main.opt.items,
+      title: m.title || rebuilt ? main.opt.title : m.title,
+      steps: main.opt.steps,
+      ...(rebuilt ? { technique: undefined, yieldInfo: undefined } : {}),
+      alts: alts?.map((a) => a.opt),
+    };
   });
   return { plan: { ...plan, meals }, fixed };
 }

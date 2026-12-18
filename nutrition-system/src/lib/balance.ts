@@ -164,14 +164,18 @@ function injectSource(meals: Meal[], day: DayMode, macro: 'c' | 'f', gap: number
     return kb.p * 4 + kb.c * 4 + kb.f * 9 - (ka.p * 4 + ka.c * 4 + ka.f * 9);
   });
   // Primer par comida / alimento con lugar bajo su tope; si el alimento ya está en la comida, se suma al mismo ítem.
+  // Un plato principal tiene UNA fuente de carbo: si ya la tiene, se agranda esa (nunca arroz + papa); y nada de
+  // porciones impracticables (10 g de palta): lo que se suma es al menos su porción mínima.
   for (const host of hosts) {
     const morning = host.role === 'breakfast' || host.role === 'snack' || host.role === 'peri';
-    const options = macro === 'c' ? (morning ? ['avena', 'banana'] : ['arroz', 'papa']) : morning ? ['nueces', 'mani'] : ['palta', 'nueces'];
+    const starch = host.items.find((i) => i.foodId && FOOD_BY_ID[i.foodId]?.group === 'starch');
+    const fat = host.items.find((i) => i.foodId && ['palta', 'oliva', 'nueces', 'mani', 'almendras'].includes(i.foodId));
+    const options = macro === 'c' ? (morning ? ['avena', 'banana'] : starch ? [starch.foodId!] : ['arroz']) : morning ? ['nueces', 'mani'] : fat ? [fat.foodId!] : ['palta'];
     for (const foodId of options) {
       const ref = FOOD_BY_ID[foodId];
       const have = host.items.filter((i) => i.foodId === foodId).reduce((a, i) => a + i.grams, 0);
       const room = foodCap(foodId) - have;
-      const grams = Math.min(room, snap((gap / ref[macro]) * 100));
+      const grams = Math.min(room, Math.max(have ? 0 : portionCap(foodId, { role: host.role }).min, snap((gap / ref[macro]) * 100)));
       if (grams < 5) continue;
       const item: FoodItem = { id: uid(), foodId, food: ref.name, grams, ...macrosFor(foodId, grams)! };
       return meals.map((m) => (m.id === host.id ? { ...m, items: consolidateItems([...m.items, item]) } : m));

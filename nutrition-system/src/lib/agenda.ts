@@ -24,7 +24,8 @@ export function trainingOf(p: { trainingTime?: string; sessionMinutes?: number }
 }
 
 /** Desayuno / almuerzo / cena fijados por el coach (minutos). */
-export type MainTimes = Partial<Record<'breakfast' | 'lunch' | 'dinner', number>>;
+/** Desayuno / almuerzo / cena (y la merienda de la ficha) fijados: minutos desde las 00:00. */
+export type MainTimes = Partial<Record<'breakfast' | 'lunch' | 'dinner' | 'merienda', number>>;
 
 /** Horarios fijados en la anamnesis ("HH:MM") → minutos, sólo si el coach los fijó a mano. */
 export function fixedFromAnamnesis(an?: { mealTimesAuto?: boolean; mealTimes?: Partial<Record<string, string>> }): MainTimes {
@@ -34,6 +35,9 @@ export function fixedFromAnamnesis(an?: { mealTimesAuto?: boolean; mealTimes?: P
     const m = /^(\d{2}):(\d{2})$/.exec(an.mealTimes?.[k] ?? '');
     if (m) fixed[k] = +m[1] * 60 + +m[2];
   });
+  // La merienda de la ficha (slot «peri» de la anamnesis) también se respeta al minuto.
+  const mm = /^(\d{2}):(\d{2})$/.exec(an.mealTimes?.peri ?? '');
+  if (mm) fixed.merienda = +mm[1] * 60 + +mm[2];
   return fixed;
 }
 

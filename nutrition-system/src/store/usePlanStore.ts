@@ -24,7 +24,7 @@ import { applyMidMorningPrefs, excludeMidMorning, includeMidMorning } from '@/li
 import { closePlannedDay, dessertsFor } from '@/lib/dayClose';
 import { applyIntake, type IntakeData } from '@/lib/intake';
 import { equivalentOptions } from '@/lib/planBuild';
-import { applyBankPlan, BANK_GOALS, goalOf, type BankGoal, type BankSelection } from '@/lib/planBank';
+import { applyBankPlan, BANK_GOALS, goalFromPlan, goalOf, type BankGoal, type BankSelection, type BankVariant } from '@/lib/planBank';
 import { precalc, sessionKcalFor, sportOf } from '@/lib/precalc';
 import { adaptPlan, templateFromPlan, type PlanSource, type PlanTemplate } from '@/lib/planAdapt';
 import { friendlyMealName, modernizeName, uniqueMealNames } from '@/lib/foodBrandDb';
@@ -383,6 +383,16 @@ export const usePlanStore = create<PlanState>()(
         const pc = precalc(base);
         // Macros del protocolo (mismas calorías del objetivo) y las comidas actuales sin lo que el protocolo excluye.
         const withMacros = { ...base, periodization: { ...base.periodization, on: pc.gkg.on, off: pc.gkg.off } };
+        // Con comidas cargadas, el plan se ARMA de nuevo con las recetas del protocolo (mismo objetivo, horarios de la
+        // ficha, preferencias y colación de media mañana). Sustituir ingrediente por ingrediente dejaba «Banana con
+        // galletas de arroz» hecha de frutillas y ensalada; y al volver a Estándar, los platos keto quedaban.
+        if (base.meals.length) {
+          const goal = goalFromPlan(an.goal, base.profile.phase);
+          const variant: BankVariant = proto ?? (allergies.includes('veg') ? 'veg' : allergies.includes('gluten') ? 'stacc' : 'std');
+          const rebuilt = applyMidMorningPrefs(applyBankPlan(base, { plan: `${base.profile.sex}-${goal}`, variant }, fixedFromAnamnesis(base.anamnesis)));
+          set({ plan: touch(rebuilt) });
+          return;
+        }
         set({ plan: touch(fixPlanAllergens(withMacros, planIsMeatFree(withMacros)).plan) });
       },
       buildFromBank: () => {

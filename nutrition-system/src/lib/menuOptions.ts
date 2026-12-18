@@ -143,6 +143,15 @@ const STEP_RULES: StepRule[] = [
   [/leche/i, (q) => `Serví ${q} de leche descremada (fría o tibia).`],
   [/yogur|ricota|untable|queso/i, (q, n) => `Serví ${q} de ${lower(short(n))}.`],
   [/banana|manzana|frutilla|fruta/i, (q, n) => `Lavá y cortá ${q} de ${lower(short(n))}.`],
+  // Verduras de guarnición: cómo se cocinan (nada de «Serví 250 g de zapallito» sin decir cómo).
+  [/zapallito|zucchini/i, (q, n) => `Cortá ${q} de ${lower(short(n))} en rodajas y salteálo en sartén con spray antiadherente 6-8 min (o al vapor 8 min).`],
+  [/br[oó]coli/i, (q) => `Cociná ${q} de brócoli en ramitos al vapor o hervido 5-6 min (que quede verde y firme).`],
+  [/calabaza/i, (q) => `Cortá ${q} de calabaza en cubos y cocinala al horno a 200 °C 25 min (o hervida 15 min).`],
+  [/champi/i, (q) => `Salteá ${q} de champiñones fileteados en sartén antiadherente 5 min.`],
+  [/espinaca/i, (q) => `Salteá ${q} de espinaca 1-2 min en sartén hasta que se achique.`],
+  [/berenjena|morr[oó]n|cebolla|zanahoria/i, (q, n) => `Cortá ${q} de ${lower(short(n))} y salteálo en sartén antiadherente 5-6 min (o grillado 8 min).`],
+  [/tomate|lechuga|pepino|r[uú]cula|apio/i, (q, n) => `Lavá y cortá ${q} de ${lower(short(n))} en crudo.`],
+  [/bebida de (soja|almendra)/i, (q, n) => `Serví ${q} de ${lower(short(n))} (fría o tibia).`],
   [/vegetal|ensalada/i, (q) => `Lavá y cortá ${q} de verduras (lechuga, tomate, zanahoria) para la ensalada, o grillalas 8-10 min.`],
   [/palta/i, (q) => `Cortá ${q} de palta en láminas o pisala con limón y sal.`],
   [/oliva|aceite/i, (q) => `Condimentá al final con ${q} de aceite de oliva en crudo (medilo con la cuchara, no a ojo).`],
@@ -176,9 +185,11 @@ export function flavorOf(items: FoodItem[], title = ''): Flavor {
   if (groups.some((g) => g === 'lean-protein')) return 'savory';
   // Pancakes, budines, mug cake, waffles, licuados, avena y bowls dulces: aunque lleven huevo o claras (nunca sal ni
   // limón en un postre). Si el plato nombra algo salado (queso, jamón, verduras), manda lo salado.
-  const savoryWords = /salad[ao]s?|queso|jam[oó]n|espinaca|zanahoria|champi|tomate|cebolla|zapallit|at[uú]n/i.test(title);
+  const savoryWords = /salad[ao]s?|queso(?! cottage)|jam[oó]n|espinaca|zanahoria|champi|tomate|cebolla|zapallit|at[uú]n/i.test(title);
   if (/pancake|panqueque|bud[ií]n|flan|licuado|shake|batido|avena (cocida|remojada)|overnight|bowl de yogur|mug cake|waffle|compota|postre|chocolatad|cacao/i.test(title)) return 'sweet';
   if (!savoryWords && (/banana|canela|vainilla|frutillas|ar[aá]ndanos|dulce\b|manzana asada/i.test(title) || live.some((i) => i.foodId === 'cacao-amargo'))) return 'sweet';
+  // El título nombra algo salado (tomate, queso, jamón…): condimento salado, aunque el plato sume fruta aparte.
+  if (savoryWords) return 'savory';
   if (groups.some((g) => g === 'eggs')) return 'savory';
   if (refs.some((r) => r?.group === 'plato' && SAVORY_DISH_CATS.includes(r.dishCat ?? '') && !/^ensalada/i.test(r.name))) return 'savory';
   if (/^ensalada|vegetales grillados/i.test(title)) return 'salad';
@@ -206,6 +217,14 @@ export function fixSeasoning(steps: string[], items: FoodItem[], title = '') {
 }
 
 // ---------- Tiempo de preparación estimado ----------
+/** Minutos que nombran los pasos («8-10 min» → 10): el reloj del plato nunca dice menos que la receta. */
+export function stepsMinutes(steps: string[] = []) {
+  let max = 0;
+  for (const st of steps) for (const m of st.matchAll(/(\d+)(?:\s*[-–a]\s*(\d+))?\s*min/gi)) max = Math.max(max, +(m[2] ?? m[1]));
+  return max;
+}
+/** Tiempo del badge: lo que más tarda según los ingredientes o lo que dicen los pasos (el mayor). */
+export const badgeMinutes = (items: FoodItem[], steps?: string[]) => Math.max(prepMinutes(items), stepsMinutes(steps));
 /** Minutos de cocción / armado de cada alimento base (los platos traen los suyos desde la Food & Brand DB). */
 const COOK_MIN: Record<string, number> = {
   yamani: 40, arroz: 18, fideos: 10, papa: 25, batata: 30, lentejas: 25, garbanzos: 25,
@@ -500,8 +519,8 @@ export const COMBOS: Combo[] = [
   {
     title: 'Sándwich de atún con pan integral y tomate',
     roles: ['post', ...MAIN],
-    parts: [{ id: 'atun', r: 'p', max: 200, min: 60 }, { id: 'pan', r: 'c', step: 15, max: 150, min: 60 }, { id: 'palta', r: 'f', max: 60 }, { id: 'vegetales', r: 'x', g: 60 }],
-    steps: ['Escurrí bien {atun} de atún al natural.', 'Tostá {pan} de pan integral.', 'Pisá {palta} de palta con limón y untala en el pan.', 'Armá el sándwich con el atún y {vegetales} de tomate y lechuga.'],
+    parts: [{ id: 'atun', r: 'p', max: 200, min: 60 }, { id: 'pan', r: 'c', step: 15, max: 150, min: 60 }, { id: 'palta', r: 'f', max: 60 }, { id: 'tomate', r: 'x', g: 60 }],
+    steps: ['Escurrí bien {atun} de atún al natural.', 'Tostá {pan} de pan integral.', 'Pisá {palta} de palta con limón y untala en el pan.', 'Armá el sándwich con el atún y {tomate} de tomate y lechuga.'],
   },
   // ---- Almuerzo / cena ----
   {
@@ -544,8 +563,8 @@ export const COMBOS: Combo[] = [
   {
     title: 'Fideos con carne picada salteada y tomate',
     roles: MAIN,
-    parts: [{ id: 'picada', r: 'p', max: 220, min: 80 }, { id: 'fideos', r: 'c', max: 350 }, { id: 'oliva', r: 'f', max: 10 }, { id: 'vegetales', r: 'x', g: 100 }],
-    steps: ['Hervir los fideos 8-10 min al dente. Serví {fideos} cocidos.', 'Sarteneá {picada} de carne picada con cebolla 8-10 min.', 'Sumá {vegetales} de tomate en cubos (o salsa de tomate) y cociná 5 min más.', 'Mezclá con los fideos y terminá con {oliva} de aceite de oliva y orégano.'],
+    parts: [{ id: 'picada', r: 'p', max: 220, min: 80 }, { id: 'fideos', r: 'c', max: 350 }, { id: 'oliva', r: 'f', max: 10 }, { id: 'tomate', r: 'x', g: 100 }],
+    steps: ['Hervir los fideos 8-10 min al dente. Serví {fideos} cocidos.', 'Sarteneá {picada} de carne picada con cebolla 8-10 min.', 'Sumá {tomate} de tomate en cubos (o salsa de tomate) y cociná 5 min más.', 'Mezclá con los fideos y terminá con {oliva} de aceite de oliva y orégano.'],
   },
   {
     title: 'Bowl de atún, arroz, palta y vegetales',
@@ -655,9 +674,13 @@ const snapG = (i: FoodItem, g: number) => {
 };
 /** Lleva una opción a las kcal objetivo (escala pareja) y respeta las porciones reales de cada ingrediente. */
 function fitAndCap(items: FoodItem[], targetKcal: number, role: MealRole): FoodItem[] {
-  const kcal = totals(items).kcal;
-  const k = kcal > 0 && targetKcal > 0 ? Math.min(FIT_MAX, Math.max(FIT_MIN, targetKcal / kcal)) : 1;
+  // Las verduras no se escalan (una guarnición no pasa a ser dos): el ajuste va a proteína, carbo y grasa.
+  const isVeg = (i: FoodItem) => !!i.foodId && FOOD_BY_ID[i.foodId]?.group === 'veg';
+  const vegK = totals(items.filter(isVeg)).kcal;
+  const kcal = totals(items).kcal - vegK;
+  const k = kcal > 0 && targetKcal > 0 ? Math.min(FIT_MAX, Math.max(FIT_MIN, (targetKcal - vegK) / kcal)) : 1;
   return items.map((i) => {
+    if (isVeg(i)) return i;
     const [lo, hi] = portionRange(i, role);
     const g = Math.min(hi, Math.max(Math.min(lo, i.grams), snapG(i, i.grams * k)));
     return g === i.grams ? i : rescale(i, g);

@@ -24,6 +24,8 @@ let worstPTag = '';
 let extras = 0;
 let desserts = 0;
 const short: string[] = [];
+const fewOptions: string[] = [];
+let mealsTotal = 0;
 const counts = new Map<string, number>();
 for (const plan of BANK_PLAN_IDS) {
   for (const { id: variant } of BANK_VARIANTS) {
@@ -71,7 +73,17 @@ for (const plan of BANK_PLAN_IDS) {
         if (Math.abs(dev) > 0.05) fails.push(`${tag}: el día cierra en ${Math.round(kcal)} kcal vs ${Math.round(T.kcal)} (${(dev * 100).toFixed(1)} %)`);
         for (const m of meals) {
           const opts = [{ title: m.title ?? '', items: m.items }, ...(m.alts ?? [])];
-          if (opts.length < 4) fails.push(`${tag} · ${m.name}: sólo ${opts.length} opciones`);
+          // Paridad estricta (±10 % kcal, ±15 % proteína o 5 g; 8 g antes de entrenar): una alternativa que no queda pareja
+          // no se ofrece, así que se cuenta cuántas comidas quedan con menos de 3 opciones (debe ser < 1 %).
+          mealsTotal++;
+          if (opts.length < 3) fewOptions.push(`${tag} · ${m.name}: ${opts.length} opciones`);
+          const eat = (its: { foodId?: string; p: number; c: number; f: number }[]) => its.filter((i) => i.foodId !== 'isotonica').reduce((a, i) => ({ k: a.k + i.p * 4 + i.c * 4 + i.f * 9, p: a.p + i.p }), { k: 0, p: 0 });
+          const o1 = eat(m.items);
+          const pre = day === 'on' && (m.role === 'snack' || m.role === 'peri') && timeToMinutes(m.time) < tr.start && tr.start - timeToMinutes(m.time) <= 120;
+          for (const a of m.alts ?? []) {
+            const e = eat(a.items);
+            if (Math.abs(e.k / o1.k - 1) > 0.1 || Math.abs(e.p - o1.p) > Math.max(0.15 * o1.p, pre ? 8 : 5) + 0.05) fails.push(`${tag} · ${m.name}: «${a.title}» ${Math.round(e.k)} kcal / ${Math.round(e.p)} g P vs opción 1 ${Math.round(o1.k)} kcal / ${Math.round(o1.p)} g P`);
+          }
           for (const o of opts) {
             // Volumen sólido cómodo por toma (MEAL_VOLUME, distinto para mujer y hombre).
             const vol = solidGrams(o.items);
@@ -112,6 +124,8 @@ if (short.length) console.log(`Días con una colación menos (no entra en la age
 console.log(`Peor proteína: ${worstPTag}`);
 console.log(`Protocolos: carbos netos máximos del día · Keto ${ketoMax.toFixed(0)} g · Low Carb ${lowMax.toFixed(0)} g`);
 console.log(`Comidas por día (máximo): ${[...counts].sort().map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+console.log(`Opciones parejas: ${mealsTotal - fewOptions.length} de ${mealsTotal} comidas con 3 o más opciones (${((fewOptions.length / Math.max(1, mealsTotal)) * 100).toFixed(2)} % con menos)`);
+if (fewOptions.length / Math.max(1, mealsTotal) > 0.01) fails.push(`Demasiadas comidas con menos de 3 opciones parejas: ${fewOptions.length} (${fewOptions.slice(0, 3).join(' | ')})`);
 if (fails.length) {
   console.error(fails.slice(0, Number(process.env.SHOW ?? 40)).join('\n'));
   console.error(`\n✗ ${fails.length} problemas en el banco de planes`);

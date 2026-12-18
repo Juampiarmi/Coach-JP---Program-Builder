@@ -54,7 +54,7 @@ export const hasDessert = (meal: Meal) => /\+ postre:/i.test(meal.title ?? '');
 export function snackCap(plan: Pick<AthletePlan, 'profile'>, moment: Moment, dayKcal: number) {
   const s = SNACK_KCAL[plan.profile.sex];
   if (moment === 'pre') return Math.max(s.pre, dayKcal * 0.09);
-  if (moment === 'post') return Math.max(s.post, dayKcal * 0.18);
+  if (moment === 'post') return Math.max(s.post, dayKcal * 0.22);
   return Math.max(s.snack, dayKcal * 0.15);
 }
 

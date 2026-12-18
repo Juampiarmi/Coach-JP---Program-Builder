@@ -64,7 +64,7 @@ for (const plan of BANK_PLAN_IDS)
             const opts = optionsOf(m);
             checks++;
             if (snack) {
-              const cap = preNear ? Math.max(SNACK_KCAL[sex].pre, dayKcal * 0.09) : post ? Math.max(SNACK_KCAL[sex].post, dayKcal * 0.18) : Math.max(SNACK_KCAL[sex].snack, dayKcal * 0.15);
+              const cap = preNear ? Math.max(SNACK_KCAL[sex].pre, dayKcal * 0.09) : post ? Math.max(SNACK_KCAL[sex].post, dayKcal * 0.22) : Math.max(SNACK_KCAL[sex].snack, dayKcal * 0.15);
               const k0 = kcalOf(eaten(m.items));
               maxSnackShare = Math.max(maxSnackShare, k0 / dayKcal);
               if (k0 > cap * 1.05) fail(`${tag}: colación de ${Math.round(k0)} kcal (tope ${Math.round(cap)})`);

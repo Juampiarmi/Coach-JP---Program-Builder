@@ -13,6 +13,8 @@ const fails: string[] = [];
 let checks = 0;
 let worst = 0;
 let minOpts = 99;
+let mealsTotal = 0;
+let fewOpts = 0;
 const tr = trainingOf({ trainingTime: '18:00', sessionMinutes: 60 });
 
 for (const plan of BANK_PLAN_IDS)
@@ -34,9 +36,14 @@ for (const plan of BANK_PLAN_IDS)
           for (const m of meals) {
             const opts = [{ title: m.title ?? '', items: m.items }, ...(m.alts ?? [])];
             minOpts = Math.min(minOpts, opts.length);
-            // Vegetariano sin huevo ni legumbres: casi toda la proteína es láctea; se aceptan 2 opciones (caso extremo).
+            // Paridad estricta entre opciones (±10 % kcal, ±15 % proteína): una alternativa despareja no se ofrece, así que
+            // con restricciones combinadas puede haber menos de 3. Piso: 2 opciones; 1 en Keto / Low Carb con alergias
+            // (las fuentes de grasa se reducen a pocas), con alergias combinadas y en el vegetariano sin huevo ni legumbres.
             const extreme = (variant === 'veg' || set.includes('veg')) && set.includes('legumes') && (set.includes('egg') || set.includes('dairy'));
-            if (opts.length < (extreme ? 2 : 3)) fails.push(`${tag} · ${m.name}: sólo ${opts.length} opciones aptas`);
+            const diet = variant === 'keto' || variant === 'lowcarb';
+            mealsTotal++;
+            if (opts.length < 3) fewOpts++;
+            if (opts.length < (extreme || diet || set.length > 1 ? 1 : 2)) fails.push(`${tag} · ${m.name}: sólo ${opts.length} opciones aptas`);
             for (const o of opts) {
               for (const it of o.items) {
                 checks++;
@@ -78,7 +85,9 @@ for (const plan of BANK_PLAN_IDS)
   if (seals.join() !== 'Sin TACC,Sin lactosa') fails.push(`Sellos: ${seals.join()}`);
 }
 
-console.log(`Alergias: ${checks} verificaciones · ${SETS.length} combinaciones de restricciones · peor cierre ${(worst * 100).toFixed(1)} % · mínimo ${minOpts} opciones por comida`);
+// Con todas las combinaciones juntas, las comidas con menos de 3 opciones parejas tienen que ser la excepción (≤ 1 %).
+if (fewOpts / Math.max(1, mealsTotal) > 0.01) fails.push(`${fewOpts} de ${mealsTotal} comidas con menos de 3 opciones (${((fewOpts / mealsTotal) * 100).toFixed(2)} %, máx. 1 %)`);
+console.log(`Alergias: ${checks} verificaciones · ${SETS.length} combinaciones de restricciones · peor cierre ${(worst * 100).toFixed(1)} % · mínimo ${minOpts} opciones por comida · ${fewOpts} de ${mealsTotal} comidas con < 3 opciones`);
 if (fails.length) {
   console.error(fails.slice(0, 30).join('\n'));
   console.error(`\n✗ ${fails.length} problemas de alérgenos`);
