@@ -19,21 +19,25 @@ const pct = (x: number) => `${x >= 0 ? '+' : ''}${Math.round(x * 100)} %`;
 const short = (n: string) => n.replace(/ \(.*\)$/, '');
 
 /** Botón «Cambiar por plato del Banco Global» de una opción (0 = Opción 1). */
-export function BankSwapButton({ meal, slot, compact }: { meal: Meal; slot: number; compact?: boolean }) {
+export function BankSwapButton({ meal, slot, compact, quick }: { meal: Meal; slot: number; compact?: boolean; quick?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
-        data-bank-swap={slot}
+        {...(quick ? { 'data-qv-bank': slot } : { 'data-bank-swap': slot })}
         onClick={() => setOpen(true)}
         title="Abre el Banco Global filtrado para este alumno y ordenado por cercanía a esta opción"
-        className={cx(
-          'flex items-center gap-1.5 rounded-md border border-[#22C55E]/40 px-2 py-1 font-mono text-[9.5px] font-bold tracking-[0.08em] text-[#4ADE80] transition hover:border-[#22C55E]/70 hover:bg-[#22C55E]/10',
-          compact && 'px-1.5',
-        )}
+        className={
+          quick
+            ? 'flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg border border-[#22C55E]/40 px-2 text-[12.5px] font-semibold text-[#4ADE80] transition hover:border-[#22C55E]/70 hover:bg-[#22C55E]/10'
+            : cx(
+                'flex items-center gap-1.5 rounded-md border border-[#22C55E]/40 px-2 py-1 font-mono text-[9.5px] font-bold tracking-[0.08em] text-[#4ADE80] transition hover:border-[#22C55E]/70 hover:bg-[#22C55E]/10',
+                compact && 'px-1.5',
+              )
+        }
       >
-        <Library className="h-3.5 w-3.5" /> {compact ? 'BANCO' : 'Cambiar por plato del Banco Global'}
+        <Library className="h-3.5 w-3.5 flex-none" /> {quick ? 'Cambiar plato' : compact ? 'BANCO' : 'Cambiar por plato del Banco Global'}
       </button>
       {open && <BankSwapModal meal={meal} slot={slot} onClose={() => setOpen(false)} />}
     </>
@@ -172,7 +176,7 @@ function PreviewBlock({ who, title, items, ref0 }: { who: string; title: string;
 }
 
 /** Reemplazo cruzado por macro de un ingrediente (proteína ⇄ otra familia, carbo ⇄ otra fuente). */
-export function CrossSwapButton({ meal, slot, item }: { meal: Meal; slot: number; item: FoodItem }) {
+export function CrossSwapButton({ meal, slot, item, quick }: { meal: Meal; slot: number; item: FoodItem; quick?: boolean }) {
   const plan = usePlanStore((s) => s.plan);
   const crossSwap = usePlanStore((s) => s.crossSwap);
   const [open, setOpen] = useState(false);
@@ -195,11 +199,11 @@ export function CrossSwapButton({ meal, slot, item }: { meal: Meal; slot: number
     <>
       <button
         type="button"
-        data-cross-swap
+        {...(quick ? { 'data-qv-cross': '' } : { 'data-cross-swap': '' })}
         onClick={() => setOpen(true)}
         title="Reemplazo cruzado: otra familia con la misma proteína / carbos"
         aria-label={`Reemplazo cruzado de ${item.food}`}
-        className="flex min-h-[32px] items-center gap-1 rounded-md border border-cyan-hud/30 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-cyan-hud hover:bg-cyan-hud/10"
+        className={cx('flex items-center gap-1 rounded-md border border-cyan-hud/30 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-cyan-hud hover:bg-cyan-hud/10', quick ? 'min-h-[44px] px-2.5' : 'min-h-[32px]')}
       >
         <ArrowLeftRight className="h-3 w-3" /> CRUZADO
       </button>

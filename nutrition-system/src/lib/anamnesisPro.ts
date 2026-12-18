@@ -92,6 +92,8 @@ export function sanitizeAnamnesis(raw: unknown): Anamnesis {
     goal: typeof a.goal === 'string' && GOALS.some((g) => g.id === a.goal) ? a.goal : d.goal,
     season: a.season && a.season in SEASON_LABEL ? a.season : d.season,
     basket: Array.isArray(a.basket) ? a.basket.filter((x): x is string => typeof x === 'string') : null,
+    ...(typeof a.cravings === 'boolean' ? { cravings: a.cravings } : {}),
+    ...(typeof a.noCook === 'boolean' ? { noCook: a.noCook } : {}),
   };
 }
 

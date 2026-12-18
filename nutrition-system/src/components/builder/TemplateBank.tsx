@@ -11,6 +11,7 @@ import {
   BANK_GOALS,
   BANK_PLAN_IDS,
   BANK_VARIANTS,
+  bankPrefsOf,
   buildBankPlan,
   goalOf,
   planLabel,
@@ -45,7 +46,7 @@ const chip = (on: boolean) =>
 export function bankPreview(athlete: AthletePlan, sel: BankSelection, onApply: () => void): PreviewData {
   const g = goalOf(sel.plan);
   const allergies = allergiesOf(athlete);
-  const bp = buildBankPlan(sel, athlete.profile.weightKg, trainingOf(athlete.profile), fixedFromAnamnesis(athlete.anamnesis), allergies);
+  const bp = buildBankPlan(sel, athlete.profile.weightKg, trainingOf(athlete.profile), fixedFromAnamnesis(athlete.anamnesis), allergies, bankPrefsOf(athlete));
   const warnings = [
     ...(sel.variant === 'stacc' || allergies.includes('gluten') ? [STACC_WARNING] : []),
     ...(allergies.length ? [`Adaptado a las restricciones de ${athlete.profile.name}: ${allergies.map((a) => ALLERGEN_INFO[a].label.toLowerCase()).join(', ')}. Los platos con esos ingredientes se cambian por otros aptos o se sustituye el ingrediente por un equivalente seguro.`] : []),

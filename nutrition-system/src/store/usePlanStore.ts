@@ -1,5 +1,6 @@
 'use client';
 
+import { fitMealToDay, regenerateSource } from '@/lib/quickEdit';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { BODY_FAT_BANDS, EMPTY_SKINFOLDS, hydrationDefaults, jp7BodyFat, PHASE_PRESETS, trainingWeekdays } from '@/lib/bioenergetics';
@@ -101,6 +102,10 @@ interface PlanState {
   buildFromBank: () => void;
   /** Un plato del banco como Opción 1 + 2 variantes equivalentes (isocalóricas / isoproteicas) auto-escaladas. */
   assignTriple: (mealId: string, src: BankSource) => boolean;
+  /** Vista rápida: ajusta los gramos de UNA comida para que el día cierre en sus kcal (kcal movidas). */
+  fitMealToDay: (mealId: string) => number;
+  /** Vista rápida: regenera UNA comida con otro plato del Recetario (Opción 1 + 2 variantes). */
+  regenerateMeal: (mealId: string, day: DayMode) => boolean;
   /** Reemplaza la Opción `slot + 1` (0 = Opción 1) por un plato del Banco Global escalado (y a la pareja). */
   replaceOption: (mealId: string, slot: number, src: BankSource) => boolean;
   /** Reemplazo cruzado por macro de un ingrediente de la Opción `slot + 1` (0 = Opción 1). */
@@ -399,6 +404,17 @@ export const usePlanStore = create<PlanState>()(
         if (partner && partner.partnerId === next.id && !next.partnerSyncAt) set({ plan: touch(next), roster: { ...s.roster, [partner.id]: mirrorForPartner(partner, touch(next)) } });
         else set({ plan: touch(next) });
         return true;
+      },
+      fitMealToDay: (mealId) => {
+        const r = fitMealToDay(get().plan, mealId);
+        if (r.moved) set({ plan: touch(r.plan) });
+        return Math.round(r.moved);
+      },
+      regenerateMeal: (mealId, day) => {
+        const s = get();
+        const meal = s.plan.meals.find((m) => m.id === mealId);
+        const src = meal && regenerateSource(meal, s.plan, day);
+        return src ? get().assignTriple(mealId, src) : false;
       },
       replaceOption: (mealId, slot, src) => {
         const s = get();

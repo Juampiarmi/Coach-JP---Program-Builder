@@ -154,6 +154,10 @@ export interface Anamnesis {
   sports: string[];
   /** Objetivo nutricional deportivo (id). */
   goal: string;
+  /** Antojos frecuentes (ficha de ingreso): colaciones proteicas primero y postre saludable para cerrar el día. */
+  cravings?: boolean;
+  /** «Casi no cocino» (ficha de ingreso): el banco prioriza lo práctico (sin horno ni guisos). */
+  noCook?: boolean;
   season: SeasonPhase;
   /**
    * Canasta de alimentos permitidos: ids de la Food & Brand DB tildados para este atleta.

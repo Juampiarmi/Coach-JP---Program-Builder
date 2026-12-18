@@ -3,10 +3,10 @@
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, Plus, X, Zap } from 'lucide-react';
-import { trainingOf } from '@/lib/agenda';
+import { fixedFromAnamnesis, trainingOf } from '@/lib/agenda';
 import { ALLERGIES } from '@/lib/anamnesisPro';
 import { fmt0, fmt1 } from '@/lib/bioenergetics';
-import { BANK_GOALS, buildBankPlan, planLabel, type BankGoal, type BankPlanId, type BankSelection } from '@/lib/planBank';
+import { BANK_GOALS, bankPrefsOf, buildBankPlan, goalFromPlan, planLabel, type BankGoal, type BankPlanId, type BankSelection } from '@/lib/planBank';
 import { SPORTS } from '@/lib/precalc';
 import type { DayMode, Sex, Sport } from '@/lib/types';
 import { usePlanStore } from '@/store/usePlanStore';
@@ -64,14 +64,14 @@ function QuickAssign({ onClose }: { onClose: () => void }) {
     heightCm: pr.heightCm,
     age: pr.age,
     sport: pr.sport ?? (pr.discipline === 'bodybuilding' ? 'gym' : 'crossfit'),
-    goal: pr.phase === 'surplus' ? 'hip' : pr.phase === 'recomp' ? 'def' : 'rec',
+    goal: goalFromPlan(plan.anamnesis?.goal, pr.phase),
     allergies: plan.anamnesis?.allergies ?? [],
     trainingTime: pr.trainingTime || '18:00',
   });
   const up = (p: Partial<Draft>) => setD((x) => ({ ...x, ...p }));
   const sel: BankSelection = { plan: `${d.sex}-${d.goal}` as BankPlanId, variant: d.allergies.includes('gluten') ? 'stacc' : 'std' };
   const preview = useMemo(
-    () => buildBankPlan(sel, d.weightKg, trainingOf({ trainingTime: d.trainingTime, sessionMinutes: pr.sessionMinutes }), {}, d.allergies as never),
+    () => buildBankPlan(sel, d.weightKg, trainingOf({ trainingTime: d.trainingTime, sessionMinutes: pr.sessionMinutes }), fixedFromAnamnesis(d.who === 'this' ? plan.anamnesis : undefined), d.allergies as never, d.who === 'this' ? bankPrefsOf(plan) : {}),
     [sel.plan, sel.variant, d.weightKg, d.trainingTime, d.allergies.join(), pr.sessionMinutes], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const canNext = step > 0 || (d.name.trim() && d.weightKg >= 30 && d.heightCm >= 100 && d.age >= 10);

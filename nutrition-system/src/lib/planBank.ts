@@ -129,6 +129,93 @@ export const KCAL_FLOOR: Record<Sex, number> = { F: 1400, M: 1800 };
 const TIER_B: Record<Sex, number> = { F: 1700, M: 2600 };
 export const SEX_LABEL: Record<Sex, string> = { F: 'Mujer activa', M: 'Hombre activo' };
 export const SEX_RANGE: Record<Sex, string> = { F: '1.400 – 2.100 kcal', M: '2.000 – 3.200 kcal' };
+/**
+ * Topes de energía por toma (kcal de lo que se come; la isotónica es para tomar durante el entreno y no cuenta).
+ * Una colación es una colación: entre comidas no entra un plato principal. Antes de entrenar (≤ 75 min) la toma es
+ * chica, de fácil digestión, con poca grasa y sin un vaso de leche (ISSN / ACSM: 1-4 g/kg de carbos 1-4 h antes,
+ * y a menos de 1 h sólo carbos simples en poca cantidad). La de después de entrenar es la comida de recuperación
+ * (proteína ~0,3 g/kg + carbos ≥ 0,8 g/kg): un poco más grande, pero sigue siendo una colación. En días muy grandes
+ * el tope sube con el día (colación ≤ 15 %, antes de entrenar ≤ 9 %, después ≤ 18 % de las kcal). Si con estos topes faltan calorías, el cierre del día
+ * agranda las comidas principales (dentro de su tope) o suma otra colación o el postre, nunca una colación gigante.
+ */
+export const SNACK_KCAL: Record<Sex, { snack: number; pre: number; post: number }> = { F: { snack: 340, pre: 220, post: 400 }, M: { snack: 460, pre: 300, post: 560 } };
+/** Grasa máxima (g) de la toma de antes de entrenar: la grasa retrasa el vaciado gástrico. */
+export const PRE_FAT_MAX = 6;
+
+/** Preferencias del alumno (ficha de ingreso / anamnesis): ordenan las opciones, no cambian los macros. */
+export interface BankPrefs {
+  /** Alimentos favoritos (ids de la base): las recetas que los usan van primero. */
+  favorites?: string[];
+  /** Alimentos que no come: las recetas que los usan salen (si quedan opciones suficientes). */
+  aversions?: string[];
+  /** «Casi no cocino»: primero lo práctico (sin horno, guisos ni preparaciones caseras largas). */
+  quick?: boolean;
+  /** Antojos frecuentes: colaciones proteicas (saciedad) y postre saludable para cerrar el día. */
+  cravings?: boolean;
+}
+
+/** Texto libre de la ficha («pollo, carne, atún, pan negro…») → ids de alimentos de la base. */
+const FOOD_WORDS: [RegExp, string[]][] = [
+  [/pollo|pechuga/, ['pollo']],
+  [/carne|vaca|bife|peceto|lomo|cuadril|nalga/, ['cuadril', 'lomo', 'nalga', 'picada']],
+  [/at[uú]n/, ['atun']],
+  [/merluza|pescado/, ['merluza']],
+  [/cerdo/, ['cerdo']],
+  [/huevo/, ['huevo', 'claras']],
+  [/yamani|arroz/, ['arroz', 'yamani', 'arroz-integral', 'galletas-arroz', 'tostadas-arroz']],
+  [/\bpapas?\b/, ['papa']],
+  [/batata/, ['batata']],
+  [/avena/, ['avena', 'granola']],
+  [/fideo/, ['fideos', 'fideos-integrales']],
+  [/\bpan\b|tostada/, ['pan', 'pan-lactal']],
+  [/quinoa/, ['quinoa']],
+  [/fruta/, ['banana', 'manzana', 'naranja', 'frutillas', 'pera', 'arandanos']],
+  [/banana/, ['banana']],
+  [/manzana/, ['manzana']],
+  [/frutilla/, ['frutillas']],
+  [/palta/, ['palta']],
+  [/man[ií]/, ['mani']],
+  [/nuez|nueces/, ['nueces']],
+  [/almendra/, ['almendras']],
+  [/oliva/, ['oliva']],
+  [/yogur/, ['yogur', 'yogur-proteico']],
+  [/ricota/, ['ricota']],
+  [/queso/, ['queso-light', 'untable']],
+  [/lenteja/, ['lentejas']],
+  [/garbanzo/, ['garbanzos']],
+  [/poroto/, ['porotos']],
+  [/leche/, ['leche']],
+  [/br[oó]coli/, ['brocoli']],
+];
+export function foodIdsFromText(text: string | undefined): string[] {
+  const out = new Set<string>();
+  for (const part of String(text ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/[,;/\n]|\by\b/)) {
+    for (const [re, ids] of FOOD_WORDS) if (re.test(part)) ids.forEach((id) => FOOD_BY_ID[id] && out.add(id));
+  }
+  return [...out];
+}
+/** Antojos en la ficha o en las notas («tengo muchos antojos», ansiedad por lo dulce, picoteo). */
+export const CRAVINGS_RE = /antojo|ansiedad por (lo )?dulce|picote|picoteo/i;
+/** Preferencias del alumno para el banco, desde su anamnesis y perfil. */
+export function bankPrefsOf(plan: { anamnesis?: Partial<{ favorites: string; aversions: string; noCook: boolean; cravings: boolean }>; profile?: { notes?: string } }): BankPrefs {
+  const an = plan.anamnesis ?? {};
+  return {
+    favorites: foodIdsFromText(an.favorites),
+    aversions: foodIdsFromText(an.aversions),
+    quick: an.noCook === true,
+    cravings: an.cravings ?? CRAVINGS_RE.test(plan.profile?.notes ?? ''),
+  };
+}
+
+/** Objetivo del banco desde la anamnesis (ficha de ingreso): «Rendimiento deportivo» es el plan de rendimiento, no recomposición. */
+export function goalFromPlan(goal: string | undefined, phase: string): BankGoal {
+  if (goal === 'peri') return 'ren';
+  if (goal === 'cut') return 'def';
+  if (goal === 'hypertrophy') return 'hip';
+  if (goal === 'recomp') return 'rec';
+  return phase === 'surplus' ? 'hip' : phase === 'recomp' ? 'def' : 'rec';
+}
+
 /** Pesos de referencia (vista previa y prueba automática). */
 export const REF_WEIGHTS: Record<Sex, number[]> = { F: [48, 54, 60, 66, 72, 78], M: [62, 70, 78, 86, 94, 102] };
 
@@ -487,7 +574,12 @@ function daySlots(n: number, day: MealDay, tr: BankTraining = DEFAULT_TRAINING, 
   let left = n0;
   for (const kind of order) {
     if (!left) break;
-    const { times, lo, hi } = snackTries(kind, a, tr);
+    const tries = snackTries(kind, a, tr);
+    const { lo, hi } = tries;
+    // La colación de media mañana va a mitad de camino entre el desayuno y el almuerzo (no pegada al desayuno),
+    // salvo que entrene a la mañana (ahí la agenda la usa como toma de después de entrenar).
+    const mid = (a.B + a.L) / 2;
+    const times = kind === 'mid' && !(on && tr.start < 13 * 60) ? [...tries.times].sort((x, y) => Math.abs(x - mid) - Math.abs(y - mid)) : tries.times;
     const t = times.find((x) => x > lo && x < hi && fits(x, taken.map((p) => p.at), a, tr, on));
     if (t === undefined) continue;
     taken.push(at(kind, t));
@@ -505,11 +597,12 @@ function daySlots(n: number, day: MealDay, tr: BankTraining = DEFAULT_TRAINING, 
     return p;
   };
   const hasPre = taken.some((x) => x.kind === 'pre');
+  const hasPostMerienda = on && taken.some((x) => (x.kind === 'merienda' || x.kind === 'mid') && x.at >= tr.end && x.at <= tr.end + 120 && x.kind === 'merienda');
   return taken
     .map((p) => {
       if (p.kind === 'pre') {
         const morning = !taken.some((x) => x.kind === 'mid') && p.at >= 9 * 60 && p.at < 12 * 60;
-        return { ...p, name: morning ? 'Colación de media mañana' : 'Merienda' };
+        return { ...p, name: morning ? 'Colación de media mañana' : hasPostMerienda ? 'Colación antes de entrenar' : 'Merienda' };
       }
       // Si la merienda pre-entreno existe, la otra toma de la tarde pasa a «Colación de tarde» (sin nombres repetidos).
       if (p.kind === 'merienda' && hasPre && !(on && p.at >= tr.end && p.at <= tr.end + 120)) return { ...p, name: 'Colación de tarde' };
@@ -685,6 +778,23 @@ interface Work {
   added: Set<string>;
   /** Volumen sólido disponible (el postre comparte el de la cena). */
   vol?: () => number;
+  /** Tope de energía de la toma (colaciones y la toma de antes de entrenar); sin tope en las comidas principales. */
+  kcalCap?: number;
+  /** Toma de antes de entrenar (≤ 2 h): poca grasa; la isotónica para el entreno va acá. */
+  pre?: boolean;
+  /** Toma de después de entrenar: proteína + carbos para recuperar, sin isotónica ni grasas agregadas. */
+  post?: boolean;
+  /** Comida principal 1-4 h antes de entrenar: sin agregar grasas (palta, aceite extra). */
+  preMain?: boolean;
+}
+
+/** Energía de lo que se come en la toma (la isotónica es para durante el entreno). */
+const eatenKcal = (g: Record<string, number>) => totals(toItems(Object.fromEntries(Object.entries(g).filter(([id]) => id !== 'isotonica')))).kcal;
+/** Gramos que todavía entran por el tope de energía de la toma (Infinity sin tope). */
+function kcalRoomGrams(w: Work, id: string, st: number) {
+  if (w.kcalCap === undefined || id === 'isotonica') return Infinity;
+  const kpg = kcalOf(FOOD_BY_ID[id]) / 100;
+  return Math.max(0, Math.floor((w.kcalCap - eatenKcal(w.grams[0])) / kpg / st) * st);
 }
 
 /** Ingrediente ajustable de la opción 1 para subir / bajar energía (los fijos y las verduras no se tocan). */
@@ -746,6 +856,8 @@ function nudge(w: Work, id: string, kcalWanted: number, ctx: Ctx, opts: { allowN
     // Tope de volumen de la toma: si no entra, se agranda hasta donde entra (o se busca densidad en otro lado).
     const room = roomFor(w, id, ctx);
     if (next - cur > room) next = cur + Math.max(0, Math.floor(room / st) * st);
+    const kroom = kcalRoomGrams(w, id, st);
+    if (next - cur > kroom) next = cur + kroom;
     if (next > 0 && next < cap.min) return 0;
     if (!isLiquid(id) && next > cur) makeRoom(w, id, next - cur, ctx);
   } else {
@@ -788,9 +900,14 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
   // Mujer: la energía que falta sale primero de densidad limpia (miel, membrillo, frutos secos, palta, aceite) y
   // recién después de agrandar el plato. Hombre: primero el plato (dentro de su tope), después los módulos.
   const up = (k: 'c' | 'f'): Move[] => (ctx.sex === 'F' ? [...mods(k), ...parts(k)] : [...parts(k), ...mods(k)]);
-  const parts = (k: 'c' | 'f'): Move[] => ws.flatMap((w) => adjustable(w, k).map((id): Move => [w, id, { allowNew: k === 'f' }]));
+  // Keto / low carb: la energía sale de las grasas, así que antes y después de entrenar también van (la regla no aplica).
+  const noFat = (w: Work) => !ctx.diet && (w.pre || w.post || w.preMain);
+  const parts = (k: 'c' | 'f'): Move[] => ws.filter((w) => !(k === 'f' && noFat(w))).flatMap((w) => adjustable(w, k).map((id): Move => [w, id, { allowNew: k === 'f' }]));
   // Carbo líquido para el entreno (isotónica): en la toma pegada al entreno (antes o después), sin volumen sólido.
-  const preTraining = (w: Work) => w.slot.kind === 'pre' || /(antes|después) de entrenar/.test(w.slot.name);
+  // Sólo en la toma de ANTES (para tomar durante la sesión): después de entrenar la recarga es comida de verdad.
+  const preTraining = (w: Work) => !!w.pre;
+  // Una colación suma como mucho 2 módulos de densidad (nada de «galletas + banana + miel + nueces + fruta»).
+  const snackFull = (w: Work, id: string) => !ctx.diet && w.kcalCap !== undefined && w.added.size >= 2 && !w.added.has(id);
   const mods = (k: 'c' | 'f'): Move[] => [
     ...ws.flatMap((w) => (k === 'c' && preTraining(w) && !ctx.diet && (!ctx.ok || ctx.ok('isotonica')) ? [[w, 'isotonica', { allowNew: true, max: 500 }] as Move] : [])),
     ...ws.flatMap((w) =>
@@ -801,12 +918,15 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
         .filter((id) => id && (!ctx.ok || ctx.ok(id)) && !adjustable(w, k).includes(id))
         // Con postre en la cena, nada de fruta de postre aparte (un solo postre).
         .filter((id) => !(w.slot.kind === 'dinner' && ws.some((d) => d.slot.kind === 'dessert')))
+        .filter((id) => !(k === 'f' && noFat(w)) && !snackFull(w, id))
         .map((id): Move => [w, id, { allowNew: true, max: ctx.diet ? undefined : MODULE_MAX[id] }]),
     ),
   ];
+  // Si sobra energía, se recorta primero lo más tarde del día (la cena, cerca de dormir) y después hacia atrás.
+  const late = [...ws].sort((a, b) => ((b.slot as Placed).at ?? 0) - ((a.slot as Placed).at ?? 0));
   const down = (k: 'p' | 'c' | 'f'): Move[] => [
-    ...ws.flatMap((w) => [...w.added].filter((id) => (k === 'f' ? [...modsOf(w.slot.kind, ctx).f, 'semillas'] : [...modsOf(w.slot.kind, ctx).c, 'isotonica']).includes(id)).map((id): Move => [w, id, { floor: 0 }])),
-    ...ws.flatMap((w) => adjustable(w, k).map((id): Move => [w, id, k === 'f' ? { floor: 0 } : {}])),
+    ...late.filter((w) => !(w.post && k !== 'f')).flatMap((w) => [...w.added].filter((id) => (k === 'f' ? [...modsOf(w.slot.kind, ctx).f, 'semillas'] : [...modsOf(w.slot.kind, ctx).c, 'isotonica']).includes(id)).map((id): Move => [w, id, { floor: 0 }])),
+    ...late.filter((w) => !(w.post && k !== 'f')).flatMap((w) => adjustable(w, k).map((id): Move => [w, id, k === 'f' ? { floor: 0 } : {}])),
   ];
   const kpgOf = (id: string) => kcalOf(FOOD_BY_ID[id]) / 100;
   // Antes de cerrar: proteína muy por encima de la meta (varias comidas en su porción mínima) se recorta una vez
@@ -851,6 +971,8 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
           if (gap > 0) {
             const room = roomFor(w, id, ctx);
             if (next - cur > room) next = cur + Math.max(0, Math.floor(room / st) * st);
+            const kroom = kcalRoomGrams(w, id, st);
+            if (next - cur > kroom) next = cur + kroom;
             if (next > 0 && next < cap.min) continue;
           }
           if (gap < 0 && next < cap.min && floor === 0) next = 0;
@@ -910,7 +1032,7 @@ function fitAlt(rec: R, g: Record<string, number>, kcal: number, slot: SlotDef, 
  * Orden de las opciones según el objetivo: en hipertrofia y rendimiento (más carbos, proteína 1,8-2 g/kg) las
  * colaciones arrancan por las livianas en proteína; en definición y recomposición, por las proteicas (saciedad).
  */
-function ordered(goal: BankGoal, kind: SlotKind, recs: R[], lightF = false): R[] {
+function ordered(goal: BankGoal, kind: SlotKind, recs: R[], lightF = false, proteinFirst = false): R[] {
   const lean = (r: R) => (r.parts.some((p) => p.r === 'p' && (p.min ?? 1) > 0) || r.parts.some((p) => p.r === 'x' && /alfajor|yogur|whey|barra|huevo|queso|jamon/.test(p.id)) ? 1 : 0);
   // Desayuno de la mujer liviana: la opción sin proteína animal (tostadas con palta y fruta) entra entre las 5 opciones
   // (segunda), para que el cierre la use si la proteína del día se pasa de 2,3 g/kg.
@@ -923,7 +1045,8 @@ function ordered(goal: BankGoal, kind: SlotKind, recs: R[], lightF = false): R[]
   if (!['pre', 'mid', 'merienda', 'dessert', 'extra'].includes(kind)) return recs;
   // Mujer liviana (< 60 kg): con el bife de ≥ 120 g en almuerzo y cena la proteína ya está cubierta; las colaciones
   // arrancan por fruta, frutos secos, palta o tostadas.
-  const carbFirst = lightF || goal === 'hip' || goal === 'ren';
+  // Antojos: las colaciones arrancan por las proteicas (más saciedad), salvo la de antes de entrenar.
+  const carbFirst = kind === 'pre' || (!proteinFirst && (lightF || goal === 'hip' || goal === 'ren'));
   return [...recs].sort((a, b) => (carbFirst ? lean(a) - lean(b) : lean(b) - lean(a)));
 }
 
@@ -976,7 +1099,38 @@ function femaleNoMilk(rec: R): R {
   return rec;
 }
 
-function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot, tr: BankTraining, fixed: BankMainTimes, allergies: Allergen[], weightKg = 70): Meal[] {
+/** Recetas con legumbres: pesadas para la comida de antes de entrenar (gases, fibra, digestión lenta). */
+const LEGUMES = new Set(['lentejas', 'garbanzos', 'porotos', 'hummus', 'soja-texturizada']);
+/** Grasas densas que no van en la toma de antes de entrenar. */
+const PRE_FATS = new Set(['mani', 'nueces', 'almendras', 'palta', 'semillas', 'aceitunas', 'oliva']);
+/** Preparaciones largas (horno, guisos, caseras): al final para quien «casi no cocina». */
+const ELABORATE = /horno|guis|caser|milanesa|panqueque|pizza|tarta|bud[ií]n|mug cake|alb[oó]ndiga|relleno|lasa[ñn]a|empanada|ñoquis|asad[oa]s/i;
+const hasPart = (r: R, ids: Set<string>) => r.parts.some((p) => ids.has(p.id));
+/** Toma apta para antes de entrenar: sin grasas densas ni un vaso de leche. */
+const preFriendly = (r: R) => !r.parts.some((p) => PRE_FATS.has(p.id) && (p.r === 'f' ? (p.min ?? 1) > 0 || true : (p.g ?? 0) >= 10)) && !r.parts.some((p) => MILK.has(p.id) && (p.r !== 'x' || (p.g ?? 0) >= 200) && !(p.r === 'p' && p.min === 0));
+/** Puntaje de la toma de después de entrenar: proteína real (lo primero) + carbos, sin grasa agregada. */
+const postScore = (r: R) =>
+  (r.parts.some((p) => p.r === 'p' && (p.min ?? 1) > 0) || r.parts.some((p) => p.r === 'x' && ['yogur', 'leche', 'huevo', 'queso-light', 'jamon', 'ricota', 'yogur-proteico', 'barra-proteica', 'alfajor-proteico'].includes(p.id)) ? 3 : 0) +
+  (r.parts.some((p) => p.r === 'c') || r.parts.some((p) => p.r === 'x' && ['fruit', 'carb'].includes(FOOD_BY_ID[p.id]?.group ?? '')) ? 2 : 0) -
+  (r.parts.some((p) => p.r === 'f' && PRE_FATS.has(p.id)) ? 1 : 0);
+
+/** Sin cafeína de noche (≥ 19:30 o la cena): el mate y el café pasan a té de hierbas / leche sola. */
+const NIGHT_FROM = 19 * 60 + 30;
+function decaf(text: string) {
+  return text
+    .replace(/^Mate con (\w)/, (_, c: string) => c.toUpperCase())
+    .replace(/^Mate, (\w)/, (_, c: string) => c.toUpperCase())
+    .replace(/^Café con leche y /, 'Vaso de leche y ')
+    .replace(/ con café con leche/, ' con un vaso de leche')
+    .replace(/\s*Con mate( amargo)?( o (té|café))?\./g, ' Con té de hierbas o agua.')
+    .replace(/\s*Con mate o café\./g, ' Con té de hierbas o agua.')
+    .replace(/Con mate( o té)?\./g, 'Con té de hierbas o agua.')
+    .replace(/Café o mate sin azúcar\./g, 'Con té de hierbas o agua.')
+    .replace(/café con \{(leche[a-z-]*)\} de leche/g, '{$1} de leche tibia')
+    .replace(/ Con mate\.$/, ' Con té de hierbas o agua.');
+}
+
+function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot, tr: BankTraining, fixed: BankMainTimes, allergies: Allergen[], weightKg = 70, prefs: BankPrefs = {}): Meal[] {
   const sex = sexOf(sel.plan);
   const veg = sel.variant === 'veg' || allergies.includes('veg');
   const diet = sel.variant === 'keto' || sel.variant === 'lowcarb' ? sel.variant : undefined;
@@ -989,28 +1143,126 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
   // Alergias: recetas aptas primero; si no alcanzan, las otras con el ingrediente sustituido por un equivalente seguro.
   // Como mucho 5 opciones por comida (la sugerida + 4 alternativas): 3 clásicas del banco + 2 del Recetario Coach JP,
   // que rotan entre el día de entreno y el de descanso y entre almuerzo y cena (más variedad en la semana).
-  const recipes = Object.fromEntries(
-    (Object.keys(base) as SlotKind[]).map((k) => {
+  type Moment = { pre?: boolean; post?: boolean; preMain?: boolean };
+  const fav = new Set(prefs.favorites ?? []);
+  const avoid = new Set(prefs.aversions ?? []);
+  const prefScore = (r: R) => Math.min(2, r.parts.filter((p) => fav.has(p.id)).length) - (prefs.quick && ELABORATE.test(r.title) ? 2 : 0);
+  /** Saca lo que no corresponde al momento (o lo manda al final si no quedan opciones suficientes) y ordena por preferencias. */
+  const tune = (list: R[], k: SlotKind, m: Moment) => {
+    const keep = (bad: (r: R) => boolean, xs: R[]) => (xs.filter((r) => !bad(r)).length >= 3 ? xs.filter((r) => !bad(r)) : [...xs.filter((r) => !bad(r)), ...xs.filter(bad)]);
+    let xs = keep((r) => hasPart(r, avoid), list);
+    if (m.preMain) xs = keep((r) => hasPart(r, LEGUMES), xs);
+    if (m.pre && !diet) xs = keep((r) => !preFriendly(r), xs);
+    xs = xs.map((r, i) => ({ r, i, s: prefScore(r) + (m.post ? postScore(r) * 2 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.r);
+    return xs;
+  };
+  // Antojos: en definición y recomposición las colaciones arrancan por las proteicas (saciedad). En rendimiento e
+  // hipertrofia no: ahí los carbos mandan (rendimiento y recuperación) y la estrategia es el postre que cierra el día.
+  const proteinFirst = !!prefs.cravings && goalId !== 'ren' && goalId !== 'hip';
+  const cache = new Map<string, R[]>();
+  const recipesFor = (k: SlotKind, m: Moment = {}): R[] => {
+    const key = `${k}|${m.pre ? 1 : 0}${m.post ? 1 : 0}${m.preMain ? 1 : 0}`;
+    const hit = cache.get(key);
+    if (hit) return hit;
       const opt = { veg, role: SLOT[k].role, sex };
-      const orig = ordered(goalId, k, safeRecipes(base[k], allergies, opt), lightF);
-      const fromCat = ordered(goalId, k, safeRecipes(cat[k] ?? [], allergies, opt), lightF);
+      const orig = tune(ordered(goalId, k, safeRecipes(base[k], allergies, opt), lightF, proteinFirst || (k === 'dessert' && !!prefs.cravings)), k, m);
+      const fromCat = tune(ordered(goalId, k, safeRecipes(cat[k] ?? [], allergies, opt), lightF, proteinFirst || (k === 'dessert' && !!prefs.cravings)), k, m);
       // Cada plan maestro (objetivo × sexo) arranca en otro punto del recetario: entre los 24 planes se usa completo.
       const seed = BANK_GOALS.findIndex((g) => g.id === goalId) * 2 + (sex === 'F' ? 0 : 1);
       const off = fromCat.length ? (seed * 4 + (day === 'off' ? 2 : 0) + (k === 'dinner' ? 2 * 8 + 4 : 0) + (k === 'extra' ? 3 : 0)) % fromCat.length : 0;
       const rot = [...fromCat.slice(off), ...fromCat.slice(0, off)];
       const pick = [...orig.slice(0, 3), ...rot.slice(0, 2)];
       const rest = [...orig.slice(3), ...rot.slice(2)];
-      return [k, [...pick, ...rest].slice(0, 5)];
-    }),
-  ) as Record<SlotKind, R[]>;
-  const slots = daySlots(mealCount(sex, tierB, day, tr), day, tr, fixed);
+      const out = [...pick, ...rest].slice(0, 5);
+      cache.set(key, out);
+      return out;
+  };
+  const recipes = Object.fromEntries((Object.keys(base) as SlotKind[]).map((k) => [k, recipesFor(k)])) as Record<SlotKind, R[]>;
+  /** Momento de cada toma respecto del entreno (sólo el día de entreno). */
+  const momentOf = (slot: SlotDef): Moment => {
+    if (day !== 'on') return {};
+    const at = (slot as Placed).at ?? +slot.time.slice(0, 2) * 60 + +slot.time.slice(3, 5);
+    const snack = slot.role === 'snack' || slot.role === 'peri';
+    if (snack && at < tr.start && tr.start - at <= 120) return { pre: true };
+    if (snack && at >= tr.end && at <= tr.end + 120) return { post: true };
+    if ((slot.role === 'lunch' || slot.role === 'breakfast') && at < tr.start && tr.start - at >= 60 && tr.start - at <= 240) return { preMain: true };
+    return {};
+  };
+  // La comida principal 1-4 h antes de entrenar: un poco más de carbos y menos grasa (digestión más rápida).
+  const slots = daySlots(mealCount(sex, tierB, day, tr), day, tr, fixed).map((p) => (momentOf(p).preMain ? { ...p, w: [p.w[0], p.w[1] * 1.1, p.w[2] * 0.75] as [number, number, number] } : p));
   const wsum = slots.reduce((a, k) => [a[0] + k.w[0], a[1] + k.w[1], a[2] + k.w[2]], [0, 0, 0]);
   const mkWork = (slot: SlotDef, share?: [number, number, number], only?: R[]): Work => {
     const s = share ?? [slot.w[0] / wsum[0], slot.w[1] / wsum[1], slot.w[2] / wsum[2]];
     const T = { p: target.p * s[0], c: target.c * s[1], f: target.f * s[2], kcal: 0 };
+    const m = momentOf(slot);
+    const snack = slot.role === 'snack' || slot.role === 'peri';
+    const at = (slot as Placed).at ?? 0;
+    // Tope: el mayor entre el fijo por sexo y una fracción del día (colación ≤ 15 %, pre ≤ 9 %, post ≤ 18 %), para que
+    // un atleta de 4.000 kcal tenga colaciones proporcionadas sin que ninguna se vuelva un plato principal.
+    const kcalCap =
+      snack && slot.kind !== 'dessert'
+        ? m.pre && tr.start - at <= 75 && !ctx.diet
+          ? Math.max(SNACK_KCAL[sex].pre, target.kcal * 0.09)
+          : m.post
+            ? Math.max(SNACK_KCAL[sex].post, target.kcal * 0.18)
+            : Math.max(SNACK_KCAL[sex].snack, target.kcal * 0.15)
+        : undefined;
+    // Después de entrenar: proteína para recuperar (~0,3 g/kg) y carbos para reponer glucógeno (≥ 0,7 g/kg).
+    if (m.post) T.p = Math.max(T.p, Math.min(40, 0.3 * weightKg));
+    if (m.post && !ctx.diet) {
+      T.c = Math.max(T.c, 0.8 * weightKg);
+      T.f = Math.min(T.f, 8);
+    }
+    if (m.pre && !ctx.diet) T.f = Math.min(T.f, PRE_FAT_MAX * 0.6);
     T.kcal = kcalOf(T);
-    const recs = only ?? recipes[slot.kind];
-    return { slot, T, recipes: recs, grams: recs.map((r) => solve(r, T, { ...ctx, role: slot.role })), added: new Set() };
+    if (kcalCap !== undefined && T.kcal > kcalCap * 0.92) {
+      // La colación no crece más allá de su tope: lo que sobra lo reparte el cierre del día en las principales.
+      const k = (kcalCap * 0.92) / T.kcal;
+      if (m.post) {
+        T.f *= k;
+        T.c = Math.max(0, (kcalCap * 0.92 - T.p * 4 - T.f * 9) / 4);
+      } else {
+        T.p *= k;
+        T.c *= k;
+        T.f *= k;
+      }
+      T.kcal = kcalOf(T);
+    }
+    const recs = only ?? recipesFor(slot.kind, m);
+    const w: Work = { slot, T, recipes: recs, grams: recs.map((r) => solve(r, T, { ...ctx, role: slot.role })), added: new Set(), kcalCap, ...m };
+    // Comida principal antes de entrenar: un plato más chico (85 % del volumen) para no entrenar pesado.
+    if (m.preMain) {
+      const vc = Math.round(mealVolumeCap(sex, slot.role) * 0.85);
+      w.vol = () => vc;
+      w.recipes.forEach((r, i) => fitVolume(r, w.grams[i], { ...ctx, role: slot.role }, vc));
+    }
+    // Las porciones mínimas pueden pasar el tope: se recorta primero la grasa, después el carbo y la proteína.
+    const c2 = { ...ctx, role: slot.role };
+    if (kcalCap !== undefined)
+      for (const k of ['f', 'c', 'p'] as const)
+        for (const id of adjustable(w, k)) {
+          for (let i = 0; i < 6 && eatenKcal(w.grams[0]) > kcalCap; i++) if (!nudge(w, id, kcalCap - eatenKcal(w.grams[0]), c2, k === 'f' ? { floor: 0 } : {})) break;
+        }
+    // La de después de entrenar es la comida de recuperación: un poco más de volumen que una colación común.
+    if (m.post) {
+      const vp = mealVolumeCap(sex, 'snack') + 60;
+      w.vol = () => vp;
+    }
+    // Después de entrenar: si la receta no llega a los carbos de recuperación, se completa con fruta o miel
+    // (la energía va a reponer glucógeno ahora y no a agrandar la cena antes de dormir).
+    if (m.post && !ctx.diet) {
+      const cNow = () => totals(toItems(w.grams[0])).c;
+      for (const id of [...adjustable(w, 'c'), 'banana', 'miel']) {
+        if (cNow() >= T.c * 0.95) break;
+        if (ctx.ok && !ctx.ok(id)) continue;
+        const isNew = !(id in w.grams[0]) && !adjustable(w, 'c').includes(id);
+        nudge(w, id, (T.c - cNow()) * 4, c2, { allowNew: true, max: isNew ? MODULE_MAX[id] : undefined });
+      }
+    }
+    if (m.pre && !ctx.diet)
+      for (const id of adjustable(w, 'f'))
+        for (let i = 0; i < 6 && totals(toItems(w.grams[0])).f > PRE_FAT_MAX; i++) if (!nudge(w, id, -(totals(toItems(w.grams[0])).f - PRE_FAT_MAX) * 9, c2, { floor: 0 })) break;
+    return w;
   };
   const ws = slots.map((k) => mkWork(k));
   // Atletas grandes que con los topes no llegan: primero una colación de tarde (o de media mañana) donde entre en la
@@ -1028,20 +1280,31 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       const name = t < lunchAt ? 'Colación de media mañana' : 'Colación de tarde';
       return mkWork({ ...SLOT.extra, name, time: hhmm(t), at: t } as Placed, [0.12, 0.12, 0.1]);
     }
-    if (ws.some((w) => w.slot.kind === 'dessert')) return null;
+    return mkDessert();
+  };
+  const mkDessert = (small = false): Work | null => {
+    if (ws.some((w) => w.slot.kind === 'dessert') || !recipes.dessert?.length) return null;
     // Postre: si la cena ya tenía fruta de postre, la reemplaza (un solo postre).
     const dinner = ws.find((w) => w.slot.kind === 'dinner')!;
     if (dinner.added.has('naranja')) {
       delete dinner.grams[0].naranja;
       dinner.added.delete('naranja');
     }
-    const dw = mkWork({ ...SLOT.dessert, at: dinnerAt, time: hhmm(dinnerAt) } as Placed, [0.08, 0.1, 0.08], [recipes.dessert[0]]);
-    // El postre comparte el volumen de la cena (es parte de la misma toma).
+    // El postre de los antojos es chico (≈ 5 % del día): cierra el día con algo dulce y medido, no es otra comida.
+    const dw = mkWork({ ...SLOT.dessert, at: dinnerAt, time: hhmm(dinnerAt) } as Placed, small ? [0.05, 0.05, 0.04] : [0.08, 0.1, 0.08], [recipes.dessert[0]]);
+    // El postre comparte el volumen de la cena (es parte de la misma toma): la cena le hace lugar.
+    fitVolume(dinner.recipes[0], dinner.grams[0], { ...ctx, role: 'dinner' }, mealVolumeCap(sex, 'dinner') - solidGrams(dw.grams[0]));
     dw.vol = () => mealVolumeCap(sex, 'dinner') - solidGrams(dinner.grams[0]);
     dinner.vol = () => mealVolumeCap(sex, 'dinner') - solidGrams(dw.grams[0]);
     fitVolume(dw.recipes[0], dw.grams[0], { ...ctx, role: 'dinner' }, dw.vol());
     return dw;
   };
+  // Antojos frecuentes: el día cierra con un postre saludable dentro de la cena (proteico, medido) en vez de
+  // prohibir lo dulce; las colaciones ya arrancan por las proteicas (más saciedad).
+  if (prefs.cravings) {
+    const d = mkDessert(true);
+    if (d) ws.push(d);
+  }
   closeDay(ws, target, ctx, extraLeft, mkExtra);
   const carbCeil = () => {
   // Keto / Low Carb: techo de carbos NETOS del día (keto 42 g, low carb su meta de 50-100 g). Primero se bajan los
@@ -1091,7 +1354,8 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     for (let round = 0; round < 8 && dayMacros(ws).p > pMax; round++) {
       let best: { w: Work; i: number; save: number } | null = null;
       for (const w of ws) {
-        if (w.slot.role === 'lunch' || w.slot.role === 'dinner' || w.recipes.length < 2) continue;
+        // La toma de después de entrenar conserva su proteína (recuperación), también en keto.
+        if (w.slot.role === 'lunch' || w.slot.role === 'dinner' || w.post || w.recipes.length < 2) continue;
         const cur = pOf(w.grams[0]);
         w.grams.forEach((g, i) => {
           const save = cur - pOf(g);
@@ -1101,7 +1365,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       if (!best) {
         // Sin una opción más liviana: el desayuno y las colaciones bajan su proteína a la porción mínima real.
         let cut = 0;
-        for (const w of ws) if (w.slot.role !== 'lunch' && w.slot.role !== 'dinner') for (const id of adjustable(w, 'p')) cut += Math.abs(nudge(w, id, -400, ctx, {}));
+        for (const w of ws) if (w.slot.role !== 'lunch' && w.slot.role !== 'dinner' && !w.post) for (const id of adjustable(w, 'p')) cut += Math.abs(nudge(w, id, -400, ctx, {}));
         if (!cut) break;
         closeDay(ws, target, ctx, extraLeft, mkExtra);
         continue;
@@ -1130,9 +1394,11 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     .filter((w) => w.slot.kind !== 'dessert')
     .map((w) => {
       const main = toItems(w.grams[0]);
-      const kcal = totals(main).kcal;
+      // Las alternativas se igualan a lo que se COME en la opción 1 (la isotónica es para durante el entreno).
+      const kcal = w.kcalCap !== undefined ? eatenKcal(w.grams[0]) : totals(main).kcal;
       const suffix = [...w.added].map((id) => moduleTitle(id, w.slot.kind)).join('');
       const withDessert = w.slot.kind === 'dinner' && dessert;
+      const night = ((w.slot as Placed).at ?? 0) >= NIGHT_FROM || w.slot.role === 'dinner';
       const opts = w.recipes.map((rec, i) => {
         const g = i === 0 ? w.grams[0] : { ...w.grams[i] };
         // Con postre, cada alternativa de la cena deja lugar para el postre (es la misma toma).
@@ -1142,8 +1408,9 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
         const base = titleFor(rec.title, g);
         const title = base + (i === 0 ? suffix : '');
         const yieldInfo = recipeYield(rec, base);
-        if (!withDessert) return { title, items, steps: comboSteps(combo, items), yieldInfo };
-        return { title: `${title} + postre: ${dTitle.charAt(0).toLowerCase()}${dTitle.slice(1)}`, items: [...items, ...dItems.map((it) => ({ ...it, id: uid() }))], steps: [...comboSteps(combo, items), ...dSteps], yieldInfo };
+        const nt = (t: string) => (night ? decaf(t) : t);
+        if (!withDessert) return { title: nt(title), items, steps: comboSteps(combo, items).map(nt), yieldInfo };
+        return { title: nt(`${title} + postre: ${dTitle.charAt(0).toLowerCase()}${dTitle.slice(1)}`), items: [...items, ...dItems.map((it) => ({ ...it, id: uid() }))], steps: [...comboSteps(combo, items), ...dSteps].map(nt), yieldInfo };
       });
       const [first, ...alts] = opts;
       return {
@@ -1175,7 +1442,7 @@ export interface BankPlan {
  * Arma el plan completo (día de entreno + día de descanso) para un peso. Los horarios siguen la agenda argentina y
  * el horario de entreno del alumno (por defecto 18:00, 1 h); `fixed`: desayuno / almuerzo / cena fijados por el coach.
  */
-export function buildBankPlan(sel: BankSelection, weightKg: number, tr: BankTraining = DEFAULT_TRAINING, fixed: BankMainTimes = {}, allergies: Allergen[] = []): BankPlan {
+export function buildBankPlan(sel: BankSelection, weightKg: number, tr: BankTraining = DEFAULT_TRAINING, fixed: BankMainTimes = {}, allergies: Allergen[] = [], prefs: BankPrefs = {}): BankPlan {
   // Celíaco: siempre la variante Sin TACC (las vegetarianas sustituyen pan y fideos por los certificados).
   if (allergies.includes('gluten') && sel.variant === 'std') sel = { ...sel, variant: 'stacc' };
   // Vegetariano: siempre la variante ovo-láctea (las proteínas son huevo, lácteos, legumbres, tofu y soja).
@@ -1187,7 +1454,7 @@ export function buildBankPlan(sel: BankSelection, weightKg: number, tr: BankTrai
   const goal = goalOf(sel.plan);
   const t = dayTargets(goal, sex, weightKg, sel.variant);
   const tierB = t.on.kcal > TIER_B[sex];
-  const meals = [...buildDay(sel, 'on', tierB, t.on, tr, fixed, allergies, weightKg), ...buildDay(sel, 'off', tierB, t.off, tr, fixed, allergies, weightKg)];
+  const meals = [...buildDay(sel, 'on', tierB, t.on, tr, fixed, allergies, weightKg, prefs), ...buildDay(sel, 'off', tierB, t.off, tr, fixed, allergies, weightKg, prefs)];
   return { sel, weightKg, tier: tierB ? 'B' : 'A', gkg: t.gkg, target: { on: t.on, off: t.off }, meals };
 }
 
@@ -1209,7 +1476,7 @@ export function applyBankPlan<T extends { profile: { weightKg: number; phase: Ph
 ): T {
   const goal = goalOf(sel.plan);
   const allergies = allergiesOf(base);
-  const bp = buildBankPlan(sel, base.profile.weightKg, trainingOf(base.profile), fixed, allergies);
+  const bp = buildBankPlan(sel, base.profile.weightKg, trainingOf(base.profile), fixed, allergies, bankPrefsOf(base as never));
   const celiac = sel.variant === 'stacc' || allergies.includes('gluten');
   const note = [base.coachNote.trim() || goal.rationale, celiac && !base.coachNote.includes('SIN TACC') ? STACC_WARNING : ''].filter(Boolean).join('\n\n');
   return {

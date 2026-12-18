@@ -1,3 +1,4 @@
+import { CRAVINGS_RE } from './planBank';
 import { normalizePhone } from './coachContact';
 import { sanitizeAnamnesis } from './anamnesisPro';
 import { sessionKcalFor, SPORTS } from './precalc';
@@ -346,6 +347,10 @@ export function applyIntake(plan: AthletePlan, d: IntakeData): { plan: AthletePl
     an.goal = goal[2];
     set('Objetivo', d.objetivo);
   }
+  // Antojos: «No tengo» los descarta; cualquier momento de hambre marcado o una nota como «tengo muchos antojos» los activa.
+  const cr = d.antojos.includes('No tengo') ? false : d.antojos.length > 0 || CRAVINGS_RE.test(d.notas);
+  if (cr || d.antojos.length) an.cravings = cr;
+  if (cr) set('Antojos', 'colaciones proteicas y postre saludable');
   // Deporte principal: el primero reconocido; todos quedan en la anamnesis.
   const disc = [...d.deportes, d.deporteOtro].filter((x) => x && x.trim());
   const sports = disc.map((x) => SPORT_MAP.find(([re]) => re.test(x))).filter((x): x is [RegExp, Sport, string] => !!x);
@@ -395,6 +400,7 @@ export function applyIntake(plan: AthletePlan, d: IntakeData): { plan: AthletePl
   else if (/est/i.test(d.presupuesto)) an.budget = 'mid' as Budget;
   if (/prep|varios/i.test(d.cocina)) an.cooking = 'batch' as CookingLevel;
   else if (/diario|no cocino/i.test(d.cocina)) an.cooking = 'quick' as CookingLevel;
+  if (d.cocina) an.noCook = /casi no cocino|no cocino/i.test(d.cocina);
   // Lo clínico y de hábitos va a las notas internas del perfil (no se muestra en la app del alumno).
   const notes = [
     d.lesiones.trim() && `Lesiones / condiciones: ${cleanText(d.lesiones)}`,

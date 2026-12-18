@@ -1,5 +1,6 @@
 'use client';
 
+import { DayQuickView } from './DayQuickView';
 import { bestCatalogFor } from '@/lib/bankAssign';
 import { useState } from 'react';
 import { ChevronDown, CopyPlus, ExternalLink, LayoutList, Pill, Plus, RefreshCcw, RefreshCw, Table2, Trash2, Utensils, X, Zap } from 'lucide-react';
@@ -899,6 +900,7 @@ export function MealsTab() {
   return (
     <div className="space-y-4">
       <StickySummary />
+      <DayQuickView />
       <MacroSplitPanel />
       <CouplePanel />
       <RecipeCatalog />

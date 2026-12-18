@@ -30,10 +30,10 @@ for (const [variant, allergies] of [['std', []], ['stacc', ['gluten']], ['veg', 
     for (const d of CATALOG) {
       const allowed = !!catalogRecipe(d, variant);
       const roles = ROLES_OF_CATEGORY[d.category];
-      // Merienda: la merienda del plan (la colación más grande de la tarde); colación: la de media mañana.
+      // Merienda y postre: la merienda más grande del plan (no la toma liviana de antes de entrenar); colación: la de media mañana.
       const snacks = plan.meals.filter((m) => roles.includes(m.role) && (d.category !== 'postre' || m.role === 'snack'));
       const kc = (m: { items: { p: number; c: number; f: number }[] }) => m.items.reduce((a, i) => a + i.p * 4 + i.c * 4 + i.f * 9, 0);
-      const meal = d.category === 'merienda' || d.category === 'postre' ? (snacks.find((m) => /merienda/i.test(m.name)) ?? [...snacks].sort((a, b) => kc(b) - kc(a))[0]) : snacks[0];
+      const meal = d.category === 'merienda' || d.category === 'postre' ? ([...snacks].filter((m) => /merienda/i.test(m.name)).sort((a, b) => kc(b) - kc(a))[0] ?? [...snacks].sort((a, b) => kc(b) - kc(a))[0]) : snacks[0];
       if (!meal) continue;
       const opt = catalogDishForMeal(d.id, meal, plan);
       if (!allowed) {
@@ -48,9 +48,9 @@ for (const [variant, allergies] of [['std', []], ['stacc', ['gluten']], ['veg', 
       const tag = `${d.id} · ${variant} · ${sex} · ${meal.name}`;
       const kcal = opt.items.reduce((a, i) => a + i.p * 4 + i.c * 4 + i.f * 9, 0);
       const want = meal.items.reduce((a, i) => a + i.p * 4 + i.c * 4 + i.f * 9, 0);
-      // Principales y desayunos ±10 %; meriendas y colaciones pueden quedar algo arriba (porción mínima real de 1 huevo, 1 tortita…).
+      // Principales y desayunos ±10 %; meriendas, colaciones y postres tienen porciones enteras (1 huevo, 1 tortita, 1 flan, 1 mug cake): −15 % a +45 %.
       const snack = d.category === 'merienda' || d.category === 'colacion' || d.category === 'postre';
-      if ((kcal / want - 1 < -0.1 && d.category !== 'colacion') || kcal / want - 1 > (snack ? 0.4 : 0.1)) fails.push(`${tag}: ${Math.round(kcal)} kcal vs ${Math.round(want)} de la comida`);
+      if ((kcal / want - 1 < (snack ? -0.15 : -0.1) && d.category !== 'colacion') || kcal / want - 1 > (snack ? 0.45 : 0.1)) fails.push(`${tag}: ${Math.round(kcal)} kcal vs ${Math.round(want)} de la comida`);
       for (const it of opt.items) {
         const cap = portionCap(it.foodId, { sex, role: meal.role, veg: variant === 'veg' });
         if (it.grams > cap.max) fails.push(`${tag}: ${it.food} ${it.grams} g supera el tope ${cap.max} g`);
