@@ -21,7 +21,7 @@ FEED = [
     ('dia-2-carrusel/placa-1.png', 'D2 · 1/5 · real'), ('dia-2-carrusel/placa-2.png', 'D2 · 2/5 · detalle'),
     ('dia-2-carrusel/placa-3.png', 'D2 · 3/5 · real'), ('dia-2-carrusel/placa-4.png', 'D2 · 4/5 · marca'),
     ('dia-2-carrusel/placa-5.png', 'D2 · 5/5 · marca'), ('dia-3-fiestas/fiestas-feed-1080x1350.png', 'D3 · Fiestas · marca'),
-    ('dia-4-nochebuena/nochebuena-feed-1080x1350.png', 'D4 · Nochebuena · real'), ('dia-5-volvimos/volvimos-feed-1080x1350.png', 'D5 · Volvimos · real'),
+    ('dia-4-nochebuena/nochebuena-feed-1080x1350.png', 'D4 · Nochebuena · marca'), ('dia-5-volvimos/volvimos-feed-1080x1350.png', 'D5 · Volvimos · real'),
     ('dia-31-anio-nuevo/anio-nuevo-feed-1080x1350.png', '31 · Año Nuevo · detalle'),
 ]
 STORIES = [

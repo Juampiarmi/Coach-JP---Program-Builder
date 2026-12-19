@@ -22,4 +22,5 @@ npx remotion render Fiestas-Motos "$D/dia-6-motos/motos-reel-borrador-540p.mp4" 
 cp -u out/salir-rutina-editorial-preview.mp4 "$D/dia-1-reel-salir-rutina/salir-rutina-borrador-540p.mp4"
 
 python3 scripts/laminas-semana.py
+python3 scripts/preview-semana.py
 echo listo

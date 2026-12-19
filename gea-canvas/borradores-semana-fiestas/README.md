@@ -17,9 +17,9 @@ Todo se regenera con `npm run borradores:semana` (desde `remotion-studio/`).
 ## v2 · dirección de arte
 
 - **Mezcla de fondos** (estándar en `remotion-studio/CLAUDE.md` §1b):
-  - foto real del hotel: P1, P3, Nochebuena y Volvimos;
+  - foto real del hotel: P1, P3 y Volvimos;
   - detalle de bebida tratado a noche: P2 (cerveza) y Año Nuevo (espumante);
-  - branding puro (mármol, líneas de 2 px e isotipo en relieve): P4, P5, Fiestas y el cierre del Reel de Nochebuena.
+  - branding puro (mármol, líneas de 2 px e isotipo en relieve): P4, P5, Fiestas, la placa de Nochebuena y el cierre de su Reel.
 - **Sin píldora "● Abierto 24 hs"** (§1c): identificador editorial `■ ABIERTO 24 HS · 365 DÍAS` sobre una divisoria de 2 px, en P5, Volvimos y el cierre del Reel del día 1. El Reel de Nochebuena cierra con la firma `— GEA SUITES · FELICES FIESTAS`.
 - Las láminas de revisión están en `_laminas/` y se regeneran con el mismo comando.
 

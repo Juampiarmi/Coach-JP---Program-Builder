@@ -2,8 +2,8 @@ import type { PlacaSpec } from '../components/Placa';
 
 /**
  * SEMANA DE FIESTAS (21–27 dic + 31 dic) · piezas estáticas en borrador.
- * Mezcla de fondos (CLAUDE.md): foto real del hotel (P1, P3, Nochebuena, Volvimos), detalle de bebida tratado
- * (P2, Año Nuevo) y branding puro / arquitectónico (P4, P5, Fiestas). Nada se repite entre piezas.
+ * Mezcla de fondos (CLAUDE.md): foto real del hotel (P1, P3, Volvimos), detalle de bebida tratado
+ * (P2, Año Nuevo) y branding puro / arquitectónico (P4, P5, Fiestas, Nochebuena). Nada se repite entre piezas.
  * `**texto**` = Manrope 800 en rosa.
  */
 export const PLACAS: Record<string, PlacaSpec> = {
@@ -32,11 +32,11 @@ export const PLACAS: Record<string, PlacaSpec> = {
 
   // Día 4 · placa estática de Nochebuena (feed)
   'Dia4-Nochebuena-feed': {
+    // fondo de marca: el espumante queda para el Reel de Nochebuena y la placa de Año Nuevo
     format: 'feed',
-    bg: { kind: 'photo', src: 'gea-espumante-frapera-cama.jpg', dim: 0.1, position: '35% 50%' },
+    bg: { kind: 'marca', textura: 'borgona', lineas: 'arco', iso: { x: 0.25, y: 0.62, width: 540, rotate: 0 } },
     title: 'Hoy abrimos hasta las **19:00.**',
     body: 'A las **03:30** volvemos a abrir.',
-    place: 'bottom',
   },
 
   // Día 5 · "Volvimos" (feed + story)
