@@ -8,7 +8,7 @@ Todo se regenera con `npm run borradores:semana` (desde `remotion-studio/`).
 | 1 · Lun 21 | ~~Reel "Salir de la rutina"~~ | `_archivo/dia1-salir-rutina-v1-borrador-540p.mp4` | **Archivado, no se publica** (repetido y largo). Sin reemplazo por ahora |
 | 2 · Mar 22 | Carrusel "Así funciona GEA" (1080×1350) | `dia-2-carrusel/placa-1…5.png` | Borrador |
 | 3 · Mié 23 | Placa fija de Fiestas | `dia-3-fiestas/fiestas-{feed-1080x1350,story-1080x1920}.png` | Borrador |
-| 4 · Jue 24 | Nochebuena: Reel V2 de 14.2 s + placa | `dia-4-nochebuena/nochebuena-v2-borrador-540p.mp4` · `nochebuena-feed-1080x1350.png` | Reel V2 en **borrador 540p**, falta aprobarlo (la V1 de 7.5 s está en `_archivo/`). Placa PNG final |
+| 4 · Jue 24 | Nochebuena: Reel V2 de 14.2 s + placa | `dia-4-nochebuena/nochebuena-v2-borrador-540p.mp4` · `nochebuena-feed-1080x1350.png` | **Reel V2 final 1080p:** `remotion-studio/out/gea-nochebuena-v2-master.mp4` (no se versiona; el borrador 540p queda acá). La V1 de 7.5 s está en `_archivo/`. Placa PNG final |
 | 5 · Vie 25 | "Volvimos" | `dia-5-volvimos/volvimos-{feed,story}.png` | Borrador |
 | 6 · Sáb 26 | Plantilla "Motos sin cargo" 9 s | `dia-6-motos/motos-reel-borrador-540p.mp4` | En pausa hasta el clip real. Plantilla con placeholder: al llegar el clip va a `media-raw/` y se renderiza con `--props='{"id":"Motos","clipMoto":"gea-moto-entrando.mp4"}'` |
 | 7 · Dom 27 | Reel de preguntas en chat | `remotion-studio/out/gea-chat-qa-completo-master.mp4` (40 MB, no se versiona) | Ya publicado: fuera de esta tanda |
