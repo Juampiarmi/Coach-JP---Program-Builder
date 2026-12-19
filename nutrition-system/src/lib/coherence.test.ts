@@ -16,7 +16,7 @@ import { houseMeasure, handMeasure } from './household';
 import { applyIntake, emptyIntake, type IntakeData } from './intake';
 import { autoSteps, badgeMinutes, optionSteps, stepsMinutes } from './menuOptions';
 import { applyMidMorningPrefs } from './midMorning';
-import { applyBankPlan, BANK_PLAN_IDS, BANK_VARIANTS, bankPrefsOf, buildBankPlan, goalFromPlan, OPTION_PARITY, REF_WEIGHTS, sexOf } from './planBank';
+import { applyBankPlan, BANK_PLAN_IDS, BANK_VARIANTS, bankPrefsOf, buildBankPlan, goalFromPlan, OPTION_PARITY, PRE_FAT_MAX, REF_WEIGHTS, sexOf } from './planBank';
 import { itemFromFood, seedPlan } from './seed';
 import type { AthletePlan, FoodItem, Meal } from './types';
 
@@ -38,6 +38,15 @@ function auditMeals(meals: Meal[], tag: string, allergies: string[], parity = tr
       checks++;
       const is = optionIssues(o, { role: m.role, allergies, name: m.name });
       if (is.length) fail(`${tag} · ${m.day} ${m.time} ${m.name} op${i + 1} «${o.title}»: ${is.join(' · ')}`);
+      // Desayuno: nada de trufas, bombones, mousse o flan (son colación o postre).
+      if (m.role === 'breakfast' && /trufa|bocadit|bomb[oó]n|mousse|\bflan\b/i.test(o.title)) fail(`${tag} · ${m.time} ${m.name} op${i + 1} «${o.title}»: bocadito dulce en el desayuno`);
+      // A 75 min o menos de entrenar: TODAS las opciones livianas (grasa ≤ 6 g, sin frutos secos ni semillas).
+      const diet = allergies.includes('keto') || allergies.includes('lowcarb');
+      if (!diet && isPre(m, start) && start! - toMin(m.time) <= 75) {
+        const f = o.items.reduce((a, x) => a + x.f, 0);
+        if (f > PRE_FAT_MAX + 0.5) fail(`${tag} · ${m.time} ${m.name} op${i + 1} «${o.title}»: ${f.toFixed(1)} g de grasa antes de entrenar`);
+        if (o.items.some((x) => ['nueces', 'almendras', 'mani', 'mani-tostado', 'semillas'].includes(x.foodId ?? '') && x.grams > 0)) fail(`${tag} · ${m.time} ${m.name} op${i + 1} «${o.title}»: frutos secos antes de entrenar`);
+      }
       // Vegetales mixtos / ensalada: sólo almuerzo y cena.
       if (m.role !== 'lunch' && m.role !== 'dinner' && o.items.some((x) => x.foodId === 'vegetales' && x.grams > 0)) fail(`${tag} · ${m.time} ${m.name} op${i + 1}: vegetales mixtos fuera de almuerzo / cena`);
     });
@@ -118,6 +127,18 @@ for (const day of ['on', 'off'] as const) {
         if (t.kcal > 780) fail(`JP ${day} cena op${i + 1}: ${Math.round(t.kcal)} kcal a 1 h 40 de dormir`);
       }
     }
+    // Almuerzo: techo de proteína por plato (la carne en su porción, no 200 g para cerrar calorías).
+    if (/^Almuerzo/.test(m.name)) {
+      checks++;
+      const p = tot(m.items).p;
+      if (p > 60) fail(`JP ${day} almuerzo: ${Math.round(p)} g de proteína en un plato`);
+    }
+  }
+  // Proteína del día: 1,9-2,15 g/kg el día de entreno (no 2,3 por agrandar la carne).
+  if (day === 'on') {
+    checks++;
+    const gkg = ms.reduce((a, m) => a + tot(m.items).p, 0) / jpW;
+    if (gkg < 1.9 || gkg > 2.15) fail(`JP entreno: proteína ${gkg.toFixed(2)} g/kg (esperado 1,9-2,15)`);
   }
 }
 

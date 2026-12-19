@@ -845,7 +845,7 @@ const LOWCARB_MODULES: Record<SlotKind, { c: string[]; f: string[] }> = {
 /** Módulos de densidad de cada comida según el protocolo del alumno. */
 const modsOf = (kind: SlotKind, ctx: { diet?: 'keto' | 'lowcarb' }) => (ctx.diet === 'keto' ? KETO_MODULES : ctx.diet === 'lowcarb' ? LOWCARB_MODULES : MODULES)[kind];
 const moduleTitle = (id: string, kind: SlotKind) =>
-  id === 'naranja' ? (kind === 'lunch' || kind === 'dinner' ? ' + fruta de postre' : ' + una mandarina') : ({ nueces: ' + nueces', banana: ' + banana', manzana: ' + manzana', miel: ' + miel', 'dulce-membrillo': ' + dulce de membrillo', palta: ' + palta', semillas: ' + semillas', almendras: ' + almendras', aceitunas: ' + aceitunas', frutillas: ' + frutillas', oliva: '', isotonica: ' + bebida isotónica para el entreno' } as Record<string, string>)[id] ?? '';
+  id === 'naranja' ? (kind === 'lunch' || kind === 'dinner' ? ' + fruta de postre' : ' + una mandarina') : ({ nueces: ' + nueces', banana: ' + banana', manzana: ' + manzana', miel: ' + miel', 'dulce-membrillo': ' + dulce de membrillo', palta: ' + palta', semillas: ' + semillas', almendras: ' + almendras', aceitunas: ' + aceitunas', frutillas: ' + frutillas', oliva: '', isotonica: ' + bebida isotónica para el entreno', 'galletas-arroz': ' + galletas de arroz' } as Record<string, string>)[id] ?? '';
 /** Título con tramos opcionales "[ con proteína|whey]": sólo se nombra lo que el plato lleva de verdad. */
 const titleFor = (title: string, g: Record<string, number>) => title.replace(/\[([^|\]]*)\|([a-z-]+)\]/g, (_, txt: string, id: string) => ((g[id] ?? 0) > 0 ? txt : ''));
 
@@ -1019,7 +1019,15 @@ function closeDay(ws: Work[], target: Tot, ctx: Ctx, extraLeft: { n: number }, m
         continue;
       }
     }
-    if (!moved && gap > 0) for (const [w, id, o] of down('p').map((m): Move => [m[0], m[1], {}])) if (!moved) moved = nudge(w, id, gap, ctx, o);
+    // Último recurso (carbos y grasas al tope): más proteína, primero en desayuno y colaciones; el almuerzo y la cena
+    // sólo mientras no pasen su techo por plato (no un plato de 70 g de proteína por cerrar calorías).
+    if (!moved && gap > 0) {
+      const main = (w: Work) => w.slot.kind === 'lunch' || w.slot.kind === 'dinner';
+      const room = (w: Work) => !main(w) || totals(toItems(w.grams[0])).p < w.T.p + 4;
+      // La de después de entrenar también (proteína de recuperación, hasta su tope por toma).
+      const ps = [...late.filter((w) => w.post).flatMap((w) => adjustable(w, 'p').map((id): Move => [w, id, {}])), ...down('p').map((m): Move => [m[0], m[1], {}])];
+      for (const [w, id, o] of [...ps.filter(([w]) => !main(w)), ...ps.filter(([w]) => main(w))]) if (!moved && room(w)) moved = nudge(w, id, gap, ctx, o);
+    }
     if (!moved) return;
   }
 }
@@ -1067,8 +1075,10 @@ function fitAltPK(rec: R, g: Record<string, number>, tgt: { kcal: number; p: num
   // Si con su receta no llega a las calorías de la opción 1: los mismos módulos de densidad de la comida (fruta,
   // frutos secos, miel), como mucho 2 (3 en el desayuno, como la opción 1), y quedan nombrados en el título.
   const added: string[] = [];
-  for (const id of [...modsOf(slot.kind, ctx).c, ...modsOf(slot.kind, ctx).f]) {
-    if (added.length >= (slot.kind === 'breakfast' ? 3 : 2) || totals(toItems(g)).kcal >= tgt.kcal * 0.95) break;
+  // Antes de entrenar, si la fruta y la miel no alcanzan: galletas de arroz (carbo liviano, sin grasa).
+  const preExtra = slot.kind === 'pre' && !ctx.diet ? ['galletas-arroz'] : [];
+  for (const id of [...modsOf(slot.kind, ctx).c, ...preExtra, ...modsOf(slot.kind, ctx).f]) {
+    if (added.length >= (slot.kind === 'breakfast' || preExtra.length ? 3 : 2) || totals(toItems(g)).kcal >= tgt.kcal * 0.95) break;
     if (rec.parts.some((p) => p.id === id) || (ctx.ok && !ctx.ok(id)) || (SWEET_MODS.has(id) && isSavory(rec))) continue;
     if (nudge(w, id, tgt.kcal - totals(toItems(g)).kcal, ctx, { allowNew: true, max: ctx.diet ? undefined : MODULE_MAX[id] })) added.push(id);
   }
@@ -1176,7 +1186,10 @@ const SAVORY = new Set(['tomate', 'vegetales', 'lechuga', 'jamon', 'atun', 'poll
 const SWEET_MODS = new Set(['miel', 'dulce-membrillo']);
 const isSavory = (r: R) => r.parts.some((p) => SAVORY.has(p.id));
 /** Merienda argentina (2.º desayuno): infusión + pan / tostadas / galletas / avena / yogur / huevo / queso, no fruta sola. */
+/** Bocaditos dulces y postres (trufas, bombones, mousse, flan): colación o postre, nunca desayuno. */
+const SWEET_BITE = /trufa|bocadit|bomb[oó]n|mousse|\bflan\b/i;
 const BREAKFAST_NO = new Set(['arroz', 'yamani', 'arroz-integral', 'fideos', 'fideos-integrales', 'fideos-sin-tacc', 'lentejas', 'garbanzos', 'porotos']);
+const PRE_NO = new Set(['nueces', 'almendras', 'mani', 'mani-tostado', 'semillas']);
 const MERIENDA_BASE = new Set(['cereal', 'dairy-protein', 'eggs', 'protein-snack', 'whey']);
 const argMerienda = (r: R) => r.parts.some((p) => MERIENDA_BASE.has(FOOD_BY_ID[p.id]?.group ?? '') && (p.r !== 'x' || (p.g ?? 0) >= 15));
 
@@ -1220,6 +1233,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     if (m.preMain) xs = keep((r) => hasPart(r, LEGUMES), xs);
     if (m.pre && !diet) xs = keep((r) => !preFriendly(r), xs);
     if (m.merienda) xs = keep((r) => !argMerienda(r), xs);
+    if (k === 'breakfast') xs = xs.filter((r) => !SWEET_BITE.test(r.title));
     // Postre de una cena a menos de 2 h de dormir: liviano y sin proteína agregada (fruta), la proteína ya está en la cena.
     if (m.late && k === 'dessert') xs = keep((r) => r.parts.some((p) => p.r === 'p' && (p.min ?? 1) > 0), xs);
     xs = xs.map((r, i) => ({ r, i, s: prefScore(r) + (m.post ? postScore(r) * 2 : 0) })).sort((a, b) => b.s - a.s || a.i - b.i).map((x) => x.r);
@@ -1262,6 +1276,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       for (const r of poolCache.get(key(kk)) ?? []) {
         // Desayuno: de la merienda no se toman platos con arroz, fideos o legumbres (arroz con leche).
         if (k === 'breakfast' && kk !== k && r.parts.some((p) => BREAKFAST_NO.has(p.id))) continue;
+        if (k === 'breakfast' && SWEET_BITE.test(r.title)) continue;
         if (!seen.has(r.title)) (seen.add(r.title), out.push(r));
       }
     }
@@ -1287,6 +1302,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
   const noMid = (prefs.noMidMorning ?? []).includes(day);
   const slots = daySlots(mealCount(sex, tierB, day, tr), day, tr, fixed, noMid).map((p) => (momentOf(p).preMain ? { ...p, w: [p.w[0], p.w[1] * 1.1, p.w[2] * 0.75] as [number, number, number] } : p));
   const wsum = slots.reduce((a, k) => [a[0] + k.w[0], a[1] + k.w[1], a[2] + k.w[2]], [0, 0, 0]);
+  const mainPCap = Math.max(Math.min(55, Math.max(45, 0.6 * weightKg)), target.p * 0.27);
   const mkWork = (slot: SlotDef, share?: [number, number, number], only?: R[]): Work => {
     const s = share ?? [slot.w[0] / wsum[0], slot.w[1] / wsum[1], slot.w[2] / wsum[2]];
     const T = { p: target.p * s[0], c: target.c * s[1], f: target.f * s[2], kcal: 0 };
@@ -1297,6 +1313,9 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
     // un atleta de 4.000 kcal tenga colaciones proporcionadas sin que ninguna se vuelva un plato principal.
     // Cena a menos de 2 h de dormir: ≤ 22 % del día (mín. 560 / 720 kcal) contando el postre, proteína ≤ 0,55 g/kg.
     if (m.late && slot.kind === 'dinner') T.p = Math.min(T.p, 0.55 * weightKg);
+    // Plato principal: techo de proteína por toma (45-55 g, ~0,6 g/kg) salvo que la meta del día lo pida (atletas muy
+    // grandes); lo que sobra va a carbos, así el día queda en su g/kg y no en 2,3 por porciones de 200 g de carne.
+    if (slot.kind === 'lunch' || slot.kind === 'dinner') T.p = Math.min(T.p, mainPCap);
     const lateCap = Math.max(sex === 'F' ? 560 : 720, target.kcal * 0.22);
     const kcalCap = m.late && slot.kind === 'dinner'
       ? lateCap
@@ -1393,8 +1412,9 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
   const mkExtra = (): Work | null => {
     const placed = ws.map((w) => (w.slot as Placed).at).filter((x) => x !== undefined);
     const lunchAt = slots.find((x) => x.kind === 'lunch')!.at;
-    const t = [16 * 60, 15 * 60 + 30, 15 * 60, 11 * 60, 11 * 60 + 30, 18 * 60 + 30, 19 * 60, r15(tr.end + 30)].find(
-      (x) => ws.length < 6 && x >= 9 * 60 && x <= dinnerAt - 120 && !busy(x) && placed.every((y) => Math.abs(y - x) >= 120) && !(noMid && x < slots.find((q) => q.kind === 'lunch')!.at),
+    // Último lugar: 20:00, entre una merienda temprana y una cena tardía (a 2 h de cada una).
+    const t = [16 * 60, 15 * 60 + 30, 15 * 60, 11 * 60, 11 * 60 + 30, 18 * 60 + 30, 19 * 60, r15(tr.end + 30), 20 * 60].find(
+      (x) => ws.filter((w) => w.slot.kind !== 'dessert').length < 6 && x >= 9 * 60 && x <= dinnerAt - 120 && !busy(x) && placed.every((y) => Math.abs(y - x) >= 120) && !(noMid && x < slots.find((q) => q.kind === 'lunch')!.at),
     );
     if (t !== undefined) {
       const name = t < lunchAt ? 'Colación de media mañana' : 'Colación de tarde';
@@ -1550,6 +1570,7 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       const mainT = totals(toItems(Object.fromEntries(Object.entries(w.grams[0]).filter(([id]) => id !== 'isotonica'))));
       const tgt = { kcal, p: mainT.p };
       const lateDinner = w.slot.kind === 'dinner' && !!momentOf(w.slot).late;
+      const preNear = !!w.pre && !ctx.diet && tr.start - ((w.slot as Placed).at ?? 0) <= 75;
       const dessertVol = withDessert ? mealVolumeCap(sex, 'dinner') - solidGrams(dItems) : undefined;
       // Alternativas: de todas las recetas aptas de la comida, las que quedan parejas con la opción 1 (hasta 4).
       const chosen: { rec: R; g: Record<string, number>; mods?: string[] }[] = [{ rec: w.recipes[0], g: w.grams[0] }];
@@ -1564,6 +1585,8 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
         const t = totals(toItems(g));
         if (!(t.kcal > 0)) continue;
         // Cena tardía: ninguna alternativa con más proteína que la opción 1 (que ya está topeada para antes de dormir).
+        // A 75 min o menos de entrenar, todas las opciones livianas: grasa ≤ 6 g y sin frutos secos ni semillas.
+        if (preNear && (t.f > PRE_FAT_MAX + 0.05 || Object.keys(g).some((id) => (g[id] ?? 0) > 0 && PRE_NO.has(id)))) continue;
         if (parityOk(tgt, t, !!w.pre) && !(lateDinner && t.p > tgt.p + 3)) chosen.push({ rec, g, mods });
         else {
           const e = parityErr(tgt, t);
