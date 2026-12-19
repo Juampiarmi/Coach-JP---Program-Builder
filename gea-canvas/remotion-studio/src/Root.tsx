@@ -9,6 +9,7 @@ import { GeaSalirRutinaEditorial } from './GeaSalirRutinaEditorial';
 import { GeaPlaca } from './GeaPlaca';
 import { PLACAS, PLACA_IDS } from './guion/semanaFiestas';
 import { GeaMiniReel, MINI_REELS } from './GeaMiniReel';
+import { GeaNochebuenaV2, NOCHEBUENA_V2 } from './GeaNochebuenaV2';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -127,5 +128,7 @@ export const Root: React.FC = () => (
     {Object.entries(MINI_REELS).map(([id, r]) => (
       <Composition key={id} id={`Fiestas-${id}`} component={GeaMiniReel} width={1080} height={1920} fps={FPS} durationInFrames={r.duration} defaultProps={{ id, clipMoto: null }} />
     ))}
+    {/* Día 4 · Nochebuena V2: los tres momentos del 24 y el 25 (reemplaza al mini-Reel de 7.5 s) */}
+    <Composition id="GeaNochebuenaV2" component={GeaNochebuenaV2} width={1080} height={1920} fps={FPS} durationInFrames={NOCHEBUENA_V2.duration} />
   </>
 );

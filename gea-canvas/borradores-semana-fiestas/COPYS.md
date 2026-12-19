@@ -5,7 +5,7 @@ Base de hashtags: #Tucumán #SanMiguelDeTucumán #GEASuites #TucumánDeNoche
 
 ---
 
-## Día 1 · Lun 21 · Reel "Salir de la rutina" · 20:30
+## Día 1 · Lun 21 · Reel "Salir de la rutina" · 20:30 · ARCHIVADO (no se publica)
 Diciembre viene cargado: cierres, regalos, reuniones que no terminan nunca.
 Esta noche, la agenda la armás vos.
 
@@ -34,7 +34,7 @@ Después del brindis, te esperamos.
 
 #Tucumán #GEASuites #NavidadEnTucumán #AñoNuevoTucumán
 
-## Día 4 · Jue 24 · Reel Nochebuena + placa · 11:00
+## Día 4 · Jue 24 · Reel Nochebuena V2 + placa · 11:00
 Hoy abrimos hasta las 19:00.
 Cenás con la familia, brindás a las doce… y a las 03:30 la puerta se vuelve a abrir.
 Desde las 17:00 del 25 volvemos a las 24 horas.

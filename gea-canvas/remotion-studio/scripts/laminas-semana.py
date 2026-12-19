@@ -29,11 +29,9 @@ STORIES = [
     ('dia-31-anio-nuevo/anio-nuevo-story-1080x1920.png', '31 · Año Nuevo · detalle'),
 ]
 REELS = [
-    ('dia-1-reel-salir-rutina/salir-rutina-borrador-540p.mp4', [(1.5, 'D1 · fachada'), (31.6, 'D1 · cierre')]),
-    ('dia-4-nochebuena/nochebuena-reel-borrador-540p.mp4', [(1.8, 'D4 · real/detalle'), (3.4, 'D4 · real'), (5.6, 'D4 · marca'), (7.0, 'D4 · cierre')]),
+    ('dia-4-nochebuena/nochebuena-v2-borrador-540p.mp4', [(1.6, 'D4 · gancho · marca'), (4.5, 'D4 · 01 · real'), (8.0, 'D4 · 02 · real'), (11.5, 'D4 · 03 · marca'), (13.6, 'D4 · cierre')]),
     ('dia-6-motos/motos-reel-borrador-540p.mp4', [(2.0, 'D6 · placeholder'), (7.5, 'D6 · cierre')]),
 ]
-
 
 def frame(path, t):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(t), '-i', path, '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', '-'],
@@ -61,4 +59,4 @@ def sheet(items, w, cols, name):
 
 sheet([(Image.open(os.path.join(D, p)).convert('RGB'), l) for p, l in FEED], 360, 5, 'lamina-feed.jpg')
 sheet([(Image.open(os.path.join(D, p)).convert('RGB'), l) for p, l in STORIES], 360, 3, 'lamina-stories.jpg')
-sheet([(frame(os.path.join(D, p), t), l) for p, ts in REELS for t, l in ts], 300, 4, 'lamina-reels.jpg')
+sheet([(frame(os.path.join(D, p), t), l) for p, ts in REELS for t, l in ts], 300, 5, 'lamina-reels.jpg')

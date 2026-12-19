@@ -6,9 +6,9 @@ Un solo archivo HTML autónomo (imágenes y videos incrustados) para abrir en el
   - Feed simulado de GEA Suites (posteos 4:5 con su copy) y el carrusel del Día 2 con flechas 1/5 → 5/5;
   - grilla del perfil;
   - Historias con la interfaz superpuesta (barras de progreso, usuario, caja de mensaje);
-  - Reels del Día 1 y del Día 4 en 540p con la interfaz superpuesta (usuario, íconos a la derecha, barra de abajo).
+  - Reel del Día 4 (Nochebuena V2) en 540p con la interfaz superpuesta (usuario, íconos a la derecha, barra de abajo).
 Botones para ocultar la interfaz y para ver las zonas seguras de la plantilla (220 / 320 / 120 px sobre 1080×1920).
-Fuera de esta tanda: Día 6 (Motos, espera el clip real) y Día 7 (chat, ya publicado).
+Fuera de esta tanda: Día 1 (archivado), Día 6 (Motos, espera el clip real) y Día 7 (chat, ya publicado).
 
   python3 scripts/preview-semana.py
 """
@@ -162,26 +162,24 @@ def build():
         's3': 'dia-3-fiestas/fiestas-story-1080x1920.png', 's5': 'dia-5-volvimos/volvimos-story-1080x1920.png',
         's31': 'dia-31-anio-nuevo/anio-nuevo-story-1080x1920.png',
     }.items()}
-    V1 = vid64('dia-1-reel-salir-rutina/salir-rutina-borrador-540p.mp4')
-    V4 = vid64('dia-4-nochebuena/nochebuena-reel-borrador-540p.mp4')
+    V4 = vid64('dia-4-nochebuena/nochebuena-v2-borrador-540p.mp4')
 
     feed = ''.join([
         post('Día 2', 'Día 2 · Mar 22 · Carrusel', [P['c1'], P['c2'], P['c3'], P['c4'], P['c5']]),
         post('Día 3', 'Día 3 · Mié 23 · Placa fija', [P['d3']]),
-        post('Día 4', 'Día 4 · Jue 24 · Placa (+ Reel)', [P['d4']]),
+        post('Día 4', 'Día 4 · Jue 24 · Placa (+ Reel V2)', [P['d4']]),
         post('Día 5', 'Día 5 · Vie 25 · Volvimos', [P['d5']]),
         post('Jue 31', 'Jue 31 · Año Nuevo', [P['d31']]),
     ])
     # grilla del perfil: lo más nuevo primero
-    grid_items = [('31', P['d31']), ('D5', P['d5']), ('D4', P['d4']), ('D4 Reel', None), ('D3', P['d3']), ('D2', P['c1']), ('D1 Reel', None)]
+    grid_items = [('31', P['d31']), ('D5', P['d5']), ('D4', P['d4']), ('D4 Reel V2', None), ('D3', P['d3']), ('D2', P['c1'])]
     grid = ''
     for lab, src in grid_items:
-        inner = f'<img src="{src}">' if src else f'<video src="{V4 if "D4" in lab else V1}" muted playsinline preload="metadata" onmouseover="this.play()" onmouseout="this.pause()"></video><span class="rb">▶</span>'
+        inner = f'<img src="{src}">' if src else f'<video src="{V4}" muted playsinline preload="metadata" onmouseover="this.play()" onmouseout="this.pause()"></video><span class="rb">▶</span>'
         grid += f'<div class="cell">{inner}<em>{lab}</em></div>'
 
     stories = story('Día 3 · Fiestas', P['s3']) + story('Día 5 · Volvimos', P['s5']) + story('Jue 31 · Año Nuevo', P['s31'])
-    reels = (reel('Día 1 · Lun 21 · Salir de la rutina', V1, 'Día 1', 'Audio original · GEA Suites')
-             + reel('Día 4 · Jue 24 · Nochebuena', V4, 'Día 4', 'Audio original · GEA Suites'))
+    reels = reel('Día 4 · Jue 24 · Nochebuena V2 (14.2 s)', V4, 'Día 4', 'Audio original · GEA Suites')
 
     page = TEMPLATE.replace('{feed}', feed).replace('{grid}', grid).replace('{stories}', stories).replace('{reels}', reels).replace('{logo}', logo)
     out = os.path.join(D, 'preview-semana.html')
@@ -290,7 +288,7 @@ TEMPLATE = r'''<!DOCTYPE html>
 </div>
 <main>
   <p class="note" style="margin-top:22px">Borradores para revisar antes del render final. Las placas están a su medida de publicación y los Reels en 540p. La interfaz de Instagram está simulada para chequear que nada importante quede tapado.</p>
-  <span class="out">Fuera de esta tanda: Día 6 · Motos (espera el clip real)</span><span class="out">Día 7 · Reel del chat (ya publicado)</span>
+  <span class="out">Fuera de esta tanda: Día 1 · Reel "Salir de la rutina" (archivado, se repetía)</span><span class="out">Día 6 · Motos (espera el clip real)</span><span class="out">Día 7 · Reel del chat (ya publicado)</span>
 
   <h2 id="feed">Feed</h2>
   <p class="note">Cada posteo en 4:5 con su copy. El carrusel del Día 2 se pasa con las flechas.</p>
@@ -303,8 +301,8 @@ TEMPLATE = r'''<!DOCTYPE html>
   <h2 id="historias">Historias</h2>
   <div class="phones">{stories}</div>
 
-  <h2 id="reels">Reels · Día 1 y Día 4 (540p)</h2>
-  <p class="note">Tocá el video para pausarlo y 🔇 para activar el sonido. El cierre del Día 1 muestra <b>■ ABIERTO 24 HS · 365 DÍAS</b> y el del Día 4 la firma <b>— GEA SUITES · FELICES FIESTAS</b>.</p>
+  <h2 id="reels">Reel · Día 4 · Nochebuena V2 (540p)</h2>
+  <p class="note">Tocá el video para pausarlo y 🔇 para activar el sonido. Gancho y tres momentos (24 hasta las 19:00 · madrugada del 25 de 03:30 a 10:00 · 25 desde las 17:00 vuelve a 24 hs), con cierre en la firma <b>— GEA SUITES · FELICES FIESTAS</b>.</p>
   <div class="phones">{reels}</div>
   <p class="legend">Con "Zonas seguras" activado, la línea verde punteada marca el área libre de la plantilla: 220 px arriba, 320 px abajo y 120 px a la derecha.</p>
 </main>
