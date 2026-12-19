@@ -10,6 +10,12 @@ import { GeaPlaca } from './GeaPlaca';
 import { PLACAS, PLACA_IDS } from './guion/semanaFiestas';
 import { GeaMiniReel, MINI_REELS } from './GeaMiniReel';
 import { GeaNochebuenaV2, NOCHEBUENA_V2 } from './GeaNochebuenaV2';
+import { GeaModoNoche, MODO_NOCHE } from './GeaModoNoche';
+import { GeaPovDetalles, POV } from './GeaPovDetalles';
+import { GeaDiccionario } from './GeaDiccionario';
+import { DICC_IDS, PLAN, PLAN_IDS } from './guion/tandaCreativa';
+import { Placa } from './components/Placa';
+import { FontGate } from './components/FontGate';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -130,5 +136,20 @@ export const Root: React.FC = () => (
     ))}
     {/* Día 4 · Nochebuena V2: los tres momentos del 24 y el 25 (reemplaza al mini-Reel de 7.5 s) */}
     <Composition id="GeaNochebuenaV2" component={GeaNochebuenaV2} width={1080} height={1920} fps={FPS} durationInFrames={NOCHEBUENA_V2.duration} />
+    {/* Tanda creativa (borradores): Modo noche, POV, carrusel "Elegí el plan" y Diccionario GEA */}
+    <Composition id="GeaModoNoche" component={GeaModoNoche} width={1080} height={1920} fps={FPS} durationInFrames={MODO_NOCHE.duration} />
+    <Composition id="GeaPovDetalles" component={GeaPovDetalles} width={1080} height={1920} fps={FPS} durationInFrames={POV.duration} />
+    {PLAN_IDS.map((id) => (
+      <Composition key={id} id={`Tanda-${id}`} component={TandaPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {DICC_IDS.map((id) => (
+      <Composition key={id} id={`Tanda-${id}`} component={GeaDiccionario} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
   </>
+);
+
+const TandaPlaca: React.FC<{ id: string }> = ({ id }) => (
+  <FontGate>
+    <Placa spec={PLAN[id]} />
+  </FontGate>
 );

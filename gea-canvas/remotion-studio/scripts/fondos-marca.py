@@ -9,6 +9,7 @@ Salidas (todas con dither/micro-grano horneado para que los degradés oscuros no
   fondos/marmol-borgona.png    mismo mármol con un acento borgoña oscuro (#140910 → #2A0F1E) en las vetas y una nube baja
   fondos/detalle-cerveza.jpg   cuadro del clip de cervezas tratado a noche: fondo blanco hundido a vino, ámbar conservado
   fondos/detalle-espumante.jpg recorte cerrado de la copa/espumante del room service, misma luz nocturna
+  fondos/detalle-mesa-de-luz.jpg las dos cervezas en la mesa de luz junto a la cama, misma luz nocturna
 """
 import os, subprocess, sys
 import numpy as np
@@ -96,4 +97,6 @@ if __name__ == '__main__':
         nocturna(cerveza, (0.42, 0.55), 0.6).save(os.path.join(OUT, 'detalle-cerveza.jpg'), quality=94)
         esp = Image.open(os.path.join(media, 'gea-room-service-espumante.jpg')).convert('RGB')
         nocturna(esp, (0.6, 0.6), 0.55, 0.3).save(os.path.join(OUT, 'detalle-espumante.jpg'), quality=94)
+        coronas = Image.open(os.path.join(media, 'gea-suite-cama-coronas.jpg')).convert('RGB')
+        nocturna(coronas, (0.2, 0.6), 0.5, 0.26).save(os.path.join(OUT, 'detalle-mesa-de-luz.jpg'), quality=94)
         print('✓ detalles de bebida')

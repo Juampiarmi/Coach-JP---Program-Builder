@@ -27,6 +27,8 @@ export type PlacaSpec = {
   page?: string;
   /** identificador editorial "■ ABIERTO 24 HS · 365 DÍAS" (partes separadas por " · "); sin píldora */
   open?: string;
+  /** letra o cifra editorial grande en rosa arriba del título (p. ej. las opciones A · B · C de un carrusel) */
+  mark?: string;
   openVariant?: 'linea' | 'sello';
   logo?: 'top' | 'hero';
   place?: 'center' | 'bottom';
@@ -125,7 +127,11 @@ export const Placa: React.FC<{ spec: PlacaSpec }> = ({ spec }) => {
             color: '#fff',
           }}
         >
-          <div style={{ width: 120, height: 3, background: GEA.neon, marginBottom: 30 }} />
+          {spec.mark ? (
+            <div style={{ ...W800, fontSize: 168, lineHeight: 0.9, color: GEA.neon, marginBottom: 18, letterSpacing: '-0.02em' }}>{spec.mark}</div>
+          ) : (
+            <div style={{ width: 120, height: 3, background: GEA.neon, marginBottom: 30 }} />
+          )}
           <div style={{ ...W800, fontSize: story ? 66 : 62, lineHeight: 1.1, letterSpacing: '-0.01em', whiteSpace: 'pre-line' }}>
             <Rich text={spec.title} />
           </div>
