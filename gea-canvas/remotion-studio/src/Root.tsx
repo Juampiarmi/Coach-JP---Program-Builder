@@ -6,6 +6,9 @@ import { CAPSULA_DEFAULT, chatDuration, ChatQaProps, GeaChatQa, HOOK_DEFAULT } f
 import { CAPSULAS, GANCHOS } from './guion/chatQa';
 import { GeaSalirRutina, SalirRutinaProps } from './GeaSalirRutina';
 import { GeaSalirRutinaEditorial } from './GeaSalirRutinaEditorial';
+import { GeaPlaca } from './GeaPlaca';
+import { PLACAS, PLACA_IDS } from './guion/semanaFiestas';
+import { GeaMiniReel, MINI_REELS } from './GeaMiniReel';
 import { durationFrames, FPS, VozTiming } from './timing';
 
 /** Lee los tiempos de la locución y fija la duración exacta: voz + 1.5 s de cierre. */
@@ -108,5 +111,21 @@ export const Root: React.FC = () => (
       defaultProps={{ timing: null, musicVolume: 0.4, duckTo: 0.5 } as SalirRutinaProps}
       calculateMetadata={voiceFrom<SalirRutinaProps>('voz-ceci-salir-rutina.json')}
     />
+    {/* Semana de Fiestas: placas estáticas (Fiestas-<id>) y mini-Reels sin voz */}
+    {PLACA_IDS.map((id) => (
+      <Composition
+        key={id}
+        id={`Fiestas-${id}`}
+        component={GeaPlaca}
+        width={1080}
+        height={PLACAS[id].format === 'story' ? 1920 : 1350}
+        fps={FPS}
+        durationInFrames={1}
+        defaultProps={{ id }}
+      />
+    ))}
+    {Object.entries(MINI_REELS).map(([id, r]) => (
+      <Composition key={id} id={`Fiestas-${id}`} component={GeaMiniReel} width={1080} height={1920} fps={FPS} durationInFrames={r.duration} defaultProps={{ id, clipMoto: null }} />
+    ))}
   </>
 );
