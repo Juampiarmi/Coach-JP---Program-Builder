@@ -56,7 +56,7 @@ No dependas solo de las fotos de las suites: se desgastan si aparecen en cada Re
 - Variante `sello` (rectángulo con radio de 3 px, borde de 1.5 px y fondo `rgba(9,9,11,0.74)`) **solo** cuando el fondo es muy cargado.
 - En video cada parte sube desde su máscara anclada a su frame y la divisoria se dibuja con la primera. Las partes que todavía no entraron ocupan su lugar, así el bloque no cambia de ancho. Asentado, sin `transform`.
 - Uso: `open: 'Abierto 24 hs · 365 días'` en las placas (`openVariant: 'sello'` si hace falta), `cierre` en `GeaMiniReel`, y el cierre de los Reels con voz (`OpenPill24` ya dibuja el identificador).
-- Por la misma razón, el contador de carrusel va como texto editorial (`1 / 5`, tracking 0.14em), no como cápsula.
+- **Carruseles sin contador impreso:** Instagram ya muestra el suyo (`1/5`) arriba a la derecha y el impreso quedaba repetido, casi pegado. `page` sigue disponible en `PlacaSpec` solo para piezas que no se publiquen como carrusel.
 - Las piezas ya entregadas (chat Q&A, Verano, SAT) conservan la píldora vieja hasta que se vuelvan a renderizar.
 
 ## 2. Composición editorial y motion design

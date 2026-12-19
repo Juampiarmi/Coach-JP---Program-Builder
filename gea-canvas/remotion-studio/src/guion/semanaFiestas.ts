@@ -8,11 +8,11 @@ import type { PlacaSpec } from '../components/Placa';
  */
 export const PLACAS: Record<string, PlacaSpec> = {
   // Día 2 · carrusel "Así funciona GEA" (1080×1350)
-  'Dia2-P1': { format: 'feed', bg: { kind: 'photo', src: 'gea-fachada-suites-345.jpg', blur: 14, dim: 0.2, position: '60% 40%' }, title: 'Así funciona **GEA.**', body: 'Todo lo que tenés que saber antes de venir.', page: '1/5' },
-  'Dia2-P2': { format: 'feed', bg: { kind: 'photo', src: 'fondos/detalle-cerveza.jpg', position: '50% 30%' }, title: 'Turno mínimo: **2 horas.**', body: 'Podés sumar de a 1 hora, sin límite.', page: '2/5', place: 'bottom' },
-  'Dia2-P3': { format: 'feed', bg: { kind: 'photo', src: 'gea-cochera-ingreso.jpg', position: '50% 55%' }, title: 'Podés entrar en **auto, caminando o en moto.**', page: '3/5', place: 'bottom' },
-  'Dia2-P4': { format: 'feed', bg: { kind: 'marca', textura: 'borgona', lineas: 'reticula', iso: { x: 0.3, y: 0.06, width: 820, rotate: 8 } }, title: '¿Venís en moto?', body: 'Lugar reservado y **sin cargo.**', page: '4/5', place: 'bottom' },
-  'Dia2-P5': { format: 'feed', bg: { kind: 'marca', textura: 'pizarra', lineas: 'arco', iso: false }, logo: 'hero', title: 'Abiertos las **24 horas.**', body: 'Consultá los horarios de Fiestas en el perfil.', page: '5/5', open: 'Abierto 24 hs · 365 días' },
+  'Dia2-P1': { format: 'feed', bg: { kind: 'photo', src: 'gea-fachada-suites-345.jpg', blur: 14, dim: 0.2, position: '60% 40%' }, title: 'Así funciona **GEA.**', body: 'Todo lo que tenés que saber antes de venir.' },
+  'Dia2-P2': { format: 'feed', bg: { kind: 'photo', src: 'fondos/detalle-cerveza.jpg', position: '50% 30%' }, title: 'Turno mínimo: **2 horas.**', body: 'Podés sumar de a 1 hora, sin límite.', place: 'bottom' },
+  'Dia2-P3': { format: 'feed', bg: { kind: 'photo', src: 'gea-cochera-ingreso.jpg', position: '50% 55%' }, title: 'Podés entrar en **auto, caminando o en moto.**', place: 'bottom' },
+  'Dia2-P4': { format: 'feed', bg: { kind: 'marca', textura: 'borgona', lineas: 'reticula', iso: { x: 0.3, y: 0.06, width: 820, rotate: 8 } }, title: '¿Venís en moto?', body: 'Lugar reservado y **sin cargo.**', place: 'bottom' },
+  'Dia2-P5': { format: 'feed', bg: { kind: 'marca', textura: 'pizarra', lineas: 'arco', iso: false }, logo: 'hero', title: 'Abiertos las **24 horas.**', body: 'Consultá los horarios de Fiestas en el perfil.', open: 'Abierto 24 hs · 365 días' },
 
   // Día 3 · placa fija de Fiestas (feed + story)
   ...(['feed', 'story'] as const).reduce<Record<string, PlacaSpec>>((acc, format) => {
