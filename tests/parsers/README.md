@@ -225,3 +225,13 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 ## Estilo premium de la app del alumno (`cases-v87.js`)
 
 3 casos. `alumnoV87`: el bloque es una sola superficie con luz y sombra (ejercicio y biset sin caja propia), rótulo sin corchetes ni «BIOMECÁNICA APLICADA», encabezado del ejercicio en una fila (miniatura 76 × 54 con la etiqueta 01 / A1 en la esquina, nombre y «Cambiar» 44 × 44), pautas en lista plana (`jpPautasPlanasSB`: un solo desplegable, adentro todo abierto, sin mover la página), contraste ≥ 4,5:1 en los dos modos, 44 px, sin emojis, ninguna regla de la capa 135 toca `.jp-brief-hud` (KG TONELAJE · BLOQUES · RPE OBJETIVO) y Modo Claro sin grises lavados. Pasaron al diseño nuevo `v37.tips.01` (tips abiertos como lista), `v61.nom.01`, `v65.blo.01`, `v70.blo.01`, `v70.blo.02`, `v72.bis.01`, `v72.bis.02`, `v75.alu.01`, `v76.alu.01`, `v81.alu.02` y `v85.vid.01`. `medirV82` espera al redibujo del bloque y anota `_falta` si un elemento del Builder no está.
+
+## Contrato jp.v1 · lectores de dosis (`cases-contrato.js`)
+
+5 casos sobre `contrato/corpus.js` (44 bloques anotados a mano, sin datos de alumnos). Comparan los lectores reales con lo anotado (`contrato/lectores.js`) y con la foto de hoy (`contrato/linea-base.js`): una divergencia nueva, una que cambia o una resuelta hacen fallar el caso. `ctr.his.01` congela la posición de cada ejercicio en la clave de cargas; `ctr.fmt.01`, lo que el auto-formato cambia de la dosis; `ctr.esq.*`, que el corpus entre en `docs/contrato/jp-v1.schema.json` y que lo mal formado se rechace. Después de arreglar una divergencia: `node tools/mapa-lectores.mjs --fijar`. Lectura de los datos en `docs/contrato/README.md`.
+
+## Dosis completa, auto-formato y clave estable (`cases-v88.js`)
+
+40 casos. `v88.al.*`: tramos en bisets, pausa de la repetición y dos renglones de dosis en la app del alumno, siempre con la posición de cada ejercicio (`e0`, `e2`, `b0s1`), que es la clave de las cargas. `v88.al.10` lo comprueba en la tarjeta real con cargas puestas. `v88.pdf.*` y `v88.tit.*`: PDF, planilla y nombre desde el título. `v88.af.*`: auto-formato con isométricos, acumulados, escaleras y prosa, en dos pasadas. `ctr.ei.*`: `ejs`, la identidad de cada ejercicio que el Builder anota al exportar. `ctr.ei.11` exige que el Builder y la app calculen las mismas posiciones en el corpus y en todo el Banco.
+
+Para iterar: `node tools/test-runner.mjs --solo=v88,ctr.ei` corre solo esos casos en unos segundos. Saltea la preparación del Builder, así que los casos que la usan fallan; antes de publicar va la suite completa.

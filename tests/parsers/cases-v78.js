@@ -3,7 +3,7 @@
    ============================================================ */
 window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
   { id: 'v78.af.01', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8\nCurl martillo 3x12\nPlancha 3x30s\nCinta 20 min',
-    expect: ['Sentadilla', '4 Series: 8 reps', 'Curl martillo', '3 Series: 12 reps', 'Plank RKC', '3 Series: 30 seg', 'Cinta', '1 Serie: 20 min'],
+    expect: ['Sentadilla', '4 Series: 8 reps', 'Curl martillo', '3 Series: 12 reps', 'Plancha', '3 Series: 30 seg', 'Cinta', '1 Serie: 20 min'],
     nota: 'Sin Tempo ni RIR escritos no aparece ninguno: ni 2011, ni Isométrico, ni continuo, ni RIR 0 / 1' },
   { id: 'v78.af.02', area: 'Auto-formato · Tempo y RIR (v78)', fn: 'autoformat', input: 'Sentadilla 4x8 tempo 31X0',
     expect: ['Sentadilla', '4 Series: 8 reps | Tempo 31X0'], nota: 'Solo Tempo: no se suma un RIR' },

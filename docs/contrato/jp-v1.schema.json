@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "jp-v1.schema.json",
+  "title": "Contrato jp.v1 · Coach JP",
+  "description": "Forma única de un bloque de entrenamiento y del reporte del alumno. Fase 0: define el destino, la app todavía no lo usa. Ejes principales: RPE y % de 1RM; RIR se conserva si el plan ya lo trae.",
+  "oneOf": [{ "$ref": "#/$defs/bloque" }, { "$ref": "#/$defs/reporte" }],
+  "$defs": {
+    "rango": { "description": "min = max cuando el valor es único", "type": "object", "required": ["min", "max"], "additionalProperties": false, "properties": { "min": { "type": "number", "minimum": 0 }, "max": { "type": "number", "minimum": 0 } } },
+    "ei": { "description": "Identidad estable del ejercicio dentro del plan. Se asigna una vez y no depende de la posición, del texto ni de la semana: es la clave futura del historial de cargas.", "type": "string", "pattern": "^ei_[a-z0-9]{6,}$" },
+    "esfuerzo": {
+      "description": "Se guarda en la escala en que lo escribió el coach. RPE es la principal; RIR es válida para planes existentes. La conversión (RIR = 10 - RPE) es solo para mostrar o comparar.",
+      "type": "object", "required": ["escala", "min", "max"], "additionalProperties": false,
+      "properties": { "escala": { "enum": ["RPE", "RIR"] }, "min": { "type": "number", "minimum": 0, "maximum": 10 }, "max": { "type": "number", "minimum": 0, "maximum": 10 } }
+    },
+    "carga": {
+      "description": "Carga PAUTADA. Puede traer % y kilos a la vez (75 % = 90 kg). Lo que el alumno movió va en el reporte, nunca acá.",
+      "type": "object", "additionalProperties": false,
+      "properties": { "pct": { "$ref": "#/$defs/rango" }, "kg": { "$ref": "#/$defs/rango" }, "texto": { "type": "string", "description": "9/6 kg, super heavy, banda roja" } }
+    },
+    "descanso": {
+      "type": "object", "additionalProperties": false,
+      "properties": { "seg": { "$ref": "#/$defs/rango" }, "ratio": { "type": "string", "pattern": "^[0-9]+(?:[.,][0-9]+)?:[0-9]+(?:[.,][0-9]+)?$", "description": "1:1 = descansar lo que duró el trabajo" }, "nota": { "type": "string" } }
+    },
+    "cantidad": {
+      "description": "Una de: rango, lista (escalera: una entrada por serie o vuelta) o fallo",
+      "oneOf": [
+        { "$ref": "#/$defs/rango" },
+        { "type": "object", "required": ["lista"], "additionalProperties": false, "properties": { "lista": { "type": "array", "minItems": 2, "items": { "type": "number", "minimum": 0 } } } },
+        { "type": "object", "required": ["fallo"], "additionalProperties": false, "properties": { "fallo": { "const": true } } }
+      ]
+    },
+    "tramo": {
+      "type": "object", "required": ["cantidad", "medida"], "additionalProperties": false,
+      "properties": {
+        "series": { "type": "integer", "minimum": 1, "description": "Falta en los formatos abiertos: las vueltas las da la sección" },
+        "cantidad": { "$ref": "#/$defs/cantidad" },
+        "medida": { "enum": ["reps", "s", "min", "m", "km", "cal"] },
+        "etiqueta": { "type": "string", "description": "Aclimatación, Top Set, Back-off" },
+        "esfuerzo": { "$ref": "#/$defs/esfuerzo", "description": "Solo si difiere del ejercicio" },
+        "carga": { "$ref": "#/$defs/carga", "description": "Solo si difiere del ejercicio" }
+      }
+    },
+    "ejercicio": {
+      "type": "object", "required": ["tipo", "ei", "nombre", "tramos"], "additionalProperties": false,
+      "properties": {
+        "tipo": { "const": "ejercicio" },
+        "ei": { "$ref": "#/$defs/ei" },
+        "cod": { "type": "string", "pattern": "^(?:[A-F][0-9]{1,2}|Min [0-9]+(?:-[0-9]+)?)$", "description": "A1 / A2 en bisets; Min 1 en un EMOM" },
+        "nombre": { "type": "string", "pattern": "\\S" },
+        "exId": { "type": "string", "description": "Ejercicio de la biblioteca; falta si el nombre es libre" },
+        "lado": { "type": "boolean" },
+        "tramos": { "type": "array", "items": { "$ref": "#/$defs/tramo" } },
+        "esfuerzo": { "$ref": "#/$defs/esfuerzo" },
+        "carga": { "$ref": "#/$defs/carga" },
+        "tempo": { "type": "string", "pattern": "^[0-9X]{4}$" },
+        "descanso": { "$ref": "#/$defs/descanso" },
+        "tecnica": { "type": "array", "items": { "type": "string" }, "description": "Drop-set, rest-pause, pausa 2 s arriba" },
+        "notas": { "type": "array", "items": { "type": "string" } },
+        "origen": { "type": "object", "required": ["l"], "additionalProperties": false, "properties": { "l": { "type": "array", "items": { "type": "integer", "minimum": 0 } } }, "description": "Renglones del texto original de donde salió" }
+      }
+    },
+    "item": {
+      "oneOf": [
+        { "$ref": "#/$defs/ejercicio" },
+        { "type": "object", "required": ["tipo"], "additionalProperties": false, "properties": { "tipo": { "const": "descanso" }, "cod": { "type": "string" }, "descanso": { "$ref": "#/$defs/descanso" }, "nota": { "type": "string" } } },
+        { "type": "object", "required": ["tipo", "texto"], "additionalProperties": false, "properties": { "tipo": { "const": "texto" }, "clase": { "enum": ["nota", "indicacion", "prosa"] }, "texto": { "type": "string", "pattern": "\\S" } } }
+      ]
+    },
+    "seccion": {
+      "type": "object", "required": ["formato", "items"], "additionalProperties": false,
+      "properties": {
+        "titulo": { "type": "string" },
+        "formato": {
+          "type": "object", "required": ["tipo"], "additionalProperties": false,
+          "properties": {
+            "tipo": { "enum": ["series", "biset", "lista", "texto", "puente", "emom", "every", "amrap", "fortime", "rondas", "chipper", "escalera", "acumular", "onoff", "tabata"] },
+            "cadaSeg": { "type": "integer", "minimum": 1 }, "minutos": { "type": "number", "minimum": 0 }, "rondas": { "type": "integer", "minimum": 1 }, "topeSeg": { "type": "integer", "minimum": 1 },
+            "trabajoSeg": { "type": "integer", "minimum": 1 }, "pausaSeg": { "type": "integer", "minimum": 1 }, "esquema": { "type": "array", "items": { "type": "number" }, "description": "21-15-9" }
+          }
+        },
+        "descanso": { "$ref": "#/$defs/descanso", "description": "Entre rondas (bisets, rondas) o el puente entre dos partes" },
+        "cargasPorRonda": { "type": "array", "items": { "type": "object", "required": ["desde", "hasta", "carga"], "additionalProperties": false, "properties": { "desde": { "type": "integer", "minimum": 1 }, "hasta": { "type": "integer", "minimum": 1 }, "carga": { "$ref": "#/$defs/carga" } } }, "description": "EMOM o Every con % por ronda: Set 4-5: 82,5%" },
+        "objetivo": { "type": "string", "description": "sub 2 minutes" },
+        "items": { "type": "array", "items": { "$ref": "#/$defs/item" } }
+      }
+    },
+    "bloque": {
+      "type": "object", "required": ["v", "id", "titulo", "secciones", "texto"], "additionalProperties": false,
+      "properties": {
+        "v": { "const": "jp.v1" },
+        "id": { "type": "string" },
+        "titulo": { "type": "string" },
+        "categoria": { "type": "string" },
+        "secciones": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/seccion" } },
+        "texto": { "type": "array", "items": { "type": "string" }, "description": "Los renglones originales, sin tocar. Mientras dure la doble lectura mandan ellos: si algo no entra en el esquema, no se pierde." },
+        "objetivo": { "type": "string" },
+        "tips": { "type": "string" },
+        "progresion": {
+          "description": "De S1 a S4 sobre el mismo ejercicio",
+          "type": "object", "required": ["eje", "semanas"], "additionalProperties": false,
+          "properties": { "eje": { "enum": ["rpe", "pct"] }, "semanas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/rango" } } }
+        },
+        "semanas": {
+          "description": "Semanas editadas a mano: reemplazan a las secciones base solo en esa semana (hoy, weekItems). Los ei se repiten.",
+          "type": "array", "items": { "type": "object", "required": ["semana", "secciones", "texto"], "additionalProperties": false, "properties": { "semana": { "type": "integer", "minimum": 1 }, "secciones": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/seccion" } }, "texto": { "type": "array", "items": { "type": "string" } } } }
+        }
+      }
+    },
+    "reporte": {
+      "description": "Lo que el alumno hizo en un ejercicio de una sesión. Viaja aparte del plan: leerlo o perderlo no cambia lo pautado.",
+      "type": "object", "required": ["v", "semana", "dia", "ei", "nombre", "series"], "additionalProperties": false,
+      "properties": {
+        "v": { "const": "jp.v1.reporte" },
+        "plan": { "type": "string" },
+        "semana": { "type": "integer", "minimum": 1 },
+        "dia": { "type": "string" },
+        "ei": { "$ref": "#/$defs/ei" },
+        "exId": { "type": "string" },
+        "nombre": { "type": "string", "pattern": "\\S", "description": "Nombre al momento de registrar: permite reubicar el historial si el ejercicio cambia" },
+        "claveVieja": { "type": "object", "required": ["bloque", "exIdx"], "additionalProperties": false, "properties": { "bloque": { "type": "string" }, "exIdx": { "type": "string", "pattern": "^(?:e[0-9]+|b[0-9]+s[0-9]+)$" } }, "description": "Posición con la que guarda la app de hoy (semana|día|bloque|exIdx|serie). Para la doble lectura." },
+        "series": {
+          "type": "array",
+          "items": {
+            "type": "object", "required": ["n"], "additionalProperties": false,
+            "properties": { "n": { "type": "integer", "minimum": 1 }, "kg": { "type": "number", "minimum": 0 }, "unidad": { "enum": ["kg", "lb"], "description": "Cómo lo cargó el alumno; kg siempre está en kilos" }, "cantidad": { "type": "number", "minimum": 0 }, "medida": { "enum": ["reps", "s", "min", "m", "km", "cal"] }, "rpe": { "type": "number", "minimum": 1, "maximum": 10 }, "hecha": { "type": "boolean" }, "ts": { "type": "integer", "minimum": 0 } }
+          }
+        },
+        "rmEstimado": { "type": "number", "minimum": 0, "description": "1RM en kg calculado con estas series; base del % de la semana siguiente" },
+        "rpeSesion": { "type": "number", "minimum": 1, "maximum": 10 },
+        "comentario": { "type": "string" }
+      }
+    }
+  }
+}

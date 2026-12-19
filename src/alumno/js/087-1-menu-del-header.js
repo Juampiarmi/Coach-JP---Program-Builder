@@ -607,6 +607,7 @@
           var lin = itemsDeSemana(b, 0).filter(function(l){ return l != null && String(l).trim(); });
           window.parsearPizarraSB(lin, { titulo: b.title }).forEach(function(en, idx){
             if(en.tipo === 'simple') mapaNom[day.id + '|' + b.id + '|e' + idx] = en.titulo;
+            else if(en.tipo === 'hueco') mapaNom[day.id + '|' + b.id + '|e' + idx] = en.nombre;
             else if(en.tipo === 'biserie') (en.subs || []).forEach(function(s, si){ mapaNom[day.id + '|' + b.id + '|b' + idx + 's' + si] = s.nombre; });
           });
         });

@@ -645,7 +645,7 @@
         else if(en.tipo === 'biserie' && en.subs && en.subs.length){
           var w = 0; en.subs.forEach(function(sb){ w += tut(sb.reps); });
           tot += (en.rondas || 3) * (w + (en.restSeconds || 90) / 60);
-        } else if(!en.sets){ tot += 1; }
+        } else if(!en.sets && en.tipo !== 'hueco'){ tot += 1; }
       });
     });
     return tot > 0 ? Math.round(tot + 5) : 0;

@@ -8500,6 +8500,10 @@ const RX_NOEJ_CAT = /^\s*\[\s*(?:bloque\s*\d+|carga\s*[-–][^\]]*|estabilidad\s
 /* lo que queda es una métrica/prescripción suelta ("8 minutos", "3 sets", "RIR 2", "Rest 2:00", "Tempo 3010") */
 const RX_NOEJ_METRICA = /^(?:\d+(?:\s*[-–/]\s*\d+)?\s*(?:sets?|series?|reps?|repeticiones|rondas?|min(?:utos?)?|seg(?:undos?)?|s)\b.*|rir\s*\d.*|rest\b.*|descanso\b.*|tempo\b.*)$/i;
 function lineaSoloDosisSB(linea){
+  /* v88: en un renglón que arranca con la dosis, la técnica («3x12-15 | RIR 1 | Drop-set») o la pausa de la repetición («pausa 2 s arriba») no son un nombre: el ejercicio
+     sale del título del bloque, como en las demás dosis (antes llegaba al alumno sin nombre y con una sola serie) */
+  if(/^\s*\d+\s*(?:x|×|series?\b|sets?\b)/i.test(String(linea))) linea = String(linea).replace(/\bdrop[\s-]?sets?\b|\brest[\s-]?pause\b|\bmyo[\s-]?reps?\b|\bal\s+fallo\b/gi, '')
+    .replace(/\bpausa\s+(?:de\s+)?[1-9]\s*(?:s|seg\w*|")(?:\s+(?:abajo|arriba|en\s+(?:el|la)\s+[a-záéíóúñ]+))?(?=\s*(?:\||$))/gi, '');
   const dosis = parsearDosisSports(linea);
   return !!((dosis.sets || dosis.reps || dosis.tempo || dosis.restSeconds || dosis.rir) &&
     /* esquemas "1x3 (Aclimatación) + 1x6": el paréntesis y el "+" no cuentan como nombre */
@@ -12352,6 +12356,7 @@ function compile(ath){
     }
   }catch(eV){ console.warn('validar estructura', eV); }
   const cfg = buildProgramConfig(ath);
+  try{ if(window.jpEjs) window.jpEjs.recordar(ath.id, cfg); }catch(eJ){}      /* lo que se está exportando, para anotar las posiciones al marcar la exportación */
   const M = p.meta;
   const nombre = fullName(ath);
   const json = JSON.stringify(cfg)
@@ -12800,6 +12805,7 @@ function init(){
     const a = getAth($('#expAth').value);
     if(!a){ toast('Elegí un alumno/a', 'err'); return; }
     const code = compile(a);
+    try{ if(window.jpEjs && window.jpEjs.alExportar(a.id)) save(); }catch(eJ){ console.warn('[ejs]', eJ); }
     copiarTexto(code).then(ok => ok ? toast('Código copiado al portapapeles ✔ (' + (code.length / 1024).toFixed(0) + ' KB)') : toast('No se pudo copiar: usá "Descargar" en su lugar', 'err'));
   });
 
@@ -35208,7 +35214,8 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     try{
       var p = plan(u.estado.athId);
       if(!p){ try{ toast('El alumno de esa acción ya no está activo', 'err'); }catch(e){} return; }
-      p.dias = JSON.parse(u.estado.dias);
+      var diasU = JSON.parse(u.estado.dias); if(window.jpEjs) window.jpEjs.conservar(p.dias, diasU);
+      p.dias = diasU;
       p.meso = JSON.parse(u.estado.meso);
       save();
       if(typeof renderDay === 'function') renderDay();
@@ -35745,6 +35752,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
     if(!m) return;
     m.tplVersion = TPL;
     m.tplFecha = Date.now();
+    try{ if(window.jpEjs) window.jpEjs.alExportar(athId); }catch(eJ){ console.warn('[ejs]', eJ); }
     try{ save(); }catch(e){}
     try{ if(typeof renderAthletes === 'function') renderAthletes(); }catch(e){}
   }
@@ -43656,7 +43664,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   var RX_PLACEHOLDER = /^(?:[A-F]\d+[.)]\s*)?(?:ejercicio|exercise|nombre(?:\s+del\s+ejercicio)?)(?:\s*\d+)?\s*$/i;
   var RX_VARIABLES = /\b[XYZWT]\s*(?:sets?|reps?|series)\b|\|\s*Tempo\s*(?:\||$)|\|\s*RIR\s*$|\b\d+\s*Reps\s*\|\s*Tempo\s*\|\s*RIR\b/;
   var DICC = [
-    [/^(?:plancha|plank|plancha frontal|plancha rkc|plank rkc|plancha isometrica)$/, 'Plank RKC'],
+    [/^(?:plancha rkc|plank rkc)$/, 'Plank RKC'],      /* v88: «Plancha frontal» no es una RKC: se respeta el ejercicio que escribió el coach */
     [/^v ?ups?$/, 'V-ups'],
     [/^(?:sentadilla )?bulgara$|^sentadilla bulgara$|^bulgarian split squat$|^split squat bulgara$/, 'Bulgarian split squat'],
     [/^hip ?thrust$|^empuje de cadera$/, 'Hip thrust'],
@@ -43702,6 +43710,8 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   var RX_FALLO = /(\d+)\s*(?:series?|sets?|x|×)\s*(?:x|×|de|a|:|hasta)?\s*(?:(?:al?|el)\s+)?(fallo|amrap|m[aá]x(?:imas?)?(?:\s+reps?)?)(?:\s+t[eé]cnico)?(?![a-záéíóú])/i;
   function escritura(t){
     return String(t || '').replace(/\b(sets?|series?|rondas?)\s+of\s+(?=\d)/gi, '$1 de ')
+      /* v88: «3x30-45 s», «3x20 seg», «3x2 min»: la unidad va pegada al número (con el espacio en el medio se perdía: los segundos salían como reps y la «s» quedaba en el nombre) */
+      .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{1,4}(?:\s*(?:[-–]|\ba\b)\s*\d{1,4})?)\s*(segundos?|segs?|s|minutos?|mins?|min)\b\.?(?![a-záéíóú])/gi, function(x, a, u){ return a.replace(/\s*(?:[-–]|\ba\b)\s*(?=\d+$)/i, '-') + (/^s/i.test(u) ? 's' : 'min'); })
       .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{2,5}(?:-\d{2,5})?)\s*(m|mts?|metros?)(?![a-záéíóú'])/gi, function(x, a){ return (+/(\d+)\D*$/.exec(a)[1] >= 20) ? a + 'mts' : x; })
       .replace(/((?:[x×]|\b(?:series?|sets?|rondas?)\s*(?:de|:|x|×)?)\s*\d{1,4}(?:-\d{1,4})?)\s*(?:cal(?:or[ií]as?)?)(?![a-záéíóú])/gi, '$1cal')
       .replace(/@\s*([5-9](?:[.,]5)?|10)(?!\s*[\d.,%]|\s*(?:kg|lb|rir|rpe))(?![a-z])/gi, ' RPE $1 ');
@@ -43828,7 +43838,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   var RX_CON_DOSIS = /\d\s*[x×]\s*(?:\d|fallo|amrap)|\b\d+\s*(?:series?|sets?|reps?|repeticiones)\b/i;
   function separarNotas(raw){
     var t = raw.trim(), pre = '', notas = [], pct = false, m;
-    if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || !RX_CON_DOSIS.test(t)) return [raw];
+    if(!t || esLineaIntacta(t) || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || !RX_CON_DOSIS.test(t)) return [raw];
     if((m = /^(?:[A-F]\d+\s*[.):]?\s+|\d+[.)]\s+)/i.exec(t))){ pre = m[0]; t = t.slice(pre.length); }
     if((m = /^(.*?)\.\s+([A-ZÁÉÍÓÚÑ¿¡].{7,})$/.exec(t)) && RX_CON_DOSIS.test(m[1]) && !RX_CON_DOSIS.test(m[2]) && !/\b(?:rest|descanso|tempo|rir|rpe)\b/i.test(m[2])){ t = m[1]; notas.push(m[2].replace(/\.$/, '')); }
     if((m = /\s*(?:\bcon\s+)?\bpausa\s+(?:de\s+)?([1-9])\s*(?:segundos?|segs?|seg|s|")(?![a-záéíóú])((?:\s+(?:abajo|arriba|en\s+(?:el|la)\s+[a-záéíóúñ]+))?)(?!\s*entre)/i.exec(t))){ t = t.replace(m[0], ' '); notas.push('Pausa ' + m[1] + 's' + m[2]); }
@@ -43840,10 +43850,10 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
   }
   function expandirLineas(lineas){
     var out = [];
-    lineas = [].concat.apply([], lineas.map(function(l){ return RX_TECNICA.test(l) || !/\d/.test(l) ? l : campos(l); }).map(separarNotas)).map(function(l){ return RX_TECNICA.test(l) ? l : l.replace(/^\s*([A-F]\d{1,2})(?:\s*[.):]\s*|\s+[-–]\s+|\s+)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, function(x, a){ return a.toUpperCase() + '. '; }); });
+    lineas = [].concat.apply([], lineas.map(function(l){ return RX_TECNICA.test(l) || !/\d/.test(l) || esLineaIntacta(l) ? l : campos(l); }).map(separarNotas)).map(function(l){ return RX_TECNICA.test(l) ? l : l.replace(/^\s*([A-F]\d{1,2})(?:\s*[.):]\s*|\s+[-–]\s+|\s+)(?=[A-Za-zÁÉÍÓÚÑáéíóúñ])/i, function(x, a){ return a.toUpperCase() + '. '; }); });
     lineas.forEach(function(raw){
       var t = raw.trim();
-      if(!t || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); return; }
+      if(!t || esLineaIntacta(t) || RX_TECNICA.test(t) || RX_PLACEHOLDER.test(t) || (typeof IMP_RX_TIPHEAD !== 'undefined' && IMP_RX_TIPHEAD.test(t))){ out.push(raw); return; }
       var u = unirProgresiones(t);
       var chunks = u.split(/\s+\/\s+/).map(function(c){ return c.trim(); }).filter(Boolean);
       if(chunks.length >= 2){
@@ -43945,8 +43955,40 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
     return { dosis: lineaDosis(o), rest: d.rest, restLabel: d.restLabel };
   }
 
+  /* v88 · lo que NO es series × reps queda como está: acumulados («acumular 60 reps», «Plancha: acumular 3 min»), consignas en prosa («Caminá 10 minutos y volvé a evaluar»,
+     «Completar 100 reps de sentadillas») y los bloques enteros en un formato libre (escalera, acumulado, rondas, intervalos: el mismo lector que usa la app del alumno) */
+  var RX_ACUMULAR = /\bacumul(?:ar|[aá]|ando|ado|en?)(?![a-záéíóú])/i;
+  var RX_CONSIGNA = /^\s*(?:[-•*]\s+)?(?:complet(?:ar|[aá])|repet(?:ir|[ií])|manten(?:er|[eé])|cerr(?:ar|[aá])|[a-zñáéíóú]{3,}[áéí](?:te)?)(?=\s)/i;
+  function esLineaIntacta(t){
+    if(RX_ACUMULAR.test(t) && /\d/.test(t)) return true;
+    return RX_CONSIGNA.test(t) && !/\d\s*[x×]\s*\d|\b\d+\s*(?:series?|sets?)\b/i.test(t) && /\d/.test(t);
+  }
+  function bloqueLibre(texto, titulo){
+    if(typeof jpFormatoBloque !== 'function') return false;
+    var f = null; try{ f = jpFormatoBloque(String(texto || '').split(/\r?\n/), titulo || ''); }catch(e){}
+    return !!(f && f.libre && (f.secciones || []).some(function(x){ return x.fmt && x.fmt !== 'continuo'; }));
+  }
+  /* v88: «Sled push / Trineo» es UN ejercicio de la biblioteca con barra en el nombre, no dos estaciones: la barra se protege durante la lectura */
+  var BARRA = '\uE000';
+  function protegerBarras(t){
+    if(t.indexOf(' / ') < 0 || typeof S === 'undefined' || !S.exercises) return t;
+    S.exercises.forEach(function(e){ [e.es, e.en].forEach(function(nm){
+      if(!nm || nm.indexOf(' / ') < 0) return;
+      var i = t.toLowerCase().indexOf(nm.toLowerCase());
+      while(i >= 0){ t = t.slice(0, i) + t.slice(i, i + nm.length).replace(/ \/ /g, ' ' + BARRA + ' ') + t.slice(i + nm.length); i = t.toLowerCase().indexOf(nm.toLowerCase(), i + nm.length); }
+    }); });
+    return t;
+  }
+  function sinBarra(t){ return String(t).split(BARRA).join('/'); }
+
   /* ---------- texto completo ---------- */
-  function procesarTexto(texto){
+  function procesarTexto(texto, titulo){
+    if(bloqueLibre(texto, titulo)) return { lineas: String(texto || '').split(/\r?\n/), ia: [], cambios: 0, placeholders: 0, libre: true };
+    var r = procesarFuerza(protegerBarras(String(texto || '')));
+    r.lineas = r.lineas.map(sinBarra); r.ia.forEach(function(x){ x.texto = sinBarra(x.texto); });
+    return r;
+  }
+  function procesarFuerza(texto){
     var lineas = expandirLineas(String(texto || '').split(/\r?\n/));
     /* v77: antes se agregaba un «Rest» por tipo de ejercicio (90 / 60 / 45 s) al cerrar cada dosis sin descanso; ahora la ausencia se respeta tal cual */
     var out = [], ia = [], i, nombrePrevio = '', cambios = 0, placeholders = 0;
@@ -43954,6 +43996,7 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       var raw = lineas[i], t = raw.trim();
       if(!t){ out.push(''); continue; }
       if(RX_PLACEHOLDER.test(t)){ placeholders++; out.push(raw); continue; }
+      if(esLineaIntacta(t)){ out.push(raw); continue; }
       if(RX_REST_LINE.test(t)){
         var rr = parsePart(t);
         if(rr.rest !== undefined){
@@ -44152,7 +44195,8 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
         toast('⏱ WOD formateado sin tocar su estructura (no se agregan series, tempo, RIR ni descansos)');
         return true;
       }
-      var r = procesarTexto(ta.value);
+      var r = procesarTexto(ta.value, bWod && bWod.titulo);
+      if(r.libre){ toast('Formato libre (acumulado, escalera o rondas): se deja como está, no lleva series × reps'); return true; }
       /* plantillas con la palabra literal "Ejercicio" (sin nombre real): no se inventa nada, se pide el nombre y no se toca el bloque */
       if(r.placeholders){
         toast('Hay ' + r.placeholders + ' línea(s) "Ejercicio" sin nombre real: escribí el ejercicio (ej. "10-15 curl martillo") y volvé a formatear', 'warn');
@@ -45768,6 +45812,18 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
 <!-- v83: lector único de formatos (EMOM, For Time, rondas, escaleras, acumulado...) e importador de sesiones en cualquier formato -->
 <script>
 @@include shared/formatos.js@@
+</script>
+<script>
+@@include shared/ejercicio-clave.js@@
+/* el lector de la app del alumno, tal cual (mismo código: tools/build.js copia el tramo marcado). Solo lo usa builder-ejs.js para saber en qué posición guarda sus cargas cada ejercicio */
+var jpLectorSB = (function(window){
+@@tramo alumno/js/007-data-model-inyectado-desde-el.js lector-sb@@
+@@tramo alumno/js/009-m2-training-view-rest-timer.js lector-sb@@
+  return { leer: function(lineas, titulo){ return jpAgruparBisetPorTituloSB(parsearPizarraSB(lineas, { titulo: titulo }), titulo, jpLineasEnlazadasSB(lineas)); } };
+})(Object.create(window));      /* lo que el tramo publica en window queda acá adentro */
+</script>
+<script>
+@@include coach/builder-ejs.js@@
 </script>
 <script>
 @@include coach/importar-formatos.js@@

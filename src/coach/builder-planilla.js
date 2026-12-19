@@ -25,6 +25,8 @@
   var RX_ESC = /^(\d+(?:\s*[-–]\s*\d+){2,})(\s*(?:reps?|repeticiones)\b\.?)?(?=\s*(?:\||$))/i;
   var RX_TRAMO = new RegExp('^(\\d+)(\\s*[x×]\\s*)(' + NUM + '(?:\\s*' + UN + ')?)(?:\\s*(?:reps?|repeticiones)\\b)?(?:\\s*\\(([^()]*)\\))?', 'i');
   var RX_REST = /^(\s*(?:rest|descanso|pausa)\s*:?\s*)(\d+\s*:\s*\d{2}(?:\s*min)?|\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+)?\s*(?:min(?:utos?)?\b(?:\s*\d+\s*s(?:eg\w*)?\b)?|s(?:eg\w*)?\b|')?)/i;
+  /* v88 · «pausa 2 s arriba» es una pausa dentro de la repetición: queda como aclaración, nunca como descanso */
+  var RX_PAUSA_REP = /\bpausa\s+(?:de\s+)?[1-9](?:\s*[-–]\s*[1-9])?\s*(?:s|segs?|seg\w*|")(?![A-Za-záéíóúñ0-9])(?!\s*entre)/i;
   var RX_LADO = /\b(?:por lado|c\/lado|cada lado|por pierna|por brazo|cada pierna|cada brazo)\b/i;
   var RX_LET = /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/;
   function tramo(s, v){ return { s: s, e: s + v.length, v: v }; }
@@ -58,7 +60,7 @@
     L = String(L == null ? '' : L);
     var m, p, o = { k: 'txt', L: L };
     if(!L.trim()){ o.k = 'vacia'; return o; }
-    if((m = RX_REST.exec(L))){ o.k = 'rest'; o.rest = tramo(m[1].length, m[2].replace(/\s+$/, '')); o.seg = segundos(o.rest.v); o.nota = L.slice(o.rest.e).trim(); return o; }
+    if(!RX_PAUSA_REP.test(L) && (m = RX_REST.exec(L))){ o.k = 'rest'; o.rest = tramo(m[1].length, m[2].replace(/\s+$/, '')); o.seg = segundos(o.rest.v); o.nota = L.slice(o.rest.e).trim(); return o; }
     p = L.length - L.replace(/^\s+/, '').length;
     var d = dosisEn(L, p);
     if(!d){
@@ -80,7 +82,7 @@
       if((m = /(?:@\s*)?\b(rir|rpe)\s*[:=]?\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\+?)/i.exec(r))){ o.rir = tramo(m.index + m[0].length - m[2].length, m[2]); o.rir.ini = m.index; o.rir.u = m[1].toUpperCase(); tapar(m.index, o.rir.e); }
       else if(/\bri[rp]\b|\brpe\b/i.test(r)) o.rirTexto = true;      /* «RIR base: 2, último set: 0»: se respeta tal cual, solo en el texto */
       if((m = /[|@]\s*(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:kg|lbs?|%))(?![\w])/i.exec(r))){ o.carga = tramo(m.index + m[0].length - m[1].length, m[1]); o.carga.ini = r.charAt(m.index) === '@' ? m.index : o.carga.s; tapar(o.carga.ini, o.carga.e); }
-      if((m = /\b((?:rest|descanso|pausa)\s*:?\s*)(\d+\s*:\s*\d{2}|\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:utos?)?\b|s(?:eg\w*)?\b|')?)/i.exec(r))){ o.rest = tramo(m.index + m[1].length, m[2].replace(/\s+$/, '')); o.seg = segundos(o.rest.v); tapar(m.index, o.rest.e); }
+      if((m = /\b((?:rest|descanso|pausa)\s*:?\s*)(\d+\s*:\s*\d{2}|\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:utos?)?\b|s(?:eg\w*)?\b|')?)/i.exec(r.replace(RX_PAUSA_REP, function(z){ return z.replace(/./g, ' '); })))){ o.rest = tramo(m.index + m[1].length, m[2].replace(/\s+$/, '')); o.seg = segundos(o.rest.v); tapar(m.index, o.rest.e); }
       if((m = RX_LADO.exec(r))){ o.lado = m[0]; tapar(m.index, m.index + m[0].length); }
       o.extra = r.split('|').map(function(z){ return z.trim(); }).filter(function(z){ return /[A-Za-z0-9ÁÉÍÓÚáéíóúñÑ]/.test(z); }).join(' · ');
       return o;

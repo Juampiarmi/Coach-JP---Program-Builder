@@ -146,6 +146,7 @@
         var lin = itemsDeSemana(b, state.currentWeek).filter(function(l){ return l != null && String(l).trim(); });
         window.parsearPizarraSB(lin, { titulo: b.title }).forEach(function(en, idx){
           if(en.tipo === 'simple') nombres[b.id + '|e' + idx] = en.titulo;
+          else if(en.tipo === 'hueco') nombres[b.id + '|e' + idx] = en.nombre;      /* v88: renglón de dosis que ahora es parte del ejercicio de arriba */
           else if(en.tipo === 'biserie') en.subs.forEach(function(s, si){ nombres[b.id + '|b' + idx + 's' + si] = s.nombre; });
         });
       });

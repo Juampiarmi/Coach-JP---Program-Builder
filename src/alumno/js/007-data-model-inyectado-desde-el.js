@@ -1733,12 +1733,14 @@ window.jpWake = jpWake;
    ejercicio fantasma en el Glosario Técnico (el mismo renderer genérico
    paralelo que ya limpia nombreLimpioParaVideo() en renderLine(), ver
    más abajo). */
+/*[lector-sb]*/
 const RX_LINEA_DIRECTIVA = /^[-–—].*[-–—]$|^\(.*\)$|^(cap|rest|descanso|nota|amrap|emom|e2mom|e3mom|for\s*time|ft|min\s*\d+\s*:)\b|^\d+\s*rondas?\b|\b(biset|superset|triset|circuito)\b/i;
 function esLineaDirectiva(text){
   const t = String(text == null ? '' : text).trim();
   if(!t) return true;
   return RX_LINEA_DIRECTIVA.test(t);
 }
+/*[/lector-sb]*/
 /* FASE 2.2 -- extrae una "dosis" corta y prolija (5/LADO, 2X15S, 2 MIN,
    8 REPS) del detalle libre que el coach escribió después del " — ". Cada
    patrón exige que el detalle EMPIECE con ese número/unidad (^...), y si
