@@ -115,6 +115,7 @@
 <script src="cases-v84.js"></script>
 <script src="cases-v85.js"></script>
 <script src="cases-v86.js"></script>
+<script src="cases-v87.js"></script>
 <script src="cases-builder-hud.js"></script>
 <script>
 /* El runner NUNCA modifica index.html ni guarda estado: solo llama funciones puras del iframe.
@@ -812,18 +813,17 @@
         var nota = buscar(/NOTA DEL D[ÍI]A/i), apr = buscar(/APROXIMACI/i), porq = buscar(/CANTIDAD DE SERIES/i), cuid = buscar(/CUIDADO/i), tmp = det7.querySelector('.jp-pauta-ex > details[data-nota="tempo"]');
         var r7 = { unoPorTip: !!nota && !!apr && !!porq && !!cuid && !!tmp && tmp.classList.contains('jp-tip-det'),
           agrupados: apr === porq && !!apr.closest('.jp-tip-grupo') && apr.querySelectorAll('.jp-tip-it').length === 2 && nota !== apr && cuid !== apr,
-          plegadosDeEntrada: tips7.length >= 4 && tips7.every(function(t){ var cn = t.querySelector(':scope > :not(summary)'); return !t.open && (typeof cn.checkVisibility === 'function' ? !cn.checkVisibility() : cn.offsetHeight === 0); }),
-          rotuloALaVista: tips7.every(function(t){ var sm = t.querySelector(':scope > summary'); return /^(flex|grid)$/.test(cs(sm).display) && sm.offsetHeight >= 36; }) && /Tempo\s*3010/i.test(rot(tmp)),
+          /* v87: un solo desplegable («Pautas técnicas & tips»); adentro cada tip queda abierto como lista, con su rótulo como título chico */
+          abiertosDeEntrada: tips7.length >= 4 && tips7.every(function(t){ var cn = t.querySelector(':scope > :not(summary)'); return t.open && t.getAttribute('data-plano') === '1' && (typeof cn.checkVisibility === 'function' ? cn.checkVisibility() : cn.offsetHeight > 0); }),
+          rotuloComoTitulo: tips7.every(function(t){ var sm = t.querySelector(':scope > summary'); return cs(sm).display === 'block' && sm.getAttribute('tabindex') === '-1' && cs(sm).pointerEvents === 'none'; }) && /Tempo\s*3010/i.test(rot(tmp)) && tmp.open,
           idempotente: det7.querySelectorAll('details.jp-tip-det details.jp-tip-det').length === 0 && det7.querySelectorAll('.jp-tip-pleg').length === det7.querySelectorAll('.jp-tip-pleg > details.jp-tip-det').length,
+          unSoloDesplegable: det7.querySelectorAll('.jp-details-content details:not([data-plano])').length === 0 && det7.querySelector(':scope > .jp-details-content').classList.contains('jp87-plano'),
           planIntacto: blq7.tips === TIPS7 };
-        nota.querySelector(':scope > summary').click();
-        var txN = nota.querySelector('.jp-tip-tx'), ctx7 = cs(txN);
-        r7.seAbreCompleto = nota.open && txN.offsetHeight > 0 && /bajá 2,5 kg y seguí con el mismo tempo\./.test(txN.textContent) && txN.textContent.indexOf('\u2026') < 0 && ctx7.maxHeight === 'none' && ctx7.overflow === 'visible' && parseFloat(ctx7.paddingBottom) >= 10;
-        r7.losDemasSiguenPlegados = !apr.open && !porq.open && !cuid.open && !tmp.open;
-        porq.querySelector(':scope > summary').click(); tmp.querySelector(':scope > summary').click();
-        r7.cadaUnoPorSeparado = porq.open && nota.open && !cuid.open && /arruine el resto de la sesión\./.test(porq.textContent) && tmp.open && tmp.querySelector('.jp-ex-box-b').offsetHeight > 0;
-        nota.querySelector(':scope > summary').click();
-        r7.seVuelveAPlegar = !nota.open && porq.open;
+        nota.querySelector(':scope > summary').click(); porq.querySelector(':scope > summary').click();
+        var txN = nota.querySelector('.jp-tip-tx');
+        r7.noSePliegan = nota.open && porq.open && cuid.open && tmp.open;
+        r7.textoCompleto = /bajá 2,5 kg y seguí con el mismo tempo\./.test(txN.textContent) && /arruine el resto de la sesión\./.test(porq.textContent) && txN.textContent.indexOf('\u2026') < 0 && cs(txN).maxHeight === 'none' && cs(txN).overflow === 'visible';
+        r7.sinCorchetes = [].every.call(det7.querySelectorAll('.jp-tip-lb, .jp-tip-sum b, .jp-sb-pauta-lb'), function(x){ return !/\[|\]/.test(cs(x, '::before').content + cs(x, '::after').content); });
         r7.margenAbajo = parseFloat(cs(det7.querySelector(':scope > .jp-details-content')).paddingBottom) >= 16;
         return r7;
       }
@@ -3774,6 +3774,51 @@
       return BLD_RES.v83 || { error: BLD_RES.v83Error || 'sin medidas v83' };
     }
     if(c.caso === 'builderV86') return BLD_RES.v86 || { error: BLD_RES.v86Error || 'sin medidas v86' };
+    if(c.caso === 'alumnoV87'){
+      var o87 = {}, raiz87 = d.documentElement, era87 = raiz87.classList.contains('jp-claro'), y87 = w.scrollY;
+      var lum87 = function(c){ var m = String(c).match(/[\d.]+/g).map(Number); return [0, 1, 2].map(function(i){ var v = m[i] / 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }).reduce(function(s, v, i){ return s + v * [.2126, .7152, .0722][i]; }, 0); };
+      var con87 = function(a, b){ var x = lum87(a), y = lum87(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+      var cx87 = poner('<div class="blocks-stack" style="width:335px"><div class="block"><div class="block-body"></div></div><div class="block"><div class="block-body"></div></div></div>');
+      var bq87 = cx87.querySelectorAll('.block');
+      w.jpPizarraSports(bq87[0], { id: 'tv87a', title: 'Fuerza principal (17 MIN)', category: 'strength', items: ['Press de banca plano con barra', '4x8-10 | RPE 7-8 | 75% | Rest 120s'], objective: 'Desarrollar fuerza del tren superior con buena técnica. Con cargas altas el cuerpo recluta las fibras más grandes y por eso las primeras series se sienten duras.', tips: 'SET-UP: escápulas juntas y abajo.\nCUIDADO: no rebotes la barra en el pecho.\nPROGRESIÓN: sumá 2,5 kg si completaste todo.' }, 0, 'dia1');
+      w.jpPizarraSports(bq87[1], { id: 'tv87b', title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Remo con mancuerna', '3x10-12 por lado | RPE 8', 'A2. Elevaciones laterales con mancuernas', '3x12-15 | RPE 9', 'Rest 90s'], objective: '', tips: 'A1 · SET-UP: apoyo firme.' }, 0, 'dia1');
+      try{ if(w.jpRotulosSinCortes) w.jpRotulosSinCortes.aplicar(); }catch(eR){}      /* en la app corren solas (observador); acá se aplican ya */
+      try{ if(w.jpIconosHud) w.jpIconosHud.aplicar(); }catch(eI){}
+      try{
+        var b0 = bq87[0], sb0 = b0.querySelector('.jp-sb-board'), ex0 = b0.querySelector('.jp-sb-ex'), hd0 = b0.querySelector('.jp-sb-ex-head');
+        /* 1 · una superficie: el bloque tiene sombra y luz; el ejercicio y el biset no son cajas */
+        o87.unaSuperficie = !/none/.test(cs(b0).boxShadow) && /radial-gradient/.test(cs(b0).backgroundImage) && cs(ex0).backgroundImage === 'none' && parseFloat(cs(ex0).borderTopWidth) === 0 && cs(bq87[1].querySelector('.jp-sb-biset')).backgroundImage === 'none' && parseFloat(cs(b0).borderTopLeftRadius) >= 20;
+        /* 2 · rótulo sin corchetes: categoría y minutos en un renglón, posición sin marco */
+        var tag0 = b0.querySelector('.jp-sb-tag'), vis87 = function(e){ return !!e && cs(e).display !== 'none' && e.getClientRects().length > 0; };
+        var txtVis = String((tag0.querySelector('.jp-tag-lb') || tag0).innerText);
+        o87.rotuloSinCorchetes = !/\[|\]/.test(txtVis) && /\/\/ 17 MIN/.test(txtVis) && !/BIOMEC/.test(txtVis) && [].every.call(tag0.querySelectorAll('.jp-pt'), function(e){ return cs(e).display === 'none'; }) && (!tag0.classList.contains('jp-tag-row') || R(tag0).height >= 44);      /* con chevron el rótulo es botón: 44 px */
+        /* 3 · encabezado del ejercicio en una fila: [01] [nombre] [cambiar 44 × 44] */
+        var nm0 = hd0.querySelector('.jp-sb-ex-nombre'), id0 = hd0.querySelector('.jp-sb-ex-id');
+        o87.encabezadoEnFila = cs(hd0).display === 'grid' && R(id0).right <= R(nm0).left && (!hd0.querySelector('.jp-cambio-btn') || (R(nm0).right <= R(hd0.querySelector('.jp-cambio-btn')).left && Math.round(R(hd0.querySelector('.jp-cambio-btn')).height) === 44));
+        /* 4 · contraste: la etiqueta 01 / A1 y Completar, en los dos modos */
+        var fondo87 = function(e){ var m = cs(e).backgroundImage.match(/rgba?\([^)]*\)/); return m ? m[0] : cs(e).backgroundColor; };
+        var dn0 = b0.querySelector('.jp-done-btn'), le1 = bq87[1].querySelector('.jp-sb-letra');
+        o87.contraste = [false, true].every(function(cl){ raiz87.classList.toggle('jp-claro', cl); return [id0, le1].every(function(e){ return con87(cs(e).color, cs(e).backgroundColor) >= 4.5; }) && (!dn0 || con87(cs(dn0).color, fondo87(dn0)) >= 4.5) && con87(cs(nm0).color, cl ? 'rgb(255, 255, 255)' : 'rgb(14, 20, 42)') >= 7; });
+        raiz87.classList.toggle('jp-claro', era87);
+        /* 5 · pautas: una sola entrada; adentro lista plana con rótulos dorados, sin corchetes y sin mover la página */
+        var det0 = b0.querySelector('.jp-block-details'), ct0 = det0 && det0.querySelector('.jp-details-content');
+        det0.open = true;
+        o87.pautasPlanas = !!ct0 && ct0.classList.contains('jp87-plano') && [].every.call(ct0.querySelectorAll('details'), function(x){ return x.open; }) && [].every.call(ct0.querySelectorAll('summary'), function(x){ return x.getAttribute('tabindex') === '-1'; }) &&
+          [].every.call(ct0.querySelectorAll('.jp-tip-sum b, .jp-tip-sum .jp-tip-k'), function(x){ return !/\[|\]/.test(cs(x, '::before').content + cs(x, '::after').content + x.textContent); }) && w.scrollY === y87;
+        o87.textoCompleto = /fibras más grandes/.test(ct0.textContent) && /rebotes la barra/.test(ct0.textContent);
+        /* 6 · 44 px y sin emojis */
+        o87.tactil = [].every.call(cx87.querySelectorAll('.jp-cambio-btn, .jp-ux-vid, .jp-rest-go, .jp-tb-abrir, .jp-summary-btn, .jp-done-btn'), function(x){ return !vis87(x) || (R(x).height >= 44 && R(x).width >= 44); });
+        o87.sinEmojis = sinEmoji(cx87.innerText); if(!o87.sinEmojis) o87._emo = (String(cx87.innerText).match(/(?:\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDC00-\uDFFF]|[☀-➿⌀-⏿])/g) || []).map(function(x){ return x.codePointAt(0).toString(16); }).join(' ');
+        if(!o87.rotuloSinCorchetes) o87._rot = txtVis;
+        /* 7 · la capa v87 no toca las métricas de arriba (KG TONELAJE · BLOQUES · RPE OBJETIVO) */
+        var reglas87 = []; [].forEach.call(d.styleSheets, function(s){ try{ [].forEach.call(s.cssRules, function(r){ if(/--p87-|jp87-plano|p87/.test(r.cssText)) reglas87.push(r.cssText); }); }catch(eS){} });
+        o87.metricasIntactas = reglas87.length > 20 && reglas87.every(function(t){ return !/jp-brief-hud/.test(t); });
+        /* 8 · Modo Claro: la carga se lee como dato, no como gris apagado */
+        raiz87.classList.add('jp-claro'); var cg = b0.querySelector('.jp-db-carga');
+        o87.claroConCaracter = !!cg && lum87(cs(cg).backgroundColor) > .85 && con87(cs(cg.querySelector('b')).color, cs(cg).backgroundColor) >= 7 && lum87(cs(b0).backgroundColor === 'rgba(0, 0, 0, 0)' ? 'rgb(255,255,255)' : cs(b0).backgroundColor) > .8;
+      } finally { raiz87.classList.toggle('jp-claro', era87); cx87.remove(); }
+      return o87;
+    }
     if(c.caso === 'alumnoV86'){
       var o86 = {}, pz = function(l){ return w.parsearPizarraSB(['Press de banca con barra', l], { titulo: 'Fuerza' }); }, e1 = pz('4x8 | RPE 8'), e2 = pz('4 Series: 8-10 reps | RPE 7-8,5 | Descanso 2 min');
       o86.rpeNoEsEjercicio = e1.length === 1 && e1[0].sets === 4 && e1[0].reps === '8' && e1[0].rir === '2'; o86.rangoYDecimal = e2.length === 1 && e2[0].restSeconds === 120 && /^1[.,]5-3$/.test(e2[0].rir);
@@ -3797,7 +3842,7 @@
         ['v85real0000', 'v85gris0000', 'v85sinred00'].forEach(function(id, i){ w.jpMiniatura(th[i], id); });
         o85.muestraMiniatura = cs(th[0]).opacity === '1' && /v85real0000\/mqdefault/.test(cs(th[0]).backgroundImage);
         o85.sinMiniaturaLimpio = [1, 2].every(function(i){ return cs(th[i]).opacity === '0' && cs(th[i]).backgroundImage === 'none' && /gradient/.test(cs(bt[i]).backgroundImage); });
-        o85.tactil = bt.every(function(x){ var q = x.getBoundingClientRect(); return q.width >= 44 && q.height >= 44; }); o85.mismoAnchoQueCambiar = Math.abs(bt[0].getBoundingClientRect().width - cx85.querySelector('.jp-cambio-btn').getBoundingClientRect().width) < 1;
+        o85.tactil = bt.every(function(x){ var q = x.getBoundingClientRect(); return q.width >= 44 && q.height >= 44; }); o85.miniaturaYCambiar = Math.round(bt[0].getBoundingClientRect().width) === 76 && Math.round(bt[0].getBoundingClientRect().height) === 54 && Math.round(cx85.querySelector('.jp-cambio-btn').getBoundingClientRect().width) === 44      /* v87 */;
         /* peor caso: el disco del play sobre un cuadro blanco */
         o85.playLegible = [false, true].every(function(cl){ raiz85.classList.toggle('jp-claro', cl); var v = cs(cx85.querySelector('.jp-ux-vp')), m = v.backgroundColor.match(/[\d.]+/g).map(Number), al = m[3] == null ? 1 : m[3], l = [0, 1, 2].map(function(i){ var q = (m[i] * al + 255 * (1 - al)) / 255; return q <= .03928 ? q / 12.92 : Math.pow((q + .055) / 1.055, 2.4); }); return v.color === 'rgb(255, 255, 255)' && 1.05 / (.2126 * l[0] + .7152 * l[1] + .0722 * l[2] + .05) >= 4.5; });
       } finally { w.Image = Im85; raiz85.classList.toggle('jp-claro', era85); cx85.remove(); }
@@ -3905,7 +3950,7 @@
         o81.sinMarcosRepetidos = px(cs(q('.jp-sb-biset')).borderTopWidth) === 0 && cs(q('.jp-sb-biset')).boxShadow === 'none' && qs('.jp-sb-subex-tit').every(function(e){ return px(cs(e).borderTopWidth) === 0; }) && px(cs(q('.jp-sb-bracket')).borderLeftWidth) === 2;
         var reps = qs('.jp-vr'), a2 = qs('.jp-sb-subex-head')[1]; o81.bisetCompacto = R(a2).top - R(reps[0]).bottom <= 56 && R(a2).top > R(q('.jp-sb-trans-pill')).bottom;
         var bc = q('.jp-cambio-btn'), bv = q('.jp-ux-vid'), x1 = cs(bc), x2 = cs(bv);
-        o81.botonesIguales = x1.boxShadow === x2.boxShadow && Math.abs(R(bc).width - R(bv).width) < 1 &&      /* v85: mismo ancho; el video lleva su miniatura */ [bc, bv].every(function(e){ return R(e).width >= 44 && R(e).height >= 44; }) && cs(q('.jp-ux-vth')).opacity === '0' && cs(q('.jp-ux-vp')).color === 'rgb(255, 255, 255)';
+        o81.botonesEnFila = Math.round(R(bc).width) === 44 && Math.round(R(bv).width) === 76 && parseFloat(x1.borderTopLeftRadius) === parseFloat(x2.borderTopLeftRadius) && R(bv).right < R(bc).left &&      /* v87: miniatura a la izquierda, «Cambiar» a la derecha */ [bc, bv].every(function(e){ return R(e).width >= 44 && R(e).height >= 44; }) && cs(q('.jp-ux-vth')).opacity === '0' && cs(q('.jp-ux-vp')).color === 'rgb(255, 255, 255)';
         var dn = q('.jp-done-btn'), fondo = (cs(dn).backgroundImage.match(/rgb\([^)]*\)/) || [''])[0], con = fondo ? 1.05 / (lum(fondo) + .05) : 0;
         o81.completarConPresencia = cs(dn).color === 'rgb(255, 255, 255)' && con >= 4.5 && R(dn).height >= 44;
         dn.classList.add('on'); o81.completadoDistinto = cs(dn).color !== 'rgb(255, 255, 255)' && !/204, 74, 13/.test(cs(dn).backgroundImage); dn.classList.remove('on');
@@ -4145,7 +4190,7 @@
         var t0 = sum.querySelector('.jp-blk-pos'), t1 = row.querySelector('.jp-blk-pos'), t2 = dl.querySelector('.jp-blk-pos'), t3 = bl[3].querySelector(':scope > .jp-blk-pos');
         o.placaEnElEncabezado = tags.length === 4 && !!t0 && !!t1 && !!t2 && !!t3 && t0.nextElementSibling === sum.querySelector('.jp-ux-wu-prog') && t1.nextElementSibling === row.querySelector('.jp-chev') &&
           t2.nextElementSibling === dl.querySelector('.jp-dl-re') && [t0, t1, t2].every(function(t){ return t.classList.contains('jp-blk-pos-in') && cs(t).position === 'static'; }) &&
-          dentro(t0, sum) && dentro(t1, row) && dentro(t2, dl) && t1.textContent === '02 / 04' && t2.textContent === '03 / 04' && /245, 197, 24/.test(cs(t1).borderTopColor) && /\[/.test(cs(t1, '::before').content);
+          dentro(t0, sum) && dentro(t1, row) && dentro(t2, dl) && t1.textContent === '02 / 04' && t2.textContent === '03 / 04' && /226, 188, 102/.test(cs(t1).color) && !/\[/.test(cs(t1, '::before').content + cs(t1, '::after').content);      /* v87: «02 / 04» en dorado, sin corchetes */
         o.sinEncabezadoComoAntes = !!t3 && !t3.classList.contains('jp-blk-pos-in') && cs(t3).position === 'absolute' && t3.textContent === '04 / 04';
         o.filaActivacionEntera = [sum.querySelector('.jp-ux-wu-prog'), sum.querySelector('.jp-warm-chev'), t0].every(function(x){ return dentro(x, sum); });
         /* al reabrir el bloque la placa pasa del renglón «completado» a la fila del rótulo, sin duplicarse */
@@ -4167,8 +4212,8 @@
         var hd = bis.querySelector('.jp-sb-subex-head'), tit = hd.querySelector('.jp-sb-subex-tit'), cam = hd.querySelector('.jp-cambio-btn'), le0 = hd.querySelector('.jp-sb-letra');
         var vb = d.createElement('button'); vb.type = 'button'; vb.className = 'jp-ux-vid'; vb.setAttribute('data-yt', 'abcdefghijk'); vb.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; hd.appendChild(vb);
         var rv = vb.getBoundingClientRect(), rc = cam ? cam.getBoundingClientRect() : null, rt = tit.getBoundingClientRect(), rl = le0.getBoundingClientRect();
-        o.grupoAlineado = !!cam && Math.round(rv.width) === 64 && Math.round(rv.height) === 44 && Math.round(rc.width) === 64 &&      /* v85: 64 × 44 por la miniatura */ Math.round(rc.height) === 44 && rc.top >= rv.bottom - 1 && rc.top - rv.bottom <= 8 &&
-          Math.abs(rc.left - rv.left) <= 1 && Math.abs(rt.top - rv.top) <= 1.5 && Math.abs(rt.bottom - rc.bottom) <= 1.5 && rt.right <= rv.left - 6 && Math.abs((rl.top + rl.bottom) / 2 - (rt.top + rt.bottom) / 2) <= 2 &&
+        o.grupoEnFila = !!cam && Math.round(rv.width) === 76 && Math.round(rv.height) === 54 && Math.round(rc.width) === 44 && Math.round(rc.height) === 44 &&      /* v87: miniatura 76 × 54, «Cambiar» 44 × 44 */
+          rv.right <= rt.left - 6 && rt.right <= rc.left - 6 && rl.left <= rv.left && rl.top <= rv.top && rl.right > rv.left &&      /* la letra va sobre la esquina de la miniatura */
           parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
         return o;
       } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
@@ -4237,7 +4282,7 @@
         var sb = poner('<div class="blocks-stack"><div class="block"><div class="wod-board jp-sb-board"><div class="jp-sb-ex">x</div></div></div></div>'); cajas76.push(sb);
         var bq = sb.querySelector('.block'), ex = sb.querySelector('.jp-sb-ex');
         o76.superficiesEnCapas = cf76 || (/238, 90, 18/.test(cs(bq).backgroundImage) && /92, 140, 255/.test(cs(bq).backgroundImage) &&
-          /linear-gradient/.test(cs(ex).backgroundImage) && alfa76(cs(ex).borderTopColor) <= .25 && cs(ex).borderTopStyle === 'solid' && !/none/.test(cs(ex).boxShadow));
+          !/none/.test(cs(bq).boxShadow) && cs(ex).backgroundImage === 'none' && parseFloat(cs(ex).borderTopWidth) === 0);      /* v87: sin hoja dentro del bloque */
         /* 3 · ACTIVACIÓN con aire y textos secundarios legibles */
         var wa = poner('<details class="jp-warm-acc"><summary><span class="jp-warm-lb">ACTIVACIÓN · 4 EJERCICIOS</span></summary></details>'); cajas76.push(wa);
         w.jpRotulosSinCortes.aplicar(wa);
@@ -4277,7 +4322,7 @@
         var tramas = function(x){ return String(x).split('1px, rgba(0, 0, 0, 0) 1px').length - 1; };
         o75.grillaUnaYTenue = w.document.body.classList.contains('cf-disc') || (tramas(bg.backgroundImage) === 2 && bg.backgroundImage.indexOf('92, 225, 255, 0.02') >= 0 && bg.backgroundImage.indexOf('92, 225, 255, 0.04)') < 0 && /32px 32px/.test(bg.backgroundSize) && /radial-gradient/.test(bg.backgroundImage));
         o75.bloqueConCuerpo = /radial-gradient/.test(cs75(blq).backgroundImage) && !/none/.test(cs75(blq).boxShadow) && tramas(cs75(blq).backgroundImage) === 0 && tramas(cs75(brd).backgroundImage) === 0;
-        o75.bisetSinTrama = /238, 90, 18/.test(cs75(bis).backgroundImage) && /linear-gradient/.test(cs75(bis).backgroundImage) && tramas(cs75(bis).backgroundImage) === 0;
+        var brk75 = bis.querySelector('.jp-sb-bracket'); o75.bisetSoloRiel = cs75(bis).backgroundImage === 'none' && (!brk75 || /238, 90, 18/.test(cs75(brk75).borderLeftColor));      /* v87 */
       } finally { if(caja75 && caja75.parentNode) caja75.parentNode.removeChild(caja75); }
       return o75;
     }
@@ -4307,7 +4352,7 @@
         var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas72.push(cb);
         w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv72b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s'], objective: 'Volumen de pecho.', tips: 'NOTA DEL DÍA: técnica antes que carga.\nPROGRESIÓN: sumá una rep por semana.' }, 0, 'dia1');
         var bis = cb.querySelector('.jp-sb-biset'), bi = bis ? cs(bis).backgroundImage : '', tit = bis && bis.querySelector('.jp-sb-subex-tit');
-        o.bisetConProfundidad = !!bis && /radial-gradient/.test(bi) && /238, 90, 18/.test(bi) && /rgba\(5, 10, 26/.test(bi) && cs(bis).borderTopWidth === '0px' &&      /* v81: más oscuro que el bloque y sin recuadro */
+        o.bisetSinCaja = !!bis && bi === 'none' && cs(bis).borderTopWidth === '0px' && cs(bis).boxShadow === 'none' && parseFloat(cs(bis.querySelector('.jp-sb-bracket')).borderLeftWidth) === 2 &&      /* v87: el biset es parte del bloque; lo marca el riel naranja */
           !!tit && cs(tit).backgroundImage === 'none';      /* v84: el nombre va limpio, sin placa */
         var tp = bis && bis.querySelector('.jp-sb-trans-pill');
         o.conectorSuave = !!tp && alfa72(cs(tp).borderTopColor) <= .35 && /238, 90, 18/.test(cs(tp).borderTopColor) && cs(tp).borderTopStyle === 'solid' && cs(tp).color === 'rgb(255, 138, 76)';
@@ -4315,8 +4360,9 @@
         o.registroArmonizado = !!pend && !/238, 90, 18|92, 225, 255/.test(cs(pend).borderTopColor) && lum72(cs(pend).backgroundColor) < .15 && alfa72(cs(pend.querySelector('.jp-tb-rl')).color) <= .7 &&
           !!nx && /143, 230, 250/.test(cs(nx.querySelector('.jp-tb-rl')).color);
         var lb = cb.querySelector('.jp-sb-pauta-lb.jp-lb-tips'), pa = lb && lb.parentNode, fases = cb.querySelectorAll('.jp-sb-pauta .jp-tip-fase.jp-tip-pleg');
-        o.tipsSinNaranjaFueraDePaleta = !!lb && cs(lb).color === 'rgb(255, 138, 76)' && !/255, 85, 0/.test(cs(pa).borderLeftColor) && /245, 197, 24/.test(cs(pa).borderLeftColor) &&
-          [].every.call(fases, function(f){ return !/255, 85, 0/.test(cs(f).borderLeftColor); });
+        var rot72 = cb.querySelectorAll('.jp87-plano .jp-tip-sum b, .jp87-plano .jp-tip-sum .jp-tip-k');
+        o.tipsPlanosDorados = !!lb && cs(lb).display === 'none' && !!pa.closest('.jp87-plano') && rot72.length >= 2 && [].every.call(rot72, function(b){ return /226, 188, 102/.test(cs(b).color); }) &&      /* v87: lista plana, rótulos en dorado */
+          [].every.call(fases, function(f){ return !/255, 85, 0/.test(cs(f).borderLeftColor) && parseFloat(cs(f).borderLeftWidth) === 0; });
         o.nadaGuardado = JSON.stringify(st72.loads || {}) === snap72;
         return o;
       } finally { cajas72.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); }
@@ -4340,9 +4386,9 @@
         var cb = poner('<div class="blocks-stack"><div class="block"><div class="block-body"></div></div></div>'); cajas65.push(cb);
         w.jpPizarraSports(cb.querySelector('.block'), { id: 'tv65b' + Date.now(), title: 'Hipertrofia – Biset', category: 'strength', modalidad: 'hipertrofia', items: ['A1. Press inclinado con mancuernas', '3x10 | RIR 2', 'A2. Aperturas en banco plano', '3x12 | RIR 1', 'Rest 90s'], objective: '', tips: '' }, 0, 'dia1');
         var blk = cb.querySelector('.block'), bis = cb.querySelector('.jp-sb-biset'), brk = bis && bis.querySelector('.jp-sb-bracket');
-        o.bisetBordesLimpios = !!bis && cs(blk).borderTopColor === 'rgba(0, 0, 0, 0)' && parseFloat(cs(blk).borderTopWidth) > .5 && (cs(blk).backgroundImage.match(/128, 158, 240/g) || []).length >= 2 &&
+        var aB65 = /rgba\([^)]*,\s*([\d.]+)\)/.exec(cs(blk).borderTopColor); o.bisetBordesLimpios = !!bis && parseFloat(cs(blk).borderTopWidth) > .5 && !!aB65 && +aB65[1] <= .2 && /radial-gradient/.test(cs(blk).backgroundImage) &&      /* v87: un filete tenue y luz desde arriba */
           /* v81: el biset se separa por luz, sin recuadro; el margen lo pone el tablero */
-          bis.getBoundingClientRect().left - blk.getBoundingClientRect().left >= 8 && cs(bis).borderTopWidth === '0px' && !!brk && brk.getBoundingClientRect().left - bis.getBoundingClientRect().left >= 8;
+          bis.getBoundingClientRect().left - blk.getBoundingClientRect().left >= 8 && cs(bis).borderTopWidth === '0px' && !!brk && parseFloat(cs(brk).borderLeftWidth) === 2 && brk.getBoundingClientRect().left >= bis.getBoundingClientRect().left;
         /* 3 · cierre: marcar el día lleva al panel sin abrir WhatsApp */
         w.open = function(u){ abiertos.push(String(u)); return null; }; w.saveProgress = function(){};
         if(w.CoachOutbox) w.CoachOutbox.encolar = function(x){ return x; };
@@ -4553,7 +4599,7 @@
         var hd61 = B61.querySelector('.jp-sb-subex-head'), tit61 = hd61.querySelector('.jp-sb-subex-tit'), cb61 = hd61.querySelector('.jp-cambio-btn');
         var vb61 = d.createElement('button'); vb61.type = 'button'; vb61.className = 'jp-ux-vid'; vb61.setAttribute('data-yt', 'abcdefghijk'); vb61.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; hd61.appendChild(vb61);
         var rv61 = vb61.getBoundingClientRect(), rc61 = cb61 ? cb61.getBoundingClientRect() : null;
-        o.nombreGanaAncho = !!cb61 && cs(hd61).display === 'grid' && rc61.top >= rv61.bottom - 1 && Math.abs((rc61.left + rc61.right) / 2 - (rv61.left + rv61.right) / 2) <= 2 && tit61.getBoundingClientRect().right <= rv61.left - 6 && /Cambiar/.test(cb61.textContent) && cs(cb61.querySelector('span')).display === 'none';
+        var rt61 = tit61.getBoundingClientRect(); o.nombreEntreVideoYCambiar = !!cb61 && cs(hd61).display === 'grid' && rv61.right <= rt61.left - 6 && rt61.right <= rc61.left - 6 && Math.round(rc61.width) === 44 && Math.round(rc61.height) === 44 && /Cambiar/.test(cb61.textContent) && cs(cb61.querySelector('span')).display === 'none';      /* v87: [miniatura] [nombre] [cambiar] en una fila */
         o.sinPalabrasPartidas = [].every.call(B61.querySelectorAll('.jp-sb-subex-tit'), function(t){ return partidas61(t).length === 0 && cs(t).hyphens === 'manual'; }) && partidas61(F61.querySelector('.jp-sb-ex-nombre')).length === 0;
         var tp61 = B61.querySelector('.jp-sb-trans-pill'), ti61 = tp61 && tp61.querySelector('i');
         o.sinPausaVidrioFino = !!tp61 && /blur/.test(cs(tp61).backdropFilter || cs(tp61).webkitBackdropFilter) && alfa61(cs(tp61).borderTopColor) <= .55 && cs(tp61).color === 'rgb(255, 138, 76)' && !!ti61 && parseFloat(cs(ti61).fontSize) === 0 && parseFloat(cs(ti61).borderRightWidth) > .5;
@@ -5065,7 +5111,8 @@
       bl(b1).querySelector('.jp-cv').click(); await espera(60); o.plegadoYAbierto = plegado && v1 && vis(cel(b1, 'reps')) && vis(bl(b1).querySelector('textarea[data-bf="items"]')); bl(b1).querySelector('.jp-cv').click();
       var f0 = J(dia().bloques); for(var k = 0; k < 4; k++) await semana(k); await semana(0); L.aplicar(); w2.save(); o.mirarNoEscribe = J(dia().bloques) === f0;
       await semana(1); var s1 = J(b1.items); poner(cel(b1, 'rir'), '1');
-      o.soloEsaSemana = J(b1.items) === s1 && b1.weekItems[1][1] === '4x6-8 | Tempo 3010 | RIR 1' && !b1.weekItems[2] && !b1.weekItems[3] && !b2.weekItems && /S2/.test(bl(b1).querySelector('.jpl-h b').textContent);
+      await espera(120); if(!bl(b1).querySelector('.jpl-h b')){ var cv82 = bl(b1).querySelector('.jp-cv'); if(cv82) cv82.click(); await espera(160); }      /* el bloque puede estar redibujándose o plegado */
+      o.soloEsaSemana = J(b1.items) === s1 && b1.weekItems[1][1] === '4x6-8 | Tempo 3010 | RIR 1' && !b1.weekItems[2] && !b1.weekItems[3] && !b2.weekItems && /S2/.test((bl(b1).querySelector('.jpl-h b') || { textContent: '' }).textContent); if(!bl(b1).querySelector('.jpl-h b')) o._falta = (o._falta || '') + ' jpl-h(col=' + bl(b1).classList.contains('jp-col') + ',jpl=' + bl(b1).querySelectorAll('.jpl').length + ')';
       await semana(0); var e1 = cel(b2, 'reps', 0); e1.focus(); e1.value = '8'; e1.dispatchEvent(new w2.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
       o.enterBaja = b2.items[1] === '3x8 | RIR 2' && b2.items[3] === '3x12 | RIR 2' && d2.activeElement === cel(b2, 'reps', 1);
       var antes = J(b2.items); poner(cel(b2, 'rest'), 'un rato'); o.invalidoVuelve = J(b2.items) === antes && cel(b2, 'rest').value === '1 min';
@@ -5073,7 +5120,7 @@
       bl(b2).querySelectorAll('.jpl [data-jplp="1"]')[0].click(); var p1 = b2.items[1] === '4x8 | RIR 2'; cel(b2, 'rest').parentNode.querySelector('[data-jplp="1"]').click(); var p2 = b2.items[4] === 'Rest 75s';
       bl(b2).querySelector('.jpl [data-jplm="1"]').click(); o.botones = p1 && p2 && J(b2.items) === J(['A1. Press francés', '3x12 | RIR 2', 'A2. Curl martillo', '4x8 | RIR 2', 'Rest 75s']) && d2.querySelector('#dayPanel textarea[data-bf="items"][data-b="' + b2.id + '"]').value === b2.items.join('\n');
       var ct = [].filter.call(d2.querySelectorAll('#dayPanel .jpl button, #dayPanel .jpl .jpl-i, #jplVer'), vis), eP = [].map.call(d2.querySelectorAll('#dayPanel .jpl'), function(x){ return x.textContent; }).join(' ');
-      o.tactil = ct.length > 20 && ct.every(function(x){ var q = x.getBoundingClientRect(); return q.height >= 44 && (x.nodeName !== 'BUTTON' || q.width >= 44); }) && !EP.test(eP + d2.getElementById('jplVer').textContent);
+      o.tactil = ct.length > 20 && ct.every(function(x){ var q = x.getBoundingClientRect(); return q.height >= 44 && (x.nodeName !== 'BUTTON' || q.width >= 44); }) && !EP.test(eP + (d2.getElementById('jplVer') || { textContent: '' }).textContent); if(!d2.getElementById('jplVer')) o._falta = (o._falta || '') + ' jplVer';
       bl(b1).querySelector('.jpl [data-jplc]').click(); await espera(160); o.cambiarEjercicio = !bl(b1).classList.contains('jp-col') && !!bl(b1).querySelector('.jpq.jpq-cambiando');
       d2.getElementById('jplVer').click(); o.resumen = !d2.querySelector('#dayPanel .jpl') && !d2.querySelector('#dayPanel .jpl-on'); d2.getElementById('jplVer').click(); o.resumen = o.resumen && d2.querySelectorAll('#dayPanel .jpl').length === 3;
     } finally { L.ver(true); S2.plans[a.id] = JSON.parse(pl0); S2.ui.week = 0; w2.renderBuilder(); }
