@@ -8,6 +8,7 @@ import { AnchoredLogo, enter, fadeOut, LogoMark } from './components/Stickers';
 import { SceneSticker } from './components/SceneSticker';
 import { GuideStamp, Subtitles } from './components/Subtitles';
 import { FontGate } from './components/FontGate';
+import { Identificador } from './components/Identificador';
 
 export type SalirRutinaProps = { timing: VozTiming | null; musicVolume: number; duckTo: number };
 
@@ -128,46 +129,10 @@ export const CrispLogo: React.FC<{ start: number; width: number }> = ({ start, w
   );
 };
 
-/** Píldora verde "● Abierto 24 hs · 365 días · Privacidad total": cada parte entra con la palabra de la voz. */
-export const OpenPill24: React.FC<{ parts: { text: string; at: number }[]; end: number }> = ({ parts, end }) => {
-  const frame = useCurrentFrame();
-  const { fps } = useVideoConfig();
-  const p = enter(frame - parts[0].at, fps);
-  if (p <= 0) return null;
-  const pulse = 0.6 + 0.4 * Math.sin((frame / fps) * Math.PI * 1.6);
-  return (
-    <div
-      style={{
-        opacity: p * fadeOut(frame, end + 9, 9),
-        transform: p >= 1 ? 'none' : `translate3d(0, ${Math.round((1 - p) * 20)}px, 0)`,
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 14,
-        padding: '22px 30px',
-        borderRadius: 999,
-        background: 'rgba(12,10,12,0.84)',
-        border: '2px solid rgba(16,185,129,0.65)',
-        fontFamily: FONT.body,
-        fontWeight: 800,
-        fontSize: 32,
-        color: '#fff',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      <span style={{ width: 18, height: 18, borderRadius: 99, background: GEA.ok, boxShadow: `0 0 ${4 + 5 * pulse}px ${GEA.okGlow}`, flex: 'none' }} />
-      {parts.map((pt, k) => {
-        const q = enter(frame - pt.at, fps);
-        return (
-          // cada parte abre su lugar mientras entra; asentada, sin recorte ni ancho animado
-          <span
-            key={pt.text}
-            style={q >= 1 ? undefined : { opacity: q, maxWidth: Math.round(q * 360), overflow: 'hidden', display: 'inline-block', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}
-          >
-            {k > 0 && <span style={{ color: 'rgba(255,255,255,0.45)', margin: '0 10px 0 0' }}>·</span>}
-            {pt.text}
-          </span>
-        );
-      })}
-    </div>
-  );
-};
+/**
+ * Identificador editorial del cierre (reemplaza la píldora ovalada): "■ ABIERTO 24 HS · 365 DÍAS" / "PRIVACIDAD TOTAL"
+ * sobre una divisoria de 2 px. Cada parte sube desde su máscara con la palabra de la voz.
+ */
+export const OpenPill24: React.FC<{ parts: { text: string; at: number }[]; end: number }> = ({ parts, end }) => (
+  <Identificador rows={[parts.slice(0, 2), parts.slice(2)].filter((r) => r.length)} align="center" end={end} />
+);

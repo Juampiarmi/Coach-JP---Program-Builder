@@ -1,19 +1,28 @@
 import React from 'react';
-import { AbsoluteFill, Audio, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Sequence, Easing, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { GEA, LAYOUTS, MUSICA } from './brand';
 import { FullShot, Media } from './components/Editorial';
 import { Grain, NightGrade } from './components/Shot';
 import { enter, LogoMark } from './components/Stickers';
 import { Rich } from './components/Placa';
 import { FontGate } from './components/FontGate';
+import { FondoMarca, FondoMarcaSpec } from './components/FondoMarca';
+import { Identificador, IdentificadorProps } from './components/Identificador';
 
 /**
  * Mini-Reels sin voz (7–10 s) de la semana de Fiestas: tomas con dolly/paneo y cortes en el beat
  * (80 BPM → 22.5 frames por tiempo), una línea de texto por mitad revelada por máscara y la música estándar.
  * Una sola familia (Manrope 800 / 500).
  */
-type Shot = { m: Media; from: number; to: number; placeholder?: string };
-type MiniReel = { duration: number; shots: Shot[]; texts: { text: string; sub?: string; from: number; to: number }[] };
+/** Una toma es foto/clip real (`m`) o fondo de branding puro (`marca`), según la mezcla de fondos de CLAUDE.md. */
+type Shot = { m?: Media; marca?: FondoMarcaSpec; from: number; to: number; placeholder?: string };
+type MiniReel = {
+  duration: number;
+  shots: Shot[];
+  texts: { text: string; sub?: string; from: number; to: number }[];
+  /** identificador editorial del cierre (sin píldora), apoyado sobre la zona segura inferior */
+  cierre?: Pick<IdentificadorProps, 'rows' | 'abierto'>;
+};
 
 const DIA = 'brightness(0.78) saturate(0.9) hue-rotate(-6deg)';
 
@@ -24,12 +33,14 @@ export const MINI_REELS: Record<string, MiniReel> = {
     shots: [
       { m: { src: 'gea-chandon-frapera-madera.jpg', move: { kind: 'dolly', from: 1.03, to: 1.16, origin: '30% 52%' } }, from: 0, to: 68 },
       { m: { src: 'gea-sillon-mesa-espumante.jpg', move: { kind: 'dolly', from: 1.02, to: 1.16, origin: '50% 46%' } }, from: 68, to: 135 },
-      { m: { src: 'gea-suite-cama-aire-sillon.jpg', move: { kind: 'pan', dir: 1, amount: 3, zoom: 1.12 }, position: '50% 55%' }, from: 135, to: 225 },
+      // cierre de branding puro: mármol con acento borgoña, portal en arco de 2 px e isotipo en relieve en deriva lenta
+      { marca: { textura: 'borgona', lineas: 'arco', iso: { x: 0.25, y: 0.44, width: 540, rotate: 0 } }, from: 135, to: 225 },
     ],
     texts: [
       { text: 'Hoy abrimos hasta las **19:00.**', from: 10, to: 120 },
       { text: 'A las **03:30** volvemos a abrir.', from: 128, to: 216 },
     ],
+    cierre: { rows: [[{ text: 'GEA Suites', at: 150 }, { text: 'Felices Fiestas', at: 156 }]], abierto: false },
   },
   // Día 6 · Motos sin cargo (9 s). Las dos primeras tomas son placeholder del clip de la moto.
   Motos: {
@@ -59,9 +70,15 @@ export const GeaMiniReel: React.FC<MiniReelProps> = ({ id, clipMoto }) => {
   return (
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
-        {shots.map((s, i) => (
-          <FullShot key={i} id={`${id}-${i}`} m={s.m} from={s.from} to={s.to} />
-        ))}
+        {shots.map((s, i) =>
+          s.marca ? (
+            <Sequence key={i} from={s.from} durationInFrames={s.to - s.from} layout="none">
+              <FondoMarca spec={s.marca} />
+            </Sequence>
+          ) : s.m ? (
+            <FullShot key={i} id={`${id}-${i}`} m={s.m} from={s.from} to={s.to} />
+          ) : null,
+        )}
         <NightGrade />
         <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(9,9,11,0.5) 0%, rgba(9,9,11,0.3) 24%, rgba(9,9,11,0) 40%)' }} />
         <div style={{ position: 'absolute', top: L.top, left: L.left, right: L.right, display: 'flex', justifyContent: 'center' }}>
@@ -72,6 +89,11 @@ export const GeaMiniReel: React.FC<MiniReelProps> = ({ id, clipMoto }) => {
             <MaskText text={t.text} sub={t.sub} start={t.from} end={t.to} />
           </div>
         ))}
+        {r.cierre && (
+          <div style={{ position: 'absolute', left: L.left, right: L.right, bottom: L.bottom + 40, display: 'flex', justifyContent: 'center' }}>
+            <Identificador {...r.cierre} align="center" end={F - 10} />
+          </div>
+        )}
         {shots.map((s) =>
           s.placeholder ? <PlaceholderStamp key={s.from} from={s.from} to={s.to} label={s.placeholder} /> : null,
         )}

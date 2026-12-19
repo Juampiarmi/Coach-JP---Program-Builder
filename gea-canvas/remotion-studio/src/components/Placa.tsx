@@ -3,6 +3,8 @@ import { AbsoluteFill, Img, staticFile } from 'remotion';
 import { GEA } from '../brand';
 import { Grain, NightGrade } from './Shot';
 import { LogoMark } from './Stickers';
+import { FondoMarca, FondoMarcaSpec } from './FondoMarca';
+import { Identificador } from './Identificador';
 
 /**
  * Placa estática GEA (feed 1080×1350 / historia 1080×1920) para campañas cortas.
@@ -11,13 +13,21 @@ import { LogoMark } from './Stickers';
  */
 export type PlacaSpec = {
   format: 'feed' | 'story';
-  bg: { kind: 'photo'; src: string; blur?: number; dim?: number; position?: string } | { kind: 'slate' };
+  /**
+   * Tres familias de fondo (CLAUDE.md · variedad de fondos):
+   *  - `photo` con `media/…`: foto real limpia del hotel;
+   *  - `photo` con `fondos/detalle-…`: toma de detalle / bebida ya tratada a noche (`npm run fondos`);
+   *  - `marca`: branding puro / arquitectónico (textura + líneas de 2 px + isotipo en relieve).
+   */
+  bg: { kind: 'photo'; src: string; blur?: number; dim?: number; position?: string } | ({ kind: 'marca' } & FondoMarcaSpec);
   title: string;
   lines?: { label: string; value: string }[];
   body?: string;
   note?: string;
   page?: string;
-  open?: string; // píldora verde: solo para "abierto"
+  /** identificador editorial "■ ABIERTO 24 HS · 365 DÍAS" (partes separadas por " · "); sin píldora */
+  open?: string;
+  openVariant?: 'linea' | 'sello';
   logo?: 'top' | 'hero';
   place?: 'center' | 'bottom';
 };
@@ -55,7 +65,7 @@ export const Placa: React.FC<{ spec: PlacaSpec }> = ({ spec }) => {
         <>
           <AbsoluteFill style={{ overflow: 'hidden' }}>
             <Img
-              src={staticFile(`media/${spec.bg.src}`)}
+              src={staticFile(spec.bg.src.startsWith('fondos/') ? spec.bg.src : `media/${spec.bg.src}`)}
               style={{
                 width: '100%',
                 height: '100%',
@@ -70,10 +80,8 @@ export const Placa: React.FC<{ spec: PlacaSpec }> = ({ spec }) => {
         </>
       ) : (
         <>
-          <AbsoluteFill style={{ overflow: 'hidden' }}>
-            <Img src={staticFile('fondo-gea-pizarra.png')} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          </AbsoluteFill>
-          <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(20,9,16,0.35), rgba(9,9,11,0.55))` }} />
+          <FondoMarca spec={spec.bg} still />
+          <AbsoluteFill style={{ background: `linear-gradient(180deg, rgba(20,9,16,0.25), rgba(9,9,11,0.45))` }} />
         </>
       )}
 
@@ -84,8 +92,9 @@ export const Placa: React.FC<{ spec: PlacaSpec }> = ({ spec }) => {
         </div>
       )}
       {spec.page && (
-        <div style={{ position: 'absolute', top: S.top - 4, right: S.right, ...W800, fontSize: 32, color: '#fff', padding: '8px 20px', borderRadius: 99, background: 'rgba(12,8,12,0.78)', border: '1.5px solid rgba(255,46,147,0.7)' }}>
-          {spec.page}
+        <div style={{ position: 'absolute', top: S.top + 14, right: S.right, ...W800, fontSize: 32, letterSpacing: '0.14em', color: '#fff', textShadow: '0 1px 10px rgba(0,0,0,0.7)' }}>
+          {spec.page.split('/')[0]}
+          <span style={{ ...W500, color: 'rgba(255,255,255,0.55)' }}> / {spec.page.split('/')[1]}</span>
         </div>
       )}
 
@@ -143,9 +152,8 @@ export const Placa: React.FC<{ spec: PlacaSpec }> = ({ spec }) => {
             </div>
           )}
           {spec.open && (
-            <div style={{ marginTop: 34, display: 'inline-flex', alignItems: 'center', gap: 14, padding: '16px 26px', borderRadius: 99, border: '2px solid rgba(16,185,129,0.65)', background: 'rgba(12,10,12,0.6)', ...W800, fontSize: 32 }}>
-              <span style={{ width: 16, height: 16, borderRadius: 99, background: GEA.ok, boxShadow: `0 0 8px ${GEA.okGlow}` }} />
-              {spec.open}
+            <div style={{ marginTop: 40 }}>
+              <Identificador rows={[spec.open.split(' · ').map((text) => ({ text }))]} variant={spec.openVariant} />
             </div>
           )}
         </div>

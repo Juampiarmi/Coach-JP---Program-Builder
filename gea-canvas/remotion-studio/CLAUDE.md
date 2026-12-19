@@ -25,6 +25,40 @@ En esta carpeta trabajás como **Director Creativo, Motion Designer y Remotion E
   - Si una foto tiene que volver a aparecer, va con un encuadre claramente distinto.
   - Si falta una toma clave (café, sanguchitos), generá una imagen fotorrealista de apoyo con estética boutique nocturna, sin personas ni texto. Esto requiere una API de imagen (Gemini) con key. Si no hay, avisá y cubrí ese momento con la placa sobre una toma desenfocada.
 
+## 1b. Variedad de fondos (estándar permanente)
+
+No dependas solo de las fotos de las suites: se desgastan si aparecen en cada Reel o placa. Cada pieza combina **tres familias de fondo**, y en una misma campaña ninguna se repite entre piezas:
+
+1. **Fotos reales limpias del hotel.** Para los Reels comerciales y los momentos en que se muestra la suite, la cochera o la fachada reales.
+2. **Branding puro / arquitectónico** (`components/FondoMarca.tsx`, `bg: { kind: 'marca', … }` en las placas, `marca` en las tomas de `GeaMiniReel`):
+   - Textura oscura de marca: `pizarra` (`fondo-gea-pizarra.png`), `marmol` (mármol negro mate) o `borgona` (mármol con acento borgoña oscuro). Se generan con `npm run fondos` (`scripts/fondos-marca.py`) en `public/fondos/`, con dither horneado.
+   - Líneas geométricas limpias de **2 px** (`arco`, `marco` o `retícula`), blancas al 13 % con un único tramo en rosa.
+   - Isotipo GEA en **relieve sutil** (`IsoRelieve`: luz arriba-izquierda, sombra corta abajo-derecha, sin halo).
+   - En video las tres capas derivan en paralaje lento y las líneas se dibujan al entrar. Micro-grano encima siempre.
+   - Ideal para piezas con mucho texto (horarios, avisos) y para cierres.
+3. **Tomas de detalle / bebidas de ambiente** (espumante, cerveza helada, café, snacks), cuando una placa o un corte necesita clima sin repetir una foto de la habitación:
+   - Se tratan con la misma luz nocturna y paleta del hotel (`nocturna()` en `scripts/fondos-marca.py`): exposición baja, sombras hacia el vino `#140910` y un haz suave sobre la bebida, sin recortes ni halos.
+   - Se usan con `bg: { kind: 'photo', src: 'fondos/detalle-….jpg' }`.
+   - Hoy hay `detalle-cerveza.jpg` (del clip de cervezas) y `detalle-espumante.jpg` (room service). Para café o snacks hace falta material real o una API de imagen (ver §1).
+
+## 1c. Identificador "abierto": editorial, sin píldora (estándar permanente)
+
+**Prohibida la píldora ovalada con el puntito verde** (`● Abierto 24 hs`): se ve a plantilla. En su lugar va el identificador editorial de hotel boutique (`components/Identificador.tsx`):
+
+```
+■ ABIERTO 24 HS · 365 DÍAS
+──────────────────────────   (divisoria de 2 px, blanco al 32 %)
+```
+
+- Manrope en mayúsculas, `letter-spacing: 0.14em`, 32 px mínimo. La primera parte en 800 y el resto en 500, separadas por un `·` gris.
+- Lo precede un **cuadrado de 6×6 px en `#10B981`** solo cuando dice "abierto". Si es una firma (por ejemplo "GEA Suites · Felices Fiestas"), un guion rosa de 36×2 px.
+- **Sin cápsula ni bordes redondeados alrededor**: apoyado sobre la divisoria.
+- Variante `sello` (rectángulo con radio de 3 px, borde de 1.5 px y fondo `rgba(9,9,11,0.74)`) **solo** cuando el fondo es muy cargado.
+- En video cada parte sube desde su máscara anclada a su frame y la divisoria se dibuja con la primera. Las partes que todavía no entraron ocupan su lugar, así el bloque no cambia de ancho. Asentado, sin `transform`.
+- Uso: `open: 'Abierto 24 hs · 365 días'` en las placas (`openVariant: 'sello'` si hace falta), `cierre` en `GeaMiniReel`, y el cierre de los Reels con voz (`OpenPill24` ya dibuja el identificador).
+- Por la misma razón, el contador de carrusel va como texto editorial (`1 / 5`, tracking 0.14em), no como cápsula.
+- Las piezas ya entregadas (chat Q&A, Verano, SAT) conservan la píldora vieja hasta que se vuelvan a renderizar.
+
 ## 2. Composición editorial y motion design
 
 - **Zonas seguras (UI de Instagram):** `LAYOUTS` en `src/brand.ts`.
@@ -33,7 +67,7 @@ En esta carpeta trabajás como **Director Creativo, Motion Designer y Remotion E
 - **Grilla unificada:**
   - El eje es el centro de la zona segura. En el Reel se descuenta la columna de botones.
   - El isotipo GEA queda fijo y anclado en `top` hasta el cierre.
-  - Debajo del isotipo, en `stickerTop`, va la píldora. Los íconos van en `gridTop`, abajo y apoyados sobre la banda de subtítulos, para no tapar la TV ni el aire. El badge va en `badgeTop`, la placa en `plateTop` (arriba, así se ve el producto debajo) y el logo grande del cierre en `logoTop`.
+  - Debajo del isotipo, en `stickerTop`, va el identificador editorial (§1c, ya no la píldora). Los íconos van en `gridTop`, abajo y apoyados sobre la banda de subtítulos, para no tapar la TV ni el aire. El badge va en `badgeTop`, la placa en `plateTop` (arriba, así se ve el producto debajo) y el logo grande del cierre en `logoTop`.
   - Placas glassmorphism con padding generoso (más de 28 px). Íconos con trazo uniforme (`strokeWidth` 3), centrados sobre su etiqueta.
   - Los subtítulos van en **una sola banda fija** apoyada en `bottom`.
   - **Cero superposiciones**: ni entre elementos ni con la señalética real de la foto. Verificalo en las capturas.
@@ -154,7 +188,7 @@ Video informativo de 15–26 s, 1080×1920, **sin locución y sin fotos** (las f
   - Texto de las burbujas a 34 px.
   - La conversación arranca arriba y, cuando se llena, hace scroll suave hacia arriba (filas que crecen con `grid 0fr → 1fr`). Nunca baja de los 320 px inferiores y nunca entra en los 120 px de la derecha.
   - Los mensajes viejos se desvanecen al subir: una máscara cubre los 150 px superiores del contenedor (`FADE`). Ese mismo alto va como `paddingTop`, así los mensajes recién llegados nunca caen en la zona del fundido.
-- **Cierre:** el chat se desvanece y aparecen el isotipo nítido (sin glow) y la píldora verde.
+- **Cierre:** el chat se desvanece y aparecen el isotipo nítido (sin glow) y la píldora verde. Al volver a renderizar, va el identificador editorial de §1c.
 - **Audio:**
   - Música estándar `musica-lounge-rnb.mp3` (-19 LUFS) a 1.0, con fundidos. La mezcla del borrador da unos -18.7 LUFS.
   - SFX originales (`npm run fondo`): `sfx-enviado.wav` para cada pregunta y `sfx-recibido.wav` para cada respuesta, a 0.45.
@@ -187,6 +221,8 @@ gea-canvas/
     │   ├── limpiar-lote-noche.py retoques del lote "Salir de la rutina" (pared de la fachada, cartel sobre la cama)
     │   ├── musica-lounge.py      música estándar: R&B / lounge nocturno (80 BPM)
     │   ├── musica-chill.py       música de las piezas anteriores (legado)
+    │   ├── fondos-marca.py       mármol negro / borgoña + detalles de bebida tratados → public/fondos/
+    │   ├── laminas-semana.py     láminas de revisión de la semana de Fiestas
     │   ├── preparar-media.sh     media-raw → public/media
     │   └── masterizar-audio.sh   -14 LUFS / -1.5 dBTP / AAC 320k 48k
     ├── public/                   voz, música, grano.png (public/media no se versiona)
@@ -195,7 +231,8 @@ gea-canvas/
         ├── timing.ts             anclas por palabra, subtítulos, tramos de voz (ducking)
         ├── guion/<campaña>.ts    tabla tts→show, anclas de escena, ítems
         ├── components/           Shot (video/foto), NightGrade, Grain, Stickers, Subtitles, FontGate,
-        │                         Editorial (Cam con dolly/pan, FullShot con whip-pan, SplitShot, EditorialTitle)
+        │                         Editorial (Cam con dolly/pan, FullShot con whip-pan, SplitShot, EditorialTitle),
+        │                         FondoMarca (branding puro), Identificador (abierto sin píldora), Placa
         └── <Campaña>.tsx         composición única con `format: 'reel' | 'feed'`
 ```
 
@@ -214,6 +251,7 @@ npm run preview:chat / npm run render:chat      # chat unificado de 4 preguntas 
 npm run preview:chat1 / npm run render:chat1    # chat parte 1 (GeaChatQaParte1)
 npm run preview:chat2 / npm run render:chat2    # chat parte 2 (GeaChatQaParte2)
 npm run fondo                                   # fondo de pizarra + SFX de chat
+npm run fondos                                  # mármol negro / borgoña + detalles de bebida → public/fondos/
 npm run preview:rutina / npm run render:rutina  # Reel "Salir de la rutina" (GeaSalirRutina, stickers)
 npm run preview:rutina2 / npm run render:rutina2 # misma voz, montaje editorial (GeaSalirRutinaEditorial)
 npm run borradores:semana                       # semana de Fiestas: placas PNG + mini-Reels 540p → ../borradores-semana-fiestas/
@@ -239,4 +277,4 @@ npm run musica                                  # música estándar R&B/lounge �
 | Chat Q&A · Reel unificado (reservas, turnos, ingresos, pagos) | `GeaChatQaReel` (1080×1920) | **Final v2 entregado** (`out/gea-chat-qa-completo-master.mp4`, no se versiona), con el temblequeo de los globos corregido: 24.9 s, High@L4.2, BT.709, 12.8 Mbps, -14.0 LUFS, pico -2.0 dBFS. |
 | Salir de la rutina sin organizar nada | `GeaSalirRutina` (1080×1920, stickers) | Ya tiene la toma de Ceci (`public/voz-ceci-salir-rutina.mp3`, 31.16 s + 1.5 s, alineada con `npm run alinear`). Reemplazada por la versión editorial. Fotos limpiadas con `scripts/limpiar-lote-noche.py`. `gea-control-luces-suite.mp4` y `gea-jacuzzi-llenandose.mp4` salen de MOV con el GOP roto, decodificados con PyAV y rotados -90°. |
 | Salir de la rutina · versión editorial | `GeaSalirRutinaEditorial` (1080×1920) | **Borrador** en 540p (`out/salir-rutina-editorial-preview.mp4`, 32.7 s, mezcla -21.3 LUFS) con la voz de Ceci. Falta la aprobación. Lenguaje: dolly-in, paneos, whip-pan con motion blur y cortes secos en los golpes de la música (`onBeat`: bombo en 0, 1.75 y 2.5 tiempos, snare en 1 y 3, 80 BPM). 4 split-screens con línea de 2 px. Titulares editoriales (Manrope 54 + Syncopate 58) con revelado por máscara desde una línea de 3 px. Arranca con la fachada naranja y el cartel GEA, seguida del clip de la suite (IMG_0760 → `gea-suite-sillon-paneo.mp4`, aclarado con brightness 1.45). La suite azul ya no se usa. Cero tomas repetidas. `gea-cama-bordado-gea.jpg` tiene un cartel: se usa solo con el encuadre bajo (zoom 1.8, origen al 100 %). |
-| Semana de Fiestas (21–27 dic + 31 dic) | `Fiestas-<pieza>`: placas con `GeaPlaca` (`src/guion/semanaFiestas.ts`) y mini-Reels con `GeaMiniReel` (`Nochebuena`, `Motos`) | **Borradores** en `../borradores-semana-fiestas/` (carpetas por día, `COPYS.md`, láminas en `_laminas/`). Una sola familia: Manrope 500 y 800, con `**palabra**` en rosa. Placas PNG a 1080×1350 o 1080×1920 y Reels en 540p. `Motos` usa placeholders con sello: el clip real entra con la prop `clipMoto`. Falta la aprobación. |
+| Semana de Fiestas (21–27 dic + 31 dic) | `Fiestas-<pieza>`: placas con `GeaPlaca` (`src/guion/semanaFiestas.ts`) y mini-Reels con `GeaMiniReel` (`Nochebuena`, `Motos`) | **Borradores** en `../borradores-semana-fiestas/` (carpetas por día, `COPYS.md`, láminas en `_laminas/`). Una sola familia: Manrope 500 y 800, con `**palabra**` en rosa. Placas PNG a 1080×1350 o 1080×1920 y Reels en 540p. `Motos` usa placeholders con sello: el clip real entra con la prop `clipMoto`. **v2:** mezcla de fondos (real: P1, P3, Nochebuena, Volvimos · detalle: P2 cerveza, Año Nuevo espumante · marca: P4, P5, Fiestas y el cierre del Reel de Nochebuena) e identificador editorial en lugar de la píldora (también en el cierre del Reel del día 1). Falta la aprobación. |

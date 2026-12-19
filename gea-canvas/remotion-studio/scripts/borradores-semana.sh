@@ -20,4 +20,6 @@ still Dia31-AnioNuevo-story dia-31-anio-nuevo/anio-nuevo-story-1080x1920.png
 npx remotion render Fiestas-Nochebuena "$D/dia-4-nochebuena/nochebuena-reel-borrador-540p.mp4" --scale=0.5 --crf=28 --image-format=png --log=error
 npx remotion render Fiestas-Motos "$D/dia-6-motos/motos-reel-borrador-540p.mp4" --scale=0.5 --crf=28 --image-format=png --log=error
 cp -u out/salir-rutina-editorial-preview.mp4 "$D/dia-1-reel-salir-rutina/salir-rutina-borrador-540p.mp4"
+
+python3 scripts/laminas-semana.py
 echo listo
