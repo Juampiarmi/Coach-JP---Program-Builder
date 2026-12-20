@@ -238,6 +238,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
 
+## Bloques por nivel de pecho, espalda y hombro (`cases-v96.js`, borrador)
+
+`v96.*`: 12 familias de torso (press de banca, inclinado, press militar, remos pesados, jalones y dominadas) con el mismo caso que v95 (`v95Caso` con `set: 'v96'`): todas las combinaciones, variantes por lesión, tope de RIR 1 al ondular, al recalcular y en «Progresión y cargas», Sustituir, panel y nombres cortos. `v96.bco.01` revisa los rótulos del Banco: «Sentada» en los textos de Mujer y los títulos en español de «rutina 5 dias mujer dolor espalda baja».
+
 ## Semanas que siguen a S1 (`cases-etapa-d.js`)
 
 `etd.*`: campo `prog` de la Etapa D. Sin «Ondular» nada cambia; las semanas del motor siguen a S1, las editadas quedan; el motor no reescribe solo; la exportación y las posiciones de carga, iguales.

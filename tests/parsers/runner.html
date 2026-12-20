@@ -125,6 +125,7 @@
 <script src="cases-v94.js"></script>
 <script src="cases-etapa-d.js"></script>
 <script src="cases-v95.js"></script>
+<script src="cases-v96.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -206,6 +207,7 @@
     v94:          { run: function(i){ return v94Caso(i); }, valor: function(r){ return r; } },
     etapaD:       { run: function(i){ return etapaDCaso(i); }, valor: function(r){ return r; } },
     v95:          { run: function(i){ return v95Caso(i); }, valor: function(r){ return r; } },
+    v96:          { run: function(i){ return v95Caso(Object.assign({ set: 'v96' }, i)); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3525,7 +3527,7 @@
   /* v95 (borrador) · bloques por nivel de glúteo, pierna, isquios y core: datos, filtros, tope de RIR, sustituir, panel y nombres cortos */
   function v95Caso(i){
     var S = getS(), N = win.JPBN, U = win.JPBNU, D2 = win.document, J = JSON.stringify, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, st = win.setTimeout, cf0 = win.confirm, cola = [], ids = [];
-    var VIEJAS = ['HT-TRI-01', 'CAD-PM-01'], NUEVAS = N.FAM.filter(function(F){ return VIEJAS.indexOf(F.id) < 0; }), TODAS = [];
+    var V96 = i.set === 'v96', VIEJAS = ['HT-TRI-01', 'CAD-PM-01'], CONJ = V96 ? /^(PE|ES|HO)-/ : /^(GL|PQ|IQ|CO)-/, NUEVAS = N.FAM.filter(function(F){ return CONJ.test(F.id); }), TODAS = [];      /* v96: el mismo caso mide las familias de v95 (glúteo, pierna, isquios, core) o las de v96 (pecho, espalda, hombro) */
     NUEVAS.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ [false, true].forEach(function(f){ TODAS.push({ fam: F.id, nivel: n, variante: v, fatiga: f }); }); }); }); });
     var nz = function(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
     var CE = /RIR\s*(?:0\b|\d\s*-\s*0\b)|RPE\s*(?:10|9[.,]5|\d+(?:[.,]5)?\s*-\s*(?:10|9[.,]5))/i;
@@ -3542,7 +3544,7 @@
     try{
       if(i.caso === 'datos'){
         var g = {}; NUEVAS.forEach(function(F){ g[F.grupo] = (g[F.grupo] || 0) + 1; });
-        return { familias: N.FAM.length, grupos: Object.keys(g).map(function(k){ return k + ':' + g[k]; }).join(', '), piso: NUEVAS.every(function(F){ return F.piso === 1; }), viejas: N.nombre({ fam: 'HT-TRI-01', nivel: 3, variante: 'casa' }) };
+        return { familias: V96 ? N.FAM.length : VIEJAS.length + NUEVAS.length, grupos: Object.keys(g).map(function(k){ return k + ':' + g[k]; }).join(', '), piso: NUEVAS.every(function(F){ return F.piso === 1; }), viejas: N.nombre({ fam: 'HT-TRI-01', nivel: 3, variante: 'casa' }) };
       }
       if(i.caso === 'todas'){
         var mal = [], w = alumnoWin(), d = w.document, MAQ = /maquina|polea|multipower/;
@@ -3570,12 +3572,12 @@
             var vt = cx.textContent.replace(/\s+/g, ' ').toLowerCase(); B.tips.split('\n').forEach(function(l){ if(/^TRANSICIÓN/.test(l)) return; var c = l.replace(/^[^:]+:\s*/, '').toLowerCase(); if(vt.indexOf(c) < 0) mal.push(n + ': el alumno no lee ' + l.slice(0, 50)); });
           } finally { cx.remove(); }
         });
-        var SOLO_AVISO = { 'PQ-CU-01|rodilla': 1, 'PQ-UNI-01|rodilla': 1, 'PQ-GE-01|tobillo': 1 };      /* el cuádriceps y el gemelo cargan siempre esa articulación: la variante baja rango y carga, el aviso queda para el coach */
+        var SOLO_AVISO = { 'PQ-CU-01|rodilla': 1, 'PQ-UNI-01|rodilla': 1, 'PQ-GE-01|tobillo': 1, 'HO-PM-01|hombro': 1 };      /* el cuádriceps y el gemelo cargan siempre esa articulación: la variante baja rango y carga, el aviso queda para el coach */
         TODAS.forEach(function(q){ var V = N.familia(q.fam).variantes[q.variante] || {}; if(!q.variante || V.equipo || SOLO_AVISO[q.fam + '|' + q.variante]) return;
           var zs = V.zonas || [q.variante === 'muneca' ? 'muñeca' : q.variante], av = N.avisos(q, { id: 'z', tags: zs.map(function(z){ return 'Dolor de ' + z; }), prohibidos: [], genero: 'F' });
           if(av.length) mal.push(N.nombre(q) + ': la variante deja avisos de su zona'); });
         var TORSO = /press de banca|press banca|press militar|\bremo\b|jal[oó]n|dominada/i, L3 = {};
-        NUEVAS.forEach(function(F){ L3[F.id] = N.ejercicios({ fam: F.id, nivel: 3 }).map(function(e){ if(TORSO.test(e.ej)) mal.push(F.id + ': torso (' + e.ej + ') es alcance de v96'); return e.ej; }); });
+        NUEVAS.forEach(function(F){ L3[F.id] = N.ejercicios({ fam: F.id, nivel: 3 }).map(function(e){ if(!V96 && TORSO.test(e.ej)) mal.push(F.id + ': torso (' + e.ej + ') es alcance de v96'); return e.ej; }); });
         NUEVAS.forEach(function(F, x){ NUEVAS.slice(x + 1).forEach(function(G){ if(F.perfil !== 'neutro' && G.perfil !== 'neutro' && F.perfil !== G.perfil) return;
           var c = L3[F.id].filter(function(e){ return L3[G.id].indexOf(e) >= 0; }); if(c.length >= 2 || (c.length && L3[F.id].length === 1 && L3[G.id].length === 1)) mal.push(F.id + ' y ' + G.id + ': el mismo bloque para el mismo perfil'); }); });
         return { combinaciones: TODAS.length, problemas: mal.slice(0, 10) };
@@ -3591,6 +3593,22 @@
         var a = alta({ sede: 'casa', tags: ['Hernia lumbar L5'] }), v = N.sugerir('IQ-SC-01', 3, a);
         var al = function(f){ var x = N.alternativas({ fam: f, nivel: 3, variante: N.sugerir(f, 3, a) }, a)[0]; return x ? x.o.fam + '|' + x.o.variante : ''; };
         return { variante: v, avisos: N.avisos({ fam: 'IQ-SC-01', nivel: 3, variante: v }, a).length, altPM: al('CAD-PM-01'), altRDL: al('IQ-RDL-01'), sinAlt: N.alternativas({ fam: 'CAD-PM-01', nivel: 3, variante: '' }, alta()).length };
+      }
+      if(i.caso === 'lesiones'){
+        var su = function(f, mas){ return N.sugerir(f, 3, alta(mas)); }, av = function(f, v, mas){ return N.avisos({ fam: f, nivel: 3, variante: v }, alta(mas)).length; };
+        return { banca: su('PE-BP-01', { tags: ['Dolor de hombro'] }), dominadas: su('ES-DO-01', { tags: ['Tendinitis de codo'] }), remo: su('ES-RB-01', { tags: ['Hernia lumbar L5'] }), militar: su('HO-PM-01', { tags: ['Hernia lumbar L5'] }),
+          sinMaq: su('PE-BP-01', { sede: 'casa' }), avisosBanca: av('PE-BP-01', 'hombro', { tags: ['Dolor de hombro'] }), avisoMilitar: av('HO-PM-01', '', { tags: ['Dolor de hombro'] }) > 0 };
+      }
+      if(i.caso === 'banco'){
+        var bt = function(id){ return (S.banco || []).filter(function(r){ return r.id === id; })[0]; }, tx = function(r){ return r ? JSON.stringify(r.dias) : ''; };
+        var EN = ['Machine Chest Press', 'Pec Deck Fly Machine', 'Hack Squat', 'Leg Press', 'Leg Extension', 'Hip Adduction Machine', 'Machine T-Bar Row', 'Reverse Pec Deck', 'Machine Hip Thrust', 'Horizontal Leg Press', 'Leg Press Calf Raise', 'Converging Machine Chest Press'];
+        var el = bt('elb_5d_f'), tit = [], mismo = [];
+        (el ? el.dias : []).forEach(function(x){ (x.bloques || []).forEach(function(b){ if((b.items || []).length && b.items.every(function(l){ return /^\d|^Rest\b/i.test(l); })) tit.push(b.titulo);      /* bloque de un ejercicio: el título es el ejercicio */ }); });
+        var ingles = EN.filter(function(n){ return tx(el).indexOf('"' + n + '"') >= 0; });
+        tit.forEach(function(n){ if(!win.JPQ.enLibreria(n, S.exercises)) mismo.push('no está ' + n); });
+        var sentado = []; ['bkdep_mtb_1_f_3', 'bkdep_mtb_2_f_3', 'bkdep_rec_0_f_4', 'bkdep_rec_1_f_4', 'bkdep_rec_0_f_5', 'bkdep_rec_1_f_5'].forEach(function(id){ var s = tx(bt(id)); if(!s || /Sentado,/.test(s) || !/Sentada,/.test(s)) sentado.push(id); });
+        var varon = ['bkdep_mtb_1_m_3', 'bkdep_rec_0_m_4'].filter(function(id){ return /Sentada,/.test(tx(bt(id))); });
+        return { sentada: sentado, varonIgual: varon, ingles: ingles, enLibreria: mismo, titulos: tit.length >= 12, ver: el ? el.sbSysVer : 0 };
       }
       if(i.caso === 'piso'){
         o = { conPiso: true, bajoCero: [], recalculo: [], todasMarcadas: true, n: 0, tiempo: [], progresion: [], filas: 0 };
@@ -3618,20 +3636,21 @@
       if(i.caso === 'sustituir'){
         var E = win.jpEjs, li = E.estado(); E.estado(true);
         try{
-          var a = alta(), b = suelto(), id = b.id, q = { fam: 'GL-HT-01', nivel: 3 };
+          var QS = V96 ? { fam: 'PE-BP-01', t: 'Fuerza · Press de banca', ej: 'Press de banca plano con barra', re: /press de banca/i } : { fam: 'GL-HT-01', t: 'Fuerza · Hip thrust', ej: 'Hip thrust con barra', re: /hip thrust/i };
+          var a = alta(), b = suelto(), id = b.id, q = { fam: QS.fam, nivel: 3 };
           win.ondularMesocicloAutomatico({}); b.weekItems[2] = ['Remo con barra inclinado', '6x3 | RIR 1'];
           E.recordar(a.id, win.buildProgramConfig(a)); E.alExportar(a.id);
           var campos = ['titulo', 'items', 'tips', 'objective', 'weekItems'], foto = function(x){ return J(campos.map(function(k){ return x[k]; })); }, f0 = foto(b), claves0 = Object.keys(b);
           var Q = N.propuestaSustituir(id, q); o.s3Aviso = Q.avisos.length === 1 && /^Semana 3 /.test(Q.avisos[0]);
           cola.splice(0); N.sustituir(id, q, a); correrCola(); var nb = win.findBlock(id);
           o.mismoId = !!nb && P().dias[0].bloques.length === 1 && P().dias[0].bloques[0] === nb;
-          o.items = J(nb.items) === J(N.armar(q).items) && nb.titulo === 'Fuerza · Hip thrust';
+          o.items = J(nb.items) === J(N.armar(q).items) && nb.titulo === QS.t;
           o.s2 = [1, 2, 3].every(function(k){ return J(nb.weekItems[k]) === J(win.jpOndularBloque(nb.items, k, false, 1)); }) && !!nb.prog;
           o.sinCampos = Object.keys(nb).filter(function(k){ return claves0.indexOf(k) < 0 && ['prog', 'modalidad', 'sportsPizarra'].indexOf(k) < 0; });      /* los de siempre de un bloque por nivel (v94.cam.01) */
           E.recordar(a.id, win.buildProgramConfig(a)); E.alExportar(a.id);
-          var l = (nb.ejs && nb.ejs.l) || []; o.cargas = l.some(function(x){ return /remo con barra/i.test(x.n) && x.fuera; }) && l.some(function(x){ return /hip thrust/i.test(x.n) && !x.fuera; });
+          var l = (nb.ejs && nb.ejs.l) || []; o.cargas = l.some(function(x){ return /remo con barra/i.test(x.n) && x.fuera; }) && l.some(function(x){ return QS.re.test(x.n) && !x.fuera; });
           win.CoachUndo.deshacer(); o.deshacer = foto(win.findBlock(id)) === f0;
-          var a2 = alta({ prohibidos: ['Hip thrust con barra'] }), b2 = suelto(); o.prohibido = /prohibido/.test(N.sustituir(b2.id, q, a2).error || '') && b2.titulo === 'Remo';
+          var a2 = alta({ prohibidos: [QS.ej] }), b2 = suelto(); o.prohibido = /prohibido/.test(N.sustituir(b2.id, q, a2).error || '') && b2.titulo === 'Remo';
           return o;
         } finally { E.estado(li); }
       }
@@ -3640,11 +3659,11 @@
         var b = suelto(); win.renderBuilder(); U.estado.fam = ''; var m = U.panel(true);
         var on = m.querySelector('[data-jpbn="perfil"].on'); o.perfil = on ? on.textContent.trim() : '';
         o.sinVaron = ![].some.call(m.querySelectorAll('[data-jpbn="fam"]'), function(x){ return N.familia(x.getAttribute('data-v')).perfil === 'varon'; });
-        m.querySelector('[data-jpbn="grupo"][data-v="Glúteo"]').click();
-        var fs = m.querySelectorAll('[data-jpbn="fam"]'); o.gluteo = fs.length >= 4 && [].every.call(fs, function(x){ return N.familia(x.getAttribute('data-v')).grupo === 'Glúteo'; });
+        var GR = V96 ? 'Espalda' : 'Glúteo'; m.querySelector('[data-jpbn="grupo"][data-v="' + GR + '"]').click();
+        var fs = m.querySelectorAll('[data-jpbn="fam"]'); o[V96 ? 'espalda' : 'gluteo'] = fs.length >= 4 && [].every.call(fs, function(x){ return N.familia(x.getAttribute('data-v')).grupo === GR; });
         o.tactil = [].filter.call(m.querySelectorAll('button, summary'), function(x){ return x.offsetHeight < 43.5; }).map(function(x){ return x.textContent; });
         m.querySelector('[data-jpbn="dest"][data-v="' + b.id + '"]').click(); var ok = m.querySelector('[data-jpbn="ok"]'), tx = ok.textContent; ok.click();
-        var nb = win.findBlock(b.id), R = nb && N.reconocer(nb); o.sustituye = tx === 'Sustituir bloque' && !!R && N.familia(R.o.fam).grupo === 'Glúteo' && m.hidden;
+        var nb = win.findBlock(b.id), R = nb && N.reconocer(nb); o.sustituye = tx === 'Sustituir bloque' && !!R && N.familia(R.o.fam).grupo === GR && m.hidden;
         alta({ sede: 'casa', tags: ['Hernia lumbar L5'] }); win.renderBuilder(); U.estado.fam = 'CAD-PM-01'; m = U.panel(true);
         var alt = m.querySelector('[data-jpbn="alt"]'); if(alt) alt.click(); o.alternativa = !!alt && U.estado.fam === 'IQ-SC-01' && U.estado.variante === 'sinmaq';
         if(v0 && v0.id) win.go(v0.id.replace(/^v-|^view-/, '')); return o;
@@ -3654,7 +3673,8 @@
         NUEVAS.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ N.ejercicios({ fam: F.id, nivel: n, variante: v }).forEach(function(e){ ej[e.ej] = 1; }); }); }); });
         Object.keys(ej).forEach(function(k){ if(k.length >= 20 && !DIC[k]) faltan.push(k); });
         Object.keys(DIC).forEach(function(k){ if(!ej[k]) return; var x = win.JPQ.enLibreria(DIC[k], S.exercises); if(x && nz(x.es) !== nz(k)) choca.push(DIC[k] + ' = ' + x.es); });
-        return { nuevos: Object.keys(DIC).length - 65, faltan: faltan, soloAlumno: typeof win.JP_NOMBRES_CORTOS === 'undefined' && !!w.jpEC, corto: w.jpEC ? w.jpEC.corto('Pull-through con cuerda en polea') : '', choca: choca };
+        var ks = Object.keys(DIC), tanda = V96 ? ks.slice(91) : ks.slice(65, 91);      /* el diccionario conserva el orden: 65 de v92, 26 de v95 y los de v96 */
+        return { nuevos: tanda.length, deLaTanda: tanda.every(function(k){ return ej[k]; }), faltan: faltan, soloAlumno: typeof win.JP_NOMBRES_CORTOS === 'undefined' && !!w.jpEC, corto: w.jpEC ? w.jpEC.corto(V96 ? 'Pec Deck / Contractor de pecho' : 'Pull-through con cuerda en polea') : '', choca: choca };
       }
     } finally {
       win.save = sv; win.renderBuilder = rb; win.setTimeout = st; win.confirm = cf0; var pn = D2.getElementById('jpbnPanel'); if(pn) pn.hidden = true;
