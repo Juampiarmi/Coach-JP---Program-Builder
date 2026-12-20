@@ -121,6 +121,7 @@
 <script src="cases-v90.js"></script>
 <script src="cases-v91.js"></script>
 <script src="cases-v92.js"></script>
+<script src="cases-v93.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -198,6 +199,7 @@
     v90:          { run: function(i){ return v90Caso(i); }, valor: function(r){ return r; } },
     v91:          { run: function(i){ return v91Caso(i); }, valor: function(r){ return r; } },
     v92:          { run: function(i){ return v92Caso(i); }, valor: function(r){ return r; } },
+    v93:          { run: function(i){ return v93Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -295,7 +297,8 @@
       series += seriesDe(b.items);
       if(!String(b.objective || '').trim()) P.push(tag + ' · bloque ' + (i + 1) + ': sin objetivo fisiológico');
       var tips = lineasTips(b);
-      if(tips.length < 3) P.push(tag + ' · bloque ' + (i + 1) + ': menos de 3 pautas (' + tips.length + ')');
+      var minTips = b.modalidad === 'calentamiento' ? 2 : 3;      /* v93: la entrada en calor lleva dos (EJECUCIÓN y CUIDADO) */
+      if(tips.length < minTips) P.push(tag + ' · bloque ' + (i + 1) + ': menos de ' + minTips + ' pautas (' + tips.length + ')');
       if((b.items || []).some(function(l){ return /^\s*(?:SET-UP|CUE|CUIDADO|POR QU[ÉE]|PROGRESI[ÓO]N|SENSACI[ÓO]N|RITMO|TEMPO)\b|^\[/.test(l); })) P.push(tag + ' · bloque ' + (i + 1) + ': una pauta quedó dentro de los ejercicios');
       if(b.modalidad === 'metcon'){
         if(/^\d+x\d/i.test(String((b.items || [])[0] || ''))) P.push(tag + ' · bloque ' + (i + 1) + ': el cardio / finisher se convirtió en una dosis de fuerza');
@@ -3454,6 +3457,43 @@
   /* v91 · pautas cortas del Banco: lo que escribe el motor, lo que queda al juntar bloques y al cambiar un ejercicio */
   /* v92 · el código va pintado en naranja delante del nombre corto («A1 · »); la placa queda solo para lectores de pantalla y para el código que la lee */
   function codNaranja(w, tit, cod){ var c = tit && w.getComputedStyle(tit, '::before'), m = c ? (c.color.match(/\d+/g) || []).map(Number) : []; return !!tit && tit.getAttribute('data-cod') === cod + ' · ' && c.content.indexOf(cod) >= 0 && m[0] > 200 && m[1] < 170 && m[2] < 130; }
+  /* v93 · entrada en calor corta: textos del generador, plantillas del Banco y lo que se lee en la app del alumno real */
+  function v93Caso(i){
+    var PB = win.__jpPB, P = [], TT = Object.keys(PB.WU);
+    var revisar = function(tag, obj, tips){
+      var L = String(tips || '').split('\n').filter(Boolean);
+      if(!obj || obj.length > 110) P.push(tag + ': objetivo de ' + String(obj || '').length + ' letras');
+      if(L.length !== 2 || !/^EJECUCIÓN: \S/.test(L[0]) || !/^CUIDADO: \S/.test(L[1])) P.push(tag + ': pautas ' + L.map(function(x){ return x.split(':')[0]; }).join(' / '));
+      if(/undefined|motor\.|minutos\)/.test(obj + tips)) P.push(tag + ': texto roto');
+    };
+    if(i.caso === 'textos'){
+      TT.forEach(function(k){ revisar(k, PB.WU[k].obj, PB.WU[k].tips.join('\n')); });
+      return { tipos: TT.length, problemas: P, minutos: TT.map(function(k){ return PB.WU_MIN[k]; }).join(','), ejercicios: TT.map(function(k){ return PB.WU[k].items.length; }).join(',') };
+    }
+    if(i.caso === 'banco'){
+      var n = 0;
+      (getS().banco || []).filter(function(r){ return /^bkstd_jp26_|^bk_box_f5_i$|^bkdep_hyx_/.test(r.id || ''); }).forEach(function(r){ (r.dias || []).forEach(function(x, k){
+        var b = (x.bloques || [])[0], tag = r.id + ' día ' + (k + 1); if(!b || b.modalidad !== 'calentamiento') return; n++;
+        revisar(tag, b.objective, b.tips);
+        if(!/\((7|10) MIN\)/.test(b.titulo)) P.push(tag + ': sin duración');
+        if(!x.bloques.slice(1).some(function(y){ return /SERIES DE APROXIMACIÓN:/.test(y.tips || ''); })) P.push(tag + ': nadie explica la aproximación');
+      }); });
+      return { bloques: n, problemas: P.slice(0, 8) };
+    }
+    if(i.caso === 'dosis') return { hyrox: /^EJECUCIÓN: 2 rondas de los ejercicios, .* Cerrá con la carrera, una sola vez\.$/.test(PB.WU.run.tips[0]), olimpico: /Después, 2 rondas de la técnica del día con la barra sola/.test(PB.WU.olim.tips[0]) };
+    if(i.caso === 'alumno'){
+      var w = alumnoWin(), d = w.document, vistos = 0;
+      TT.forEach(function(k){
+        var t = d.createElement('div'); t.innerHTML = '<div class="blocks-stack" style="width:335px"><div class="block"><div class="block-body"></div></div></div>'; var cx = t.firstElementChild; (d.getElementById('mainContent') || d.body).appendChild(cx);
+        try{
+          w.jpPizarraSports(cx.querySelector('.block'), { id: 'tv93', title: 'Entrada en calor (' + PB.WU_MIN[k] + ' MIN)', category: 'warmup', modalidad: 'calentamiento', objective: PB.WU[k].obj, items: PB.WU[k].items.map(function(x){ return '- ' + x; }), tips: PB.WU[k].tips.join('\n') }, 0, 'dia1');
+          var tx = cx.textContent.replace(/\s+/g, ' ').toLowerCase(); vistos++;
+          PB.WU[k].tips.forEach(function(x){ var c = x.replace(/^[^:]+:\s*/, '').toLowerCase(); if(tx.indexOf(c) < 0) P.push(k + ': ' + x.split(':')[0]); });
+        } finally { cx.remove(); }
+      });
+      return { perdidas: P, dibujados: vistos };
+    }
+  }
   /* v92 · encabezado corto: se dibuja el bloque en la app del alumno real, se mide y se saca */
   function v92Caso(i){
     var w = alumnoWin(), d = w.document, TRI = { id: 'tv92', title: 'Triserie', category: 'strength', modalidad: 'hipertrofia', objective: '',

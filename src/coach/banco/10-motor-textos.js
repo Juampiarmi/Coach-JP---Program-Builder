@@ -238,8 +238,9 @@
     return { txt: L.join('\n'), sets: ejs.reduce(function(a, e, k){ return a + setsDe(k); }, 0), grupos: grupos, mins: mins };
   }
 
-  /* ---------- entrada en calor específica por tipo de día: movilidad + activación + potenciación (10 min) ---------- */
-  /* los ejercicios de cada entrada en calor (nombre de la biblioteca + cantidad) quedan acá; el objetivo y las pautas viven en el diccionario (motor.wu.<tipo>.obj / tipN) */
+  /* ---------- entrada en calor específica por tipo de día: movilidad + activación + potenciación (7 min; carrera y cuerpo completo, 10) ---------- */
+  /* los ejercicios de cada entrada en calor (nombre de la biblioteca + cantidad) quedan acá; el objetivo y las dos pautas viven en el diccionario (motor.wu.<tipo>.obj / tip0 EJECUCIÓN / tip1 CUIDADO).
+     v93: textos cortos y sin minutos en el rótulo: la app del alumno descarta las líneas del tipo «MOVILIDAD (primeros 2 minutos): …». Las series de aproximación las explica el primer bloque de trabajo. */
   /* 2026-11: las de Bodybuilding (push, pull, upper, legs, glute) pasan de 6 ejercicios y 10 minutos a 4 ejercicios y 7 minutos —uno de movilidad, dos de activación y uno de
      potenciación—: las sesiones ya son largas y las series de aproximación del primer ejercicio terminan de preparar el patrón. La de carrera (run) y la de cuerpo completo (full) no cambian. */
   var WU_ITEMS = {
@@ -254,12 +255,11 @@
   };
   /* minutos de cada entrada en calor (los suma la duración estimada de la sesión) */
   var WU_MIN = { push: 7, pull: 7, upper: 7, legs: 7, glute: 7, olim: 7, run: 10, full: 10 };
-  var WU_NTIPS = {push:3,pull:3,upper:3,legs:3,glute:3,olim:3,run:3,full:3};
   var WU = {};
   Object.keys(WU_ITEMS).forEach(function(k){
     var w = { items: WU_ITEMS[k] };
     Object.defineProperty(w, 'obj', { enumerable: true, get: function(){ return T('motor.wu.' + k + '.obj'); } });
-    Object.defineProperty(w, 'tips', { enumerable: true, get: function(){ var o = []; for(var i = 0; i < WU_NTIPS[k]; i++) o.push(T('motor.wu.' + k + '.tip' + i)); return o; } });
+    Object.defineProperty(w, 'tips', { enumerable: true, get: function(){ return [T('motor.wu.' + k + '.tip0'), T('motor.wu.' + k + '.tip1')]; } });
     WU[k] = w;
   });
   function textoWarmup(n, tipo, etiqueta){
@@ -268,8 +268,6 @@
     L.push('[OBJETIVO FISIOLÓGICO]'); L.push(W.obj);
     L.push('[COACHING TIPS & ESTRATEGIA]');
     W.tips.forEach(function(x){ L.push(x); });
-    L.push('SET-UP: hacé ' + ((WU_MIN[tipo] || 10) < 10 ? '1 o 2 rondas fluidas' : '2 rondas fluidas') + ', sin fatigarte: el objetivo es entrar en calor, no entrenar. Tenés que arrancar la primera serie pesada con ganas, no cansado.');
-    L.push('CUIDADO / ERROR COMÚN: si una articulación molesta, regresioná el ejercicio o salteálo y avisale a tu coach. No se entrena sobre una molestia.');
     return L.join('\n');
   }
 

@@ -5,7 +5,7 @@
 window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
 
   { id: 'bank.bb.01', area: 'Banco · Bodybuilding (12 plantillas)', fn: 'bancoBB', input: '', expect: [],
-    nota: 'Cada día: entrada en calor primero, ejercicio principal de fuerza, 2+ bloques de hipertrofia, biset/triset, core, finisher o cardio; objetivo y 3+ pautas por bloque; foco de 200+ caracteres; volumen mínimo (24 series intermedio / 28 avanzado)' },
+    nota: 'Cada día: entrada en calor primero, ejercicio principal de fuerza, 2+ bloques de hipertrofia, biset/triset, core, finisher o cardio; objetivo y 3+ pautas por bloque (2 en la entrada en calor); foco de 200+ caracteres; volumen mínimo (24 series intermedio / 28 avanzado)' },
   { id: 'bank.bb.02', area: 'Banco · Bodybuilding (12 plantillas)', fn: 'bancoNombres', input: '', expect: [],
     nota: 'Todos los ejercicios de las sesiones (BB, Hyrox y entradas en calor) existen en la biblioteca: el video se vincula solo' },
   { id: 'bank.hyx.01', area: 'Banco · Hyrox (18 plantillas)', fn: 'bancoHyx', input: '', expect: [],

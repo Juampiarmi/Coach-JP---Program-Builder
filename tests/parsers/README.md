@@ -83,7 +83,7 @@ Una entrada nueva en el archivo que corresponda con `id`, `area`, `fn`, `input`,
 
 ## Auditoría del Banco (`cases-banco.js`)
 
-Cada día de cada plantilla tiene que cumplir: entrada en calor primero (5+ ejercicios), ejercicio principal de fuerza, 2+ bloques de hipertrofia (1+ en Hyrox), biset o triset, core, cardio o finisher; objetivo fisiológico y 3+ pautas por bloque; foco de 200+ caracteres; volumen mínimo; y ningún biset reemplazado ni separado por la logística de salón (todos los ejercicios de un grupo en la misma estación). Si se agrega o cambia una sesión en `src/coach/banco/`, esta auditoría dice qué falta.
+Cada día de cada plantilla tiene que cumplir: entrada en calor primero (5+ ejercicios), ejercicio principal de fuerza, 2+ bloques de hipertrofia (1+ en Hyrox), biset o triset, core, cardio o finisher; objetivo fisiológico y 3+ pautas por bloque (2 en la entrada en calor); foco de 200+ caracteres; volumen mínimo; y ningún biset reemplazado ni separado por la logística de salón (todos los ejercicios de un grupo en la misma estación). Si se agrega o cambia una sesión en `src/coach/banco/`, esta auditoría dice qué falta.
 
 ## Dosis por lado, vocabulario, biblioteca e i18n (`cases-i18n.js`)
 
@@ -233,6 +233,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 ## Posición fija de las cargas y nombres (`cases-v89.js`)
 
 `f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
+
+## Entrada en calor corta (`cases-v93.js`)
+
+`v93.cal.*`: los 8 textos base (objetivo, EJECUCIÓN y CUIDADO), los 125 bloques del Banco que los usan, las rondas de Hyrox y Olímpico, y que el alumno lea todas las pautas.
 
 ## Encabezado corto del alumno (`cases-v92.js`)
 
