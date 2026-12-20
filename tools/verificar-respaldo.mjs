@@ -87,10 +87,13 @@ function leer({ bloques, exportar }){
   const bl = bloques.map((b, i) => Object.assign({}, b, { id: 'ver' + i })); let out = bl.map(b => ({ title: b.titulo, items: b.items, weekItems: b.weekItems }));
   if(exportar){
     const f = { id: 'ath_ver', nombre: 'Prueba', apellido: 'Local', freq: 4, nivel: 'intermedio', genero: 'M', createdAt: Date.now() }, foto = J(bl);
-    st.athletes.push(f); try{ const pl = w.newPlan(f); pl.dias[0].bloques = bl; st.plans[f.id] = pl; const r = w.buildProgramConfig(f).days[0].blocks; out = bl.map((b, i) => r.find(x => x.id === b.id) || r[i] || out[i]); } finally { st.plans[f.id] = undefined; st.athletes.splice(st.athletes.indexOf(f), 1); }
+    st.athletes.push(f); try{ const pl = w.newPlan(f); pl.dias[0].bloques = bl; st.plans[f.id] = pl; const cfg = w.buildProgramConfig(f), r = cfg.days[0].blocks;
+      /* Fase 2: el lugar donde GUARDA cada ejercicio es el que viaja en `claves`, como al exportar de verdad por primera vez */
+      if(w.jpCl && w.jpEjs.estado){ const l0 = w.jpEjs.estado(); w.jpEjs.estado(true); w.jpEjs.recordar(f.id, cfg); w.jpEjs.estado(l0); }
+      out = bl.map((b, i) => r.find(x => x.id === b.id) || r[i] || out[i]); } finally { st.plans[f.id] = undefined; st.athletes.splice(st.athletes.indexOf(f), 1); }
     sal.intactos = J(bl) === foto;
     /* Fase 1: cuánto ocuparía `ejs` en cada bloque y si el Builder calcula las mismas posiciones que la app. No escribe en el respaldo */
-    if(w.jpEjs) out.forEach((b, i) => { const s = w.jpEjs.semanas(b); if(!s) return; const e = w.jpEi.actualizar(null, b.id, s, { indice: w.jpEjs.indice(), nuevoId: w.jpEjs.nuevoId });
+    if(w.jpEjs && exportar === true) out.forEach((b, i) => { const s = w.jpEjs.semanas(b); if(!s) return; const e = w.jpEi.actualizar(null, b.id, s, { indice: w.jpEjs.indice(), nuevoId: w.jpEjs.nuevoId });
       e.b = 'b_1234567abcd'; sal.ejs.push([i, new TextEncoder().encode(',"ejs":' + J(e)).length, e.l.length]);
       Object.keys(s).forEach(k => { const ls = (+k ? b.weekItems[k] : b.items).filter(l => l != null && String(l).trim() !== ''); let en = a.parsearPizarraSB(ls, { titulo: b.title }); en = a.jpAgruparBisetPorTitulo(en, b.title, false);
         if(J(w.jpEi.posiciones(en).map(x => x.k)) !== J(s[k].map(x => x.k)) && !ls.some(l => /(?:rest|descanso|pausa)\s*:?\s*0/i.test(l))) sal.ejsMal++; }); });
@@ -106,9 +109,9 @@ function leer({ bloques, exportar }){
         if(lib && lib.libre) t.libre = J(lib);
         else {
           let en = a.parsearPizarraSB(its.slice(), { titulo: tit }); if(a.jpAgruparBisetPorTitulo) en = a.jpAgruparBisetPorTitulo(en, tit, false);
-          const pon = (k, n, e) => { t.pos[k] = n; t.dosis[k] = tr(e) + (e.restSeconds ? ' · descanso ' + e.restSeconds + ' s' : ''); };
-          Array.from(en).forEach((e, k) => { if(e.tipo === 'simple') pon('e' + k, e.titulo, e); else if(e.tipo === 'hueco') t.pos['e' + k] = '\u0000' + e.nombre; else if(e.tipo === 'biserie') e.subs.forEach((x, j) => pon(x.idxOrig != null ? 'e' + x.idxOrig : 'b' + k + 's' + j, x.nombre, x)); });
-          if(exportar){
+          const donde = k => w.jpCl ? w.jpCl.pos(b.claves, s === 'base' ? 0 : +s.slice(1) - 1, k) : k, pon = (v, n, e) => { const k = donde(v); t.pos[k] = n; t.dosis[k] = tr(e) + (e.restSeconds ? ' · descanso ' + e.restSeconds + ' s' : ''); };
+          Array.from(en).forEach((e, k) => { if(e.tipo === 'simple') pon('e' + k, e.titulo, e); else if(e.tipo === 'hueco'){ if(t.pos['e' + k] == null) t.pos['e' + k] = '\u0000' + e.nombre; } else if(e.tipo === 'biserie') e.subs.forEach((x, j) => pon(x.idxOrig != null ? 'e' + x.idxOrig : 'b' + k + 's' + j, x.nombre, x)); });
+          if(exportar === true){
             t.pdf = (w.JPFS.bloque(its.slice(), tit).ejercicios || []).map(e => e.nombre + ': ' + (e.dosis ? (e.dosis.series || '?') + ' × ' + (e.dosis.reps || '?') + (e.dosis.rest ? ' · descanso ' + e.dosis.rest + ' s' : '') : '')).join(' | ');
             t.af = w.jpAutoFormat.procesarTexto(its.join('\n'), tit).lineas.join('\n');
           }
@@ -134,23 +137,27 @@ try{
     await Promise.all(VER[v].map(async p => { let t; while((t = tandas.shift())){ const r = await p.evaluate(leer, { bloques: t[1], exportar }); r.textos.forEach(x => { x.i += t[0]; out.textos.push(x); }); out.intactos = out.intactos && r.intactos; r.ejs.forEach(x => out.ejs.push([x[0] + t[0], x[1], x[2]])); out.ejsMal += r.ejsMal; } }));
     out.mapa = new Map(out.textos.map(x => [x.i + '|' + x.s, x])); return out;
   };
-  const norma = s => limpio(s).toLowerCase().replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(), RX_DOSIS = /^\s*(?:\d+\s*(?:x|×|series)\s*\d|pausa\b|\d+\s*x\s*$)/i;
+  const norma = s => limpio(s).toLowerCase().replace(/^\s*[a-f]\d\s*[.):-]\s*/, '').replace(/\([^)]*\)/g, ' ').replace(/[^a-z0-9]+/g, ' ').trim(), RX_DOSIS = /^\s*(?:\d+\s*(?:x|×|series|sets?\s*(?:x|×))\s*\d|pausa\b|\d+\s*x\s*$)/i;
   /* qué pasa con cada lugar donde hoy se guardan cargas */
   function lugares(x, y){
-    const r = { movidos: [], unidos: [], completados: [] };
-    for(const k in x.pos){ const a = x.pos[k], b = y.pos[k]; if(b != null && (b === a || (b[0] !== '\u0000' && norma(b) === norma(a)))) continue; if(RX_DOSIS.test(a) && b && b[0] === '\u0000') r.unidos.push(k); else if(RX_DOSIS.test(a) && b && !RX_DOSIS.test(b)) r.completados.push(k); else r.movidos.push({ k, a, b: b || '(nada)' }); }
+    const r = { movidos: [], unidos: [], completados: [], traducidos: [] };
+    for(const k in x.pos){ const a = x.pos[k], b = y.pos[k]; if(b && b[0] !== '\u0000' && norma(b) !== norma(a) && TRAD.get(a) && norma(TRAD.get(a)) === norma(b)){ r.traducidos.push([a, b]); continue; } if(b != null && (b === a || (b[0] !== '\u0000' && norma(b) === norma(a)))) continue; if(RX_DOSIS.test(a) && b && b[0] === '\u0000') r.unidos.push(k); else if(RX_DOSIS.test(a) && b && !RX_DOSIS.test(b)) r.completados.push(k); else r.movidos.push({ k, a, b: b || '(nada)' }); }
     for(const k in y.pos) if(!(k in x.pos) && y.pos[k][0] !== '\u0000') r.movidos.push({ k, a: '(nada)', b: y.pos[k] });
     return r;
   }
+  const TRAD = new Map(), soloDosis = t => String(t).split(' | ').map(q => q.slice(q.lastIndexOf(': ') + 1)).join('|');
   console.log('Comparando la versión publicada (' + CONTRA + ') con la de esta carpeta…');
-  const [a1, b1, a0, b0] = await Promise.all([medir('antes', anon, true), medir('ahora', anon, true), medir('antes', originales, false), medir('ahora', originales, false)]);
-  const R = { textos: 0, iguales: 0, libres: 0, errores: 0, movidos: 0, movidosOriginal: 0, unidos: 0, completados: 0, alumno: 0, pdf: 0, formato: 0 }, cambios = new Map(), rev = [], af = new Map();
+  const [a1, b1, a0, b0] = await Promise.all([medir('antes', anon, true), medir('ahora', anon, true), medir('antes', originales, 'lugares'), medir('ahora', originales, 'lugares')]);
+  /* nombre de la biblioteca para cada nombre publicado, con la función del Builder (coincidencia exacta): es el mismo ejercicio con otro nombre */
+  const nombres = [...new Set([a1, a0].flatMap(r => r.textos.flatMap(t => Object.values(t.pos))))];
+  (await VER.ahora[0].evaluate(l => l.map(n => JP_LISTO.win.exLineaAEspanol(n)), nombres)).forEach((t, i) => { if(t !== nombres[i]) TRAD.set(nombres[i], t); }); const trad = new Set(); let nTrad = 0;
+  const R = { textos: 0, iguales: 0, libres: 0, errores: 0, movidos: 0, movidosOriginal: 0, unidos: 0, completados: 0, alumno: 0, pdf: 0, pdfDosis: 0, formato: 0 }, cambios = new Map(), rev = [], af = new Map();
   for(const [k, y] of b1.mapa){
     const x = a1.mapa.get(k); R.textos++; if(!x || x.error || y.error){ R.errores++; rev.push(`${anon[y.i].de} (${y.s}): no se pudo leer en ${!x || x.error ? 'la versión publicada' : 'la versión local'}`); continue; }
     if(x.libre || y.libre){ if(x.libre === y.libre){ R.libres++; R.iguales++; } else { R.movidos++; rev.push(`${anon[y.i].de} (${y.s}): cambia la lectura de un formato abierto`); } continue; }
     const l = lugares(x, y); if(l.movidos.length){ R.movidos += l.movidos.length; l.movidos.forEach(m => rev.push(`${anon[y.i].de} (${y.s}) ${m.k}: ${m.a} → ${m.b}`)); }
-    R.unidos += l.unidos.length; R.completados += l.completados.length;
-    const al = Object.keys(y.dosis).filter(q => x.dosis[q] !== y.dosis[q] || l.completados.includes(q)), pdf = x.pdf !== y.pdf; if(al.length) R.alumno++; if(pdf) R.pdf++; if(x.af !== y.af) R.formato++;
+    R.unidos += l.unidos.length; R.completados += l.completados.length; nTrad += l.traducidos.length; l.traducidos.forEach(q => trad.add(q.join(' → ')));
+    const al = Object.keys(y.dosis).filter(q => x.dosis[q] !== y.dosis[q] || l.completados.includes(q)), pdf = x.pdf !== y.pdf; if(al.length) R.alumno++; if(pdf) R.pdf++; if(pdf && soloDosis(x.pdf) !== soloDosis(y.pdf)) R.pdfDosis++; if(x.af !== y.af) R.formato++;
     const b = anon[y.i], its = y.s === 'base' ? b.items : (b.weekItems[+y.s.slice(1) - 1] || b.items), txt = [].concat(its).join('\n');
     if(x.af !== y.af && !af.has(txt)) af.set(txt, { de: b.de, txt, x: x.af, y: y.af });
     if(!al.length && !pdf){ R.iguales++; continue; }
@@ -158,7 +165,7 @@ try{
   }
   for(const [k, y] of b0.mapa){ const x = a0.mapa.get(k); if(x && !x.error && !y.error && !x.libre && !y.libre) R.movidosOriginal += lugares(x, y).movidos.length; else if(!x || x.error || y.error || x.libre !== y.libre) R.movidosOriginal++; }
   const intactos = b1.intactos && huella(fs.readFileSync(FP)) === huella(crudo), bien = !R.movidos && !R.movidosOriginal && !R.errores && !b1.ejsMal && intactos; codigo = bien ? 0 : 1;
-  const filas = [['Textos leídos (bloque y semana)', R.textos], ['Se leen igual que hoy', R.iguales], ['Cambia lo que ve el alumno', R.alumno], ['Cambia lo que cuenta el PDF', R.pdf], ['Lugares de carga que cambian de ejercicio', R.movidos], ['Lo mismo, con el texto original', R.movidosOriginal],
+  const filas = [['Textos leídos (bloque y semana)', R.textos], ['Se leen igual que hoy', R.iguales], ['Cambia lo que ve el alumno', R.alumno], ['Cambia lo que cuenta el PDF', R.pdf + (R.pdf ? ` (${R.pdfDosis} con otra dosis; el resto, solo el nombre)` : '')], ['Lugares de carga que cambian de ejercicio', R.movidos], ['Lo mismo, con el texto original', R.movidosOriginal], ['Mismo ejercicio, ahora con el nombre de la biblioteca', nTrad + (nTrad ? ' (' + trad.size + ' nombres)' : '')],
     ['Renglones de dosis que dejan de figurar como ejercicio', R.unidos], ['Ejercicios que recuperan su nombre', R.completados], ['Textos que el botón de auto-formato escribe distinto', R.formato], ['Errores de lectura', R.errores], ['Planes y archivo sin modificar', intactos ? 'sí' : 'NO']];
   if(b1.ejs.length){
     const por = {}; b1.ejs.forEach(([i, n]) => { const p = anon[i].de.split(' · ')[0]; por[p] = (por[p] || 0) + n; }); const v = Object.values(por).sort((x, y) => x - y), kb = n => (n / 1024).toFixed(1).replace('.', ',') + ' KB', tot = v.reduce((x, y) => x + y, 0);
@@ -169,6 +176,7 @@ try{
   const titular = bien ? 'Ninguna carga cambia de lugar y los planes quedan intactos' : 'Hay algo para revisar antes de publicar';
   fs.writeFileSync(path.join(DIR, 'informe.html'), `<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Verificación del respaldo</title><style>body{font:16px/1.5 system-ui,sans-serif;max-width:1000px;margin:32px auto;padding:0 16px;color:#16202e}h1{font-size:26px}h2{font-size:20px;margin-top:36px}table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border-bottom:1px solid #d5dbe3;padding:8px;text-align:left;vertical-align:top}pre{background:#f3f5f8;padding:12px;white-space:pre-wrap;margin:8px 0;font:14px/1.5 ui-monospace,monospace}article{border-top:2px solid #16202e;margin-top:24px;padding-top:8px}</style><h1>${titular}</h1><p>Comparación entre la versión publicada (${esc(CONTRA)}) y la local, sobre una copia anónima de ${nPlan} planes.</p><table>${filas.map(f => `<tr><td>${f[0]}<td>${f[1]}`).join('')}</table>`
     + (rev.length ? `<h2>Para revisar</h2><ul>${rev.map(x => `<li>${esc(x)}`).join('')}</ul>` : '')
+    + (trad.size ? `<h2>Nombres que pasan al de la biblioteca (${trad.size})</h2><ul>${[...trad].sort().map(x => `<li>${esc(x)}`).join('')}</ul>` : '')
     + `<h2>Dosis que cambian (${cambios.size} textos distintos)</h2>${cambios.size ? '' : '<p>Ninguna.</p>'}` + [...cambios.values()].map(c => `<article><b>${esc(c.titulo || 'Sin título')}</b> · ${esc(c.de)}${c.n > 1 ? ` y ${c.n - 1} más` : ''}<pre>${esc(c.txt)}</pre>${c.al.length ? `<table><tr><th>Ejercicio (app del alumno)<th>Publicada<th>Local</tr>${c.al.map(z => `<tr>${z.map(q => `<td>${esc(q)}`).join('')}`).join('')}</table>` : ''}${c.pdf ? `<table><tr><th>PDF publicado<th>PDF local</tr><tr><td>${esc(c.pdf[0])}<td>${esc(c.pdf[1])}</table>` : ''}</article>`).join('')
     + `<h2>Auto-formato: qué escribiría el botón (${af.size} textos distintos)</h2><p>Solo se aplica si apretás el botón. Ningún plan guardado cambia.</p>` + [...af.values()].map(c => `<article>${esc(c.de)}<table><tr><th>Texto<th>Publicada<th>Local</tr><tr>${[c.txt, c.x, c.y].map(q => `<td><pre>${esc(q)}</pre>`).join('')}</table></article>`).join(''));
   console.log(''); filas.forEach(f => console.log('  ' + f[0].padEnd(58) + f[1])); rev.slice(0, 15).forEach(x => console.log('  REVISAR  ' + x));

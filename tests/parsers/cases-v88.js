@@ -8,7 +8,7 @@
   window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     al('v88.al.01', 'Fuerza', ['A1. Press banca', '1x8 (Aclimatación) + 1x5 (Carga alta) + 1x3 (Top Set) + 2x5 (Back-off -10%)', 'A2. Remo', '3x10 | RIR 2', 'Rest 120s'],
       { b0s0: 'Press banca · 5 · 1x8 (Aclimatación) + 1x5 (Carga alta) + 1x3 (Top Set) + 2x5 (Back-off -10%)', b0s1: 'Remo · 3 · 10', n: 2 }, 'Error 1: la estación del biset lleva todos sus tramos; la otra conserva sus 3 series'),
-    al('v88.al.02', 'Fuerza', ['A1. Press banca: 1x8 (Aclimatación) + 2x5 (Back-off)', 'A2. Remo: 3x10'], { e0: 'A1. Press banca · 3 · 1x8 (Aclimatación) + 2x5 (Back-off)', b1s0: 'Remo · 3 · 10', n: 2 }, 'Con nombre y tramos en el mismo renglón la dosis sale completa, pero A1 y A2 no se agrupan: ya era así y agruparlos correría las cargas (e0 → b0s0). Queda para la Fase 2, con la clave estable'),
+    al('v88.al.02', 'Fuerza', ['A1. Press banca: 1x8 (Aclimatación) + 2x5 (Back-off)', 'A2. Remo: 3x10'], { b0s0: 'Press banca · 3 · 1x8 (Aclimatación) + 2x5 (Back-off)', b0s1: 'Remo · 3 · 10', n: 2 }, 'v89: con nombre y tramos en el mismo renglón, A1 y A2 son un biset. Las cargas anotadas en e0 se siguen encontrando por la posición fija (claves)'),
     al('v88.al.03', 'Core', ['Hip thrust', '4x10-12 | RIR 3-4 | pausa 2 s arriba', 'Rest 90s', 'Prensa', '3x10'], { e0: 'Hip thrust · 4 · 10-12', e2: 'Prensa · 3 · 10', n: 2, notas: ['Pausa 2 s arriba'], descanso: 90 },
       'Error 2: la pausa es parte de la repetición (queda como nota). Prensa sigue en e2, donde ya tenía sus cargas'),
     al('v88.al.04', 'Fuerza', ['Sentadilla', '3x5 | RPE 8', '2x8 | RPE 7', 'Rest 180s', 'Prensa', '3x10'], { e0: 'Sentadilla · 5 · 3x5 + 2x8', e2: 'Prensa · 3 · 10', n: 2, rirs: ['2', '3'], descanso: 180 },

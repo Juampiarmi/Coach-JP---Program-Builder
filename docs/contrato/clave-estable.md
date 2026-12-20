@@ -72,11 +72,11 @@ Los HTML ya exportados no cambian: siguen con su lector y sus claves, que son la
 
 Los errores 2 y 3 convertían un renglón de dosis en otro ejercicio. Al unirlos, los de abajo se hubieran corrido un lugar. La app vuelve a leer el bloque con la regla anterior y deja un hueco donde estaba el renglón (`ubicarComoAntesSB`). Si el alumno había anotado algo ahí, se ve en «Lo que ya anotaste».
 
-Esperan a la Fase 2, porque corregirlos hoy correría cargas:
+Resuelto en la v89 (Fase 2, etapas A y B), con la posición fija y `claves` (`src/shared/claves-cargas.js`):
 
 - `A1. Press banca: 1x8 + 2x5` con nombre y tramos en el mismo renglón: la dosis sale completa, pero A1 y A2 no se agrupan (`v88.al.02`).
 - **Aclimatación con RPE entre paréntesis.** `1 Set × 3 reps (Aclimatación RPE 7-8) | …` debajo del nombre figura como otro ejercicio y se lleva la dosis. Visto en 4 bloques de un plan real. Ya estaba antes de la v88.
 
-También queda para la Fase 2, aunque no corre cargas:
+También resuelto en la v89, aunque no corría cargas:
 
-- **Nombres en S2 a S4.** La exportación traduce los nombres a la biblioteca en S1 (`exLineaAEspanol`) y deja `weekItems` como se escribió: «Remo con barra» se ve como «Remo con barra inclinado» solo en S1. Al unificarlo, `jpEi.leer` tiene que seguir aceptando el nombre viejo (`visto`), porque las cargas ya anotadas lo llevan.
+- **Nombres en S2 a S4.** La exportación traduce los nombres a la biblioteca en S1 (`exLineaAEspanol`) y deja `weekItems` como se escribió: «Remo con barra» se ve como «Remo con barra inclinado» solo en S1. Al unificarlo, las cargas ya anotadas siguen con el nombre viejo: viaja en `claves.nombres` y lo reconocen el progreso, la última vez, la mejor marca y los PRs del cierre (`jpNombresDe`).

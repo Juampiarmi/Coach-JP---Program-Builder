@@ -208,8 +208,8 @@
     return String(best);
   }
   function mejor1RM(ex){
-    var o = hub(), m = o.marcas[ex] || {}, best = 0;
-    Object.keys(m).forEach(function(r){ best = Math.max(best, e1rm(m[r].kg, r)); });
+    var o = hub(), best = 0;
+    [ex].concat(jpNombresDe(ex)).forEach(function(n){ [n, String(n).replace(/\s*\([^)]*\)\s*$/, '')].forEach(function(x){ var m = o.marcas[x] || {}; Object.keys(m).forEach(function(r){ best = Math.max(best, e1rm(m[r].kg, r)); }); }); });
     return Math.round(best * 10) / 10;
   }
   window.CoachPRHub = { mejor1RM: mejor1RM, datos: hub };
@@ -366,7 +366,8 @@
           if(!b.sportsPizarra || typeof window.parsearPizarraSB !== 'function') return;
           var lin = itemsDeSemana(b, state.currentWeek || 0).filter(function(l){ return l != null && String(l).trim(); });
           window.parsearPizarraSB(lin, { titulo: b.title }).forEach(function(en, idx){
-            var add = function(nombre, exIdx){
+            var add = function(nombre, visto){
+              var exIdx = jpPosSB(b, state.currentWeek || 0, visto);
               if(nombreEjValido(nombre)) out.push({ id: day.id + '|' + b.id + '|' + exIdx, dayId: day.id, diaN: DAYS.indexOf(day) + 1, blockId: b.id, exIdx: exIdx, nombre: nombre, dia: day.short || '' });
             };
             if(en.tipo === 'simple' && en.sets) add(en.titulo, 'e' + idx);
@@ -386,7 +387,7 @@
       if(!b || !b.sportsPizarra || typeof window.parsearPizarraSB !== 'function') return ex.exIdx;
       var lin = itemsDeSemana(b, w).filter(function(l){ return l != null && String(l).trim(); }), obj = nomLimpioHist(ex.nombre), hit = null;
       window.parsearPizarraSB(lin, { titulo: b.title }).forEach(function(en, idx){
-        var add = function(nm, id){ if(!hit && nomLimpioHist(nm) === obj) hit = id; };
+        var add = function(nm, id){ if(!hit && nomLimpioHist(nm) === obj) hit = jpPosSB(b, w, id); };
         if(en.tipo === 'simple' && en.sets) add(en.titulo, 'e' + idx);
         else if(en.tipo === 'biserie') (en.subs || []).forEach(function(s, si){ add(s.nombre, 'b' + idx + 's' + si); });
       });
@@ -420,7 +421,7 @@
         if(!l) continue;
         /* solo series COMPLETADAS (✓) y, si la marca trae el nombre del ejercicio, que sea exactamente este */
         if(l.done !== true) continue;
-        if(l.ex && nomLimpioHist(l.ex) !== nomLimpioHist(ex.nombre)) continue;
+        if(l.ex && nomLimpioHist(l.ex) !== nomLimpioHist(ex.nombre) && !jpNombresDe(ex.nombre).some(function(n){ return nomLimpioHist(n) === nomLimpioHist(l.ex); })) continue;
         var kg = parseFloat(l.kg), rp = parseFloat(l.reps);
         if(!(kg > 0) && !(rp > 0)) continue;
         sets.push((kg > 0 ? kg : 'BW') + '\u00d7' + (rp > 0 ? rp : '–'));

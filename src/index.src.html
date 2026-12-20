@@ -12016,6 +12016,8 @@ function buildProgramConfig(ath){
          copiarlo acá al objeto compilado, la proyección generada en el
          Builder (ondularMesocicloAutomatico()) nunca llegaría al teléfono. */
       if(Array.isArray(b.weekItems)) out.weekItems = b.weekItems.map(arr => Array.isArray(arr) ? (out.ocultaTituloTablero ? itemsConNombreSB(b.titulo, arr).slice() : arr.slice()) : arr);
+      /* v89: los nombres de S2 a S4 salen igual que los de S1 (biblioteca). El texto del plan no cambia; los nombres con que se anotó antes viajan en `claves` (builder-ejs.js) */
+      if(out.weekItems && !bloqueCF && b.sportsPizarra) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? arr.map(exLineaAEspanol) : arr);
       /* v86: «5x5 | 75%» llega al alumno con sus kilos si hay marca en la ficha (se calcula acá; el plan guardado no cambia) */
       if(!bloqueCF && b.sportsPizarra && window.JPX){
         try{ out.items = JPX.lineasConKilos(out.items, b.titulo, ath); if(out.weekItems) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? JPX.lineasConKilos(arr, b.titulo, ath) : arr); }catch(eKg){ console.warn('kilos por %', eKg); }
@@ -45814,12 +45816,14 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
 @@include shared/formatos.js@@
 </script>
 <script>
+@@include shared/claves-cargas.js@@
 @@include shared/ejercicio-clave.js@@
 /* el lector de la app del alumno, tal cual (mismo código: tools/build.js copia el tramo marcado). Solo lo usa builder-ejs.js para saber en qué posición guarda sus cargas cada ejercicio */
 var jpLectorSB = (function(window){
 @@tramo alumno/js/007-data-model-inyectado-desde-el.js lector-sb@@
 @@tramo alumno/js/009-m2-training-view-rest-timer.js lector-sb@@
-  return { leer: function(lineas, titulo){ return jpAgruparBisetPorTituloSB(parsearPizarraSB(lineas, { titulo: titulo }), titulo, jpLineasEnlazadasSB(lineas)); } };
+  function leer(lineas, titulo){ return jpAgruparBisetPorTituloSB(parsearPizarraSB(lineas, { titulo: titulo }), titulo, jpLineasEnlazadasSB(lineas)); }
+  return { leer: leer, leer88: function(lineas, titulo){ REGLA_88_SB = true; try{ return leer(lineas, titulo); } finally { REGLA_88_SB = false; } } };
 })(Object.create(window));      /* lo que el tramo publica en window queda acá adentro */
 </script>
 <script>

@@ -3,8 +3,8 @@
    Una carga se guarda por POSICIÓN (semana|día|bloque|exIdx|serie). Una nota arriba del ejercicio, o armar un biset, cambia la posición y el alumno deja de ver lo que
    anotó. Cada ejercicio recibe una identidad (`ei`) y el plan recuerda dónde están sus cargas:
      ejs = { v: 1, b: id del bloque, l: [{ ei, n: nombre, k: posición en S1, w: { semana: posición } si difiere, antes: [posiciones viejas], fuera: 1 si se quitó }] }
-   Fase 1 (hoy, solo Builder): `k` acompaña a la última versión exportada, porque la app del alumno todavía guarda por posición. La posición que deja pasa a `antes`.
-   Fase 2 (todavía no): la app lee con jpEi.leer y `k` deja de moverse.
+   Fase 1: `k` acompaña a la última versión exportada; la posición que deja pasa a `antes`. Sigue así si todavía no se pudo guardar el respaldo «antes-de-fase2».
+   Fase 2 (o.fijo): `k` no se mueve más. El ejercicio guarda siempre en el mismo lugar y la app recibe la equivalencia en `claves` (src/shared/claves-cargas.js).
    Todo es puro: recibe datos y devuelve datos. Nunca mueve, copia ni borra una carga.
    ========================================================= */
 var jpEi = (function(){
@@ -62,6 +62,33 @@ var jpEi = (function(){
   function plural(x, y){ return !/s$/.test(x) && x + 's' === y; }      /* «Pres» → «Press» no es un plural */
 
   function lugar(e, w){ return (e.w && e.w[w]) || e.k || ''; }
+  function todas(e){ var o = (e.antes || []).slice(); if(e.k) o.push(e.k); Object.keys(e.w || {}).forEach(function(s){ o.push(e.w[s]); }); return o; }
+  /* Fase 2 · posición GUARDADA de cada ejercicio. x.pos[w] es la que se ve hoy y pasa a ser la guardada:
+       · quien ya tenía lugar lo conserva, salvo que otro haya guardado cargas ahí (posiciones movidas antes de la Fase 2): en ese caso toma una libre y la de antes queda en `antes`;
+       · quien no tenía usa la que se ve si nadie la ocupó nunca; si no, una desde e100 (e42 a e99 son de los formatos abiertos).
+     Dos ejercicios nunca comparten lugar en la misma semana. Deja en o.p la equivalencia { semana: { en pantalla: guardada } } */
+  function fijar(L, o){
+    var nuevas = [], n = 100, vivos = L.filter(function(x){ return Object.keys(x.pos).length; }), porSem = {};
+    vivos.forEach(function(x){ x.vista = x.pos; x.pos = {}; x.mas = []; for(var w = 0; w < 4; w++) if(x.vista[w] == null && x.vista[0] != null && !o.propias[w]) x.vista[w] = x.vista[0]; });
+    function repetido(x, w){ return vivos.some(function(y){ return y !== x && y.vista[w] != null && jpCl.corto(y.n) === jpCl.corto(x.n); }); }
+    function ajena(p, x, w){ return L.some(function(y){ return y !== x && y.e && ((y.e.antes || []).indexOf(p) >= 0 || (y.e.fuera && !y.vista && todas(y.e).indexOf(p) >= 0)); }); }
+    function ocupada(p, x, w){ return vivos.some(function(y){ return y !== x && (y.pos[w] === p || (y.pos[w] == null && y.e && y.vista[w] != null && lugar(y.e, w) === p)); }); }
+    function virgen(p, x){ return nuevas.indexOf(p) < 0 && (o.reserva || []).indexOf(p) < 0 && !L.some(function(y){ return y !== x && ((y.e && todas(y.e).indexOf(p) >= 0) || Object.keys(y.pos).some(function(s){ return y.pos[s] === p; })); }); }
+    function libre(x, w){
+      var c = [x.pos[0], x.pos[1], x.pos[2], x.pos[3]].filter(function(p){ return p && !ocupada(p, x, w); })[0]; if(c) return c;
+      if(!x.e && virgen(x.vista[w], x)) return x.vista[w];
+      while(!virgen('e' + n, x)) n++; nuevas.push('e' + n); return 'e' + n;
+    }
+    [0, 1, 2, 3].forEach(function(w){
+      var m = porSem[w] = {};
+      vivos.concat().sort(function(a, b){ return (a.e ? 0 : 1) - (b.e ? 0 : 1); }).forEach(function(x){
+        if(x.vista[w] == null) return; var p = x.e ? lugar(x.e, w) : '';
+        if(p && ((ajena(p, x, w) && !repetido(x, w)) || vivos.some(function(y){ return y !== x && y.pos[w] === p; }))){ if(x.mas.indexOf(p) < 0) x.mas.push(p); p = ''; }
+        x.pos[w] = p || libre(x, w); m[x.vista[w]] = x.pos[w];
+      });
+    });
+    o.p = porSem;
+  }
   /* previo: el ejs guardado (o nada) · semanas: { 0: [{ k, nombre }] de S1, 1..3: solo las que tienen texto propio } → ejs nuevo. Si nada cambió devuelve el MISMO objeto */
   function actualizar(previo, bloque, semanas, o){
     o = o || {}; var ind = o.indice, nuevoId = o.nuevoId;
@@ -81,12 +108,18 @@ var jpEi = (function(){
         x.nombres.push(norma(a.nombre)); x.pos[w] = a.k;
       });
     });
+    if(o.fijo && valido) fijar(L, o);
+    else if(o.fijo){ o.p = {}; [0, 1, 2, 3].forEach(function(w){ o.p[w] = {}; }); }      /* primera vez: cada uno guarda donde se ve, como hasta hoy */
     var l = L.slice().sort(function(a, b){ return a.orden - b.orden; }).map(function(x){
       var v = x.e, ws = Object.keys(x.pos), r;
       if(!ws.length){ r = JSON.parse(JSON.stringify(v)); r.fuera = 1; return r; }
       r = { ei: v ? v.ei : nuevoId(), n: x.n }; if(x.pos[0]) r.k = x.pos[0];
       var w = {}, hayW = false; ws.forEach(function(s){ if(s !== '0' && x.pos[s] !== r.k){ w[s] = x.pos[s]; hayW = true; } }); if(hayW) r.w = w;
-      if(v){
+      if(v && o.fijo){      /* lo que se sabe de otras semanas queda: si vuelven, sus cargas siguen ahí */
+        if(!r.k && v.k) r.k = v.k;
+        var w2 = {}, hay2 = false; [0, 1, 2, 3].forEach(function(s){ var p = x.pos[s] || lugar(v, s); if(s && p && p !== r.k){ w2[s] = p; hay2 = true; } }); delete r.w; if(hay2) r.w = w2;
+        var a2 = (v.antes || []).slice(); x.mas.forEach(function(p){ if(a2.indexOf(p) < 0) a2.push(p); }); if(a2.length) r.antes = a2;
+      } else if(v){
         var an = (v.antes || []).slice(); [0, 1, 2, 3].forEach(function(s){ var p = lugar(v, s); if(p && p !== lugar(r, s) && an.indexOf(p) < 0) an.push(p); });
         if(!hayW) an = an.filter(function(p){ return p !== r.k; }); if(an.length) r.antes = an;
       }
@@ -96,17 +129,34 @@ var jpEi = (function(){
     return valido && JSON.stringify(previo) === JSON.stringify(ejs) ? previo : ejs;
   }
 
-  function hay(l){ return !!(l && (l.done || (l.kg != null && l.kg !== '') || (l.reps != null && l.reps !== ''))); }
-  /* Fase 2 · doble lectura: primero la posición propia y después las anteriores. El nombre guardado con la carga manda: si es de otro ejercicio, no se muestra.
-     visto: el nombre con que la app muestra el ejercicio esa semana (S2 a S4 no pasan por la traducción de S1, así que puede diferir de `n`)
-     → { clave, carga, origen: 'propia' | 'anterior' | '' } */
-  function leer(loads, base, ej, serie, visto){
-    var pos = [lugar(ej, base.w)].concat(ej.antes || []).filter(Boolean), c0 = [base.w, base.d, base.b, pos[0], serie].join('|');
-    for(var i = 0; i < pos.length; i++){
-      var c = [base.w, base.d, base.b, pos[i], serie].join('|'), l = loads[c], nm = l && l.ex;
-      if(hay(l) && (nm ? norma(nm) === norma(ej.n) || (visto && norma(nm) === norma(visto)) : i === 0)) return { clave: c, carga: l, origen: i ? 'anterior' : 'propia' };
-    }
-    return { clave: c0, carga: null, origen: '' };
+  /* Fase 2 · lo que viaja al alumno en el bloque (formato: src/shared/claves-cargas.js). semanas: lo mismo que recibió actualizar; o.p: lo que dejó; propias: semanas con texto propio; otros: { semana: { en pantalla: nombre con que se exportaba antes } }. null si no hace falta nada */
+  function claves(ejs, semanas, p, propias, otros){
+    var out = {}, conOtro = {}, vivos = [], duenio = {}, cuenta = {}, nombres = {};
+    [0, 1, 2, 3].forEach(function(w){
+      var src = semanas[w] || (propias[w] ? [] : semanas[0] || []), m = {};
+      src.forEach(function(a){
+        var g = p[w][a.k] || a.k, e = ejs.l.filter(function(x){ return !x.fuera && lugar(x, w) === g; })[0]; if(g !== a.k) m[a.k] = g;
+        if(!e) return; if(vivos.indexOf(e) < 0){ vivos.push(e); nombres[e.ei] = [e.n]; }
+        var c = w + '|' + jpCl.corto(e.n); cuenta[c] = (cuenta[c] || 0) + 1;
+        var ot = semanas[w] && otros && otros[w] && otros[w][a.k]; if(ot) conOtro[e.ei] = 1;
+        [a.visto || a.nombre, ot].forEach(function(n){ if(n && !nombres[e.ei].some(function(z){ return jpCl.corto(z) === jpCl.corto(n); })) nombres[e.ei].push(n); });
+        (duenio[g] = duenio[g] || {})[w] = e;
+      });
+      out[w] = m;
+    });
+    var P = {}, hayP = false, b0 = JSON.stringify(out[0]); [0, 1, 2, 3].forEach(function(w){ var s = JSON.stringify(out[w]); if(w ? s !== b0 : s !== '{}'){ P[w] = out[w]; hayP = true; } });
+    var A = {}, N = {}, hayA = false, hayN = false;
+    Object.keys(duenio).forEach(function(g){
+      var ws = Object.keys(duenio[g]), unico = ws.every(function(w){ return duenio[g][w] === duenio[g][ws[0]]; });
+      (unico ? ws.slice(0, 1) : ws).forEach(function(w){
+        var q = unico ? g : w + '|' + g, e = duenio[g][w]; if(conOtro[e.ei]){ N[q] = nombres[e.ei]; hayN = true; }
+        var an = (e.antes || []).filter(function(q){ return q !== g && !(unico ? ws : [w]).some(function(s){ return duenio[q] && duenio[q][s] && duenio[q][s] !== e; }); });      /* que el mismo ejercicio lo use en otra semana no molesta */
+        if(!an.length || (unico ? ws : [w]).some(function(s){ return cuenta[s + '|' + jpCl.corto(e.n)] > 1; })) return;      /* en la misma semana, dos ejercicios con el mismo nombre corto: una posición vieja no se puede atribuir */
+        A[q] = an; N[q] = nombres[e.ei]; hayA = true;
+      });
+    });
+    var r = {}; if(hayP) r.p = P; if(hayA) r.antes = A; if(hayA || hayN) r.nombres = N;
+    return hayP || hayA || hayN ? r : null;
   }
-  return { posiciones: posiciones, indice: indice, corregido: corregido, actualizar: actualizar, leer: leer, lugar: lugar, norma: norma };
+  return { posiciones: posiciones, indice: indice, corregido: corregido, actualizar: actualizar, claves: claves, lugar: lugar, norma: norma };
 })();

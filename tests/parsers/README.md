@@ -230,6 +230,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 5 casos sobre `contrato/corpus.js` (44 bloques anotados a mano, sin datos de alumnos). Comparan los lectores reales con lo anotado (`contrato/lectores.js`) y con la foto de hoy (`contrato/linea-base.js`): una divergencia nueva, una que cambia o una resuelta hacen fallar el caso. `ctr.his.01` congela la posición de cada ejercicio en la clave de cargas; `ctr.fmt.01`, lo que el auto-formato cambia de la dosis; `ctr.esq.*`, que el corpus entre en `docs/contrato/jp-v1.schema.json` y que lo mal formado se rechace. Después de arreglar una divergencia: `node tools/mapa-lectores.mjs --fijar`. Lectura de los datos en `docs/contrato/README.md`.
 
+## Posición fija de las cargas y nombres (`cases-v89.js`)
+
+`f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
+
 ## Dosis completa, auto-formato y clave estable (`cases-v88.js`)
 
 40 casos. `v88.al.*`: tramos en bisets, pausa de la repetición y dos renglones de dosis en la app del alumno, siempre con la posición de cada ejercicio (`e0`, `e2`, `b0s1`), que es la clave de las cargas. `v88.al.10` lo comprueba en la tarjeta real con cargas puestas. `v88.pdf.*` y `v88.tit.*`: PDF, planilla y nombre desde el título. `v88.af.*`: auto-formato con isométricos, acumulados, escaleras y prosa, en dos pasadas. `ctr.ei.*`: `ejs`, la identidad de cada ejercicio que el Builder anota al exportar. `ctr.ei.11` exige que el Builder y la app calculen las mismas posiciones en el corpus y en todo el Banco.
