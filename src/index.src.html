@@ -8252,18 +8252,20 @@ function jpRirSemana(lo, hi, wk){
   return [lo, hi];
 }
 function jpRirTexto(par){ return 'RIR ' + (par[0] === par[1] ? par[0] : par[1] + '-' + par[0]); }
-function jpOndularBloque(items, wk, estructurado){
+/* v94 · piso de RIR de un bloque por nivel (1) al proyectar S2 y S3; 0 = sin piso, la regla de siempre */
+function jpPisoRir(b){ try{ return window.JPBN ? window.JPBN.pisoRir(b) : 0; }catch(e){ return 0; } }
+function jpOndularBloque(items, wk, estructurado, piso){
   let nombre = '';
   return items.map(function(linea){
     const t = String(linea || '');
     if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && !RX_DOSIS_SERIES.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
-    const porRpe = window.JPX ? JPX.ondular(t, nombre || t, wk) : null; if(porRpe) return porRpe;      /* v86: escrito con RPE o % */
+    const porRpe = window.JPX ? JPX.ondular(t, nombre || t, wk, piso) : null; if(porRpe) return porRpe;      /* v86: escrito con RPE o % */
     let out = estructurado ? ondularLineaEstructurada(t, wk) : ondularLineaSports(t, wk);
     const r1 = t.match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
     if(!estructurado && r1 && (wk === 1 || wk === 2) && /\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i.test(out)){
       out = out.replace(/\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i, '| ' + jpRirTexto(jpRirSemana(+r1[1], r1[2] != null ? +r1[2] : +r1[1], wk)));
     }
-    return (wk !== 3 && JP_RX_POSTURAL.test(nombre + ' ' + t)) ? jpRirPosturalMin1(out) : out;
+    return (wk !== 3 && (piso || JP_RX_POSTURAL.test(nombre + ' ' + t))) ? jpRirPosturalMin1(out) : out;
   });
 }
 /* metadata de S2 / S3 desde la de S1 (mismo criterio que las líneas); sin RIR en S1 se usan los valores fijos de siempre */
@@ -8334,7 +8336,8 @@ function jpSemanasAReescribir(p){
   let n = 0;
   ((p && p.dias) || []).forEach(d => (d.bloques || []).forEach(b => {
     if(!(b && b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length) || jpBloqueSinOndular(b)) return;
-    [1, 2, 3].forEach(k => { if(jpSemanaPropia(b, k) && b.weekItems[k].join('\n') !== b.items.join('\n') && b.weekItems[k].join('\n') !== jpOndularBloque(b.items, k, false).join('\n')) n++; });
+    const piso = jpPisoRir(b);
+    [1, 2, 3].forEach(k => { if(jpSemanaPropia(b, k) && b.weekItems[k].join('\n') !== b.items.join('\n') && b.weekItems[k].join('\n') !== jpOndularBloque(b.items, k, false, piso).join('\n')) n++; });
   }));
   return n;
 }
@@ -8356,8 +8359,9 @@ function ondularMesocicloAutomatico(opts){
     diasTocados++;
     bloques.forEach(function(b){
       if(!Array.isArray(b.weekItems)) b.weekItems = [];
+      const piso = jpPisoRir(b);
       [1, 2, 3].forEach(function(wk){
-        b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado));
+        b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado), piso);
       });
       bloquesTocados++;
     });
@@ -45923,6 +45927,7 @@ var jpLectorSB = (function(window){
 </script>
 <script>
 @@include coach/banco/22-box-femenino.js@@
+@@include coach/banco/30-bloques-nivel.js@@
 </script>
 <script>
 /* =========================================================
@@ -53780,6 +53785,13 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </style>
 <script>
 @@include coach/builder-presets.js@@
+</script>
+<!-- Builder · bloques por nivel (v94): L3, L2 y L1 de un mismo bloque, con variantes por lesión y equipo. Sin claves ni campos nuevos: inserta un bloque común -->
+<style id="jpBuilderBloquesNivel">
+@@include coach/estilos/builder-bloques-nivel.css@@
+</style>
+<script>
+@@include coach/builder-bloques-nivel.js@@
 </script>
 <!-- Builder · memoria local (v43): qué ocupa el almacenamiento y liberar SOLO copias auxiliares, con confirmación del coach -->
 <style id="jpBuilderMemoria">
