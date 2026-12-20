@@ -120,6 +120,7 @@
 <script src="cases-v89.js"></script>
 <script src="cases-v90.js"></script>
 <script src="cases-v91.js"></script>
+<script src="cases-v92.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -196,6 +197,7 @@
     f2:           { run: function(i){ return f2Caso(i); }, valor: function(r){ return r; } },
     v90:          { run: function(i){ return v90Caso(i); }, valor: function(r){ return r; } },
     v91:          { run: function(i){ return v91Caso(i); }, valor: function(r){ return r; } },
+    v92:          { run: function(i){ return v92Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -705,7 +707,7 @@
         dibujar('tv30j', 'Hipertrofia – Biset', ['A1. Press inclinado con mancuernas', '3x8-10 | RIR 1', 'A2. Aperturas con mancuernas en banco plano', '3x12-15 | RIR 1', 'Rest 90s']);
         var vrB = caja.querySelector('.jp-sb-subex-resumen .jp-db-vol b.jp-vr'), gB = parseFloat(cs(vrB).fontSize);
         return { seriesYRepsGrandes: gS >= 32 && gN >= 32, estacionGrande: gB >= 30, rirFueraDeLaEstacion: [].every.call(caja.querySelectorAll('.jp-sb-subex-resumen .jp-db-rir'), function(x){ return cs(x).display === 'none'; }),
-          rirEnLasPautas: [].filter.call(caja.querySelectorAll('.jp-block-details .jp-pauta-rir'), function(x){ return cs(x).display !== 'none'; }).length === 1 && caja.querySelectorAll('.jp-block-details .jp-pauta-ex .jp-pauta-rir').length === 2 && /en las 2 estaciones/.test((caja.querySelector('.jp-block-details .jp-pauta-bloque .jp-pauta-rir') || {}).textContent || '') };
+          rirEnLasPautas: [].filter.call(caja.querySelectorAll('.jp-block-details .jp-ec-ficha > div'), function(x){ return /^RIR 1/.test(x.textContent) && /en las 2 estaciones/.test(x.textContent); }).length === 1 && [].filter.call(caja.querySelectorAll('.jp-block-details .jp-ec-ficha > div'), function(x){ return /^RIR/.test(x.textContent); }).length === 1 && caja.querySelectorAll('.jp-block-details .jp-pauta-ex .jp-pauta-rir').length === 2 && /en las 2 estaciones/.test((caja.querySelector('.jp-block-details .jp-pauta-bloque .jp-pauta-rir') || {}).textContent || '') };
       }
       if(c.caso === 'sinSemanas'){
         dibujar('tv30k', 'Fuerza', PRESS);
@@ -827,7 +829,7 @@
         var r7 = { unoPorTip: !!nota && !!apr && !!porq && !!cuid && !!tmp && tmp.classList.contains('jp-tip-det'),
           agrupados: apr === porq && !!apr.closest('.jp-tip-grupo') && apr.querySelectorAll('.jp-tip-it').length === 2 && nota !== apr && cuid !== apr,
           /* v87: un solo desplegable («Pautas técnicas & tips»); adentro cada tip queda abierto como lista, con su rótulo como título chico */
-          abiertosDeEntrada: tips7.length >= 4 && tips7.every(function(t){ var cn = t.querySelector(':scope > :not(summary)'); return t.open && t.getAttribute('data-plano') === '1' && (typeof cn.checkVisibility === 'function' ? cn.checkVisibility() : cn.offsetHeight > 0); }),
+          abiertosDeEntrada: tips7.length >= 4 && /^Tempo 3010bajá en 3 s/.test((det7.querySelector('.jp-ec-ficha') || {}).textContent || '') && tips7.filter(function(t){ return t !== tmp; }).every(function(t){ /* v92: el tempo se lee en la ficha, en un renglón */ var cn = t.querySelector(':scope > :not(summary)'); return t.open && t.getAttribute('data-plano') === '1' && (typeof cn.checkVisibility === 'function' ? cn.checkVisibility() : cn.offsetHeight > 0); }),
           rotuloComoTitulo: tips7.every(function(t){ var sm = t.querySelector(':scope > summary'); return cs(sm).display === 'block' && sm.getAttribute('tabindex') === '-1' && cs(sm).pointerEvents === 'none'; }) && /Tempo\s*3010/i.test(rot(tmp)) && tmp.open,
           idempotente: det7.querySelectorAll('details.jp-tip-det details.jp-tip-det').length === 0 && det7.querySelectorAll('.jp-tip-pleg').length === det7.querySelectorAll('.jp-tip-pleg > details.jp-tip-det').length,
           unSoloDesplegable: det7.querySelectorAll('.jp-details-content details:not([data-plano])').length === 0 && det7.querySelector(':scope > .jp-details-content').classList.contains('jp87-plano'),
@@ -3450,6 +3452,76 @@
     } finally { E.estado(listo0); S.plans[id] = undefined; delete S.plans[id]; S.athletes.splice(S.athletes.indexOf(F), 1); }
   }
   /* v91 · pautas cortas del Banco: lo que escribe el motor, lo que queda al juntar bloques y al cambiar un ejercicio */
+  /* v92 · el código va pintado en naranja delante del nombre corto («A1 · »); la placa queda solo para lectores de pantalla y para el código que la lee */
+  function codNaranja(w, tit, cod){ var c = tit && w.getComputedStyle(tit, '::before'), m = c ? (c.color.match(/\d+/g) || []).map(Number) : []; return !!tit && tit.getAttribute('data-cod') === cod + ' · ' && c.content.indexOf(cod) >= 0 && m[0] > 200 && m[1] < 170 && m[2] < 130; }
+  /* v92 · encabezado corto: se dibuja el bloque en la app del alumno real, se mide y se saca */
+  function v92Caso(i){
+    var w = alumnoWin(), d = w.document, TRI = { id: 'tv92', title: 'Triserie', category: 'strength', modalidad: 'hipertrofia', objective: '',
+      items: ['A1. Press lateral alternado sentado', '4x8-10 por lado | Tempo 2010 | RIR 2', 'A2. Extensión tríceps tras nuca a 2 manos', '4x10-12 | Tempo 3110 | RIR 1', 'A3. Flexiones diamante', '4x8-15 | Tempo 2010 | RIR 1', 'Rest 90s'],
+      tips: 'A2 · EJECUCIÓN: Codos al techo.\nÚLTIMA RONDA: hasta 8 reps más, manos en un banco. Cortá si se cae la cadera.\nBASE CIENTÍFICA: El tríceps trabaja más estirado con el brazo arriba de la cabeza.' };
+    var con = function(bl, sem, fn){
+      var t = d.createElement('div'); t.innerHTML = '<div class="blocks-stack" style="width:335px"><div class="block"><div class="block-body"></div></div></div>'; var cx = t.firstElementChild; (d.getElementById('mainContent') || d.body).appendChild(cx);
+      try{ w.jpPizarraSports(cx.querySelector('.block'), Object.assign({ id: 'tv92', title: 'Fuerza principal', category: 'strength', modalidad: 'fuerza', objective: '', tips: '' }, bl), sem || 0, 'dia1'); return fn(cx); } finally { cx.remove(); }
+    };
+    var $ = function(cx, s){ return [].slice.call(cx.querySelectorAll(s)); }, tx = function(e){ return String(e ? e.textContent : '').replace(/\s+/g, ' ').trim(); }, ve = function(e){ return !!e && e.getClientRects().length > 0; };
+    var cortos = function(cx){ return $(cx, '[data-corto]').map(function(e){ return e.getAttribute('data-corto'); }); };
+    if(i.caso === 'nombres'){
+      var N = w.eval('JP_NOMBRES_CORTOS'), ks = Object.keys(N), bib = {}; getS().exercises.forEach(function(e){ bib[e.es] = 1; });
+      return { fueraDeBiblioteca: ks.filter(function(k){ return !bib[k]; }), repetidos: ks.map(function(k){ return N[k]; }).filter(function(x, j, a){ return a.indexOf(x) !== j; }), masLargos: ks.filter(function(k){ return N[k].length >= k.length; }), cantidad: ks.length >= 60, sinEntrada: w.jpEC.corto('Ejercicio inventado'), conIngles: w.jpEC.corto('Curl de bíceps en banco inclinado con mancuernas (Incline Dumbbell Curl)'), conAclaracion: w.jpEC.corto('Curl martillo (agarre cerrado)') };
+    }
+    if(i.caso === 'triserie') return con(TRI, 0, function(cx){
+      var hd = $(cx, '.jp-sb-subex-head');
+      return { chips: $(cx, '.jp-ec-chip').map(tx), cortos: cortos(cx), cods: $(cx, '[data-cod]').map(function(e){ return e.getAttribute('data-cod'); }), completos: $(cx, '.jp-sb-subex-tit').map(tx).every(function(t, j){ return t.indexOf(['Press lateral alternado sentado', 'Extensión tríceps tras nuca a 2 manos', 'Flexiones diamante'][j]) === 0; }),
+        sinRirNiTempoArriba: $(cx, '.jp-sb-subex-resumen .jp-db-rir, .jp-sb-subex-resumen .jp-db-tempo').every(function(e){ return !ve(e); }), porLado: tx($(cx, '.jp-ec-lado')[0]) === 'por lado' && $(cx, '.jp-db-uni').every(function(e){ return !ve(e); }), unSoloChip: hd.every(function(h){ return $(h, '.jp-ec-chip').length === 1; }) };
+    });
+    if(i.caso === 'porcentaje') return con({ items: ['Sentadilla con barra', '5x5 @ 80% | Tempo 20X1 | RIR 2 | Rest 180s'] }, 0, function(cx){
+      return { chip: tx($(cx, '.jp-ec-chip')[0]), cargaRepetida: ve($(cx, '.jp-db-carga')[0]), rirAbajo: /RIR 2te guardás 2 reps/.test(tx($(cx, '.jp-ec-ficha')[0])) };
+    });
+    if(i.caso === 'tramos') return con({ items: ['Peso muerto convencional', '1x3 (Aclimatación) | RIR 3 | Rest 120s', '1x5 (Top Set) | RIR 1 | Rest 180s', '3x6 (Back-off -8%) | RIR 2-3 | Rest 150s'] }, 0, function(cx){
+      return { chip: tx($(cx, '.jp-ec-chip')[0]), filas: $(cx, '.jp-ec-tr').map(function(f){ return ['b', 'span', 'i', 'em'].map(function(s){ return tx(f.querySelector(s)); }).join('|'); }), rir: /Aclimatación 3 · Top Set 1 · Back-off 2-3/.test(tx($(cx, '.jp-ec-ficha')[0])) };
+    });
+    if(i.caso === 'rirComun') return con({ items: ['Hip thrust con barra', '1x12 (Aclimatación) + 1x8 (Carga alta) + 3x6 (Top Set) | RIR 0-1'] }, 0, function(cx){ return { chip: tx($(cx, '.jp-ec-chip')[0]), rir: /^RIR 0-1te guardás 0–1 rep$/.test(tx($(cx, '.jp-ec-ficha')[0])) }; });
+    if(i.caso === 'sinDato') return con({ items: ['Curl martillo', '3x12 | Rest 60s'] }, 0, function(cx){ return { chips: $(cx, '.jp-ec-chip').length, nombre: cortos(cx).length === 1 }; });
+    if(i.caso === 'fuera') return {
+      calor: con({ title: 'Entrada en calor', category: 'warmup', modalidad: 'calentamiento', items: ['Flexiones diamante', '2x10 | RIR 3'] }, 0, function(cx){ return $(cx, '[data-corto], .jp-ec').length; }),
+      abierto: con({ title: 'AMRAP 12 min', modalidad: 'metcon', items: ['AMRAP 12 min', '10 Flexiones diamante', '12 Sentadillas'] }, 0, function(cx){ return $(cx, '[data-corto], .jp-ec').length; }) };
+    if(i.caso === 'chocan'){
+      var D = w.eval('JP_NOMBRES_CORTOS'), ok = !!D['Extensión tríceps tras nuca a 2 manos'];
+      return con({ modalidad: 'hipertrofia', items: ['A1. Extensión tríceps tras nuca a 2 manos', '3x10 | RIR 1', 'A2. ' + D['Extensión tríceps tras nuca a 2 manos'], '3x10 | RIR 1', 'A3. Flexiones diamante', '3x10 | RIR 1', 'Rest 60s'] }, 0, function(cx){ var c = cortos(cx); return { cortos: [c[0], c[2]], distinto: ok && c[0] !== c[1] }; });
+    }
+    if(i.caso === 'pautas'){
+      var L = w.eval('state').loads, ks2 = [12, 12, 11, 10].map(function(r, j){ var k = '0|dia1|tv92|b0s1|' + (j + 1); L[k] = { kg: '20', reps: String(r), done: true }; return k; }), antes = JSON.stringify(L);
+      try{
+        return con(TRI, 1, function(cx){
+          var s = $(cx, '.jp-pauta-ex')[1], f = tx(s.querySelector('.jp-ec-ficha')).replace(/\u00a0/g, ' '), det = cx.querySelector('.jp-block-details'); det.open = true;
+          return { enOrden: $(cx, '.jp-pauta-ex .jp-pauta-ex-id').map(tx).join(), tempo: (/Tempo 3110(.*?)RIR/.exec(f) || [])[1], rir: /RIR 1te guardás 1 rep/.test(f), semana: (/Semana 1(.*)$/.exec(f) || [])[1], soloLee: JSON.stringify(L) === antes, sinRepetir: $(s, '[data-nota="tempo"], .jp-pauta-rir').every(function(e){ return !ve(e); }),
+            sinS1: con(TRI, 0, function(c0){ return !/Semana/.test($(c0, '.jp-ec-ficha').map(tx).join()); }) };
+        });
+      } finally { ks2.forEach(function(k){ delete L[k]; }); }
+    }
+    if(i.caso === 'ultima'){
+      var copia = JSON.stringify(TRI);
+      return con(TRI, 0, function(cx){
+        var u = $(cx, '.jp-ec-ult'), q = con(Object.assign({}, TRI, { tips: 'A1 · ÚLTIMA RONDA: bajá el peso.' }), 0, function(c2){ return tx(c2.querySelector('.jp-ec-ult').closest('.jp-sb-subex-resumen').querySelector('.jp-sb-letra')); });
+        return { enA3: u.length === 1 && u[0].closest('.jp-sb-subex-resumen') === $(cx, '.jp-sb-subex-resumen')[2] ? 1 : 0, noEnPautas: !/hasta 8 reps más/.test(tx(cx.querySelector('.jp-block-details'))), textoEntero: /^Última ronda: hasta 8 reps más, manos en un banco\. Cortá si se cae la cadera\.$/.test(tx(u[0])), conCodigo: q, textoPlanIgual: JSON.stringify(TRI) === copia };
+      });
+    }
+    if(i.caso === 'base') return con(TRI, 0, function(cx){
+      cx.querySelector('.jp-block-details').open = true; var b = $(cx, '.jp-ec-base'), k = cx.querySelector('.jp-block-details').cloneNode(true); [].forEach.call(k.querySelectorAll('.jp-ec-base'), function(x){ x.remove(); });
+      return { acordeones: b.length, cerrado: b[0].open === false, entero: tx(b[0].querySelector('p')) === 'El tríceps trabaja más estirado con el brazo arriba de la cabeza.', fueraDelAcordeon: /más estirado/.test(tx(k)), alto: b[0].querySelector('summary').getBoundingClientRect().height >= 44 };
+    });
+    if(i.caso === 'rotulos'){
+      var E = ['- Ultima ronda: x', '**BASE CIENTÍFICA:** x', 'Evidencia científica: x', 'A3 · Última ronda: x'], a = E.map(function(l){ return w.jpRotularTip(l); });
+      return { alumno: a, builderIgual: JSON.stringify(E.map(function(l){ return win.jpRotularTip(l); })) === JSON.stringify(a), importa: win.eval('impNormTipLinea')('• A3 ÚLTIMA RONDA: x') };
+    }
+    if(i.caso === 'videos'){
+      var It = ['Press de banca plano con barra', '4x8 | RIR 2', 'Remo con barra inclinado', '4x8 | RIR 2', 'Curl martillo', '3x12 | RIR 1'], b = { id: 'v', tipo: 'list', sportsPizarra: true, modalidad: 'fuerza', titulo: 'Fuerza', items: It, weekItems: [null, null, ['Curl martillo', '3x12 | RIR 1'], []] };
+      var v = function(x, s){ return win.resolverVideosBloqueSports(JSON.parse(JSON.stringify(x)), s).map(function(y){ return y.ex.videoId || win.ytId(y.ex.video) || ''; }).filter(Boolean); }, s1 = v(b, 0), J = JSON.stringify;
+      var det = win.resolverVideosBloqueSports(JSON.parse(J(b)), 0)[0];
+      var q = Object.assign({}, b, { videosDismissed: [win.eval('nrmChip')(det.nombre)] }), q1 = v(q, 0);
+      return { s1: s1.length, s2IgualQueS1: J(v(b, 1)) === J(s1), s4IgualQueS1: J(v(b, 3)) === J(s1), semanaPropia: v(b, 2).length === 1 && s1.indexOf(v(b, 2)[0]) >= 0, quitadoNoVuelve: q1.length === 2 && J(v(q, 1)) === J(q1) };
+    }
+  }
   function v91Caso(i){
     var PB = win.__jpPB, S = getS(), P = [], tips = function(t){ return t.split('[COACHING TIPS & ESTRATEGIA]')[1] || ''; };
     var bloque = function(rol, ej, dosis, av){ return PB.textoBloque(1, { rol: rol, ej: ej, i: dosis, a: dosis }, av ? 'avanzado' : 'intermedio', false).txt; };
@@ -4148,7 +4220,7 @@
         o87.rotuloSinCorchetes = !/\[|\]/.test(txtVis) && /\/\/ 17 MIN/.test(txtVis) && !/BIOMEC/.test(txtVis) && [].every.call(tag0.querySelectorAll('.jp-pt'), function(e){ return cs(e).display === 'none'; }) && (!tag0.classList.contains('jp-tag-row') || R(tag0).height >= 44);      /* con chevron el rótulo es botón: 44 px */
         /* 3 · encabezado del ejercicio en una fila: [01] [nombre] [cambiar 44 × 44] */
         var nm0 = hd0.querySelector('.jp-sb-ex-nombre'), id0 = hd0.querySelector('.jp-sb-ex-id');
-        o87.encabezadoEnFila = cs(hd0).display === 'grid' && R(id0).right <= R(nm0).left && (!hd0.querySelector('.jp-cambio-btn') || (R(nm0).right <= R(hd0.querySelector('.jp-cambio-btn')).left && Math.round(R(hd0.querySelector('.jp-cambio-btn')).height) === 44));
+        o87.encabezadoEnFila = cs(hd0).display === 'grid' && codNaranja(w, nm0, '01') && (!hd0.querySelector('.jp-cambio-btn') || (R(nm0).right <= R(hd0.querySelector('.jp-cambio-btn')).left && Math.round(R(hd0.querySelector('.jp-cambio-btn')).height) === 44));
         /* 4 · contraste: la etiqueta 01 / A1 y Completar, en los dos modos */
         var fondo87 = function(e){ var m = cs(e).backgroundImage.match(/rgba?\([^)]*\)/); return m ? m[0] : cs(e).backgroundColor; };
         var dn0 = b0.querySelector('.jp-done-btn'), le1 = bq87[1].querySelector('.jp-sb-letra');
@@ -4558,7 +4630,7 @@
         var bis = cb.querySelector('.jp-sb-biset'), brk = bis && bis.querySelector('.jp-sb-bracket'), le = bis ? bis.querySelectorAll('.jp-sb-letra') : [], tits = bis ? bis.querySelectorAll('.jp-sb-subex-tit') : [];
         var dbs = bis ? bis.querySelectorAll('.jp-sb-subex-resumen .jp-dose-bar') : [], tr = bis && bis.querySelector('.jp-sb-trans'), reg = bis && bis.querySelector(':scope > .jp-sb-biset-reg'), pill = bis && bis.querySelector('.jp-sb-trans-pill');
         o.bisetMenosLineas = !!bis && cs(bis).borderTopWidth === '0px' && !!brk && cs(brk).borderLeftColor === NAR && parseFloat(cs(brk).borderLeftWidth) <= 2.5 &&
-          le.length === 2 && [].every.call(le, function(x){ return cs(x).borderTopColor === NAR && Math.abs(parseFloat(cs(x).borderLeftWidth) - parseFloat(cs(x).borderTopWidth)) < .3; }) &&
+          le.length === 2 && [].every.call(tits, function(x, j){ return codNaranja(w, x, 'A' + (j + 1)); }) &&
           tits.length === 2 && [].every.call(tits, function(x){ return !/238, 90, 18/.test(cs(x).borderLeftColor) && parseFloat(cs(x).borderLeftWidth) <= 1.2; }) &&
           dbs.length >= 2 && [].every.call(dbs, function(x){ return alfa70(cs(x).borderTopColor) === 0 || cs(x).borderTopWidth === '0px'; }) && !!tr && cs(tr, '::before').display === 'none' && cs(tr, '::after').display === 'none' &&
           !!pill && !/0px 0px 0px 3px/.test(cs(pill).boxShadow) && (!reg || !/238, 90, 18/.test(cs(reg).borderTopColor));
@@ -4566,8 +4638,8 @@
         var hd = bis.querySelector('.jp-sb-subex-head'), tit = hd.querySelector('.jp-sb-subex-tit'), cam = hd.querySelector('.jp-cambio-btn'), le0 = hd.querySelector('.jp-sb-letra');
         var vb = d.createElement('button'); vb.type = 'button'; vb.className = 'jp-ux-vid'; vb.setAttribute('data-yt', 'abcdefghijk'); vb.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; hd.appendChild(vb);
         var rv = vb.getBoundingClientRect(), rc = cam ? cam.getBoundingClientRect() : null, rt = tit.getBoundingClientRect(), rl = le0.getBoundingClientRect();
-        o.grupoEnFila = !!cam && Math.round(rv.width) === 76 && Math.round(rv.height) === 54 && Math.round(rc.width) === 44 && Math.round(rc.height) === 44 &&      /* v87: miniatura 76 × 54, «Cambiar» 44 × 44 */
-          rv.right <= rt.left - 6 && rt.right <= rc.left - 6 && rl.left <= rv.left && rl.top <= rv.top && rl.right > rv.left &&      /* la letra va sobre la esquina de la miniatura */
+        o.grupoEnFila = !!cam && Math.round(rv.width) === 64 && Math.round(rv.height) === 48 && Math.round(rc.width) === 44 && Math.round(rc.height) === 44 &&      /* v92: miniatura 64 × 48, «Cambiar» 44 × 44 */
+          rv.right <= rt.left - 6 && rt.right <= rc.left - 6 && rl.width <= 1 && codNaranja(w, tit, 'A1') &&      /* v92: la letra va delante del nombre */
           parseFloat(cs(cam).borderTopLeftRadius) === parseFloat(cs(vb).borderTopLeftRadius);
         return o;
       } finally { cajas70.forEach(function(x){ if(x.parentNode) x.parentNode.removeChild(x); }); if(PC70) PC70.alternativas = alt70; }
@@ -4855,10 +4927,10 @@
         var F = arma63({ id: id63 + 'f', title: 'Fuerza principal', category: 'strength', modalidad: 'fuerza', items: ['Hip thrust con barra (Barbell Hip Thrust)', '4x6-8 | RIR 1', 'Rest 150s'], objective: '', tips: '' });
         var vr = F.querySelector('.jp-db-vol b.jp-vr'), vn = F.querySelector('.jp-db-vol b.jp-vn'), idE = F.querySelector('.jp-sb-ex-id');
         var E = arma63({ id: id63 + 'e', title: 'Fuerza – Escalera', category: 'strength', modalidad: 'fuerza', items: ['Sentadilla goblet', '5x20-18-16-14-12 | RIR 2', 'Rest 90s'], objective: '', tips: '' }), escB = E.querySelector('.jp-esc .jp-esc-s b');
-        o.cifrasBlancoNaranja = !!vr && cs(vr).color === 'rgb(238, 90, 18)' && !!vn && cs(vn).color === 'rgb(255, 255, 255)' && !!idE && cs(idE).color === 'rgb(255, 255, 255)' && /238, 90, 18/.test(cs(idE).borderTopColor) &&
+        o.cifrasBlancoNaranja = !!vr && cs(vr).color === 'rgb(238, 90, 18)' && !!vn && cs(vn).color === 'rgb(255, 255, 255)' && !!idE && codNaranja(w, F.querySelector('.jp-sb-ex-nombre'), '01') &&
           (!escB || cs(escB).color === 'rgb(238, 90, 18)');
         var nm = F.querySelector('.jp-sb-ex-nombre'), en = nm && nm.querySelector('.jp-nom-en');
-        o.cajaNombreCentrada = !!nm && cs(nm).display === 'flex' && cs(nm).justifyContent === 'center' && Math.abs(parseFloat(cs(nm).paddingTop) - parseFloat(cs(nm).paddingBottom)) < .5 && (!en || cs(en).display === 'block');
+        o.cajaNombreCentrada = !!nm && Math.abs(parseFloat(cs(nm).paddingTop) - parseFloat(cs(nm).paddingBottom)) < .5 && (!en || (cs(en).display === 'none' && !!F.querySelector('.jp-pauta-ex .jp-ec-en')));      /* v92: el nombre en inglés se lee en las pautas */
         var vb = d.createElement('button'); vb.type = 'button'; vb.className = 'jp-ux-vid'; vb.innerHTML = '<span class="jp-ux-vth" style="background-image:url(data:image/gif;base64,R0lGODlhAQABAAAAACw=)"></span><span class="jp-ux-vp">&#9654;&#65038;</span>'; F.querySelector('.jp-sb-ex-head').appendChild(vb);
         var th = vb.querySelector('.jp-ux-vth');
         o.miniaturaEncuadrada = /175%/.test(cs(th).backgroundSize) && cs(th).filter === 'none';      /* v85: encuadrada y nítida, con el play sobre un disco oscuro */
@@ -6620,7 +6692,7 @@
       var NAR = 'rgb(238, 90, 18)', TXT = 'rgb(255, 138, 76)';
       var todos = [cs(bis).borderTopColor, cs(bis).backgroundImage, cs(pill).backgroundColor, cs(sub).color, cs(br).borderLeftColor, cs(le[0]).backgroundColor, tp ? cs(tp).color + ' ' + cs(tp).borderTopColor : ''].join(' ');
       return { recuadro: /238, 90, 18/.test(cs(bis).borderTopColor) && /238, 90, 18/.test(cs(bis).backgroundImage), pastilla: (cs(pill).backgroundColor === 'rgba(0, 0, 0, 0)' || cs(pill).backgroundColor === 'transparent') && cs(pill).color === TXT && /\[/.test(cs(pill, '::before').content) && /\]/.test(cs(pill, '::after').content) && /Chakra Petch/.test(cs(pill).fontFamily),
-        lineaGuia: cs(br).borderLeftColor === NAR, letras: le.length === 2 && [].every.call(le, function(x){ return cs(x).borderTopColor === NAR && cs(x).backgroundColor !== NAR && cs(x).color === TXT && parseFloat(cs(x).borderTopLeftRadius) <= 6; }),
+        lineaGuia: cs(br).borderLeftColor === NAR, letras: le.length === 2 && [].every.call(caja.querySelectorAll('.jp-sb-subex-tit'), function(x, j){ return codNaranja(w, x, 'A' + (j + 1)); }),
         textosLegibles: cs(sub).color === 'rgb(201, 214, 245)' && /\/\//.test(cs(sub, '::before').content),
         /* transición: un solo elemento entre A1 y A2, pastilla de borde sólido que nombra la estación siguiente, sin el recuadro punteado viejo */
         transicion: trans.length === 1 && !!tp && /SIN PAUSA · PASÁ AL A2/.test(tp.textContent) && cs(tp).color === TXT && cs(tp).borderTopStyle === 'solid' && /238, 90, 18/.test(cs(tp).borderTopColor) && (viejo.content === 'none' || viejo.display === 'none'),

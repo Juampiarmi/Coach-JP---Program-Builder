@@ -234,6 +234,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
 
+## Encabezado corto del alumno (`cases-v92.js`)
+
+`v92.nc.01`: nombres cortos contra la biblioteca. `v92.enc.*`: un solo chip (RPE o %), series escalonadas, sin dato y lo que no se toca. `v92.pau.*`: tempo, RIR, semana anterior, última ronda y base científica plegada. `v92.rot.01`: rótulos nuevos. `v92.vid.01`: videos en S2-S4.
+
 ## Pautas cortas del Banco (`cases-v91.js`)
 
 `v91.tip.*`: textos del generador (flexiones diamante, rango propio en bisets y trisets, press con mancuernas), rótulos y largo en las plantillas, cambio de ejercicio y nota del día. `v91.bib.01`: press lateral alternado sentado.

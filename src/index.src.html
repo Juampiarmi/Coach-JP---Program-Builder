@@ -4275,7 +4275,7 @@ function jpBisLineas(b, items, k, nombre){
   });
   return { lineas: out, sig: k };
 }
-const RX_BIS_ROTULO = /^(SET-UP|TOP SET|EJECUCI[ÓO]N|DESCANSO|POSICI[ÓO]N|CARGA|AGARRE|ERROR[^:]{0,20}|TEMPO|T[ÉE]CNICA|RANGO|RESPIRACI[ÓO]N|PROGRESI[ÓO]N|CUE[^:]{0,20}|CUIDADO[^:]{0,25}|PIERNA D[ÉE]BIL PRIMERO|ESTÍMULO|EST[ÍI]MULO|RITMO|SOPORTE|OBJETIVO DE CARGA|POR QU[ÉE][^:]{0,40}|SERIES DE APROXIMACI[ÓO]N|INTENSIDAD|PAUSA)\s*:/i;
+const RX_BIS_ROTULO = /^(SET-UP|TOP SET|EJECUCI[ÓO]N|DESCANSO|POSICI[ÓO]N|CARGA|AGARRE|ERROR[^:]{0,20}|TEMPO|T[ÉE]CNICA|RANGO|RESPIRACI[ÓO]N|PROGRESI[ÓO]N|CUE[^:]{0,20}|CUIDADO[^:]{0,25}|PIERNA D[ÉE]BIL PRIMERO|ESTÍMULO|EST[ÍI]MULO|RITMO|SOPORTE|OBJETIVO DE CARGA|POR QU[ÉE][^:]{0,40}|SERIES DE APROXIMACI[ÓO]N|INTENSIDAD|PAUSA|[ÚU]LTIMA RONDA)\s*:/i;
 function jpBisTips(tips, nombre){
   const corto = String(nombre || '').toUpperCase();
   return String(tips || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => (corto && RX_BIS_ROTULO.test(l)) ? corto + ' · ' + l : l).join('\n');
@@ -6701,7 +6701,7 @@ const IMP_RX_ETIQ = /^[\s*_>\-–•·]*(objetivo(?:\s+del\s+est[ií]mulo)?(?:\s
    "CUE MOTOR", "ERROR COMÚN"): son coaching tips del bloque, nunca prescripción */
 /* cabecera de un cue motor, con o sin emoji delante y con o sin letra de estación (biset): "🎯 SET-UP:", "⚡ ACCIÓN:", "🛑 ERROR:", "• A1 🎯 SET-UP:" */
 const IMP_EMO = '(?:[\\u2190-\\u2BFF\\uFE0F\\u200D]|[\\uD83C-\\uD83F][\\uDC00-\\uDFFF])';
-const IMP_RX_TIPHEAD = new RegExp('^[\\s*_>\\-–•·]*(?:' + IMP_EMO + '{1,4}\\s*)?(?:[A-F]\\d\\s*[·:.)\\-–]*\\s*(?:' + IMP_EMO + '{1,4}\\s*)?)?(?:(?:set[\\s-]*up|control\\s+de\\s+la\\s+fase|fase\\s+exc[eé]ntrica|intenci[oó]n\\s+neuromuscular|cue\\s+motor|cue\\s+t[eé]cnico|cue\\s+eficiente|error\\s+com[uú]n)\\b|(?:acci[oó]n|clave|ejecuci[oó]n|cuidado|transici[oó]n|foco(?:\\s+motor)?|error(?:\\s+a\\s+evitar)?)\\s*:)', 'i');
+const IMP_RX_TIPHEAD = new RegExp('^[\\s*_>\\-–•·]*(?:' + IMP_EMO + '{1,4}\\s*)?(?:[A-F]\\d\\s*[·:.)\\-–]*\\s*(?:' + IMP_EMO + '{1,4}\\s*)?)?(?:(?:set[\\s-]*up|control\\s+de\\s+la\\s+fase|fase\\s+exc[eé]ntrica|intenci[oó]n\\s+neuromuscular|cue\\s+motor|cue\\s+t[eé]cnico|cue\\s+eficiente|error\\s+com[uú]n)\\b|(?:acci[oó]n|clave|ejecuci[oó]n|cuidado|transici[oó]n|foco(?:\\s+motor)?|error(?:\\s+a\\s+evitar)?|[uú]ltima\\s+ronda|base\\s+cient[ií]fica)\\s*:)', 'i');
 /* una línea de tips queda sin emoji ni viñeta; la letra de la estación se conserva ("A1 · SET-UP: ...") */
 function impNormTipLinea(t){
   let s = String(t || '').trim().replace(/^[\s*_>\-–•·]+/, '');
@@ -6710,7 +6710,7 @@ function impNormTipLinea(t){
   const m = s.match(/^([A-F]\d)\b\s*[·:.)\-–]*\s*/i);
   if(m){
     const resto = s.slice(m[0].length).replace(rxEmo, '');
-    if(/^(?:set[\s-]*up|acci[oó]n|clave|ejecuci[oó]n\s*:|cuidado|foco|error|control|fase|intenci[oó]n|cue)/i.test(resto)) return m[1].toUpperCase() + ' · ' + resto;
+    if(/^(?:set[\s-]*up|acci[oó]n|clave|ejecuci[oó]n\s*:|[uú]ltima\s+ronda\s*:|cuidado|foco|error|control|fase|intenci[oó]n|cue)/i.test(resto)) return m[1].toUpperCase() + ' · ' + resto;
   }
   return s;
 }
@@ -8877,7 +8877,7 @@ function resolverVideosBloqueSports(b, semana){
   const claveUnion = {};
   union.forEach(function(d){ claveUnion[nrmChip(d.nombre)] = 1; });
   const wk = semana || 0;
-  const det = detPorSemana[wk] || [];
+  const det = (jpSemanaPropia(b, wk) ? detPorSemana[wk] : detPorSemana[0]) || [];      /* v92: la semana sin texto propio sigue a S1 (los mismos ejercicios y sus videos); antes S2-S4 salían sin ninguno */
   const vistos = {};
   const out = [];
   const dismissed = b.videosDismissed || [];

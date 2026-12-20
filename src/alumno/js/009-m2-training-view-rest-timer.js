@@ -814,6 +814,17 @@
     return null;
   }
   function regUltReg(c, e, set){ return regUltRegKey(c, e, set + (e.ko || 0)); }
+  /* v92 · lo anotado en este ejercicio la última semana anterior que tenga algo: { w, un, series: [{ kg, reps }] } o null. Solo lectura, con las mismas claves del registro */
+  window.jpSemanaAnterior = function(card){
+    var k = qrCtx(card); if(!k) return null; var c = k.c, e = k.e, w, j;
+    var mio = [e.nombre].concat(jpNombresDe(e.nombre)).map(function(n){ return jpCl.corto(n); }), es = function(l){ return !l.ex || mio.indexOf(jpCl.corto(l.ex + ' (x)')) >= 0; };      /* sin claves, esa posición pudo ser de otro ejercicio */
+    for(w = c.w - 1; w >= 0; w--){
+      if(!jpCambioMismaPos(c, e, w)) continue; var c2 = { w: w, d: c.d, b: c.b }, s = [];
+      for(j = 1; j <= qrSetsBase(e); j++){ var l = getLoad(qrClaveSerie(c2, e, j)); if(l.done !== false && l.reps != null && l.reps !== '' && es(l)) s.push({ kg: qrNum(l.kg) > 0 ? String(l.kg).replace('.', ',') : '', reps: String(l.reps) }); }
+      if(s.length) return { w: w, un: e.u || 'reps', series: s };
+    }
+    return null;
+  };
   function qrTec(e){ return (e && QR_TEC_NOM[e.tec] && e.sets > 1) ? e.tec : ''; }
   function qrKey(cfg){ return cfg.w + '|' + cfg.d + '|' + cfg.b; }
   function qrNum(v){ var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; }
@@ -1224,6 +1235,7 @@
     if(!cont){ cont = document.createElement('div'); cont.className = 'jp-details-content'; det.appendChild(cont); }
     return cont;
   }
+  window.jpPautasDelBloque = jpPautasDelBloqueSB;
   function jpNotasAgrupar(root){
     if(!root || !root.querySelectorAll) return;
     var unidades = root.matches && root.matches('.jp-sb-ex, .jp-sb-subex-resumen') ? [root] : Array.prototype.slice.call(root.querySelectorAll('.jp-sb-ex, .jp-sb-subex-resumen'));
@@ -3564,7 +3576,7 @@
   var ROT_CONOCIDOS = [
     [/^set\s*-?\s*up(?:\s*(?:y|&)\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\s*(?:\/|y|&)\s*cuidado$/i, 'CONTROL / CUIDADO'],
     [/^cuidado(?:\s*\/\s*error(?:\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
-    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^[uú]ltima\s+ronda$/i, 'ÚLTIMA RONDA'], [/^(?:base|evidencia|sustento)\s+cient[ií]fic[ao]$/i, 'BASE CIENTÍFICA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
     [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\s+de\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
     [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
   ];
@@ -4916,7 +4928,8 @@
     var restDist = en.porRenglon && en.tramos.some(function(t){ return t.rest && t.rest !== en.restSeconds; });      /* v88: cada renglón con su descanso */
     var chips = en.tramos.map(function(t){
       var extra = [t.carga ? '@ ' + t.carga : '', t.rir ? 'RIR ' + t.rir : '', restDist && t.rest ? 'descanso ' + fmtRestSB(t.rest) : ''].filter(Boolean).join(' \u00b7 ');
-      return '<span class="jp-db-seg jp-db-vol jp-tr-chip">' + t.sets + (t.sets == 1 ? ' SERIE' : ' SERIES') + ' \u00d7 ' + escSB(t.reps) + ' ' + escSB(String(t.unidad || 'reps').toUpperCase()) +
+      var dt = { sets: t.sets, reps: t.reps, un: t.unidad || 'reps', etq: t.etq || '', carga: t.carga || '', rir: t.rir || '', rest: restDist && t.rest ? fmtRestSB(t.rest) : '' };      /* v92: los datos del tramo, para el encabezado corto (008-2) */
+      return '<span class="jp-db-seg jp-db-vol jp-tr-chip" data-tr="' + escSB(JSON.stringify(dt)).replace(/"/g, '&quot;') + '">' + t.sets + (t.sets == 1 ? ' SERIE' : ' SERIES') + ' \u00d7 ' + escSB(t.reps) + ' ' + escSB(String(t.unidad || 'reps').toUpperCase()) +
         (t.etq ? ' <em>(' + escSB(t.etq) + ')</em>' : '') + (extra ? ' \u00b7 ' + escSB(extra) : '') + '</span>';
     }).join('');
     var rb = restBadgeSB(en.restSeconds, en.restLabel);
@@ -5534,6 +5547,8 @@
       return propio;      /* dos párrafos distintos: queda un único resumen, el del campo propio */
     };
     const objetivoHtml = unirMetaSB(block.objective, sepMeta.objective);
+    const conEC = !esCalentamiento && !fLibre && !!window.jpEC && !document.body.classList.contains('cf-disc');
+    const aparteTips = conEC ? window.jpEC.aparte(block.tips) : { texto: String(block.tips || ''), ult: [], base: [] };      /* v92: ÚLTIMA RONDA y BASE CIENTÍFICA tienen su lugar */
     const nombresTips = {};
     entries.forEach(function(en){
       if(en && en.tipo === 'biserie' && en.subs){
@@ -5544,7 +5559,7 @@
     const tipsHtml = /<[a-z][^>]*>/i.test(String(block.tips || ''))
       ? unirMetaSB(block.tips, sepMeta.tips)
       : formatTipsSB(quitarTipsDeTarjetaSB((function(){
-          var p = String(block.tips || ''), x = String(sepMeta.tips || '');
+          var p = aparteTips.texto, x = String(sepMeta.tips || '');
           if(!x) return p;
           if(!p) return x;
           var np = normTitSB(p), nx = normTitSB(x);
@@ -5614,6 +5629,7 @@
     body.insertAdjacentHTML('afterbegin', htmlFinal);
     try{ jpQrAcomodar(body); }catch(eQr){ console.warn('registro 1 toque', eQr); }
     try{ jpCajasTarjetaSB(body, objetivoHtml); }catch(eCj){ console.warn('cajas de la tarjeta', eCj); }
+    if(conEC){ try{ window.jpEC.aplicar(body.querySelector('[data-sportsboard]'), aparteTips); }catch(eEc){ console.warn('encabezado corto', eEc); } }
     if(!esCalentamiento && (block.modalidad === 'fuerza' || block.modalidad === 'hipertrofia')){ try{ jpConectarEstacionesSB(body); }catch(eSg){ console.warn('estaciones consecutivas', eSg); } }
     body.querySelectorAll('.ex-row, .wu-phase, .coach-note').forEach(function(el){
       if(!el.closest('[data-sportsboard]')) el.style.display = 'none';
