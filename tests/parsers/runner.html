@@ -123,6 +123,7 @@
 <script src="cases-v92.js"></script>
 <script src="cases-v93.js"></script>
 <script src="cases-v94.js"></script>
+<script src="cases-etapa-d.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -202,6 +203,7 @@
     v92:          { run: function(i){ return v92Caso(i); }, valor: function(r){ return r; } },
     v93:          { run: function(i){ return v93Caso(i); }, valor: function(r){ return r; } },
     v94:          { run: function(i){ return v94Caso(i); }, valor: function(r){ return r; } },
+    etapaD:       { run: function(i){ return etapaDCaso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3459,6 +3461,64 @@
   /* v91 · pautas cortas del Banco: lo que escribe el motor, lo que queda al juntar bloques y al cambiar un ejercicio */
   /* v92 · el código va pintado en naranja delante del nombre corto («A1 · »); la placa queda solo para lectores de pantalla y para el código que la lee */
   function codNaranja(w, tit, cod){ var c = tit && w.getComputedStyle(tit, '::before'), m = c ? (c.color.match(/\d+/g) || []).map(Number) : []; return !!tit && tit.getAttribute('data-cod') === cod + ' · ' && c.content.indexOf(cod) >= 0 && m[0] > 200 && m[1] < 170 && m[2] < 130; }
+  /* Etapa D · semanas que siguen a S1: alumnos de prueba en memoria (nada se guarda) */
+  function etapaDCaso(i){
+    var S = getS(), D2 = win.document, J = JSON.stringify, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, ids = [], P = win.JPProg, OND = win.jpOndularBloque, cf0 = win.confirm;
+    var alta = function(bls, mas){
+      var a = Object.assign({ id: 'ath_prueba_etd_' + ids.length, nombre: 'Prueba', apellido: 'Runner', freq: 4, nivel: 'Intermedio', genero: 'M', tags: [], prohibidos: [], createdAt: Date.now() }, mas || {}); ids.push(a.id); S.athletes.push(a); var p = S.plans[a.id] = win.newPlan(a);
+      (bls || []).forEach(function(x){ var b = win.newBlock('list'); b.sportsPizarra = true; b.titulo = x[1]; b.items = x[2].slice(); b.category = 'strength'; b.modalidad = 'fuerza'; p.dias[x[0]].bloques.push(b); });
+      S.activeId = a.id; S.ui.day = 0; S.ui.week = 0; return a;
+    };
+    var pl = function(){ return S.plans[S.activeId]; }, bq = function(d, j){ return pl().dias[d || 0].bloques[j || 0]; }, ond = function(op){ return win.ondularMesocicloAutomatico(op || {}); };
+    var BL = [[0, 'Sentadilla', ['Sentadilla trasera', '4x8-10 | RIR 2', 'Rest 120s']], [1, 'Remo', ['A1. Remo con barra inclinado', '3x10 | RIR 2', 'A2. Face pull', '3x15 | RIR 2', 'Rest 60s']]];
+    win.save = function(){ try{ P.sincronizar(pl()); }catch(e){} }; win.renderBuilder = function(){}; win.confirm = function(){ return true; };
+    try{
+      if(i.caso === 'sinProg'){
+        var a = alta(BL), f = J(pl()); bq().items[1] = '5x5 | RIR 1'; bq().weekItems = [null, ['Sentadilla trasera', '5x5 | RIR 0'], null, null]; var f2 = J(pl()); win.save(); P.sincronizar(pl()); win.buildProgramConfig(a);
+        var n = 0; (S.banco || []).forEach(function(r){ var x = JSON.parse(J(r)); n += P.sincronizar(x); if(J(x) !== J(r)) n++; });
+        return { igual: J(pl()) === f2 && f !== f2, sinCampo: !/"prog"/.test(J(pl())), banco: n };
+      }
+      if(i.caso === 'ondular'){
+        alta(BL); var esp = [1, 2, 3].map(function(k){ return J(OND(bq().items, k, false, 0)); }); ond();
+        o.mismasSemanas = [1, 2, 3].every(function(k, j){ return J(bq().weekItems[k]) === esp[j]; }); o.marca = !!bq().prog && bq().prog.v === 1 && bq().prog.h === P.huella(bq().items) && !!bq(1).prog; o.semanas = Object.keys(bq().prog.d).join();
+        alta(BL); ond({ silencioso: true }); o.silencioso = !!bq().prog; alta(BL); pl().meta = { mesoDisc: 'crossfit' }; ond(); o.cf = J(pl()).indexOf('"prog"') >= 0; return o;
+      }
+      if(i.caso === 'siguen'){
+        alta(BL); ond(); bq().items[1] = '4x8-10 | RIR 2'; bq().items[0] = 'Sentadilla trasera'; win.save(); var b = bq();
+        return { s2: b.weekItems[1][1], s3: b.weekItems[2][1], s4: b.weekItems[3][1], igualAlMotor: [1, 2, 3].every(function(k){ return J(b.weekItems[k]) === J(OND(b.items, k, false, 0)); }) && b.prog.h === P.huella(b.items) };
+      }
+      if(i.caso === 'tuya'){
+        alta(BL); ond(); var b = bq(), mia = ['Sentadilla trasera', '6x3 | RIR 1', 'Rest 180s']; win.jpEscribirSemana(b, 2, mia); b.items[1] = '5x6 | RIR 2'; win.save();
+        o.tuyaIntacta = J(b.weekItems[2]) === J(mia); o.otrasSiguen = J(b.weekItems[1]) === J(OND(b.items, 1, false, 0)) && J(b.weekItems[3]) === J(OND(b.items, 3, false, 0)); o.yaNoEsDelMotor = !P.deriva(b, 2) && Object.keys(b.prog.d).join() === '1,3';
+        b.weekItems[1] = null; win.save(); o.volverAS1 = Object.keys(b.prog.d).join() === '3'; b.weekItems[3] = ['Sentadilla trasera', '2x5']; win.save(); o.sinNada = !('prog' in b) && J(b.weekItems[3]) === J(['Sentadilla trasera', '2x5']); return o;
+      }
+      if(i.caso === 'motor'){
+        alta(BL); ond(); var b = bq(), w = J(b.weekItems); win.jpOndularBloque = function(it, k){ return it.map(function(l){ return l + ' (otra regla)'; }); };
+        try{ win.save(); o.sinCambiarS1 = J(b.weekItems) === w; b.items[1] = '4x6 | RIR 2'; win.save(); o.alCambiarS1 = /otra regla/.test(b.weekItems[2][1]); } finally { win.jpOndularBloque = OND; } return o;
+      }
+      if(i.caso === 'exportar'){
+        var E = win.jpEjs, li = E.estado(); E.estado(true);
+        try{
+          var a = alta(BL); ond(); var b = bq(), cfg = win.buildProgramConfig(a), x = cfg.days[0].blocks.filter(function(y){ return y.id === b.id; })[0];
+          o.semanasExportadas = [1, 2, 3].every(function(k){ return J(x.weekItems[k]) === J(b.weekItems[k].map(win.exLineaAEspanol)); }); o.sinProgEnElAlumno = !/"prog"\s*:/.test(J(cfg)) && win.compile(a).indexOf(J(b.prog)) < 0;
+          E.recordar(a.id, cfg); E.alExportar(a.id); var e1 = J(b.ejs); b.items[1] = '3x12 | RIR 2'; cfg = win.buildProgramConfig(a); x = cfg.days[0].blocks.filter(function(y){ return y.id === b.id; })[0];
+          o.s1Recalcula = /^3x12 \| RIR 1$/.test(x.weekItems[1][1]); E.recordar(a.id, cfg); E.alExportar(a.id); o.ejsIgual = J(b.ejs) === e1; return o;
+        } finally { E.estado(li); }
+      }
+      if(i.caso === 'franja'){
+        alta(BL); ond(); var b = bq(), tx = function(k){ var t = D2.createElement('div'); t.innerHTML = win.jpFranjaSemana(b, k); return t.querySelector('span').textContent; };
+        o.s1 = tx(0); o.s2 = tx(1); win.jpEscribirSemana(b, 2, ['Sentadilla trasera', '6x3']); win.save(); o.tuya = tx(2); return o;
+      }
+      if(i.caso === 'robusto'){
+        alta(BL); ond(); var b = bq(), w = J(b.weekItems); b.prog = { v: 1, d: 'x' }; win.save(); o.roto = 'prog' in b || J(b.weekItems) !== w;
+        ond(); o.peso = J(b.prog).length; o.pesoOk = o.peso <= 80; var antes = J(pl().dias); ond(); b.prog = undefined; delete b.prog; o.deshacer = J(pl().dias) !== antes || !('prog' in b);
+        pl().dias = JSON.parse(antes); o.deshacer = !!pl().dias[0].bloques[0].prog && J(pl().dias) === antes; return o;
+      }
+    } finally {
+      win.save = sv; win.renderBuilder = rb; win.confirm = cf0; win.jpOndularBloque = OND;
+      S.athletes = S.athletes.filter(function(x){ return ids.indexOf(x.id) < 0; }); ids.forEach(function(x){ delete S.plans[x]; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; try{ rb(); }catch(e){}
+    }
+  }
   /* v94 · bloques por nivel: motor, cambio de nivel, peso muerto L3 y panel, con alumnos de prueba en memoria (nada se guarda) */
   function v94Caso(i){
     var S = getS(), N = win.JPBN, U = win.JPBNU, D2 = win.document, J = JSON.stringify, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, st = win.setTimeout, cola = [], ids = [];

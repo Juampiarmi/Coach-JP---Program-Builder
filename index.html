@@ -2973,6 +2973,7 @@ function jpMedirCupo(){
 let saveT;
 function save(){
   clearTimeout(saveT);
+  try{ if(window.JPProg && typeof S !== 'undefined' && S.activeId) JPProg.sincronizar(plan(S.activeId)); }catch(eP){ console.warn('[prog]', eP); }      /* Etapa D: S2 a S4 ondulados siguen a S1 */
   /* panel de exportación abierto: las métricas siguen al plan en tiempo real */
   try{ if(S.ui && S.ui.view === 'exportar' && typeof pintarExportStats === 'function'){ const a0 = getAth(($('#expAth') || {}).value); if(a0) pintarExportStats(a0, true); } }catch(eX){}
   /* Debounce de 1100ms (antes 900ms -- ajustado en la auditoría de
@@ -8363,6 +8364,8 @@ function ondularMesocicloAutomatico(opts){
       [1, 2, 3].forEach(function(wk){
         b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado), piso);
       });
+      /* Etapa D: lo que se ondula con el botón queda marcado y sigue a S1 (la generación automática de planes no marca nada) */
+      if(window.JPProg && !(opts && opts.silencioso) && !esPlanCFActivo(p)) JPProg.marcar(b, !!(opts && opts.estructurado));
       bloquesTocados++;
     });
   });
@@ -8848,9 +8851,11 @@ function jpFranjaSemana(b, wk){
   let est, tx, bt = '';
   if(wk > 0){
     const prop = jpSemanaPropia(b, wk);
-    est = prop ? 'propia' : 'sigue'; tx = prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
+    const der = prop && window.JPProg && JPProg.deriva(b, wk);
+    est = prop ? 'propia' : 'sigue'; tx = der ? 'Ondulada desde S1: sigue los cambios de S1. Si la editás, queda como texto propio' : prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
     if(prop) bt = '<button type="button" data-semseguir="' + b.id + '" data-semwk="' + wk + '" title="Descarta el texto de esta semana y vuelve a usar el de S1">Volver a S1</button>';
   } else if(act > 0){ est = 'base'; tx = 'Bloque nuevo: lo que escribas es la base de las ' + n + ' semanas'; }
+  else if(propias.length && window.JPProg && propias.every(x => JPProg.deriva(b, +x.slice(1) - 1))){ est = 'base'; tx = 'Base: ' + lista(propias) + ' se ondulan desde este texto' + (siguen.length ? ' y ' + lista(siguen) + ' lo repite' + (siguen.length > 1 ? 'n' : '') : ''); }
   else if(propias.length){ est = 'propia'; tx = 'Solo S1: ' + (siguen.length ? lista(propias) + (propias.length > 1 ? ' tienen' : ' tiene') + ' texto propio y ' + lista(siguen) + ' no se arrastra' + (siguen.length > 1 ? 'n' : '') : lista(propias) + ' ya tienen su texto'); }
   else { est = 'base'; tx = 'Base: ' + lista(siguen) + ' repiten este texto'; if((b.items || []).length) bt = '<button type="button" data-semfijar="' + b.id + '" title="Guarda este texto en cada semana: después, cambiar S1 no toca las demás">Separar semanas</button>'; }
   return '<div class="jps7 ' + est + '" data-semb="' + b.id + '"><b>S' + ((wk > 0 ? wk : 0) + 1) + '</b><span>' + esc(tx) + '</span>' + bt + '</div>';
@@ -55753,6 +55758,7 @@ function bibliotecaVideos(withVideos){
 }
 function buildProgramConfig(ath){
   const p = plan(ath.id);
+  try{ if(window.JPProg) JPProg.sincronizar(p); }catch(eP){ console.warn('[prog]', eP); }
   const withVideos = $('#expVideos').checked;
   const withAlerts = $('#expWarn').checked;
   const videoMap = {};
@@ -91634,6 +91640,55 @@ function esLineaDirectiva(text){
   }
   window.addEventListener('load', function(){ setTimeout(preparar, 0); });
   window.jpEjs = { semanas: semanas, recordar: recordar, alExportar: alExportar, conservar: conservar, indice: indice, nuevoId: nuevoId, preparar: preparar, estado: function(v){ if(v != null) listo = !!v; return listo; } };
+})();
+/* =========================================================
+   ETAPA D (Fase 2) · SEMANAS QUE SIGUEN A S1 · campo `prog` del bloque
+   «Ondular» escribe S2 a S4 en weekItems, como siempre, y además anota cuáles salieron del motor:
+     prog = { v: 1, e: 1 si fue la ondulación estructurada, h: huella de S1, d: { semana: huella de lo que escribió el motor } }
+   Si después cambia S1, esas semanas se vuelven a calcular. Una semana que editaste a mano (su huella ya no coincide) pasa a ser tuya y no se toca más.
+   Las semanas se siguen guardando escritas: una versión anterior de la app, la sincronización, los respaldos y la exportación las leen igual que hoy.
+   Un cambio de reglas del motor no reescribe nada por su cuenta: solo se recalcula cuando cambia S1. Sin `prog`, el bloque funciona exactamente como antes.
+   ========================================================= */
+(function(){
+  'use strict';
+  if(window.JPProg) return;
+  /* FNV-1a de 32 bits en base 36: identifica un texto en 7 letras como mucho */
+  function huella(ls){
+    var s = (ls || []).map(function(l){ return String(l == null ? '' : l); }).join('\n'), h = 0x811c9dc5;
+    for(var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(36);
+  }
+  function piso(b){ try{ return typeof jpPisoRir === 'function' ? jpPisoRir(b) : 0; }catch(e){ return 0; } }
+  function calcular(b, k){ return jpOndularBloque(b.items || [], k, !!(b.prog && b.prog.e), piso(b)); }
+  function valido(b){ return !!(b && b.prog && b.prog.v === 1 && b.prog.d && typeof b.prog.d === 'object' && Array.isArray(b.items)); }
+  /* lo llama «Ondular» después de escribir las semanas */
+  function marcar(b, estructurado){
+    if(!b || !Array.isArray(b.items) || !Array.isArray(b.weekItems)) return;
+    var d = {}; [1, 2, 3].forEach(function(k){ if(Array.isArray(b.weekItems[k])) d[k] = huella(b.weekItems[k]); });
+    if(Object.keys(d).length) b.prog = { v: 1, e: estructurado ? 1 : 0, h: huella(b.items), d: d }; else delete b.prog;
+  }
+  /* semana k que todavía sigue a S1 (salió del motor y nadie la editó) */
+  function deriva(b, k){ return valido(b) && b.prog.d[k] != null && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[k]) && huella(b.weekItems[k]) === b.prog.d[k]; }
+  /* → cuántas semanas se recalcularon. Solo toca bloques con `prog` */
+  function sincronizarBloque(b){
+    if(!b || !b.prog) return 0;
+    if(!valido(b)){ delete b.prog; return 0; }
+    var n = 0, d = b.prog.d, cambio = huella(b.items) !== b.prog.h;
+    Object.keys(d).forEach(function(k){
+      if(!deriva(b, k)){ delete d[k]; return; }      /* editada a mano, vuelta a S1 o borrada: ya no es del motor */
+      if(!cambio) return;
+      var nu = calcular(b, +k); if(huella(nu) !== d[k]){ b.weekItems[k] = nu; d[k] = huella(nu); n++; }
+    });
+    b.prog.h = huella(b.items);
+    if(!Object.keys(d).length) delete b.prog;
+    return n;
+  }
+  function sincronizar(p){
+    var n = 0; if(!p || !Array.isArray(p.dias) || (p.meta && p.meta.mesoDisc === 'crossfit')) return 0;
+    p.dias.forEach(function(x){ ((x && x.bloques) || []).forEach(function(b){ try{ n += sincronizarBloque(b); }catch(e){ console.warn('[prog]', e); } }); });
+    return n;
+  }
+  window.JPProg = { huella: huella, marcar: marcar, deriva: deriva, sincronizarBloque: sincronizarBloque, sincronizar: sincronizar };
 })();
 </script>
 <script>

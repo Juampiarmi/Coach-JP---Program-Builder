@@ -2973,6 +2973,7 @@ function jpMedirCupo(){
 let saveT;
 function save(){
   clearTimeout(saveT);
+  try{ if(window.JPProg && typeof S !== 'undefined' && S.activeId) JPProg.sincronizar(plan(S.activeId)); }catch(eP){ console.warn('[prog]', eP); }      /* Etapa D: S2 a S4 ondulados siguen a S1 */
   /* panel de exportación abierto: las métricas siguen al plan en tiempo real */
   try{ if(S.ui && S.ui.view === 'exportar' && typeof pintarExportStats === 'function'){ const a0 = getAth(($('#expAth') || {}).value); if(a0) pintarExportStats(a0, true); } }catch(eX){}
   /* Debounce de 1100ms (antes 900ms -- ajustado en la auditoría de
@@ -8363,6 +8364,8 @@ function ondularMesocicloAutomatico(opts){
       [1, 2, 3].forEach(function(wk){
         b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado), piso);
       });
+      /* Etapa D: lo que se ondula con el botón queda marcado y sigue a S1 (la generación automática de planes no marca nada) */
+      if(window.JPProg && !(opts && opts.silencioso) && !esPlanCFActivo(p)) JPProg.marcar(b, !!(opts && opts.estructurado));
       bloquesTocados++;
     });
   });
@@ -8848,9 +8851,11 @@ function jpFranjaSemana(b, wk){
   let est, tx, bt = '';
   if(wk > 0){
     const prop = jpSemanaPropia(b, wk);
-    est = prop ? 'propia' : 'sigue'; tx = prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
+    const der = prop && window.JPProg && JPProg.deriva(b, wk);
+    est = prop ? 'propia' : 'sigue'; tx = der ? 'Ondulada desde S1: sigue los cambios de S1. Si la editás, queda como texto propio' : prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
     if(prop) bt = '<button type="button" data-semseguir="' + b.id + '" data-semwk="' + wk + '" title="Descarta el texto de esta semana y vuelve a usar el de S1">Volver a S1</button>';
   } else if(act > 0){ est = 'base'; tx = 'Bloque nuevo: lo que escribas es la base de las ' + n + ' semanas'; }
+  else if(propias.length && window.JPProg && propias.every(x => JPProg.deriva(b, +x.slice(1) - 1))){ est = 'base'; tx = 'Base: ' + lista(propias) + ' se ondulan desde este texto' + (siguen.length ? ' y ' + lista(siguen) + ' lo repite' + (siguen.length > 1 ? 'n' : '') : ''); }
   else if(propias.length){ est = 'propia'; tx = 'Solo S1: ' + (siguen.length ? lista(propias) + (propias.length > 1 ? ' tienen' : ' tiene') + ' texto propio y ' + lista(siguen) + ' no se arrastra' + (siguen.length > 1 ? 'n' : '') : lista(propias) + ' ya tienen su texto'); }
   else { est = 'base'; tx = 'Base: ' + lista(siguen) + ' repiten este texto'; if((b.items || []).length) bt = '<button type="button" data-semfijar="' + b.id + '" title="Guarda este texto en cada semana: después, cambiar S1 no toca las demás">Separar semanas</button>'; }
   return '<div class="jps7 ' + est + '" data-semb="' + b.id + '"><b>S' + ((wk > 0 ? wk : 0) + 1) + '</b><span>' + esc(tx) + '</span>' + bt + '</div>';
@@ -11706,6 +11711,7 @@ function bibliotecaVideos(withVideos){
 }
 function buildProgramConfig(ath){
   const p = plan(ath.id);
+  try{ if(window.JPProg) JPProg.sincronizar(p); }catch(eP){ console.warn('[prog]', eP); }
   const withVideos = $('#expVideos').checked;
   const withAlerts = $('#expWarn').checked;
   const videoMap = {};
@@ -45875,6 +45881,7 @@ var jpLectorSB = (function(window){
 </script>
 <script>
 @@include coach/builder-ejs.js@@
+@@include coach/builder-prog.js@@
 </script>
 <script>
 @@include coach/importar-formatos.js@@
