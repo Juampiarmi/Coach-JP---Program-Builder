@@ -6,13 +6,14 @@ luz y sombra entra un tinte rosa #FF2E93 muy leve. Sin halos: todas las transici
 
     python3 scripts/grading-hot.py          # → public/fondos/hot-*.jpg
 """
-import os
+import io, os, subprocess, sys
 import numpy as np
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW = os.path.join(ROOT, '..', 'media-raw')
 OUT = os.path.join(ROOT, 'public', 'fondos')
+MEDIA = os.path.join(ROOT, 'public', 'media')
 
 BLACK = np.array([9, 9, 11]) / 255
 WINE = np.array([20, 9, 16]) / 255
@@ -24,9 +25,8 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-def hot(src, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.55, gain=1.0, gamma=1.25, seed=3):
-    """spots: [(x, y, radio, intensidad)] relativos al cuadro; el radio se mide sobre el ancho."""
-    a = np.asarray(Image.open(os.path.join(RAW, src)).convert('RGB')).astype(float) / 255
+def hot_arr(a, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.55, gain=1.0, gamma=1.25, seed=3):
+    """a: imagen RGB en float 0–1. spots: [(x, y, radio, intensidad)] relativos al cuadro; el radio se mide sobre el ancho."""
     h, w = a.shape[:2]
     yy, xx = np.mgrid[0:h, 0:w]
     u, v = xx / w, yy / w                                   # misma escala en los dos ejes
@@ -69,7 +69,37 @@ def hot(src, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.55,
     out = out + floor * (1 - smooth(0.0, 0.18, o)) * (1 - out)
 
     out = out * 255 + np.random.default_rng(seed).normal(0, 1.0, out.shape)
-    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+def hot(src, spots, **kw):
+    a = np.asarray(Image.open(os.path.join(RAW, src)).convert('RGB')).astype(float) / 255
+    return Image.fromarray(hot_arr(a, spots, **kw))
+
+
+def hot_frame(src, t, spots, **kw):
+    """Un cuadro de un clip de public/media, tratado."""
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-ss', str(t), '-i', os.path.join(MEDIA, src), '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', '-'], capture_output=True, check=True).stdout
+    a = np.asarray(Image.open(io.BytesIO(raw)).convert('RGB')).astype(float) / 255
+    return Image.fromarray(hot_arr(a, spots, **kw))
+
+
+def hot_video(src, dst, t0, t1, spots, **kw):
+    """Trata un tramo de un clip cuadro por cuadro (la luz queda fija en los puntos hot) → public/media/hot-*.mp4."""
+    path = os.path.join(MEDIA, src)
+    w, h = map(int, subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path], capture_output=True, text=True, check=True).stdout.strip().split(','))
+    dec = subprocess.Popen(['ffmpeg', '-v', 'error', '-ss', str(t0), '-t', str(t1 - t0), '-i', path, '-an', '-r', '30', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    enc = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{w}x{h}', '-r', '30', '-i', '-', '-c:v', 'libx264', '-crf', '12', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', os.path.join(MEDIA, dst)], stdin=subprocess.PIPE)
+    n = 0
+    while True:
+        buf = dec.stdout.read(w * h * 3)
+        if len(buf) < w * h * 3:
+            break
+        a = np.frombuffer(buf, np.uint8).reshape(h, w, 3).astype(float) / 255
+        enc.stdin.write(hot_arr(a, spots, seed=n, **kw).tobytes())
+        n += 1
+    enc.stdin.close(); enc.wait(); dec.wait()
+    return n
 
 
 # nombre → (foto real, puntos hot, ajustes)
@@ -86,10 +116,36 @@ LOOKS = {
     'hot-copas-cama': ('gea-espumante-frapera-cama.jpg', [(0.20, 0.74, 0.36, 1.0), (0.12, 0.36, 0.24, 0.85)], dict(ambient=0.07, lights=0.0, warm=0.4, gain=1.7)),
     'hot-copas-room': ('gea-room-service-espumante.jpg', [(0.42, 0.72, 0.42, 1.0), (0.62, 0.52, 0.26, 1.0)], dict(ambient=0.12, lights=0.6)),
     'hot-frapera': ('gea-chandon-frapera-madera.jpg', [(0.50, 0.55, 0.34, 1.0), (0.84, 0.70, 0.14, 0.7)], dict(ambient=0.07, warm=0.5)),
+    # paquete 2: toalla bordada, mesa de luz con Coronas y Smart TV con espumante
+    'hot-toalla-gea': ('gea-toalla-bordada-gea.jpg', [(0.38, 0.62, 0.36, 1.0)], dict(ambient=0.07, lights=0.0, gain=1.0)),
+    'hot-mesa-coronas': ('gea-suite-cama-coronas.jpg', [(0.20, 0.53, 0.20, 1.0), (0.62, 0.62, 0.40, 0.45)], dict(ambient=0.07, lights=0.0, warm=0.5, gain=1.2)),
+    'hot-tv-espumante': ('gea-smart-tv-mesa-espumante.jpg', [(0.47, 0.58, 0.20, 1.0), (0.48, 0.28, 0.30, 0.55)], dict(ambient=0.06, lights=0.0, warm=0.3)),
+}
+
+# fotogramas de clips (public/media) tratados como foto: nombre → (clip, segundo, puntos hot, ajustes)
+FRAMES = {
+    'hot-jacuzzi-sillon': ('gea-jacuzzi-sillon.mp4', 8.0, [(0.52, 0.62, 0.36, 1.0), (0.82, 0.80, 0.30, 0.8)], dict(ambient=0.07, lights=0.0, rim=0.30, gamma=0.85, gain=1.1)),
+    'hot-jacuzzi-rincon': ('gea-suite-cama-bano.mp4', 7.6, [(0.72, 0.70, 0.34, 1.0)], dict(ambient=0.07, lights=0.0, rim=0.28)),
+}
+
+# tramos de clips tratados cuadro por cuadro: nombre → (clip, desde, hasta, puntos hot, ajustes)
+VIDEOS = {
+    'hot-v-coronas': ('gea-cervezas-corona.mp4', 0.0, 2.16, [(0.30, 0.58, 0.40, 1.0)], dict(ambient=0.06, lights=0.0, warm=0.5)),
+    'hot-v-sillon': ('gea-suite-sillon-paneo.mp4', 0.0, 2.03, [(0.30, 0.78, 0.42, 1.0), (0.78, 0.62, 0.30, 0.5)], dict(ambient=0.08, lights=0.0, rim=0.30, gamma=0.8, gain=1.2)),
+    'hot-v-jacuzzi': ('gea-jacuzzi-sillon.mp4', 5.0, 10.0, [(0.52, 0.62, 0.36, 1.0), (0.82, 0.80, 0.30, 0.8)], dict(ambient=0.07, lights=0.0, rim=0.30, gamma=0.85, gain=1.1)),
+    'hot-v-cama': ('gea-suite-cama-bano.mp4', 0.0, 3.2, [(0.55, 0.75, 0.45, 1.0)], dict(ambient=0.08, lights=0.0, rim=0.28)),
 }
 
 if __name__ == '__main__':
+    only = sys.argv[1:] or ['fotos', 'videos']
     os.makedirs(OUT, exist_ok=True)
-    for name, (src, spots, kw) in LOOKS.items():
-        hot(src, spots, **kw).save(os.path.join(OUT, f'{name}.jpg'), quality=94)
-        print('✓', name)
+    if 'fotos' in only:
+        for name, (src, spots, kw) in LOOKS.items():
+            hot(src, spots, **kw).save(os.path.join(OUT, f'{name}.jpg'), quality=94)
+            print('✓', name)
+        for name, (src, t, spots, kw) in FRAMES.items():
+            hot_frame(src, t, spots, **kw).save(os.path.join(OUT, f'{name}.jpg'), quality=94)
+            print('✓', name)
+    if 'videos' in only:                                   # public/media no se versiona: requiere `npm run media`
+        for name, (src, t0, t1, spots, kw) in VIDEOS.items():
+            print('✓', name, hot_video(src, f'{name}.mp4', t0, t1, spots, **kw), 'cuadros')

@@ -7,16 +7,20 @@ import { Rich } from './components/Placa';
 import { FontGate } from './components/FontGate';
 import { Identificador } from './components/Identificador';
 import { Foto, HOT_CARRUSEL, HOT_HISTORIAS, HOT_REEL } from './guion/modoHot';
+import { HOT2_CARRUSEL, HOT2_HISTORIAS } from './guion/modoHot2';
+
+const CARRUSELES = { ...HOT_CARRUSEL, ...HOT2_CARRUSEL };
+const HISTORIAS = { ...HOT_HISTORIAS, ...HOT2_HISTORIAS };
 
 /**
  * Modo hot · Reel corto (12 s, sin voz). Fotos reales con grading nocturno pesado (`npm run grading:hot`),
  * cortes secos en los golpes y zoom lento sostenido en cada toma. Tres frases grandes, abajo a la izquierda.
  * Cierra sobre la cama azul apagándose, con el isotipo y el identificador.
  */
-const FAM = "'Manrope', sans-serif";
+export const FAM = "'Manrope', sans-serif";
 
 /** Foto tratada a pantalla completa. En video, zoom lento lineal de z[0] a z[1] (la foto puede moverse; el texto no). */
-const FotoHot: React.FC<{ foto: Foto; z?: readonly [number, number]; from?: number; to?: number; dim?: number }> = ({ foto, z, from = 0, to = 1, dim = 0 }) => {
+export const FotoHot: React.FC<{ foto: Foto; z?: readonly [number, number]; from?: number; to?: number; dim?: number }> = ({ foto, z, from = 0, to = 1, dim = 0 }) => {
   const frame = useCurrentFrame();
   const s = z ? interpolate(frame, [from, to], [z[0], z[1]], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' }) : foto.zoom ?? 1;
   return (
@@ -29,7 +33,7 @@ const FotoHot: React.FC<{ foto: Foto; z?: readonly [number, number]; from?: numb
   );
 };
 
-const Velo: React.FC<{ top?: number; bottom?: number }> = ({ top = 0.55, bottom = 0.75 }) => (
+export const Velo: React.FC<{ top?: number; bottom?: number }> = ({ top = 0.55, bottom = 0.75 }) => (
   <AbsoluteFill
     style={{
       background: `linear-gradient(180deg, rgba(9,9,11,${top}) 0%, rgba(9,9,11,0) 26%, rgba(9,9,11,0) 46%, rgba(9,9,11,${bottom * 0.7}) 72%, rgba(9,9,11,${bottom}) 100%)`,
@@ -71,7 +75,7 @@ export const GeaModoHot: React.FC = () => {
   );
 };
 
-const Frase: React.FC<{ lines: readonly { t: string; at: number }[]; from: number; to: number }> = ({ lines, from, to }) => {
+export const Frase: React.FC<{ lines: readonly { t: string; at: number }[]; from: number; to: number; num?: string; size?: number }> = ({ lines, from, to, num, size = 80 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (frame < from || frame > to) return null;
@@ -79,13 +83,16 @@ const Frase: React.FC<{ lines: readonly { t: string; at: number }[]; from: numbe
   const w = interpolate(frame - from, [0, 8], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic) }) * (1 - out);
   return (
     <div>
-      <div style={{ width: 72, height: 3, background: GEA.neon, marginBottom: 26, transformOrigin: 'left center', transform: w >= 1 ? 'none' : `scaleX(${w.toFixed(4)})` }} />
+      <div style={{ display: 'flex', alignItems: 'center', gap: 20, marginBottom: 26 }}>
+        <div style={{ width: 72, height: 3, background: GEA.neon, transformOrigin: 'left center', transform: w >= 1 ? 'none' : `scaleX(${w.toFixed(4)})` }} />
+        {num && <div style={{ opacity: w, fontFamily: FAM, fontWeight: 800, fontSize: 40, letterSpacing: '0.14em', color: GEA.neon }}>{num}</div>}
+      </div>
       {lines.map((l) => {
         const p = enter(frame - l.at, fps, 14);
         const y = Math.round((1 - p + out) * 112);
         return (
           <div key={l.t} style={{ overflow: 'hidden', padding: '6px 12px', margin: '-6px -12px' }}>
-            <div style={{ visibility: p > 0 ? 'visible' : 'hidden', transform: y === 0 ? 'none' : `translate3d(0, ${y}%, 0)`, fontFamily: FAM, fontWeight: 800, fontSize: 80, lineHeight: 1.08, letterSpacing: '-0.01em', color: '#fff', textShadow: '0 2px 22px rgba(0,0,0,0.85)', whiteSpace: 'nowrap' }}>
+            <div style={{ visibility: p > 0 ? 'visible' : 'hidden', transform: y === 0 ? 'none' : `translate3d(0, ${y}%, 0)`, fontFamily: FAM, fontWeight: 800, fontSize: size, lineHeight: 1.08, letterSpacing: '-0.01em', color: '#fff', textShadow: '0 2px 22px rgba(0,0,0,0.85)', whiteSpace: 'nowrap' }}>
               <Rich text={l.t} />
             </div>
           </div>
@@ -126,7 +133,7 @@ const Titulo: React.FC<{ text: string; size: number }> = ({ text, size }) => (
 const Barra = () => <div style={{ width: 72, height: 3, background: GEA.neon, marginBottom: 28 }} />;
 
 export const GeaHotPlaca: React.FC<{ id: string }> = ({ id }) => {
-  const s = HOT_CARRUSEL[id];
+  const s = CARRUSELES[id];
   return (
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
@@ -154,7 +161,7 @@ export const GeaHotPlaca: React.FC<{ id: string }> = ({ id }) => {
 };
 
 export const GeaHotHistoria: React.FC<{ id: string }> = ({ id }) => {
-  const s = HOT_HISTORIAS[id];
+  const s = HISTORIAS[id];
   return (
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>

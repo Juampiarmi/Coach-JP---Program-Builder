@@ -15,6 +15,8 @@ import { GeaPovDetalles, POV } from './GeaPovDetalles';
 import { GeaDiccionario } from './GeaDiccionario';
 import { GeaHotHistoria, GeaHotPlaca, GeaModoHot } from './GeaModoHot';
 import { HOT_CARRUSEL_IDS, HOT_HISTORIA_IDS, HOT_REEL } from './guion/modoHot';
+import { GeaModoHot2 } from './GeaModoHot2';
+import { HOT2_CARRUSEL_IDS, HOT2_HISTORIA_IDS, HOT2_REEL } from './guion/modoHot2';
 import { DICC_IDS, PLAN, PLAN_IDS } from './guion/tandaCreativa';
 import { Placa } from './components/Placa';
 import { FontGate } from './components/FontGate';
@@ -153,6 +155,14 @@ export const Root: React.FC = () => (
       <Composition key={id} id={`Hot-${id}`} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
     ))}
     {HOT_HISTORIA_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Modo hot · paquete 2 (borradores): Reel "Reglas de la suite", carrusel "Qué traer" y 2 historias */}
+    <Composition id="GeaModoHot2" component={GeaModoHot2} width={1080} height={1920} fps={FPS} durationInFrames={HOT2_REEL.duration} />
+    {HOT2_CARRUSEL_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {HOT2_HISTORIA_IDS.map((id) => (
       <Composition key={id} id={`Hot-${id}`} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
     ))}
   </>
