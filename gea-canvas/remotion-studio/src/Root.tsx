@@ -13,6 +13,8 @@ import { GeaNochebuenaV2, NOCHEBUENA_V2 } from './GeaNochebuenaV2';
 import { GeaModoNoche, MODO_NOCHE } from './GeaModoNoche';
 import { GeaPovDetalles, POV } from './GeaPovDetalles';
 import { GeaDiccionario } from './GeaDiccionario';
+import { GeaHotHistoria, GeaHotPlaca, GeaModoHot } from './GeaModoHot';
+import { HOT_CARRUSEL_IDS, HOT_HISTORIA_IDS, HOT_REEL } from './guion/modoHot';
 import { DICC_IDS, PLAN, PLAN_IDS } from './guion/tandaCreativa';
 import { Placa } from './components/Placa';
 import { FontGate } from './components/FontGate';
@@ -144,6 +146,14 @@ export const Root: React.FC = () => (
     ))}
     {DICC_IDS.map((id) => (
       <Composition key={id} id={`Tanda-${id}`} component={GeaDiccionario} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Modo hot (borradores): Reel corto, carrusel de 4 placas y 2 historias nocturnas */}
+    <Composition id="GeaModoHot" component={GeaModoHot} width={1080} height={1920} fps={FPS} durationInFrames={HOT_REEL.duration} />
+    {HOT_CARRUSEL_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {HOT_HISTORIA_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
     ))}
   </>
 );
