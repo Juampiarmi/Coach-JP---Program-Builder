@@ -3570,6 +3570,14 @@
             var vt = cx.textContent.replace(/\s+/g, ' ').toLowerCase(); B.tips.split('\n').forEach(function(l){ if(/^TRANSICIÓN/.test(l)) return; var c = l.replace(/^[^:]+:\s*/, '').toLowerCase(); if(vt.indexOf(c) < 0) mal.push(n + ': el alumno no lee ' + l.slice(0, 50)); });
           } finally { cx.remove(); }
         });
+        var SOLO_AVISO = { 'PQ-CU-01|rodilla': 1, 'PQ-UNI-01|rodilla': 1, 'PQ-GE-01|tobillo': 1 };      /* el cuádriceps y el gemelo cargan siempre esa articulación: la variante baja rango y carga, el aviso queda para el coach */
+        TODAS.forEach(function(q){ var V = N.familia(q.fam).variantes[q.variante] || {}; if(!q.variante || V.equipo || SOLO_AVISO[q.fam + '|' + q.variante]) return;
+          var zs = V.zonas || [q.variante === 'muneca' ? 'muñeca' : q.variante], av = N.avisos(q, { id: 'z', tags: zs.map(function(z){ return 'Dolor de ' + z; }), prohibidos: [], genero: 'F' });
+          if(av.length) mal.push(N.nombre(q) + ': la variante deja avisos de su zona'); });
+        var TORSO = /press de banca|press banca|press militar|\bremo\b|jal[oó]n|dominada/i, L3 = {};
+        NUEVAS.forEach(function(F){ L3[F.id] = N.ejercicios({ fam: F.id, nivel: 3 }).map(function(e){ if(TORSO.test(e.ej)) mal.push(F.id + ': torso (' + e.ej + ') es alcance de v96'); return e.ej; }); });
+        NUEVAS.forEach(function(F, x){ NUEVAS.slice(x + 1).forEach(function(G){ if(F.perfil !== 'neutro' && G.perfil !== 'neutro' && F.perfil !== G.perfil) return;
+          var c = L3[F.id].filter(function(e){ return L3[G.id].indexOf(e) >= 0; }); if(c.length >= 2 || (c.length && L3[F.id].length === 1 && L3[G.id].length === 1)) mal.push(F.id + ' y ' + G.id + ': el mismo bloque para el mismo perfil'); }); });
         return { combinaciones: TODAS.length, problemas: mal.slice(0, 10) };
       }
       if(i.caso === 'filtros'){
@@ -3585,11 +3593,13 @@
         return { variante: v, avisos: N.avisos({ fam: 'IQ-SC-01', nivel: 3, variante: v }, a).length, altPM: al('CAD-PM-01'), altRDL: al('IQ-RDL-01'), sinAlt: N.alternativas({ fam: 'CAD-PM-01', nivel: 3, variante: '' }, alta()).length };
       }
       if(i.caso === 'piso'){
-        o = { conPiso: true, bajoCero: [], recalculo: [], todasMarcadas: true, n: 0 };
+        o = { conPiso: true, bajoCero: [], recalculo: [], todasMarcadas: true, n: 0, tiempo: [], progresion: [], filas: 0 };
+        var TD = /^\d+x\d+(?:-\d+)?\s*(?:s|m)\b/;      /* core por tiempo o distancia: no hay reps que guardar, no lleva RIR */
         [false, true].forEach(function(est){
-          alta(); var bs = TODAS.map(arma).filter(function(b){ return /\bRIR\s*\d/.test(b.items.join(' ')); }); o.n += bs.length;
+          alta(); var todos = TODAS.map(arma), bs = todos.filter(function(b){ return /\bRIR\s*\d/.test(b.items.join(' ')); }); o.n += bs.length;
           bs.forEach(function(b){ if(win.jpPisoRir(b) !== 1) o.conPiso = false; });
           win.ondularMesocicloAutomatico({ estructurado: est });
+          todos.forEach(function(b){ [1, 2, 3].forEach(function(k){ (b.weekItems[k] || []).forEach(function(l){ if(TD.test(l) && /\b(?:RIR|RPE)\b/.test(l)) o.tiempo.push(b.titulo + ' S' + (k + 1) + ': ' + l); }); }); });
           bs.forEach(function(b){ if(!b.prog) o.todasMarcadas = false; [1, 2].forEach(function(k){ (b.weekItems[k] || []).forEach(function(l){ if(CE.test(l)) o.bajoCero.push(b.titulo + ' S' + (k + 1) + ': ' + l); }); }); });
           /* el coach lleva S1 a RIR 1: el recálculo de la Etapa D tiene que seguir sin bajar de RIR 1 */
           bs.forEach(function(b){ b.items = b.items.map(function(l){ return l.replace(/RIR\s*\d+(?:\s*-\s*\d+)?/, 'RIR 1'); }); });
@@ -3599,8 +3609,11 @@
             if(win.jpPisoRir(b) !== 1) o.recalculo.push(b.titulo + ': perdió el tope al editar S1');
             if(J(b.weekItems[1]) !== J(win.jpOndularBloque(b.items, 1, est, 1))) o.recalculo.push(b.titulo + ': S2 no siguió a S1');
           });
+          /* «Progresión y cargas»: la propuesta de S2 y S3 tampoco baja de RIR 1 ni pasa de RPE 9, en los tres modos */
+          if(!est) ['auto', 'rpe', 'rpepct'].forEach(function(mo){ win.JPX.filas(P(), 0, { modo: mo }).forEach(function(r){ o.filas++; r.celdas.forEach(function(c){ if((c.k === 1 || c.k === 2) && CE.test(c.sug)) o.progresion.push(mo + ' · ' + r.nombre + ' S' + (c.k + 1) + ': ' + c.sug); }); }); });
         });
-        o.bajoCero = o.bajoCero.slice(0, 6); o.recalculo = o.recalculo.slice(0, 6); return o;
+        o.filasOk = o.filas > 500; delete o.filas;
+        ['bajoCero', 'recalculo', 'tiempo', 'progresion'].forEach(function(k){ o[k] = o[k].slice(0, 6); }); return o;
       }
       if(i.caso === 'sustituir'){
         var E = win.jpEjs, li = E.estado(); E.estado(true);

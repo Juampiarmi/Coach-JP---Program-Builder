@@ -339,7 +339,7 @@
         1: { objetivo: 'Flexión de tronco con carga guiada antes de la polea y la barra.', dosis: '{s} rondas con {rir} reps guardadas.',
           slots: { A1: { ej: 'Crunch en máquina', rir: [3, 3], hace: 'Agarrado de las manijas. Enrollá el tronco llevando las costillas a la pelvis.', cuidado: 'No tires con los brazos.' }, A2: { ej: 'Crunch inverso', r: '10-12', rir: [3, 3], hace: 'Acostado boca arriba. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } } },
       variantes: {
-        lumbar: { lb: 'Cuidado lumbar', objetivo: 'Recto abdominal con carga sin flexión de cadera colgado.', slots: { A2: { ej: 'Crunch inverso', r: '10-12', hace: 'Acostado boca arriba. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } },
+        lumbar: { lb: 'Cuidado lumbar', objetivo: 'Recto abdominal con carga guiada en la máquina, sin colgarse de la barra.', slots: { A1: { ej: 'Crunch en máquina', hace: 'Agarrado de las manijas. Enrollá el tronco llevando las costillas a la pelvis.', cuidado: 'No tires con los brazos.' }, A2: { ej: 'Crunch inverso', r: '10-12', hace: 'Acostado boca arriba. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } },
         hombro: { lb: 'Cuidado hombro', objetivo: 'Recto abdominal sin colgarse de la barra.', slots: { A2: { ej: 'Crunch inverso', r: '10-12', hace: 'Acostado boca arriba. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } }
       } },
 
@@ -370,17 +370,19 @@
         muneca: { lb: 'Cuidado muñeca', zonas: ['muñeca'], objetivo: 'Transporte sin carga sobre la muñeca.', slots: { A2: { ej: 'Transporte de bolsa en abrazo', hace: 'Bolsa abrazada contra el pecho. Caminá erguido sin inclinarte atrás.', cuidado: 'Espalda firme: no te apoyes en la bolsa.' } } }
       } },
 
-    { id: 'CO-RI-01', v: 1, piso: 1, fmt: 2, perfil: 'neutro', grupo: 'Abdomen/Core', modalidad: 'hipertrofia', rest: 60, formato: 'Biset', titulo: 'Biset · Recto inferior',
-      objetivo: 'Retroversión de pelvis con el peso de las piernas: la parte baja del recto abdominal con una progresión clara.',
-      dosis: '{s} rondas. Cuando las {s} lleguen a {rmax} reps con RIR {rir}, sumá una pausa de 2 segundos arriba.',
+    { id: 'CO-RA-01', v: 1, piso: 1, fmt: 2, perfil: 'mujer', grupo: 'Abdomen/Core', modalidad: 'hipertrofia', rest: 60, formato: 'Biset', titulo: 'Biset · Recto abdominal con polea',
+      objetivo: 'Flexión de tronco con carga en la polea y retroversión de pelvis en paralelas: el recto abdominal entero, con una carga que se puede subir.',
+      dosis: '{s} rondas. Subí la polea cuando las {s} lleguen a {rmax} reps con RIR {rir}; en paralelas, sumá una pausa de 2 segundos arriba.',
       slots: {
-        A1: { ej: 'Elevación de rodillas en paralelas', s: 3, r: '10-15', t: '2010', rir: [1, 2], pausa: 20, hace: 'Apoyo en los antebrazos y espalda contra el respaldo. Subí las rodillas y enrollá la pelvis al final.', cuidado: 'Sin balanceo: bajá en control.' },
-        A2: { ej: 'Crunch inverso', s: 3, r: '10-15', t: '2011', rir: [1, 2], hace: 'Boca arriba, manos al costado. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } },
+        A1: { ej: 'Crunch en polea alta', s: 3, r: '10-15', t: '2011', rir: [1, 1], pausa: 20, hace: 'De rodillas, cuerda junto a la cabeza. Enrollá el tronco llevando las costillas a la pelvis y sostené 1 segundo.', cuidado: 'La cadera no se mueve: no tires con los brazos.' },
+        A2: { ej: 'Elevación de rodillas en paralelas', s: 3, r: '10-15', t: '2010', rir: [1, 2], hace: 'Apoyada en los antebrazos y espalda contra el respaldo. Subí las rodillas y enrollá la pelvis al final.', cuidado: 'Sin balanceo: bajá en control.' } },
       niveles: {
-        2: { slots: { A1: { rir: [2, 2] }, A2: { rir: [2, 2] } } },
-        1: { objetivo: 'Aprender a enrollar la pelvis antes de cargar las piernas.', dosis: '{s} rondas con {rir} reps guardadas.', slots: { A1: { ej: 'Crunch inverso', r: '8-12', rir: [3, 3], hace: 'Boca arriba, manos al costado. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso.' }, A2: { ej: 'Dead bug', r: '6-8', lado: 1, t: '3010', rir: [3, 3], hace: 'Espalda baja pegada al piso. Estirá brazo y pierna contrarios en 3 segundos.', cuidado: 'Si la espalda se despega, acortá el movimiento.' } } } },
+        2: { slots: { A1: { rir: [2, 2] }, A2: { ej: 'Crunch inverso', r: '10-15', t: '2011', rir: [2, 2], hace: 'Acostada boca arriba, manos al costado. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } },
+        1: { objetivo: 'Flexión de tronco con carga guiada antes de la polea.', dosis: '{s} rondas con {rir} reps guardadas.',
+          slots: { A1: { ej: 'Crunch en máquina', rir: [3, 3], hace: 'Agarrada de las manijas. Enrollá el tronco llevando las costillas a la pelvis.', cuidado: 'No tires con los brazos.' }, A2: { ej: 'Crunch inverso', r: '8-12', t: '2011', rir: [3, 3], hace: 'Acostada boca arriba, manos al costado. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } } },
       variantes: {
-        hombro: { lb: 'Cuidado hombro', objetivo: 'Recto inferior sin apoyo en los hombros.', slots: { A1: { ej: 'Elevación de piernas en banco', hace: 'Boca arriba en el banco, agarre detrás de la cabeza. Subí las piernas y despegá la cadera al final.', cuidado: 'La espalda baja queda pegada al banco al bajar.' } } }
+        lumbar: { lb: 'Cuidado lumbar', objetivo: 'Recto abdominal con carga guiada en la máquina, sin la flexión de cadera en paralelas.', slots: { A1: { ej: 'Crunch en máquina', hace: 'Agarrada de las manijas. Enrollá el tronco llevando las costillas a la pelvis.', cuidado: 'No tires con los brazos.' }, A2: { ej: 'Crunch inverso', t: '2011', hace: 'Acostada boca arriba, manos al costado. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } },
+        hombro: { lb: 'Cuidado hombro', objetivo: 'Recto abdominal sin apoyo sobre los hombros.', slots: { A2: { ej: 'Crunch inverso', t: '2011', hace: 'Acostada boca arriba, manos al costado. Llevá las rodillas al pecho y despegá la cadera del piso.', cuidado: 'Sin impulso: bajá en 2 segundos.' } } }
       } }
   ]);
 
