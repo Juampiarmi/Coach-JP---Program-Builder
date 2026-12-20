@@ -124,6 +124,7 @@
 <script src="cases-v93.js"></script>
 <script src="cases-v94.js"></script>
 <script src="cases-etapa-d.js"></script>
+<script src="cases-v95.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -204,6 +205,7 @@
     v93:          { run: function(i){ return v93Caso(i); }, valor: function(r){ return r; } },
     v94:          { run: function(i){ return v94Caso(i); }, valor: function(r){ return r; } },
     etapaD:       { run: function(i){ return etapaDCaso(i); }, valor: function(r){ return r; } },
+    v95:          { run: function(i){ return v95Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3520,10 +3522,137 @@
     }
   }
   /* v94 · bloques por nivel: motor, cambio de nivel, peso muerto L3 y panel, con alumnos de prueba en memoria (nada se guarda) */
+  /* v95 (borrador) · bloques por nivel de glúteo, pierna, isquios y core: datos, filtros, tope de RIR, sustituir, panel y nombres cortos */
+  function v95Caso(i){
+    var S = getS(), N = win.JPBN, U = win.JPBNU, D2 = win.document, J = JSON.stringify, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, st = win.setTimeout, cf0 = win.confirm, cola = [], ids = [];
+    var VIEJAS = ['HT-TRI-01', 'CAD-PM-01'], NUEVAS = N.FAM.filter(function(F){ return VIEJAS.indexOf(F.id) < 0; }), TODAS = [];
+    NUEVAS.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ [false, true].forEach(function(f){ TODAS.push({ fam: F.id, nivel: n, variante: v, fatiga: f }); }); }); }); });
+    var nz = function(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+    var CE = /RIR\s*(?:0\b|\d\s*-\s*0\b)|RPE\s*(?:10|9[.,]5|\d+(?:[.,]5)?\s*-\s*(?:10|9[.,]5))/i;
+    var alta = function(mas){
+      var a = Object.assign({ id: 'ath_prueba_v95_' + ids.length, nombre: 'Prueba', apellido: 'Runner', freq: 4, nivel: 'Avanzado', genero: 'F', tags: [], prohibidos: [], createdAt: Date.now() }, mas || {});
+      ids.push(a.id); S.athletes.push(a); S.plans[a.id] = win.newPlan(a); S.activeId = a.id; S.ui.day = 0; S.ui.week = 0; return a;
+    };
+    var P = function(){ return S.plans[S.activeId]; };
+    var arma = function(q){ var b = win.newBlock('list'), m = N.armar(q); b.sportsPizarra = true; b.titulo = m.titulo; b.items = m.items.slice(); b.tips = m.tips; b.objective = m.objective; b.category = m.category; b.modalidad = m.modalidad; P().dias[0].bloques.push(b); return b; };
+    var suelto = function(){ var b = win.newBlock('list'); b.sportsPizarra = true; b.titulo = 'Remo'; b.category = 'strength'; b.items = ['Remo con barra inclinado', '4x8 | RIR 2', 'Rest 120s']; P().dias[0].bloques.push(b); return b; };
+    var correrCola = function(){ cola.splice(0).forEach(function(f){ f(); }); };
+    win.save = function(){ try{ if(win.JPProg) win.JPProg.sincronizar(P()); }catch(e){} }; win.renderBuilder = function(){}; win.confirm = function(){ return true; };
+    win.setTimeout = function(f, ms){ if(ms === 1400){ cola.push(f); return 0; } return st.apply(win, arguments); };
+    try{
+      if(i.caso === 'datos'){
+        var g = {}; NUEVAS.forEach(function(F){ g[F.grupo] = (g[F.grupo] || 0) + 1; });
+        return { familias: N.FAM.length, grupos: Object.keys(g).map(function(k){ return k + ':' + g[k]; }).join(', '), piso: NUEVAS.every(function(F){ return F.piso === 1; }), viejas: N.nombre({ fam: 'HT-TRI-01', nivel: 3, variante: 'casa' }) };
+      }
+      if(i.caso === 'todas'){
+        var mal = [], w = alumnoWin(), d = w.document, MAQ = /maquina|polea|multipower/;
+        TODAS.forEach(function(q){
+          var F = N.familia(q.fam), B = N.armar(q), n = N.nombre(q), es = N.ejercicios(q), tx = [B.titulo, B.objective, B.tips].join('\n'), lb = q.variante ? F.variantes[q.variante].lb : '';
+          var ex = es.map(function(e){ return win.JPQ.enLibreria(e.ej, S.exercises); });
+          es.forEach(function(e, k){ if(!ex[k]) mal.push(n + ': no está ' + e.ej); });
+          if(ex.filter(function(x){ return x && MAQ.test(nz(x.equipo)); }).length > 1) mal.push(n + ': dos máquinas o poleas');
+          if(N.totalSeries(q) !== N.totalSeries({ fam: q.fam, nivel: q.nivel, fatiga: q.fatiga })) mal.push(n + ': la variante cambia las series');
+          if(/ÚLTIMA/.test(B.tips) && (q.nivel !== 3 || q.fatiga)) mal.push(n + ': técnica de intensidad fuera de L3');
+          if((B.tips.match(/EJECUCIÓN: /g) || []).length !== es.length || (B.tips.match(/CUIDADO: /g) || []).length !== es.length || !/^POR QUÉ ESTA CANTIDAD DE SERIES: .{20,}/m.test(B.tips)) mal.push(n + ': pautas');
+          if(/undefined|NaN|null|\{|\}| {2}/.test([B.titulo, B.objective, B.tips].concat(B.items).join('\n'))) mal.push(n + ': hueco');
+          if(!B.objective || B.objective.length > 170) mal.push(n + ': objetivo');
+          B.tips.split('\n').forEach(function(l){ if(l.replace(/^[^:]+:\s*/, '').length > 200) mal.push(n + ': pauta larga ' + l.slice(0, 40)); });
+          if(/tumbad|\bcasa\b/i.test(tx + ' ' + lb)) mal.push(n + ': tumbado o casa');
+          if(F.perfil === 'mujer' && /\b(acostado|sentado|parado|colgado|apoyado)\b/i.test(tx)) mal.push(n + ': masculino en Mujer');
+          if(F.perfil === 'varon' && /\b(acostada|sentada|parada|colgada)\b/i.test(tx)) mal.push(n + ': femenino en Varón');
+          if(F.perfil === 'neutro' && /\b(acostad[oa]|sentad[oa]|parad[oa]|colgad[oa])\b/i.test(tx)) mal.push(n + ': participio con género en Neutro');
+          if(F.perfil !== 'varon' && es.some(function(e){ return /\b(acostado|sentado|colgado)\b/i.test(e.ej); })) mal.push(n + ': nombre de ejercicio con género');
+          var R = N.reconocer(Object.assign({ tipo: 'list' }, B)); if(!R || N.nombre(R.o) !== n) mal.push(n + ': no se reconoce');
+          if(q.nivel !== 3 || q.fatiga) return;      /* en la app del alumno: L3 de cada variante */
+          var t = d.createElement('div'); t.innerHTML = '<div class="blocks-stack" style="width:335px"><div class="block"><div class="block-body"></div></div></div>'; var cx = t.firstElementChild; (d.getElementById('mainContent') || d.body).appendChild(cx);
+          try{
+            w.jpPizarraSports(cx.querySelector('.block'), { id: 'tv95', title: B.titulo, category: B.category, modalidad: B.modalidad, objective: B.objective, items: B.items, tips: B.tips }, 0, 'dia1');
+            var vt = cx.textContent.replace(/\s+/g, ' ').toLowerCase(); B.tips.split('\n').forEach(function(l){ if(/^TRANSICIÓN/.test(l)) return; var c = l.replace(/^[^:]+:\s*/, '').toLowerCase(); if(vt.indexOf(c) < 0) mal.push(n + ': el alumno no lee ' + l.slice(0, 50)); });
+          } finally { cx.remove(); }
+        });
+        return { combinaciones: TODAS.length, problemas: mal.slice(0, 10) };
+      }
+      if(i.caso === 'filtros'){
+        var fm = N.filtrar({ perfil: 'mujer' }), fv = N.filtrar({ perfil: 'varon' }), fn = N.filtrar({ perfil: 'neutro' }), sm = N.filtrar({ equipo: 'sinmaq' }), lu = N.filtrar({ zona: 'lumbar' });
+        return { mujer: fm.every(function(F){ return F.perfil !== 'varon'; }) && fm.length > fn.length, varon: fv.every(function(F){ return F.perfil !== 'mujer'; }) && fv.length > fn.length,
+          neutro: fn.length > 0 && fn.every(function(F){ return (F.perfil || 'neutro') === 'neutro'; }), gluteo: N.filtrar({ grupo: 'Glúteo' }).length,
+          sinMaq: sm.length > 0 && sm.every(function(F){ return N.sinMaquinas(F); }) && !sm.some(function(F){ return F.id === 'PQ-CU-01'; }),
+          lumbar: lu.length > 0 && lu.every(function(F){ return N.zonasF(F).indexOf('lumbar') >= 0; }), perfil: ['F', 'M', 'X'].map(function(g){ return N.perfilDe({ genero: g }); }).join() };
+      }
+      if(i.caso === 'sinMaqLumbar'){
+        var a = alta({ sede: 'casa', tags: ['Hernia lumbar L5'] }), v = N.sugerir('IQ-SC-01', 3, a);
+        var al = function(f){ var x = N.alternativas({ fam: f, nivel: 3, variante: N.sugerir(f, 3, a) }, a)[0]; return x ? x.o.fam + '|' + x.o.variante : ''; };
+        return { variante: v, avisos: N.avisos({ fam: 'IQ-SC-01', nivel: 3, variante: v }, a).length, altPM: al('CAD-PM-01'), altRDL: al('IQ-RDL-01'), sinAlt: N.alternativas({ fam: 'CAD-PM-01', nivel: 3, variante: '' }, alta()).length };
+      }
+      if(i.caso === 'piso'){
+        o = { conPiso: true, bajoCero: [], recalculo: [], todasMarcadas: true, n: 0 };
+        [false, true].forEach(function(est){
+          alta(); var bs = TODAS.map(arma).filter(function(b){ return /\bRIR\s*\d/.test(b.items.join(' ')); }); o.n += bs.length;
+          bs.forEach(function(b){ if(win.jpPisoRir(b) !== 1) o.conPiso = false; });
+          win.ondularMesocicloAutomatico({ estructurado: est });
+          bs.forEach(function(b){ if(!b.prog) o.todasMarcadas = false; [1, 2].forEach(function(k){ (b.weekItems[k] || []).forEach(function(l){ if(CE.test(l)) o.bajoCero.push(b.titulo + ' S' + (k + 1) + ': ' + l); }); }); });
+          /* el coach lleva S1 a RIR 1: el recálculo de la Etapa D tiene que seguir sin bajar de RIR 1 */
+          bs.forEach(function(b){ b.items = b.items.map(function(l){ return l.replace(/RIR\s*\d+(?:\s*-\s*\d+)?/, 'RIR 1'); }); });
+          win.JPProg.sincronizar(P());
+          bs.forEach(function(b){
+            [1, 2].forEach(function(k){ (b.weekItems[k] || []).forEach(function(l){ if(CE.test(l)) o.recalculo.push(b.titulo + ' S' + (k + 1) + ': ' + l); }); });
+            if(win.jpPisoRir(b) !== 1) o.recalculo.push(b.titulo + ': perdió el tope al editar S1');
+            if(J(b.weekItems[1]) !== J(win.jpOndularBloque(b.items, 1, est, 1))) o.recalculo.push(b.titulo + ': S2 no siguió a S1');
+          });
+        });
+        o.bajoCero = o.bajoCero.slice(0, 6); o.recalculo = o.recalculo.slice(0, 6); return o;
+      }
+      if(i.caso === 'sustituir'){
+        var E = win.jpEjs, li = E.estado(); E.estado(true);
+        try{
+          var a = alta(), b = suelto(), id = b.id, q = { fam: 'GL-HT-01', nivel: 3 };
+          win.ondularMesocicloAutomatico({}); b.weekItems[2] = ['Remo con barra inclinado', '6x3 | RIR 1'];
+          E.recordar(a.id, win.buildProgramConfig(a)); E.alExportar(a.id);
+          var campos = ['titulo', 'items', 'tips', 'objective', 'weekItems'], foto = function(x){ return J(campos.map(function(k){ return x[k]; })); }, f0 = foto(b), claves0 = Object.keys(b);
+          var Q = N.propuestaSustituir(id, q); o.s3Aviso = Q.avisos.length === 1 && /^Semana 3 /.test(Q.avisos[0]);
+          cola.splice(0); N.sustituir(id, q, a); correrCola(); var nb = win.findBlock(id);
+          o.mismoId = !!nb && P().dias[0].bloques.length === 1 && P().dias[0].bloques[0] === nb;
+          o.items = J(nb.items) === J(N.armar(q).items) && nb.titulo === 'Fuerza · Hip thrust';
+          o.s2 = [1, 2, 3].every(function(k){ return J(nb.weekItems[k]) === J(win.jpOndularBloque(nb.items, k, false, 1)); }) && !!nb.prog;
+          o.sinCampos = Object.keys(nb).filter(function(k){ return claves0.indexOf(k) < 0 && ['prog', 'modalidad', 'sportsPizarra'].indexOf(k) < 0; });      /* los de siempre de un bloque por nivel (v94.cam.01) */
+          E.recordar(a.id, win.buildProgramConfig(a)); E.alExportar(a.id);
+          var l = (nb.ejs && nb.ejs.l) || []; o.cargas = l.some(function(x){ return /remo con barra/i.test(x.n) && x.fuera; }) && l.some(function(x){ return /hip thrust/i.test(x.n) && !x.fuera; });
+          win.CoachUndo.deshacer(); o.deshacer = foto(win.findBlock(id)) === f0;
+          var a2 = alta({ prohibidos: ['Hip thrust con barra'] }), b2 = suelto(); o.prohibido = /prohibido/.test(N.sustituir(b2.id, q, a2).error || '') && b2.titulo === 'Remo';
+          return o;
+        } finally { E.estado(li); }
+      }
+      if(i.caso === 'panel'){
+        win.renderBuilder = rb; var v0 = D2.querySelector('.view.on'), a = alta({ nivel: 'Intermedio' }); win.go('builder'); win.renderBuilder(); U.aplicar();
+        var b = suelto(); win.renderBuilder(); U.estado.fam = ''; var m = U.panel(true);
+        var on = m.querySelector('[data-jpbn="perfil"].on'); o.perfil = on ? on.textContent.trim() : '';
+        o.sinVaron = ![].some.call(m.querySelectorAll('[data-jpbn="fam"]'), function(x){ return N.familia(x.getAttribute('data-v')).perfil === 'varon'; });
+        m.querySelector('[data-jpbn="grupo"][data-v="Glúteo"]').click();
+        var fs = m.querySelectorAll('[data-jpbn="fam"]'); o.gluteo = fs.length >= 4 && [].every.call(fs, function(x){ return N.familia(x.getAttribute('data-v')).grupo === 'Glúteo'; });
+        o.tactil = [].filter.call(m.querySelectorAll('button, summary'), function(x){ return x.offsetHeight < 43.5; }).map(function(x){ return x.textContent; });
+        m.querySelector('[data-jpbn="dest"][data-v="' + b.id + '"]').click(); var ok = m.querySelector('[data-jpbn="ok"]'), tx = ok.textContent; ok.click();
+        var nb = win.findBlock(b.id), R = nb && N.reconocer(nb); o.sustituye = tx === 'Sustituir bloque' && !!R && N.familia(R.o.fam).grupo === 'Glúteo' && m.hidden;
+        alta({ sede: 'casa', tags: ['Hernia lumbar L5'] }); win.renderBuilder(); U.estado.fam = 'CAD-PM-01'; m = U.panel(true);
+        var alt = m.querySelector('[data-jpbn="alt"]'); if(alt) alt.click(); o.alternativa = !!alt && U.estado.fam === 'IQ-SC-01' && U.estado.variante === 'sinmaq';
+        if(v0 && v0.id) win.go(v0.id.replace(/^v-|^view-/, '')); return o;
+      }
+      if(i.caso === 'cortos'){
+        var w = alumnoWin(), DIC = w.JP_NOMBRES_CORTOS || {}, ej = {}, faltan = [], choca = [];
+        NUEVAS.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ N.ejercicios({ fam: F.id, nivel: n, variante: v }).forEach(function(e){ ej[e.ej] = 1; }); }); }); });
+        Object.keys(ej).forEach(function(k){ if(k.length >= 20 && !DIC[k]) faltan.push(k); });
+        Object.keys(DIC).forEach(function(k){ if(!ej[k]) return; var x = win.JPQ.enLibreria(DIC[k], S.exercises); if(x && nz(x.es) !== nz(k)) choca.push(DIC[k] + ' = ' + x.es); });
+        return { nuevos: Object.keys(DIC).length - 65, faltan: faltan, soloAlumno: typeof win.JP_NOMBRES_CORTOS === 'undefined' && !!w.jpEC, corto: w.jpEC ? w.jpEC.corto('Pull-through con cuerda en polea') : '', choca: choca };
+      }
+    } finally {
+      win.save = sv; win.renderBuilder = rb; win.setTimeout = st; win.confirm = cf0; var pn = D2.getElementById('jpbnPanel'); if(pn) pn.hidden = true;
+      S.athletes = S.athletes.filter(function(x){ return ids.indexOf(x.id) < 0; }); ids.forEach(function(x){ delete S.plans[x]; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; try{ rb(); }catch(e){}
+    }
+  }
   function v94Caso(i){
     var S = getS(), N = win.JPBN, U = win.JPBNU, D2 = win.document, J = JSON.stringify, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, st = win.setTimeout, cola = [], ids = [];
     var T3 = { fam: 'HT-TRI-01', nivel: 3 }, PM3 = { fam: 'CAD-PM-01', nivel: 3 }, TODAS = [];
-    N.FAM.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ [false, true].forEach(function(f){ TODAS.push({ fam: F.id, nivel: n, variante: v, fatiga: f }); }); }); }); });
+    N.FAM.filter(function(F){ return F.id === 'HT-TRI-01' || F.id === 'CAD-PM-01'; }).forEach(      /* v95: estos casos miden las dos familias de v94; las nuevas, en v95Caso */
+function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ [false, true].forEach(function(f){ TODAS.push({ fam: F.id, nivel: n, variante: v, fatiga: f }); }); }); }); });
     var alta = function(mas, bls, shorts){
       var a = Object.assign({ id: 'ath_prueba_v94_' + ids.length, nombre: 'Prueba', apellido: 'Runner', freq: 4, nivel: 'Avanzado', genero: 'M', tags: [], prohibidos: [], createdAt: Date.now() }, mas || {}); ids.push(a.id); S.athletes.push(a); var p = S.plans[a.id] = win.newPlan(a);
       (shorts || []).forEach(function(x, k){ if(p.dias[k]) p.dias[k].short = x; });

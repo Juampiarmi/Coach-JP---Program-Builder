@@ -45,7 +45,7 @@
           slots: { A1: { ej: 'Press de hombros sentado', lado: 0, hace: 'Espalda pegada al respaldo. Subí los dos brazos a la vez.', cuidado: 'No arquees la espalda baja.' }, A2: { ej: 'Patada de tríceps apoyado en banco', r: '12-15', lado: 1, t: '2010' }, A3: { ej: 'Flexiones cerradas para tríceps', r: '8-12', hace: 'Manos a ancho de hombros y codos cerca del torso. ' + EN_BANCO, cuidado: 'No hundas la cadera.', ultima: '' } } },
         lumbar: { lb: 'Cuidado lumbar',
           slots: { A1: { ej: 'Press de hombros en máquina', lado: 0 }, A2: { ej: NUCA, t: '3110', hace: 'Sentado, con la espalda en el respaldo y los codos al techo. Bajá en 3 segundos y frená 1 abajo.', cuidado: 'No abras los codos ni levantes las costillas.' }, A3: { mas: EN_BANCO, ultima: '' } } },
-        casa: { lb: 'Casa · Mancuernas',
+        casa: { lb: 'Sin máquinas · Mancuernas', equipo: 1,
           slots: { A1: { r: '10-15', t: '3010', mas: 'Usá una silla firme.' }, A2: { ej: NUCA, r: '12-20', t: '3110', hace: 'Codos al techo. Bajá en 3 segundos y frená 1 abajo.', cuidado: 'No abras los codos ni levantes las costillas.' }, A3: { t: '3010' } } }
       } },
 
@@ -81,12 +81,18 @@
   function lista(){ try{ return S.exercises || []; }catch(e){ return []; } }
   function enLib(n){ var Q = window.JPQ; try{ return (Q && Q.enLibreria(sinIngles(n), lista())) || null; }catch(e){ return null; } }
   function txRir(r){ return 'RIR ' + (r[0] === r[1] ? r[0] : r[0] + '-' + r[1]); }
+  /* v95: el porqué y la base pueden ser texto con {s} (series de la primera estación), {rir} (su RIR) y {rmax} (su tope de reps) */
+  function txt(v, x){
+    if(typeof v === 'function') return v(x); if(!v) return '';
+    var c = Object.keys(x.slots)[0], sl = x.slots[c] || {}, u = sl.tramos ? volumen(sl) : sl, rm = String(u.r || '').match(/\d+/g);
+    return String(v).replace(/\{s\}/g, u.s).replace(/\{rir\}/g, u.rir ? u.rir[0] : '').replace(/\{rmax\}/g, rm ? rm[rm.length - 1] : '');
+  }
 
   /* ---------- nivel → variante → fatiga ---------- */
   function resolver(o){
     var F = familia(o.fam), n = +o.nivel || 3, N = (F && F.niveles[n]) || {}, V = (F && o.variante && F.variantes[o.variante]) || null; if(!F) return null;
     var x = { fam: F, nivel: n, variante: V ? o.variante : '', fatiga: !!o.fatiga, slots: {} }, capas = [F, N].concat(V ? [V] : []);
-    ['titulo', 'formato', 'objetivo', 'aprox', 'dosis'].forEach(function(k){ capas.forEach(function(c){ if(c[k] !== undefined) x[k] = c[k]; }); });
+    ['titulo', 'formato', 'objetivo', 'aprox', 'dosis', 'base'].forEach(function(k){ capas.forEach(function(c){ if(c[k] !== undefined) x[k] = c[k]; }); });
     if(V && n === 1 && N.objetivo && !V.sinBisagra) x.objetivo = V.objetivo || N.objetivo;
     Object.keys(F.slots).forEach(function(c){
       var dn = (N.slots || {})[c], dv = V && V.slots ? V.slots[c] : null;
@@ -124,26 +130,28 @@
     var x = resolver(o); if(!x) return null;
     var cs = Object.keys(x.slots), multi = cs.length > 1, it = [], tp = [], F = x.fam;
     if(x.aprox) tp.push('SERIES DE APROXIMACIÓN: ' + x.aprox);
-    tp.push('POR QUÉ ESTA CANTIDAD DE SERIES: ' + x.dosis(x));
+    tp.push('POR QUÉ ESTA CANTIDAD DE SERIES: ' + txt(x.dosis, x));
     cs.forEach(function(c){
       var sl = x.slots[c], pre = multi ? c + ' · ' : '', pa = pautas(sl, x.variante);
       it.push((multi ? c + '. ' : '') + sl.ej);
       if(sl.tramos) sl.tramos.forEach(function(t){ it.push([t.s + 'x' + t.r + (t.et ? ' (' + t.et + ')' : ''), t.t ? 'Tempo ' + t.t : '', t.rir ? txRir(t.rir) : '', t.rest ? 'Rest ' + t.rest + 's' : ''].filter(Boolean).join(' | ')); });
-      else it.push([sl.s + 'x' + sl.r + (sl.lado ? ' por lado' : ''), 'Tempo ' + sl.t, txRir(sl.rir), sl.pausa ? 'Rest ' + sl.pausa + 's' : ''].filter(Boolean).join(' | '));
+      else it.push([sl.s + 'x' + sl.r + (sl.lado ? ' por lado' : ''), sl.t ? 'Tempo ' + sl.t : '', sl.rir ? txRir(sl.rir) : '', sl.pausa ? 'Rest ' + sl.pausa + 's' : ''].filter(Boolean).join(' | '));
       tp.push(pre + 'EJECUCIÓN: ' + pa.hace); tp.push(pre + 'CUIDADO: ' + pa.cuidado);
-      if(sl.ultima) tp.push('ÚLTIMA RONDA: ' + (x.variante === 'casa' ? sl.ultima.replace('un banco', 'una silla firme') : sl.ultima));
+      if(sl.ultima) tp.push((F.fmt === 2 ? pre + 'ÚLTIMA ' + (multi ? 'RONDA' : 'SERIE') : 'ÚLTIMA RONDA') + ': ' + (x.variante === 'casa' ? sl.ultima.replace('un banco', 'una silla firme') : sl.ultima));
     });
     if(multi){
       it.push('Rest ' + F.rest + 's');
       var p = x.slots[cs[0]].pausa, nom = cs.slice(0, -1).join(', ') + ' y ' + cs[cs.length - 1];
       tp.push('TRANSICIÓN: ' + (p ? p + ' s entre ' + nom : nom + ' sin pausa') + '; ' + F.rest + ' s al cerrar la ronda.');
     }
-    var bc = F.base ? F.base(x) : ''; if(bc) tp.push('BASE CIENTÍFICA: ' + bc);
+    var bc = txt(x.base, x); if(bc) tp.push('BASE CIENTÍFICA: ' + bc);
     return { titulo: x.titulo, category: 'strength', modalidad: F.modalidad, items: it, tips: tp.join('\n'), objective: x.objetivo };
   }
   function nombre(o){
     var x = resolver(o); if(!x) return '';
-    return [x.variante && x.fam.variantes[x.variante].todos ? 'L1 a L3' : 'L' + x.nivel, x.fam.grupo, x.formato, x.variante ? x.fam.variantes[x.variante].lb : 'Estándar'].join(' · ') + (x.fatiga ? ' · Fatiga acumulada' : '');
+    var lv = x.variante && x.fam.variantes[x.variante].todos ? 'L1 a L3' : 'L' + x.nivel, lb = x.variante ? x.fam.variantes[x.variante].lb : 'Estándar';
+    if(x.fam.fmt === 2) return [lv, x.fam.titulo, lb].join(' · ') + (x.fatiga ? ' · Fatiga acumulada' : '');      /* v95: el título base distingue dos familias del mismo grupo y formato */
+    return [lv, x.fam.grupo, x.formato, lb].join(' · ') + (x.fatiga ? ' · Fatiga acumulada' : '');
   }
   function ejercicios(o){ var x = resolver(o); return x ? Object.keys(x.slots).map(function(c){ return { c: c === 'A' ? '' : c, ej: x.slots[c].ej }; }) : []; }
   function totalSeries(o){ var x = resolver(o), n = 0; Object.keys(x.slots).forEach(function(c){ var sl = x.slots[c]; n += sl.tramos ? sl.tramos.reduce(function(a, t){ return a + t.s; }, 0) : sl.s; }); return n; }
@@ -158,7 +166,9 @@
       var x = enLib(e.ej), r = (f && x) ? f(x) : null, tag = (e.c ? e.c + ' · ' : '') + e.ej;
       if(r && r.prohibido) out.push({ k: 'prohibido', ej: e.ej, t: tag + ': está en los prohibidos de su ficha («' + r.prohibido + '»).' });
       else if(r && r.zonas.length) out.push({ k: 'zona', ej: e.ej, zonas: r.zonas, t: tag + ': carga una zona lesionada de su ficha (' + r.zonas.join(', ') + ').' });
-      try{ if(x && x.equipo && G && typeof G.sedeOk === 'function' && !G.sedeOk(ath, x)) out.push({ k: 'sede', ej: e.ej, t: tag + ': su sede no tiene el equipo (' + x.equipo.toLowerCase() + ').' }); }catch(e2){}
+      /* v95: un ejercicio sin máquina se mira solo por su implemento (la sede «casa» no tiene camilla, pero el curl con deslizadores no la usa) */
+      var xs = x && !/maquina|polea|multipower/.test(nz(x.equipo)) ? { equipo: x.equipo, es: '', en: '' } : x;
+      try{ if(x && x.equipo && G && typeof G.sedeOk === 'function' && !G.sedeOk(ath, xs)) out.push({ k: 'sede', ej: e.ej, t: tag + ': su sede no tiene el equipo (' + x.equipo.toLowerCase() + ').' }); }catch(e2){}
     });
     return out;
   }
@@ -167,7 +177,8 @@
     var F = familia(fam), Z = {}, mejor = null; if(!F || !ath) return '';
     try{ (ath.tags || []).forEach(function(t){ zonasDeTag(t).forEach(function(z){ Z[z] = 1; }); }); }catch(e){}
     [''].concat(Object.keys(F.variantes)).forEach(function(v){
-      var n = avisos({ fam: fam, nivel: nivel, variante: v }, ath).length * 4 - (Z[v] ? 2 : 0) + (v && v !== 'casa' && !Z[v] ? 1 : 0);      /* a igual cantidad de avisos gana la que cuida su lesión; una variante de lesión no se elige porque sí */
+      var V = v ? F.variantes[v] : null, zs = V ? (V.zonas || (V.equipo ? [] : [v])) : [], toca = zs.some(function(z){ return Z[z]; });
+      var n = avisos({ fam: fam, nivel: nivel, variante: v }, ath).length * 4 - (toca ? 2 : 0) + (V && !V.equipo && !toca ? 1 : 0);      /* a igual cantidad de avisos gana la que cuida su lesión; una variante de lesión no se elige porque sí */
       if(!mejor || n < mejor.n) mejor = { variante: v, n: n };
     });
     return mejor.variante;
@@ -255,16 +266,17 @@
   function combos(){
     if(COMBOS) return COMBOS;
     var L = [];
-    FAM.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ [false, true].forEach(function(f){ var o = { fam: F.id, nivel: n, variante: v, fatiga: f }, b = armar(o); L.push({ o: o, b: b, p: partir(b.items) }); }); }); }); });
+    FAM.forEach(function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)).forEach(function(v){ [false, true].forEach(function(f){ var o = { fam: F.id, nivel: n, variante: v, fatiga: f }, b = armar(o), p = partir(b.items); L.push({ o: o, b: b, p: p, t: partirTips(b.tips), ns: p.orden.map(function(k){ return nz(sinIngles(p.G[k].nombre)); }) }); }); }); }); });
     return (COMBOS = L);
   }
   /* de qué plantilla salió el bloque, comparando su texto (no se guarda ninguna marca): tiene que conservar al menos la mitad de las estaciones y algo más de la plantilla */
   function reconocer(b){
     if(!b || b.tipo !== 'list' || !Array.isArray(b.items) || !b.items.length) return null;
-    var P = partir(b.items), tips = partirTips(b.tips).map(function(x){ return nz(x.l); }), mejor = null;
+    var P = partir(b.items), tips = partirTips(b.tips).map(function(x){ return nz(x.l); }), mejor = null, ns = P.orden.map(function(k){ return nz(sinIngles(P.G[k].nombre)); });
     combos().forEach(function(c){
+      if(!c.ns.some(function(n){ return ns.indexOf(n) >= 0; })) return;      /* v95: con 26 familias se descarta rápido la que no comparte ningún ejercicio */
       var cs = c.p.orden, ig = cs.filter(function(k){ return mismoSlot(P.G[k], c.p.G[k]); }).length; if(!ig || ig * 2 < cs.length || P.multi !== c.p.multi) return;
-      var t = partirTips(c.b.tips), it = t.filter(function(x){ return tips.indexOf(nz(x.l)) >= 0; }).length;
+      var t = c.t, it = t.filter(function(x){ return tips.indexOf(nz(x.l)) >= 0; }).length;
       var extra = (nz(b.titulo) === nz(c.b.titulo) ? 1 : 0) + (nz(b.objective) === nz(c.b.objective) ? 1 : 0) + (it * 2 >= t.length ? 1 : 0);
       if(!extra) return;
       var pts = ig * 10 - Math.abs(cs.length - P.orden.length) * 5 + extra * 3 + it;
@@ -278,8 +290,8 @@
     if(!b || b.tipo !== 'list' || !Array.isArray(b.items) || !b.items.length) return 0;
     var P = partir(b.items), ns = P.orden.map(function(k){ return nz(sinIngles(P.G[k].nombre)); }), tips = partirTips(b.tips).map(function(x){ return nz(x.l); }), p = 0;
     combos().some(function(c){
-      var cs = c.p.orden, ig = cs.filter(function(k){ return ns.indexOf(nz(sinIngles(c.p.G[k].nombre))) >= 0; }).length; if(!ig || ig * 2 < cs.length || ig * 2 < ns.length) return false;
-      if(nz(b.objective) !== nz(c.b.objective) && !partirTips(c.b.tips).some(function(x){ return /^(?:por que|base cientifica)/.test(x.k) && tips.indexOf(nz(x.l)) >= 0; })) return false;
+      var cs = c.p.orden, ig = c.ns.filter(function(n){ return ns.indexOf(n) >= 0; }).length; if(!ig || ig * 2 < cs.length || ig * 2 < ns.length) return false;
+      if(nz(b.objective) !== nz(c.b.objective) && !c.t.some(function(x){ return /^(?:por que|base cientifica)/.test(x.k) && tips.indexOf(nz(x.l)) >= 0; })) return false;
       p = familia(c.o.fam).piso || 0; return true;
     });
     return p;
@@ -364,6 +376,64 @@
     return { bloque: b, propuesta: Q };
   }
 
+  /* ---------- v95: más familias, filtros, alternativa real y sustituir un bloque ---------- */
+  function sumar(L){ (L || []).forEach(function(F){ if(F && F.id && !familia(F.id)) FAM.push(F); }); COMBOS = null; }
+  /* lesiones que cuida alguna variante de la familia */
+  function zonasF(F){ var z = []; Object.keys(F.variantes).forEach(function(v){ var V = F.variantes[v]; (V.zonas || (V.equipo ? [] : [v])).forEach(function(x){ if(z.indexOf(x) < 0) z.push(x); }); }); return z; }
+  /* se puede hacer sin máquinas, poleas ni barra: tiene una variante de equipo o el estándar ya no las usa */
+  function sinMaquinas(F){
+    return Object.keys(F.variantes).some(function(v){ return F.variantes[v].equipo; }) ||
+      ejercicios({ fam: F.id, nivel: 3 }).every(function(e){ var x = enLib(e.ej); return !!x && !/maquina|polea|multipower|barra/.test(nz(x.equipo)); });
+  }
+  function perfilDe(ath){ var g = nz(ath && ath.genero); return /^(f|mujer|femenin)/.test(g) ? 'mujer' : (/^(m|varon|hombre|masculin)/.test(g) ? 'varon' : ''); }
+  /* f: { perfil: mujer | varon | neutro, grupo, equipo: 'sinmaq', zona }. Mujer y Varón incluyen los neutros */
+  function filtrar(f){
+    f = f || {};
+    return FAM.filter(function(F){
+      var pf = F.perfil || 'neutro';
+      if(f.perfil && pf !== f.perfil && !(f.perfil !== 'neutro' && pf === 'neutro')) return false;
+      if(f.grupo && F.grupo !== f.grupo) return false;
+      if(f.equipo === 'sinmaq' && !sinMaquinas(F)) return false;
+      if(f.zona && zonasF(F).indexOf(f.zona) < 0) return false;
+      return true;
+    });
+  }
+  function grupos(){ var g = []; FAM.forEach(function(F){ if(g.indexOf(F.grupo) < 0) g.push(F.grupo); }); return g; }
+  /* ninguna variante del bloque evita los avisos de la ficha: la familia alternativa que sí (sin máquinas y con la espalda baja lesionada → cadena posterior sin carga en la columna) */
+  function alternativas(o, ath){
+    var F = familia(o.fam); if(!F || !F.alt || !ath) return [];
+    if([''].concat(Object.keys(F.variantes)).some(function(v){ return !avisos({ fam: o.fam, nivel: o.nivel, variante: v }, ath).length; })) return [];
+    return F.alt.map(function(id){ var q = { fam: id, nivel: o.nivel, variante: sugerir(id, o.nivel, ath) }; return familia(id) && !avisos(q, ath).length ? { o: q, nombre: nombre(q), titulo: armar(q).titulo } : null; }).filter(Boolean);
+  }
+  /* sustituir cualquier bloque de la Pizarra por una plantilla: mismo bloque (las cargas de lo que sale quedan guardadas y vuelven si vuelve el ejercicio).
+     Las semanas: las que eran la ondulación del bloque se ondulan con el nuevo; las que repetían S1, siguen a S1; las de texto propio se reemplazan y se avisa (Deshacer las recupera) */
+  function propuestaSustituir(bid, o){
+    var b = null; try{ b = window.findBlock(bid); }catch(e){} if(!b || b.tipo !== 'list' || !b.sportsPizarra) return null;
+    var B = armar(o); if(!B) return null;
+    var pN = familia(o.fam).piso || 0, pA = 0, sem = {}, avs = [], ond = false, est = !!(b.prog && b.prog.e);
+    try{ pA = typeof jpPisoRir === 'function' ? jpPisoRir(b) : 0; }catch(e){}
+    [1, 2, 3].forEach(function(k){
+      if(typeof jpSemanaPropia !== 'function' || !jpSemanaPropia(b, k)) return;
+      var w = b.weekItems[k].join('\n'), it = b.items || [], deriv = (window.JPProg && window.JPProg.deriva(b, k)) || w === jpOndularBloque(it, k, false, pA).join('\n') || w === jpOndularBloque(it, k, true, pA).join('\n');
+      if(w === it.join('\n')) sem[k] = null;
+      else { sem[k] = jpOndularBloque(B.items, k, est, pN); ond = true; if(!deriv) avs.push('Semana ' + (k + 1) + ' tenía texto propio: pasa a la ondulación del bloque nuevo (Deshacer la recupera).'); }
+    });
+    return { de: plano(b.titulo) || sinIngles(((ejsDe(b.items)[0] || {}).nombre) || 'Bloque sin título'), bloque: B, semanas: sem, ondula: ond, est: est, avisos: avs };
+  }
+  function sustituir(bid, o, ath){
+    var Q = propuestaSustituir(bid, o), b = null, p = null; try{ b = window.findBlock(bid); p = window.plan(S.activeId); }catch(e){}
+    if(!Q || !p) return { error: 'Elegí un bloque de la Pizarra para sustituir.' };
+    if(avisos(o, ath).some(function(a){ return a.k === 'prohibido'; })) return { error: 'Tiene un ejercicio prohibido en su ficha.' };
+    var R = revisarSemana(o, p, p.dias.indexOf(window.curDay()), bid); if(R.bloqueado) return { error: R.bloqueado };
+    vigilar('Sustituir por ' + nombre(o));
+    delete b.prog; ponerTexto(b, Q.bloque);
+    Object.keys(Q.semanas).forEach(function(k){ b.weekItems[k] = Q.semanas[k]; });
+    if(Q.ondula && window.JPProg) window.JPProg.marcar(b, Q.est);
+    cerrar();
+    return { bloque: b, propuesta: Q };
+  }
+
   window.JPBN = { FAM: FAM, NIV: NIV, familia: familia, resolver: resolver, armar: armar, nombre: nombre, ejercicios: ejercicios, totalSeries: totalSeries, nivelDe: nivelDe, avisos: avisos, sugerir: sugerir,
-    ejsDe: ejsDe, bisagras: bisagras, revisarSemana: revisarSemana, reconocer: reconocer, pisoRir: pisoRir, proponer: proponer, insertar: insertar, cambiar: cambiar };
+    ejsDe: ejsDe, bisagras: bisagras, revisarSemana: revisarSemana, reconocer: reconocer, pisoRir: pisoRir, proponer: proponer, insertar: insertar, cambiar: cambiar,
+    sumar: sumar, filtrar: filtrar, grupos: grupos, zonasF: zonasF, sinMaquinas: sinMaquinas, perfilDe: perfilDe, alternativas: alternativas, propuestaSustituir: propuestaSustituir, sustituir: sustituir };
 })();

@@ -234,6 +234,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
 
+## Bloques por nivel de glúteo, pierna, isquios y core (`cases-v95.js`, borrador)
+
+`v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
+
 ## Semanas que siguen a S1 (`cases-etapa-d.js`)
 
 `etd.*`: campo `prog` de la Etapa D. Sin «Ondular» nada cambia; las semanas del motor siguen a S1, las editadas quedan; el motor no reescribe solo; la exportación y las posiciones de carga, iguales.
