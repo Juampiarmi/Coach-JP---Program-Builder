@@ -1062,6 +1062,11 @@ document.documentElement.classList.add('jp-cargando');
         <div><label class="lb">Equipamiento</label><select id="eEquipo"></select></div>
       </div>
       <div>
+        <label class="lb" for="eLado">Cómo se hace</label>
+        <select id="eLado" style="min-height:44px"></select>
+        <div class="hint">Si se hace con los dos lados a la vez, al cambiar un ejercicio por este se quita «por lado».</div>
+      </div>
+      <div>
         <label class="lb">🎬 Link de YouTube</label>
         <input id="eVideo" placeholder="https://youtube.com/shorts/... · watch?v=... · youtu.be/...">
         <div class="hint" id="eVideoHint">Se detecta automáticamente el ID del video (Shorts, watch, youtu.be, embed o live).</div>
@@ -2460,7 +2465,7 @@ function jpFusionarRemoto(r, o){
       if(!cur){ S.exercises.push(_jpClon(re)); res.exNuevos++; return; }
       const vL = { video: cur.video || '', videoId: cur.videoId || '' };
       if(ganaRemoto(cur, re)){
-        const id0 = cur.id; Object.assign(cur, _jpClon(re)); cur.id = id0;
+        const id0 = cur.id; Object.assign(cur, _jpClon(re)); cur.id = id0; if(!('lado' in re)) delete cur.lado;      /* volvió a «Según el ejercicio» en el otro equipo */
         if(!(cur.videoId || cur.video) && (vL.videoId || vL.video)){ cur.video = vL.video; cur.videoId = vL.videoId; }
       } else {
         if(!(cur.videoId || cur.video) && (re.videoId || re.video)){ cur.video = re.video || ''; cur.videoId = re.videoId || ''; res.videos++; }
@@ -3679,7 +3684,9 @@ function zonasDeTag(tag){
     cuello:['cuello','cervical','trapecio','neck'],
     tobillo:['tobillo','aquiles','esguince','pie','ankle']
   };
-  Object.keys(map).forEach(z => { if(map[z].some(k => t.indexOf(k) >= 0)) out.push(z); });
+  /* «pie» y «disco» solo como palabra entera: «pierna» no es una lesión de tobillo ni «discontinuar» una lumbar; «de pie» es una postura */
+  const entera = { pie: /(?:^|[^a-z])(?<!\bde )pies?(?![a-z])/, disco: /(?:^|[^a-z])discos?(?![a-z])/ };
+  Object.keys(map).forEach(z => { if(map[z].some(k => entera[k] ? entera[k].test(t) : t.indexOf(k) >= 0)) out.push(z); });
   return out;
 }
 /* patrón motor principal por nombre: "Remo / Row / Jalón / Dominadas / Tracción" (tirón) NUNCA colisiona con "Press / Fondos / Flexiones" (empuje):
@@ -4848,6 +4855,7 @@ function openEx(id){
   $('#eVideo').value  = e ? (e.video||'') : '';
   $('#eAviso').value  = e ? (e.aviso||'') : '';
   tmpRiesgo = e ? (e.riesgo||[]).slice() : [];
+  if(window.jpLado) jpLado.pintar(e);
   renderRiesgo(); previewVideo();
   $('#btnDelEx').style.display = e ? '' : 'none';
   openModal('mEx');
@@ -4881,6 +4889,7 @@ function saveEx(){
   };
   if(editExId) { Object.assign(getEx(editExId), data); toast('Ejercicio actualizado ✔'); }
   else { S.exercises.push(Object.assign({ id: uid('ex'), custom: true }, data)); toast('Ejercicio añadido a la biblioteca ✔'); }
+  if(window.jpLado) jpLado.guardar(editExId ? getEx(editExId) : S.exercises[S.exercises.length - 1]);      /* campo aprobado `lado`: solo existe si el coach lo eligió */
   ensureExerciseModel();
   save(); closeModal('mEx'); renderLibrary();
   if(S.ui.view === 'builder') renderBuilder();
@@ -55774,6 +55783,10 @@ function buildProgramConfig(ath){
       if(Array.isArray(b.weekItems)) out.weekItems = b.weekItems.map(arr => Array.isArray(arr) ? (out.ocultaTituloTablero ? itemsConNombreSB(b.titulo, arr).slice() : arr.slice()) : arr);
       /* v89: los nombres de S2 a S4 salen igual que los de S1 (biblioteca). El texto del plan no cambia; los nombres con que se anotó antes viajan en `claves` (builder-ejs.js) */
       if(out.weekItems && !bloqueCF && b.sportsPizarra) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? arr.map(exLineaAEspanol) : arr);
+      /* v90: «Salto lateral · 3x5» son 5 por lado, salvo que el bloque aclare otra cosa (ejercicios-lado.js). Solo en lo que se exporta */
+      if(!bloqueCF && b.sportsPizarra && window.jpLado){
+        try{ out.items = jpLado.dosisPorLado(out.items, b.titulo); if(out.weekItems) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? jpLado.dosisPorLado(arr, b.titulo) : arr); }catch(eLd){ console.warn('dosis por lado', eLd); }
+      }
       /* v86: «5x5 | 75%» llega al alumno con sus kilos si hay marca en la ficha (se calcula acá; el plan guardado no cambia) */
       if(!bloqueCF && b.sportsPizarra && window.JPX){
         try{ out.items = JPX.lineasConKilos(out.items, b.titulo, ath); if(out.weekItems) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? JPX.lineasConKilos(arr, b.titulo, ath) : arr); }catch(eKg){ console.warn('kilos por %', eKg); }
@@ -106008,6 +106021,120 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
 </script>
 <script>
 /* =========================================================
+   DE A UN LADO, ALTERNADO O LOS DOS LADOS A LA VEZ (Fase 2, etapa C)
+   1 = de a un lado · 2 = alternado · 0 = los dos lados a la vez. Con 0, al cambiar un ejercicio por este se quita «por lado»; con 1 o 2 queda como está escrito.
+   Orden: lo que el coach eligió en la ficha del ejercicio (campo `lado` de la biblioteca, solo existe si lo cambió) > esta tabla, aprobada por el coach
+   (docs/contrato/ejercicios-lado.md) > la regla por nombre de builder-buscador.js. Por eso una actualización nunca pisa lo elegido.
+   ========================================================= */
+(function(){
+  'use strict';
+  var TABLA = {
+    0: [
+      ['Aperturas con rotación de muñeca', 'Dumbbell Flyes with Rotation'],
+      ['Split Jerk', 'Split Jerk'],
+      ['Elevaciones laterales cruzadas en polea', 'Dual Cable Lateral Raise'],
+      ['Battle rope con sentadilla alterna', 'Battle Rope Alternating Squat Wave']
+    ],
+    1: [
+      ['Rotación torácica en cuadrupedia', 'Quadruped T-Spine Rotation'],
+      ['Patada de glúteo en polea cruzada', 'Cross-Body Cable Glute Kickback'],
+      ['Rotación externa manguito rotador', 'Dumbbell External Rotation'],
+      ['Patada de tríceps con mancuerna', 'Dumbbell Triceps Kickback'],
+      ['Elevaciones laterales en polea baja', 'Cable Lateral Raise'],
+      ['Patada de glúteo en polea', 'Cable Glute Kickback'],
+      ['Patada de glúteo con banda', 'Banded Kickback'],
+      ['Abducción de cadera en polea baja', 'Cable Hip Abduction'],
+      ['Patada de glúteo en cuadrupedia con mancuerna', 'Quadruped Dumbbell Kickback'],
+      ['Curl femoral de pie en polea', 'Standing Cable Leg Curl'],
+      ['Transporte de maleta', 'Suitcase Carry'],
+      ['Curl concentrado', 'Dumbbell Concentration Curl'],
+      ['Patada de tríceps en polea baja', 'Cable Triceps Kickback'],
+      ['Abducción de cadera acostada con banda', 'Side-Lying Banded Hip Abduction'],
+      ['Woodchopper en polea', 'Cable Woodchopper'],
+      ['Remo Meadow con barra Landmine', 'Meadows Row'],
+      ['Pájaro inclinado para dorsal ancho', 'Dumbbell Lat Sweeps'],
+      ['Remo Kroc', 'Kroc Row'],
+      ['Press Landmine de rodillas', 'Half-Kneeling Landmine Press'],
+      ['Rotación externa en polea', 'Cable External Rotation'],
+      ['Rotación interna en polea', 'Cable Internal Rotation'],
+      ['Elevación lateral inclinada polea baja', 'Leaning Cable Lateral Raise'],
+      ['Elevación lateral tras la espalda', 'Behind-the-Back Cable Lateral Raise'],
+      ['Curl concentrado en polea', 'Cable Concentration Curl'],
+      ['Curl de bíceps cruzado en polea alta', 'Cross-Body High Cable Curl'],
+      ['Patada de tríceps apoyado en banco', 'Supported Dumbbell Kickback'],
+      ['Patada de glúteo en máquina', 'Glute Kickback Machine'],
+      ['Extensión de cadera en polea de pie', 'Standing Cable Hip Extension'],
+      ['Leñador en polea baja a alta', 'Low-to-High Cable Woodchop'],
+      ['Clean con mancuerna', 'Dumbbell Clean'],
+      ['Snatch con mancuerna', 'Dumbbell Snatch'],
+      ['Golpe rotacional con banda en semi-arrodillado', 'Half-Kneeling Band Rotational Chop'],
+      ['Lanzamiento rotacional de potencia con mancuerna', 'Rotational Power Throw with Dumbbell'],
+      ['Lanzamiento rotacional con balón medicinal', 'Medicine Ball Rotational Throw'],
+      ['Swing lateral con kettlebell y paso cruzado', 'Lateral Crossover Kettlebell Swing'],
+      ['Arrastre lateral en trineo con banda de resistencia', 'Banded Lateral Sled Drag']
+    ],
+    2: [
+      ['Cambio de cadera 90/90', '90/90 Hip Switch'],
+      ['Russian twist', 'Russian Twist'],
+      ['Curl martillo cruzado al pecho', 'Cross-Body Hammer Curl'],
+      ['Plancha con toque de hombro', 'Shoulder Tap Plank'],
+      ['Remo alternado inclinado', 'Alternating Bent-Over Dumbbell Row'],
+      ['Salto lateral', 'Lateral Bound'],
+      ['Press Gorila en banco', 'Gorilla Bench Press'],
+      ['Remo Gorila con mancuernas', 'Gorilla Row'],
+      ['Remo renegado en plancha', 'Renegade Row'],
+      ['Elevaciones frontales alternadas con mancuernas', 'Alternating Dumbbell Front Raise'],
+      ['Curl alternado con mancuernas', 'Alternating Dumbbell Curl'],
+      ['Pivote rotacional 180° en landmine', 'Landmine 180° Rotational Pivot']
+    ]
+  };
+  /* ejercicios cuya dosis es siempre por lado aunque no se escriba (lo definió el coach): al exportar se aclara, salvo que el bloque diga otra cosa */
+  var DOSIS_POR_LADO = ['Salto lateral', 'Lateral Bound'];
+  function nrm(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9°]+/g, ' ').trim(); }
+  var M = {}, PL = {};
+  [0, 1, 2].forEach(function(v){ TABLA[v].forEach(function(p){ M[nrm(p[0])] = v; M[nrm(p[1])] = v; }); });
+  DOSIS_POR_LADO.forEach(function(n){ PL[nrm(n)] = 1; });
+  function valido(v){ return v === 0 || v === 1 || v === 2; }
+  /* valor de la tabla para un nombre, o null */
+  function tabla(nombre){ var v = M[nrm(nombre)]; return v == null ? null : v; }
+
+  var RX_ACLARA = /\bpor\s+(?:lado|pierna|brazo)|\bc\/|\bcada\s+(?:lado|pierna|brazo)|\bper side|\beach side|\btotal(?:es)?\b/i;
+  /* renglones que van al alumno: «Salto lateral» + «3x5 | RIR 3» → «3x5 por lado | RIR 3». Misma cantidad de renglones; el plan guardado no cambia */
+  function dosisPorLado(lineas, titulo){
+    var P = window.JPL, Q = window.JPQ; if(!Array.isArray(lineas) || !P || !Q) return lineas;
+    if(!lineas.some(function(l){ var n = ' ' + nrm(l) + ' '; return Object.keys(PL).some(function(k){ return n.indexOf(' ' + k + ' ') >= 0; }); }) || P.libre(lineas, titulo)) return lineas;
+    var out = lineas.slice();
+    P.grupos(lineas).forEach(function(g){
+      if(g.k !== 'ej' || !g.nombre || !g.filas.length) return;
+      var n = Q.partesLinea(lineas[g.l].slice(g.nombre.s, g.nombre.e)); if(!PL[nrm(n.es)] && !PL[nrm(n.en)]) return;
+      if(Q.lado(n.es) === 0 || RX_ACLARA.test(lineas.slice(g.l, g.fin + 1).join(' '))) return;
+      g.filas.forEach(function(x){
+        if(x.o.d.tramos) return;
+        var L = lineas[x.l], fin = x.o.d.fin, m = /^\s*(?:reps?|repeticiones)\b/i.exec(L.slice(fin)); if(m) fin += m[0].length;
+        out[x.l] = L.slice(0, fin) + ' por lado' + L.slice(fin);
+      });
+    });
+    return out;
+  }
+
+  /* ---------- ficha del ejercicio (biblioteca): selector «Cómo se hace» ---------- */
+  var NOMBRES = ['Los dos lados a la vez', 'De a un lado', 'Alternado'];
+  function pintar(ex){
+    var s = document.getElementById('eLado'), Q = window.JPQ; if(!s) return;
+    var es = (document.getElementById('eEs') || {}).value || '', en = (document.getElementById('eEn') || {}).value || '', a = Q ? Q.ladoPorNombre(es, en) : 0;
+    if(!s.options.length) s.innerHTML = '<option value=""></option><option value="1">' + NOMBRES[1] + '</option><option value="2">' + NOMBRES[2] + '</option><option value="0">' + NOMBRES[0] + '</option>';
+    s.options[0].textContent = 'Según el ejercicio: ' + NOMBRES[a].toLowerCase();
+    if(ex !== undefined) s.value = ex && valido(ex.lado) ? String(ex.lado) : '';
+  }
+  /* lo elegido pasa a la ficha; «Según el ejercicio» no guarda nada */
+  function guardar(ex){
+    var s = document.getElementById('eLado'); if(!s || !ex) return;
+    if(s.value === '') delete ex.lado; else ex.lado = +s.value;
+  }
+  document.addEventListener('input', function(ev){ if(ev.target && (ev.target.id === 'eEs' || ev.target.id === 'eEn')) pintar(); });
+  window.jpLado = { TABLA: TABLA, NOMBRES: NOMBRES, valido: valido, tabla: tabla, dosisPorLado: dosisPorLado, pintar: pintar, guardar: guardar };
+})();
+/* =========================================================
    v48 · BUSCADOR CON AUTOCOMPLETADO EN EL EDITOR DEL BLOQUE (Builder, pensado para el celular)
    Sobre el texto de cada bloque de Sports aparece «Agregar ejercicio…»: busca en la biblioteca (nombre en español o en inglés y sus alias, sin tildes,
    por palabras), muestra hasta 8 resultados con su estado de video y, al elegir uno, lo agrega al texto del bloque en el formato de siempre
@@ -106111,10 +106238,17 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
   }
   /* v85 · ¿el ejercicio se hace de a un lado? La regla del motor de plantillas más las variantes que se nombran de otra forma (en español o en inglés) */
   var RX_UNI = /\b(?:single|one) ?(?:arm|leg|hand)\b|\b(?:un|una|1) (?:solo |sola )?(?:brazo|pierna|mano)\b|alternad|alternat|alterna\b|\blunge|estocada|step ?(?:up|down)|subida al (?:cajon|banco)|half kneeling|semi ?arrodillad|\bclam|almeja|kickback|patada|\brotacion|\brotation|rotacional|suitcase|maleta|\b90 90\b|gorila|gorilla|meadow|kroc|renegad|lat sweep|lateral inclinada polea|leaning|lateral tras la espalda|cross body|lateral bound|salto lateral|cossack|cosaca|curtsy|skater|paloma|pigeon|extension de cadera en polea|(?:remo|snatch|clean|arranque|cargada|curl) (?:con )?mancuerna$|(?:unilateral|lateral) en polea|split\b/;
-  function esUnilateral(nombre){
-    var p = partesLinea(nombre), ex = enLibreria(p.es, lista_()), M = window.__jpPB;
-    return [p.es, p.en, ex && ex.es, ex && ex.en].some(function(x){ return !!x && (RX_UNI.test(nrm(x)) || !!(M && M.esUnilateral && M.esUnilateral(x))); });
+  /* v90 · 1 de a un lado, 2 alternado, 0 los dos a la vez: lo elegido en la ficha > la tabla aprobada (ejercicios-lado.js) > la regla por nombre */
+  function ladoPorNombre(){
+    var ns = Array.prototype.filter.call(arguments, Boolean), T = window.jpLado, M = window.__jpPB, i, v;
+    for(i = 0; T && i < ns.length; i++){ v = T.tabla(ns[i]); if(v != null) return v; }
+    return !ns.some(function(x){ return RX_UNI.test(nrm(x)) || !!(M && M.esUnilateral && M.esUnilateral(x)); }) ? 0 : ns.some(function(x){ return /\balterna|\balternat/.test(nrm(x)); }) ? 2 : 1;
   }
+  function lado(nombre){
+    var p = partesLinea(nombre), ex = enLibreria(p.es, lista_());
+    return ex && window.jpLado && window.jpLado.valido(ex.lado) ? ex.lado : ladoPorNombre(p.es, ex && ex.es, ex && ex.en, p.en);
+  }
+  function esUnilateral(nombre){ return lado(nombre) > 0; }
   /* el mismo ejercicio escrito de otra forma (una tilde, una palabra vacía, su nombre en inglés): no es un cambio */
   function mismoEj(a, b){
     var x = partesLinea(a).es, y = partesLinea(b).es, L = lista_(), ex = enLibreria(x, L);
@@ -106158,7 +106292,21 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
   /* alternativas para cambiar un ejercicio: su familia de swaps del Banco (filtrada por género) y, si quedan pocas, los de la biblioteca del mismo grupo y
      patrón. v57: sin repetidos (mismo nombre normalizado, mismas palabras de contenido o el mismo ejercicio de la biblioteca), ordenadas por equivalencia
      biomecánica (mismo patrón de movimiento, nombre más parecido, con video) y con los ajustes del coach (fijados primero, ocultos fuera). */
-  function alternativas(nombre, lista, genero, athId){
+  /* v90 · LESIONES Y PROHIBIDOS DEL ALUMNO en lo que su app le ofrece. null si su ficha no tiene nada que cuidar; si tiene: f(ejercicio) →
+       { prohibido: 'texto de la ficha' | '', zonas: zonas lesionadas que carga, nuevas: las que el ejercicio indicado no cargaba ya, fuera: no se ofrece } */
+  function cuidado(ath, nombre, lista){
+    if(!ath || typeof zonasDeTag !== 'function' || typeof matchNombre !== 'function') return null;
+    var pro = (ath.prohibidos || []).filter(function(x){ return String(x || '').trim(); }), les = {};
+    (ath.tags || []).forEach(function(t){ zonasDeTag(t).forEach(function(z){ les[z] = 1; }); });
+    if(!pro.length && !Object.keys(les).length) return null;
+    var lib = baseDe(nombre, lista).lib, propias = (lib && lib.riesgo) || [];
+    return function(x){
+      var e = (x && x.riesgo) ? x : (enLibreria(x && x.es, lista) || x || {}), zs = (e.riesgo || []).filter(function(z){ return les[z]; });
+      var p = pro.filter(function(t){ return matchNombre(t, e.es) || matchNombre(t, e.en); })[0] || '', nv = zs.filter(function(z){ return propias.indexOf(z) < 0; });
+      return { prohibido: p, zonas: zs, nuevas: nv, fuera: !!p || nv.length > 0 };
+    };
+  }
+  function alternativas(nombre, lista, genero, athId, cuida){
     var PB = window.__jpPB, b = baseDe(nombre, lista), exacto = b.exacto, lib = b.lib, base = b.es;
     var fem = String(genero || '').toLowerCase() === 'f', noFem = (PB && PB.ELITE && PB.ELITE.NO_FEM) || [];
     var A = ajustesTodo(), aj0 = ajusteDe(nombre, lista) || { ocultar: [], agregar: [] }, al = (athId && ajusteAlumnoDe(nombre, athId, lista)) || { ocultar: [], agregar: [] };
@@ -106173,21 +106321,23 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
     marcar({ es: nombre }); if(exacto) marcar({ es: base, id: exacto.id });      /* un nombre escrito a mano NO marca su versión de la biblioteca: esa va primera */
     /* 1 · fijados por el coach, en su orden */
     var fijados = [];
-    (aj.agregar || []).forEach(function(n){ var x = enLibreria(n, lista) || { es: n, en: '' }; if(visto(x)) return; marcar(x); fijados.push(x); });
+    var suyos = {}; (al.agregar || []).forEach(function(n){ suyos[claveContenido(n)] = 1; });
+    /* lo que el coach eligió para ESTE alumno se respeta aunque cargue la zona; un prohibido de su ficha no sale nunca */
+    (aj.agregar || []).forEach(function(n){ var x = enLibreria(n, lista) || { es: n, en: '' }, c = cuida && cuida(x); if(visto(x) || (c && (c.prohibido || (c.fuera && !suyos[claveContenido(n)])))) return; marcar(x); fijados.push(x); });
     /* 2 · candidatos: la versión de la biblioteca de un nombre escrito a mano, su familia del Banco y, si quedan pocos, el mismo grupo y patrón */
-    var cand = [];
-    if(lib && !exacto){ cand.push({ x: lib, o: -1 }); }
+    var cand = [], apto = function(x){ return !cuida || !cuida(x).fuera; };
+    if(lib && !exacto && apto(lib)){ cand.push({ x: lib, o: -1 }); }
     var E = PB && PB.ELITE, conoce = !!(E && ((E.CAT && E.CAT[base]) || (E.FAM || []).some(function(fm){ return fm.indexOf(base) >= 0; })));
     var nombres = []; try{ if(conoce && PB.EST && typeof PB.EST.alternativas === 'function') nombres = PB.EST.alternativas(base, genero) || []; }catch(e){}
-    nombres.forEach(function(n, i){ cand.push({ x: enLibreria(n, lista) || { es: n, en: '' }, o: i }); });
+    nombres.forEach(function(n, i){ var x = enLibreria(n, lista) || { es: n, en: '' }; if(apto(x)) cand.push({ x: x, o: i }); });
     if(cand.length < 6 && lib && lib.grupo) (lista || []).forEach(function(e, i){
       if(!e || !e.es || e.grupo !== lib.grupo || e.patron !== lib.patron) return;
-      if(fem && noFem.indexOf(e.es) >= 0) return;
+      if((fem && noFem.indexOf(e.es) >= 0) || !apto(e)) return;
       cand.push({ x: e, o: 1000 + i });
     });
     var puntaje = function(c){ var x = c.x, we = palabras(x.es); return { pat: (patron && x.patron) ? (x.patron === patron ? 0 : 2) : 1, com: comunes(wb, we) + (wb.length && we.indexOf(wb[0]) >= 0 ? 0.5 : 0), vid: tieneVideo(x) ? 0 : 1 }; };
-    cand.forEach(function(c){ c.p = puntaje(c); });
-    cand.sort(function(a, b2){ return (a.o < 0 ? -1 : 0) - (b2.o < 0 ? -1 : 0) || (a.p.pat - b2.p.pat) || (b2.p.com - a.p.com) || (a.p.vid - b2.p.vid) || (a.o - b2.o); });
+    cand.forEach(function(c){ c.p = puntaje(c); c.z = cuida && cuida(c.x).zonas.length ? 1 : 0; });
+    cand.sort(function(a, b2){ return (a.o < 0 ? -1 : 0) - (b2.o < 0 ? -1 : 0) || (a.p.pat - b2.p.pat) || (a.z - b2.z) || (b2.p.com - a.p.com) || (a.p.vid - b2.p.vid) || (a.o - b2.o); });
     var elegidos = [exacto ? base : nombre].concat(fijados.map(function(x){ return x.es; }));
     cand.forEach(function(c){ if(out.length + fijados.length >= 8 || visto(c.x) || elegidos.some(function(n){ return casiIgual(n, c.x.es); })) return; marcar(c.x); out.push(c.x); elegidos.push(c.x.es); });
     return fijados.concat(out).slice(0, 8);
@@ -106195,13 +106345,14 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
   /* v51 · «máquina ocupada» en la app del alumno: para cada ejercicio de los bloques de trabajo del plan (todas las semanas), hasta 4 alternativas de su
      familia, filtradas por género y por lo que tiene la sede del alumno (CoachGestion.sedeOk). Viaja compilado en PROGRAM_CONFIG.alternativas; no se guarda en el plan. */
   /* v71 · lo que ese alumno ve en «Cambiar» de su app para un ejercicio: hasta 4, en orden; los que el coach eligió para él no se filtran por la sede
-     (los eligió a propósito); el resto, solo si su sede tiene el equipo. Es la misma lista que viaja compilada (alternativasPlan) y la que muestra el editor. */
+     (los eligió a propósito); el resto, solo si su sede tiene el equipo. v90: sin los prohibidos de su ficha ni los que cargan una zona lesionada que el
+     ejercicio indicado no cargaba; si ya la cargaba, van después de los que no. Es la misma lista que viaja compilada (alternativasPlan) y la que muestra el editor. */
   function alternativasAlumno(nombre, ath, lista){
     lista = lista || lista_();
     var gen = (ath && ath.genero) || '', id = ath && ath.id, al = id ? ajusteAlumnoDe(nombre, id, lista) : null, elegidos = {};
     ((al && al.agregar) || []).forEach(function(x){ elegidos[claveContenido(x)] = 1; });
     var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(ath, x); }catch(e){ return true; } };
-    return alternativas(nombre, lista, gen, id).filter(function(x){ return elegidos[claveContenido(x.es)] || enSede(x); }).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
+    return alternativas(nombre, lista, gen, id, cuidado(ath, nombre, lista)).filter(function(x){ return elegidos[claveContenido(x.es)] || enSede(x); }).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
   }
   function alternativasPlan(plan, ath){
     var lista = lista_(), V = window.JPVol, out = {}, n = 0;
@@ -106419,7 +106570,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, esUnilateral: esUnilateral, mismoEj: mismoEj, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { lado: lado, ladoPorNombre: ladoPorNombre, partesLinea: partesLinea, cuidado: cuidado, ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, esUnilateral: esUnilateral, mismoEj: mismoEj, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();
 </script>
 <!-- Builder · v50: volumen semanal por grupo muscular (solo lectura) -->
@@ -108081,6 +108232,10 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____) #dayPanel .jpm-acc >
 .jpr-chip small{ color:#9FB0D8; font-size:.68rem; }
 .jpr-chip:hover{ border-style:solid; border-color:#5CE1FF; }
 .jpr-chip.jpr-off{ border-color:rgba(150,178,240,.3); color:#9FB0D8; }
+/* v90 · lesión o prohibido en la ficha del alumno */
+.jpr-n small.jpr-cuida, .jpr-chip.jpr-ojo small{ color:#FFB088; }
+.jpr-chip.jpr-ojo{ border-color:rgba(255,176,136,.4); }
+.jpr-chip:disabled{ cursor:not-allowed; opacity:.7; }
 .jpr-buscar{ margin-top:8px; }
 .jpr-buscar input{ width:100%; box-sizing:border-box; min-height:44px; padding:0 12px; border-radius:10px; border:1px solid rgba(150,178,240,.3); background:rgba(4,8,20,.6); color:#EEF3FF; font:500 .86rem/1.2 Inter,system-ui,sans-serif; }
 .jpr-buscar input:focus{ outline:none; border-color:#5CE1FF; box-shadow:0 0 0 3px rgba(92,225,255,.14); }
@@ -109045,11 +109200,16 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ flex:1; min-
     var q = Q(), L = lista(), id = a && a.id;
     var enApp = q.alternativasAlumno(nombre, a, L);
     var todas = q.alternativas(nombre, L, (a && a.genero) || '', id);
+    var cu = q.cuidado ? q.cuidado(a, nombre, L) : null, motivo = function(x){      /* v90 · por qué no se ofrece, o qué cuidar si el coach lo eligió igual */
+      var c = cu && cu(x); if(!c || (!c.prohibido && !c.zonas.length)) return null;
+      return { prohibido: !!c.prohibido, fuera: c.fuera, txt: c.prohibido ? 'prohibido en su ficha' : 'carga ' + c.zonas.map(function(z){ return String((typeof ZONA_LB !== 'undefined' && ZONA_LB[z]) || z).toLowerCase(); }).join(' y ') };
+    };
+    enApp.forEach(function(x){ x.cuidar = motivo(x); });
     var vis = {}; enApp.forEach(function(x){ vis[cc(x.es)] = 1; });
     var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(a, x); }catch(e){ return true; } };
-    var mas = todas.filter(function(x){ return !vis[cc(x.es)]; }).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '', sinSede: !enSede(x) }; });
+    var mas = todas.filter(function(x){ return !vis[cc(x.es)]; }).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '', sinSede: !enSede(x), cuidar: motivo(x) }; });
     var al = (id && q.ajusteAlumnoDe(nombre, id, L)) || null, gl = q.ajusteDe(nombre, L) || null;
-    return { enApp: enApp, mas: mas, al: al, gl: gl, ocultosAl: (al && al.ocultar) || [], ocultosGl: (gl && gl.ocultar) || [] };
+    return { enApp: enApp, mas: mas, motivo: motivo, cuida: !!cu, al: al, gl: gl, ocultosAl: (al && al.ocultar) || [], ocultosGl: (gl && gl.ocultar) || [] };
   }
   function ajusteActual(dt){ return UI.alcance === 'todos' ? dt.gl : dt.al; }
   /* ---------- acciones (alcance: solo este alumno o todos) ---------- */
@@ -109087,10 +109247,16 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ flex:1; min-
   var SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   var SVG_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   function fila(x, i, n){
-    return '<li class="jpr-it"><span class="jpr-pos">' + (i + 1) + '</span><span class="jpr-n"><b>' + esc(x.es) + '</b>' + (x.en && cc(x.en) !== cc(x.es) ? '<small>' + esc(x.en) + '</small>' : '') + '</span>' +
+    return '<li class="jpr-it"><span class="jpr-pos">' + (i + 1) + '</span><span class="jpr-n"><b>' + esc(x.es) + '</b>' + (x.en && cc(x.en) !== cc(x.es) ? '<small>' + esc(x.en) + '</small>' : '') + (x.cuidar ? '<small class="jpr-cuida">' + esc(x.cuidar.txt.charAt(0).toUpperCase() + x.cuidar.txt.slice(1)) + (x.cuidar.fuera ? ': lo elegiste vos' : ', igual que el ejercicio indicado') + '</small>' : '') + '</span>' +
       '<em class="' + (tieneVideo(x) ? 'v' : 'nv') + '">' + (tieneVideo(x) ? 'VIDEO' : 'SIN VIDEO') + '</em>' +
       '<span class="jpr-acts">' + (i > 0 ? '<button type="button" class="jpr-ic" data-jpr="primero" data-n="' + esc(x.es) + '" title="Ponerlo primero" aria-label="Poner primero: ' + esc(x.es) + '">' + SVG_UP + '</button>' : '<span class="jpr-ic jpr-ph" aria-hidden="true"></span>') +
       '<button type="button" class="jpr-ic jpr-quitar" data-jpr="quitar" data-n="' + esc(x.es) + '" title="Quitar de la lista" aria-label="Quitar: ' + esc(x.es) + '">' + SVG_X + '</button></span></li>';
+  }
+  /* v90: lo prohibido en la ficha no se puede sumar para ese alumno; lo que carga una zona lesionada sí, con el aviso a la vista */
+  function chip(x, c, nota, titulo){
+    var no = !!(c && c.prohibido && UI.alcance !== 'todos'), tx = [c && c.txt, nota].filter(Boolean).join(' · ');
+    if(no) titulo = 'Está prohibido en la ficha del alumno: no se le ofrece'; else if(c && c.fuera) titulo = 'No se le ofrece por su lesión; si lo sumás, se respeta';
+    return '<button type="button" class="jpr-chip' + (c ? ' jpr-ojo' : '') + '"' + (no ? ' disabled' : ' data-jpr="sumar"') + ' data-n="' + esc(x.es) + '" title="' + esc(titulo) + '"><span aria-hidden="true">' + (no ? '–' : '+') + '</span>' + esc(x.es) + (tx ? '<small>' + esc(tx) + '</small>' : '') + '</button>';
   }
   function seccion(b, e, a){
     var dt = datos(e.nombre, a), aj = ajusteActual(dt), cod = codigo(b, e.nombre), ajustado = !!(aj && ((aj.agregar || []).length || (aj.ocultar || []).length));
@@ -109101,9 +109267,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ flex:1; min-
       '<small class="jpr-lb">En la app · ' + dt.enApp.length + ' de 4</small>';
     h += dt.enApp.length ? '<ol class="jpr-l">' + dt.enApp.map(function(x, i){ return fila(x, i, dt.enApp.length); }).join('') + '</ol>'
                          : '<p class="jpr-vacio">' + (dt.mas.length || ocultos.length ? 'Sin reemplazos en la app: el alumno no ve «Cambiar» en este ejercicio.' : 'Sin reemplazos predeterminados para este ejercicio: sumá uno desde la biblioteca.') + '</p>';
-    if(dt.mas.length) h += '<small class="jpr-lb">Más predeterminadas</small><div class="jpr-chips">' + dt.mas.map(function(x){
-      return '<button type="button" class="jpr-chip" data-jpr="sumar" data-n="' + esc(x.es) + '" title="' + (x.sinSede ? 'Su sede no tiene el equipo; igual podés sumarlo' : 'Sumarlo a la app') + '"><span aria-hidden="true">+</span>' + esc(x.es) + (x.sinSede ? '<small>sin equipo en la sede</small>' : '') + '</button>';
-    }).join('') + '</div>';
+    if(dt.mas.length) h += '<small class="jpr-lb">Más predeterminadas</small><div class="jpr-chips">' + dt.mas.map(function(x){ return chip(x, x.cuidar, x.sinSede ? 'sin equipo en la sede' : '', x.sinSede ? 'Su sede no tiene el equipo; igual podés sumarlo' : 'Sumarlo a la app'); }).join('') + '</div>';
     if(ocultos.length) h += '<small class="jpr-lb">Quitados' + (UI.alcance === 'todos' ? ' para todos' : ' para ' + esc(nombreAlumno(a))) + '</small><div class="jpr-chips">' + ocultos.map(function(n){
       return '<button type="button" class="jpr-chip jpr-off" data-jpr="volver" data-n="' + esc(n) + '" title="Volver a ofrecerlo"><span aria-hidden="true">↺</span>' + esc(n) + '</button>';
     }).join('') + '</div>';
@@ -109113,10 +109277,10 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ flex:1; min-
   }
   function resultados(nombre, q, dt){
     var qq = Q(); if(!qq || String(q || '').trim().length < 2) return '';
-    var ya = {}; ya[cc(nombre)] = 1; (dt || datos(nombre, alumno())).enApp.forEach(function(x){ ya[cc(x.es)] = 1; });
+    dt = dt || datos(nombre, alumno()); var ya = {}; ya[cc(nombre)] = 1; dt.enApp.forEach(function(x){ ya[cc(x.es)] = 1; });
     var res = qq.buscar(q, lista(), 9).filter(function(e){ return !ya[cc(e.es)]; }).slice(0, 6);
     if(!res.length) return '<p class="jpr-vacio">Sin coincidencias en la biblioteca</p>';
-    return '<div class="jpr-chips">' + res.map(function(e){ return '<button type="button" class="jpr-chip" data-jpr="sumar" data-n="' + esc(e.es) + '"><span aria-hidden="true">+</span>' + esc(e.es) + '<small>' + (tieneVideo(e) ? 'video' : 'sin video') + '</small></button>'; }).join('') + '</div>';
+    return '<div class="jpr-chips">' + res.map(function(e){ return chip(e, dt.motivo(e), tieneVideo(e) ? 'video' : 'sin video', 'Sumarlo a la app'); }).join('') + '</div>';
   }
   function pintar(ov){
     ov = ov || D.getElementById('jpRepOv'); if(!ov) return;

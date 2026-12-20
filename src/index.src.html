@@ -1062,6 +1062,11 @@ document.documentElement.classList.add('jp-cargando');
         <div><label class="lb">Equipamiento</label><select id="eEquipo"></select></div>
       </div>
       <div>
+        <label class="lb" for="eLado">Cómo se hace</label>
+        <select id="eLado" style="min-height:44px"></select>
+        <div class="hint">Si se hace con los dos lados a la vez, al cambiar un ejercicio por este se quita «por lado».</div>
+      </div>
+      <div>
         <label class="lb">🎬 Link de YouTube</label>
         <input id="eVideo" placeholder="https://youtube.com/shorts/... · watch?v=... · youtu.be/...">
         <div class="hint" id="eVideoHint">Se detecta automáticamente el ID del video (Shorts, watch, youtu.be, embed o live).</div>
@@ -2460,7 +2465,7 @@ function jpFusionarRemoto(r, o){
       if(!cur){ S.exercises.push(_jpClon(re)); res.exNuevos++; return; }
       const vL = { video: cur.video || '', videoId: cur.videoId || '' };
       if(ganaRemoto(cur, re)){
-        const id0 = cur.id; Object.assign(cur, _jpClon(re)); cur.id = id0;
+        const id0 = cur.id; Object.assign(cur, _jpClon(re)); cur.id = id0; if(!('lado' in re)) delete cur.lado;      /* volvió a «Según el ejercicio» en el otro equipo */
         if(!(cur.videoId || cur.video) && (vL.videoId || vL.video)){ cur.video = vL.video; cur.videoId = vL.videoId; }
       } else {
         if(!(cur.videoId || cur.video) && (re.videoId || re.video)){ cur.video = re.video || ''; cur.videoId = re.videoId || ''; res.videos++; }
@@ -3679,7 +3684,9 @@ function zonasDeTag(tag){
     cuello:['cuello','cervical','trapecio','neck'],
     tobillo:['tobillo','aquiles','esguince','pie','ankle']
   };
-  Object.keys(map).forEach(z => { if(map[z].some(k => t.indexOf(k) >= 0)) out.push(z); });
+  /* «pie» y «disco» solo como palabra entera: «pierna» no es una lesión de tobillo ni «discontinuar» una lumbar; «de pie» es una postura */
+  const entera = { pie: /(?:^|[^a-z])(?<!\bde )pies?(?![a-z])/, disco: /(?:^|[^a-z])discos?(?![a-z])/ };
+  Object.keys(map).forEach(z => { if(map[z].some(k => entera[k] ? entera[k].test(t) : t.indexOf(k) >= 0)) out.push(z); });
   return out;
 }
 /* patrón motor principal por nombre: "Remo / Row / Jalón / Dominadas / Tracción" (tirón) NUNCA colisiona con "Press / Fondos / Flexiones" (empuje):
@@ -4848,6 +4855,7 @@ function openEx(id){
   $('#eVideo').value  = e ? (e.video||'') : '';
   $('#eAviso').value  = e ? (e.aviso||'') : '';
   tmpRiesgo = e ? (e.riesgo||[]).slice() : [];
+  if(window.jpLado) jpLado.pintar(e);
   renderRiesgo(); previewVideo();
   $('#btnDelEx').style.display = e ? '' : 'none';
   openModal('mEx');
@@ -4881,6 +4889,7 @@ function saveEx(){
   };
   if(editExId) { Object.assign(getEx(editExId), data); toast('Ejercicio actualizado ✔'); }
   else { S.exercises.push(Object.assign({ id: uid('ex'), custom: true }, data)); toast('Ejercicio añadido a la biblioteca ✔'); }
+  if(window.jpLado) jpLado.guardar(editExId ? getEx(editExId) : S.exercises[S.exercises.length - 1]);      /* campo aprobado `lado`: solo existe si el coach lo eligió */
   ensureExerciseModel();
   save(); closeModal('mEx'); renderLibrary();
   if(S.ui.view === 'builder') renderBuilder();
@@ -12018,6 +12027,10 @@ function buildProgramConfig(ath){
       if(Array.isArray(b.weekItems)) out.weekItems = b.weekItems.map(arr => Array.isArray(arr) ? (out.ocultaTituloTablero ? itemsConNombreSB(b.titulo, arr).slice() : arr.slice()) : arr);
       /* v89: los nombres de S2 a S4 salen igual que los de S1 (biblioteca). El texto del plan no cambia; los nombres con que se anotó antes viajan en `claves` (builder-ejs.js) */
       if(out.weekItems && !bloqueCF && b.sportsPizarra) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? arr.map(exLineaAEspanol) : arr);
+      /* v90: «Salto lateral · 3x5» son 5 por lado, salvo que el bloque aclare otra cosa (ejercicios-lado.js). Solo en lo que se exporta */
+      if(!bloqueCF && b.sportsPizarra && window.jpLado){
+        try{ out.items = jpLado.dosisPorLado(out.items, b.titulo); if(out.weekItems) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? jpLado.dosisPorLado(arr, b.titulo) : arr); }catch(eLd){ console.warn('dosis por lado', eLd); }
+      }
       /* v86: «5x5 | 75%» llega al alumno con sus kilos si hay marca en la ficha (se calcula acá; el plan guardado no cambia) */
       if(!bloqueCF && b.sportsPizarra && window.JPX){
         try{ out.items = JPX.lineasConKilos(out.items, b.titulo, ath); if(out.weekItems) out.weekItems = out.weekItems.map(arr => Array.isArray(arr) ? JPX.lineasConKilos(arr, b.titulo, ath) : arr); }catch(eKg){ console.warn('kilos por %', eKg); }
@@ -53763,6 +53776,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 @@include coach/builder-cumplimiento.js@@
 </script>
 <script>
+@@include coach/ejercicios-lado.js@@
 @@include coach/builder-buscador.js@@
 </script>
 <!-- Builder · v50: volumen semanal por grupo muscular (solo lectura) -->

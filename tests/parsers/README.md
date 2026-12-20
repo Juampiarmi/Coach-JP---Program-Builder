@@ -234,6 +234,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
 
+## De a un lado y reemplazos por lesión (`cases-v90.js`)
+
+`v90.lado.*`: la tabla aprobada (52 ejercicios), el cambio de ejercicio, el selector de la ficha y «Salto lateral». `v90.rep.*`: alternativas de toda la biblioteca con y sin lesión, prohibidos, elegidos por el coach y lectura de las zonas.
+
 ## Dosis completa, auto-formato y clave estable (`cases-v88.js`)
 
 40 casos. `v88.al.*`: tramos en bisets, pausa de la repetición y dos renglones de dosis en la app del alumno, siempre con la posición de cada ejercicio (`e0`, `e2`, `b0s1`), que es la clave de las cargas. `v88.al.10` lo comprueba en la tarjeta real con cargas puestas. `v88.pdf.*` y `v88.tit.*`: PDF, planilla y nombre desde el título. `v88.af.*`: auto-formato con isométricos, acumulados, escaleras y prosa, en dos pasadas. `ctr.ei.*`: `ejs`, la identidad de cada ejercicio que el Builder anota al exportar. `ctr.ei.11` exige que el Builder y la app calculen las mismas posiciones en el corpus y en todo el Banco.

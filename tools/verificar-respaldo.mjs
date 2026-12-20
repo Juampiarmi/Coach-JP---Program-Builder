@@ -109,7 +109,7 @@ function leer({ bloques, exportar }){
         if(lib && lib.libre) t.libre = J(lib);
         else {
           let en = a.parsearPizarraSB(its.slice(), { titulo: tit }); if(a.jpAgruparBisetPorTitulo) en = a.jpAgruparBisetPorTitulo(en, tit, false);
-          const donde = k => w.jpCl ? w.jpCl.pos(b.claves, s === 'base' ? 0 : +s.slice(1) - 1, k) : k, pon = (v, n, e) => { const k = donde(v); t.pos[k] = n; t.dosis[k] = tr(e) + (e.restSeconds ? ' · descanso ' + e.restSeconds + ' s' : ''); };
+          const donde = k => w.jpCl ? w.jpCl.pos(b.claves, s === 'base' ? 0 : +s.slice(1) - 1, k) : k, pon = (v, n, e) => { const k = donde(v); t.pos[k] = n; t.dosis[k] = tr(e) + (e.unilateral ? " · " + String(e.unilateral).toLowerCase() : "") + (e.restSeconds ? ' · descanso ' + e.restSeconds + ' s' : ''); };
           Array.from(en).forEach((e, k) => { if(e.tipo === 'simple') pon('e' + k, e.titulo, e); else if(e.tipo === 'hueco'){ if(t.pos['e' + k] == null) t.pos['e' + k] = '\u0000' + e.nombre; } else if(e.tipo === 'biserie') e.subs.forEach((x, j) => pon(x.idxOrig != null ? 'e' + x.idxOrig : 'b' + k + 's' + j, x.nombre, x)); });
           if(exportar === true){
             t.pdf = (w.JPFS.bloque(its.slice(), tit).ejercicios || []).map(e => e.nombre + ': ' + (e.dosis ? (e.dosis.series || '?') + ' × ' + (e.dosis.reps || '?') + (e.dosis.rest ? ' · descanso ' + e.dosis.rest + ' s' : '') : '')).join(' | ');

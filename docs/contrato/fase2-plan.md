@@ -1,6 +1,6 @@
 # Fase 2 · Plan de migración
 
-Estado: **Etapas A y B publicadas en la v89** (2026-12-20). C espera la revisión de [ejercicios-lado.md](ejercicios-lado.md); D, sin empezar.
+Estado: **Etapas A y B publicadas en la v89; Etapa C, en la v90** (2026-12-20). D, sin empezar.
 
 ## La idea en tres renglones
 
@@ -115,7 +115,9 @@ Van después de la A, porque cambian posiciones y dependen de ella.
 
 Hoy la regla por nombre marca 110: 62 son claros y 48 convendría revisarlos (al final). También se le escapan algunos, así que les saca el «por lado» cuando sí corresponde.
 
-### Reemplazos: no miran las lesiones
+**Cómo quedó:** los valores aprobados viven en el código (`src/coach/ejercicios-lado.js`). El campo `lado` se guarda solo en los ejercicios que cambies en su ficha, así la biblioteca no crece. Si el nombre no está en la tabla, vale la regla por nombre.
+
+### Reemplazos: no miraban las lesiones
 
 Los reemplazos que ve el alumno en «Cambiar» se filtran por género y sede, **no por lesión ni por ejercicios prohibidos**. Prueba con un alumno ficticio con lesión de hombro: 610 de 1912 alternativas cargan el hombro, repartidas en 231 de 483 ejercicios.
 
@@ -126,6 +128,8 @@ Regla propuesta, en orden:
 3. **Patrón:** primero el mismo patrón de movimiento (ya funciona).
 4. **Riesgo:** no se ofrece uno que cargue la zona lesionada, salvo que el ejercicio que vos indicaste ya la cargue. En ese caso van primero los que no la cargan.
 5. **Elegidos por vos:** se respetan siempre, con aviso en el panel.
+
+**Cómo quedó:** si una regla choca con otra, gana la de más arriba: un prohibido no se ofrece aunque lo hayas elegido. «Elegidos por vos» son los que elegís para ese alumno; los fijados para todos también pasan por el filtro. Con lesión de hombro, las alternativas que lo cargan bajaron de 610 a 98, y en las 98 el ejercicio indicado ya lo cargaba.
 
 No necesita campos nuevos: `riesgo`, `equipo` y `patrón` ya están completos en la biblioteca.
 
