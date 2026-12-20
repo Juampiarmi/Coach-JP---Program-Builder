@@ -3593,6 +3593,28 @@
         win.ondularMesocicloAutomatico({ silencioso: true }); var tr = bs[0], x3 = tr.weekItems[2]; o.s3Tri = [x3[1], x3[3], x3[5]]; o.otroBloque = co.weekItems[2][1]; o.sinReescribir = win.jpSemanasAReescribir(P()); o.descarga = /^3x8-10 por lado .*RIR 3-4$/.test(tr.weekItems[3][1]); o.propio = N.pisoRir({ tipo: 'list', titulo: 'Fuerza · Peso muerto', items: ['Peso muerto convencional', '5x5 | RIR 2'], tips: 'Mi pauta', objective: 'Mi objetivo' }); o.delBanco = (S.banco || []).filter(function(r){ return (r.dias || []).some(function(x){ return (x.bloques || []).some(function(b){ return N.pisoRir(b); }); }); }).length;
         N.cambiar(tr.id, { fam: T3.fam, nivel: 2 }, a); tr = win.findBlock(tr.id); o.cambiaNivel = [1, 2, 3].every(function(k){ return J(tr.weekItems[k]) === J(win.jpOndularBloque(tr.items, k, false, 1)); }) && /^3x/.test(tr.weekItems[2][1]); o.bajoCero = o.bajoCero.slice(0, 6); return o;
       }
+      if(i.caso === 'recalculo'){
+        /* Etapa D: S1 cambia después de «Ondular» y las semanas se recalculan con el mismo tope de RIR 1 */
+        var CE = /RIR\s*(?:0\b|\d\s*-\s*0\b)|RPE\s*(?:10|9[.,]5|\d+(?:[.,]5)?\s*-\s*(?:10|9[.,]5))/i, cf0 = win.confirm; win.confirm = function(){ return true; }; o = { marcados: 0, recalculados: 0, bajoCero: [], conTope: true, cambio: 0 };
+        try{
+          [false, true].forEach(function(est){
+            var a = alta(), arma = function(q){ var b = pone({ fam: 'HT-TRI-01', nivel: 1 }, a), m = N.armar(q); b.items = m.items; b.tips = m.tips; b.titulo = m.titulo; b.objective = m.objective; return b; }, bs = TODAS.map(arma);      /* armados sobre una triserie: insertar otro peso muerto L3 reemplazaría al anterior */
+            var aRir1 = arma(T3); aRir1.items[1] = aRir1.items[1].replace(/RIR\s*[\d-]+/, 'RIR 1'); aRir1.items[3] = aRir1.items[3].replace(/RIR\s*[\d-]+/, 'RPE 9');
+            var otro = arma(T3), pm = arma(PM3), todos = bs.concat([aRir1, otro, pm]);
+            win.ondularMesocicloAutomatico({ estructurado: est }); o.marcados += todos.filter(function(b){ return b.prog && b.prog.e === (est ? 1 : 0); }).length;
+            var antes = todos.map(function(b){ return J(b.weekItems); });
+            todos.forEach(function(b){ var k = b.items.findIndex(function(l){ return /^\s*\d+\s*x\s*\d/i.test(l); }); b.items[k] = b.items[k].replace(/^\s*(\d+)/, function(m, n){ return String(+n + 1); }); });
+            var l0 = otro.items[0]; otro.items[0] = l0.replace(/^(A1\.\s*).*/, '$1Press Arnold sentado'); o.cambio += otro.items[0] !== l0 ? 1 : 0;
+            win.JPProg.sincronizar(P());
+            todos.forEach(function(b, j){
+              if(J(b.weekItems) !== antes[j]) o.recalculados++;
+              [1, 2, 3].forEach(function(k){ if(J(b.weekItems[k]) !== J(win.jpOndularBloque(b.items, k, est, 1))) o.conTope = false; if(k < 3) b.weekItems[k].forEach(function(l){ if(CE.test(l)) o.bajoCero.push(b.titulo + ' S' + (k + 1) + ': ' + l); }); });
+            });
+            if(!est){ o.tri3 = otro.weekItems[2].filter(function(l, k){ return k % 2; }); o.pm3 = pm.weekItems[2].filter(function(l){ return /RIR|RPE/.test(l); }); o.rir1 = [aRir1.weekItems[2][1], aRir1.weekItems[2][3]]; }
+          });
+          o.bajoCero = o.bajoCero.slice(0, 6); return o;
+        } finally { win.confirm = cf0; }
+      }
       if(i.caso === 'progresion'){
         var a = alta(), CE = /RIR\s*(?:0\b|\d\s*-\s*0\b)|RPE\s*(?:10|9[.,]5|\d+(?:[.,]5)?\s*-\s*(?:10|9[.,]5))/i; pone(T3, a); N.insertar(PM3, a); var co = win.newBlock('list'); co.sportsPizarra = true; co.category = 'strength'; co.titulo = 'Curl'; co.items = ['Curl martillo', '3x12 | RIR 1']; P().dias[1].bloques.push(co);
         var ver = function(modo){ return win.JPX.filas(P(), 0, { modo: modo }).reduce(function(n, r){ return n.concat(r.celdas.filter(function(c){ return (c.k === 1 || c.k === 2) && CE.test(c.sug); }).map(function(c){ return r.nombre + ' S' + (c.k + 1) + ': ' + c.sug; })); }, []); };

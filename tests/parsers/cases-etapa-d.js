@@ -15,3 +15,9 @@
     c('etd.08', 'robusto', { roto: false, deshacer: true, pesoOk: true }, 'Un `prog` mal formado se descarta sin tocar las semanas, Deshacer vuelve al estado anterior y el campo pesa 80 bytes o menos')
   ]);
 })();
+(function(){
+  window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
+    { id: 'etd.09', area: 'Semanas que siguen a S1 (Etapa D)', fn: 'v94', input: { caso: 'recalculo' }, modo: 'subset', nota: 'Al cambiar S1 después de «Ondular», la triserie y el peso muerto (las 42 combinaciones, con S1 en RIR 1 o un ejercicio cambiado) se recalculan sin bajar de RIR 1 en S2 ni S3',
+      expect: { marcados: 90, recalculados: 90, bajoCero: [], conTope: true, cambio: 2 } }
+  ]);
+})();
