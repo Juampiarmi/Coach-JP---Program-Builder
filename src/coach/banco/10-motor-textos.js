@@ -10,13 +10,14 @@
   function nzz(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
 
   /* ---------- base de conocimiento por patrón: objetivo + set-up + cue + cuidado + tempo ---------- */
-  /* los textos de cada patrón (objetivo, set-up, cue, cuidado) viven en el diccionario: src/shared/i18n/es.motor.js, claves motor.kb.<patrón>.<o|s|c|x>; acá solo queda el tempo */
+  /* los textos de cada patrón viven en el diccionario; acá solo queda el tempo. Los que escribe el Banco son los cortos (músculo, objetivo, ejecución y cuidado):
+     src/shared/i18n/es.tips.js, claves motor.kb.<patrón>.<m|oc|h|n>. Los largos (o|s|c|x, es.motor.js) los usan los tips con IA y la ficha de la biblioteca. */
   function T(k, p){ return (typeof window.jpT === 'function') ? window.jpT(k, p) : k; }
-  var KB_TEMPO = {'press_h':'3010', 'press_inc':'3110', 'aper':'3011', 'fondos':'3010', 'pullover':'3011', 'press_v':'2011', 'lateral':'2011', 'delt_post':'2011', 'trap':'1012', 'tracc_v':'2011', 'remo':'2011', 'lumbar':'2012', 'rdl':'3110', 'pmuerto':'2010', 'hip':'2011', 'glute_iso':'2011', 'abduccion':'2011', 'aduccion':'3011', 'sentadilla':'3010', 'prensa':'3110', 'hack':'3110', 'unilat':'2110', 'curl_fem':'3110', 'ext_cuad':'3011', 'gemelo':'2211', 'curl':'3011', 'triceps':'2011', 'triceps_oh':'3011', 'curl_mart':'2011', 'olim_clean':'10X0', 'olim_snatch':'10X0', 'olim_cj':'10X0', 'core_ant':'3011', 'core_flex':'3011', 'rdl_def':'3210', 'bulg_incl':'3110', 'patada_cruz':'3011', 'puente_uni':'3012', 'hiper45':'3110', 'gen':'2011'};
+  var KB_TEMPO = {'press_h':'3010', 'press_inc':'3110', 'aper':'3011', 'fondos':'3010', 'pullover':'3011', 'press_v':'2011', 'lateral':'2011', 'delt_post':'2011', 'trap':'1012', 'tracc_v':'2011', 'remo':'2011', 'lumbar':'2012', 'rdl':'3110', 'pmuerto':'2010', 'hip':'2011', 'glute_iso':'2011', 'abduccion':'2011', 'aduccion':'3011', 'sentadilla':'3010', 'prensa':'3110', 'hack':'3110', 'unilat':'2110', 'curl_fem':'3110', 'ext_cuad':'3011', 'gemelo':'2211', 'curl':'3011', 'triceps':'2011', 'triceps_oh':'3011', 'flex_tri':'2011', 'curl_mart':'2011', 'olim_clean':'10X0', 'olim_snatch':'10X0', 'olim_cj':'10X0', 'core_ant':'3011', 'core_flex':'3011', 'rdl_def':'3210', 'bulg_incl':'3110', 'patada_cruz':'3011', 'puente_uni':'3012', 'hiper45':'3110', 'gen':'2011'};
   var KB = {};
   Object.keys(KB_TEMPO).forEach(function(id){
-    var e = { t: KB_TEMPO[id] };
-    ['o', 's', 'c', 'x'].forEach(function(f){ Object.defineProperty(e, f, { enumerable: true, get: function(){ return T('motor.kb.' + id + '.' + f); } }); });
+    var e = { id: id, t: KB_TEMPO[id] };
+    ['o', 's', 'c', 'x', 'm', 'oc', 'h', 'n'].forEach(function(f){ Object.defineProperty(e, f, { enumerable: true, get: function(){ return T('motor.kb.' + id + '.' + f); } }); });
     KB[id] = e;
   });
   /* ejercicio -> patrón del KB (el primero que coincide) */
@@ -38,7 +39,7 @@
     [/aperturas|cruce de cables|pec deck|contractor de pecho/, 'aper'],
     [/fondos en paralelas|fondos de triceps/, 'fondos'],
     [/pull-?over/, 'pullover'],
-    [/press militar|press de hombros|press arnold|push press|strict press/, 'press_v'],
+    [/press militar|press de hombros|press arnold|push press|strict press|press lateral alternado/, 'press_v'],
     [/elevaciones laterales|elevacion lateral/, 'lateral'],
     [/pajaro|elevaciones posteriores|cruce de cables deltoides|face pull|deltoide posterior/, 'delt_post'],
     [/encogimientos/, 'trap'],
@@ -59,7 +60,8 @@
     [/extension de cuadriceps/, 'ext_cuad'],
     [/gemelos|talones/, 'gemelo'],
     [/(extension|extensiones) (de )?triceps.*(tras nuca|sobre la cabeza|overhead)/, 'triceps_oh'],
-    [/triceps|press frances|press de banca agarre cerrado|patada de triceps|flexiones diamante|flexiones cerradas/, 'triceps'],
+    [/flexiones diamante|flexiones cerradas|diamond push|close-grip push/, 'flex_tri'],      /* antes caían en las extensiones de tríceps («extendé hasta bloquear sin sacudir») */
+    [/triceps|press frances|press de banca agarre cerrado|patada de triceps/, 'triceps'],
     [/curl martillo|curl con agarre neutro/, 'curl_mart'],
     [/curl/, 'curl'],
     [/rueda abdominal|plancha|pallof|dead bug|bird dog|hollow|woodchopper|copenhagen/, 'core_ant'],
@@ -113,19 +115,6 @@
   var TAG = { O: 'FUERZA', F: 'FUERZA', H: 'HIPERTROFIA', B: 'HIPERTROFIA', T: 'HIPERTROFIA', A: 'ACCESORIO', M: 'FINISHER', K: 'CARDIO', C: 'CORE' };
   var PREF = { O: 'Olímpico', F: 'Fuerza principal', H: 'Hipertrofia', A: 'Accesorios', M: 'Finisher', K: 'Cardio', C: 'Core' };
 
-  /* ---------- notas por rol: por qué está en la sesión, cómo se progresa y qué se tiene que sentir ----------
-     cada rol trae [intermedio, avanzado]. Las líneas empiezan con una etiqueta en mayúsculas (el importador las toma como pautas del bloque). */
-  var N_ROL = {};
-  ['O', 'F', 'H', 'A', 'B', 'T', 'C'].forEach(function(r){
-    var o = {};
-    ['pq', 'pr', 'se'].forEach(function(f){ Object.defineProperty(o, f, { enumerable: true, get: function(){ return [T('motor.rol.' + r + '.' + f + '.i'), T('motor.rol.' + r + '.' + f + '.a')]; } }); });
-    N_ROL[r] = o;
-  });
-  function notasRol(rol, av){
-    var N = N_ROL[rol]; if(!N) return { pre: [], pos: [] };
-    var k = av ? 1 : 0;
-    return { pre: ['POR QUÉ ESTÁ ACÁ: ' + N.pq[k]], pos: ['PROGRESIÓN: ' + N.pr[k], 'SENSACIÓN OBJETIVO: ' + N.se[k]] };
-  }
   function porNivel(x, av){ return Array.isArray(x) ? (av && x[1] != null ? x[1] : x[0]) : x; }
 
   /* bloque libre (finisher metabólico o cardio): el coach escribe las líneas tal cual; se usa para lo que no es series x repeticiones.
@@ -141,9 +130,9 @@
     return { txt: L.join('\n'), sets: 0, grupos: [], mins: v.min };
   }
 
-  /* ---------- pautas pedagógicas por bloque: series de aproximación, por qué esa cantidad de series y cómo elegir la carga ----------
-     Los textos viven en el diccionario (motor.ped.* en src/shared/i18n/es.pedagogia.js y en.pedagogia.js); acá solo se calculan los números reales del bloque (series, repeticiones, RIR)
-     y se arma el texto con jpT(). Sin "NxM" dentro del texto (el importador lo leería como una dosis). Los rótulos (motor.lbl.*) los reconocen las listas de exclusión del Builder. */
+  /* ---------- dosis del bloque en una línea: por qué esa cantidad de series y cuándo subir el peso ----------
+     Los textos viven en el diccionario (motor.ped.* en src/shared/i18n/es.pedagogia.js y en.pedagogia.js); acá solo se calculan los números reales del bloque y se arma el texto con jpT().
+     Sin "NxM" dentro del texto (el importador lo leería como una dosis). Los rótulos (motor.lbl.*) los reconocen las listas de exclusión del Builder. */
   /* ejercicios que se hacen de a un lado por vez: su dosis es SIEMPRE por lado (cada serie = un lado y después el otro). Una sola regla para todas las plantillas, el editor del Banco y los swaps. */
   var RX_UNILATERAL = /a una (pierna|mano|brazo)|unilateral|bulgar|bulgarian|split squat|step ?up|step ?down|pistol|zancada|plancha lateral|pallof|dead bug|bird dog|copenhagen|patada de (gluteo|triceps)|elevaci(on|ones) laterales?.*polea|woodchop|lenador|curl concentrado|curl femoral de pie|abduccion de cadera (en polea|acostada)/;
   function esUnilateral(nombre){ return RX_UNILATERAL.test(nzz(String(nombre).replace(/\s*\(.*\)\s*$/, ''))); }
@@ -160,39 +149,53 @@
     var lo = parseInt(m[1], 10), hi = parseInt(m[2] || m[1], 10);
     return { lo: lo, hi: hi, tiempo: tiempo, lado: lado, txt: lo === hi ? String(lo) : T('motor.ped.rango', { lo: lo, hi: hi }), entre: lo === hi ? String(lo) : T('motor.ped.entre', { lo: lo, hi: hi }) };
   }
-  function rirTexto(rir){
-    var n = String(rir == null ? '' : rir).match(/\d+/g);
-    if(!n) return T('motor.ped.rir.def');
-    var lo = Math.min.apply(null, n.map(Number)), hi = Math.max.apply(null, n.map(Number));
-    if(lo === 0 && hi === 0) return T('motor.ped.rir.r0');
-    if(lo === 0 && hi === 1) return T('motor.ped.rir.r01');
-    if(lo === hi) return lo === 1 ? T('motor.ped.rir.r1') : (lo === 2 ? T('motor.ped.rir.r2') : T('motor.ped.rir.rn', { n: lo }));
-    return T('motor.ped.rir.rango', { lo: lo, hi: hi });
-  }
-  function seriesTxt(n){ return T('motor.ped.serie.efectiva', { n: n }); }
-  function lineasPedagogia(fila, d, ejs, av){
-    var L = [], rol = fila.rol, rr = rangoRepsTxt(conLado(ejs[0], d.reps[0])), rir = d.rir[0], multi = ejs.length > 1;
-    var lib0 = exLib(ejs[0]), grupo = (lib0 && lib0.grupo) ? String(lib0.grupo).toLowerCase() : '';
-    var musculo = grupo === 'piernas/glúteos' ? T('motor.ped.musculo.piernas') : (grupo ? grupo : T('motor.ped.musculo.def'));
-    var dosisTxt = rr.tiempo ? T('motor.ped.dosis.tiempo', { sets: d.sets, rango: rr.txt }) : (rr.hi ? T('motor.ped.dosis.reps', { sets: d.sets, rango: rr.txt, lado: rr.lado ? T('motor.ped.lado.sufijo') : '' }) : d.sets + '');
-    var efectivas = T('motor.ped.efectivas', { dosis: dosisTxt, rir: rirTexto(rir) }) + (rr.lado ? T('motor.ped.efectivas.lado', { sets: d.sets }) : '');
-    var lblAprox = T('motor.lbl.aprox') + ': ';
-    if(!multi && (rol === 'F' || rol === 'H')){
-      L.push(lblAprox + T('motor.ped.aprox.' + rol, { efectivas: efectivas, lado: rr.lado ? T('motor.ped.aprox.lado') : '' }));
-    } else if(!multi && rol === 'A'){
-      L.push(lblAprox + T('motor.ped.aprox.A', { efectivas: efectivas }));
-    }
-    var porQue;
-    if(rol === 'F' || rol === 'H' || rol === 'A' || rol === 'C') porQue = T('motor.ped.porque.' + rol, { series: seriesTxt(d.sets), musculo: musculo });
-    else porQue = T('motor.ped.porque.BT', { sets: d.sets, estaciones: ejs.length === 2 ? T('motor.ped.porque.estaciones.2') : T('motor.ped.porque.estaciones.n', { n: ejs.length }) });
-    L.push(T('motor.lbl.porque') + ': ' + porQue);
-    var carga;
-    if(rol === 'C' || rr.tiempo) carga = T('motor.ped.carga.core', { que: rr.tiempo ? T('motor.ped.carga.core.tiempo', { rango: rr.txt }) : T('motor.ped.carga.core.reps', { rango: rr.txt }), rir: rirTexto(rir) });
-    else if(multi) carga = T('motor.ped.carga.multi', { rango: rr.txt, rir: rirTexto(rir) });
-    else carga = T('motor.ped.carga.single', { entre: rr.entre, lado: rr.lado ? T('motor.ped.lado.sufijo') : '', rir: rirTexto(rir), sube: rr.hi + 3, lo: rr.lo, hi: rr.hi });
-    L.push(T('motor.lbl.carga') + ': ' + carga.charAt(0).toUpperCase() + carga.slice(1));
+  /* SERIES DE APROXIMACIÓN (solo los básicos) y POR QUÉ ESTA CANTIDAD DE SERIES, que arranca con la cantidad real y cierra con la regla para progresar */
+  function lineasPedagogia(fila, d, ejs){
+    var L = [], rol = fila.rol, rr = rangoRepsTxt(conLado(ejs[0], d.reps[0])), multi = ejs.length > 1;
+    var sube = rol === 'O' ? '' : T('motor.ped.sube.' + (rr.tiempo ? 'tiempo' : (sinPeso(ejs[0]) ? 'pc' : 'reps')), { hi: rr.hi || rr.txt, lado: rr.lado ? T('motor.ped.lado.sufijo') : '' });
+    var p = { sets: d.sets, musculo: musculoDe(ejs[0]), reps: d.reps[0] };
+    if(!multi && T('motor.ped.aprox.' + rol) !== 'motor.ped.aprox.' + rol) L.push(T('motor.lbl.aprox') + ': ' + T('motor.ped.aprox.' + rol) + (rr.lado ? T('motor.ped.aprox.lado') : ''));
+    if(multi && rol !== 'C') L.push(dosisMultiTip(ejs.map(function(e, k){ return d.setsL[k] != null ? d.setsL[k] : d.sets; })));
+    else L.push(T('motor.lbl.porque') + ': ' + T('motor.ped.porque.' + rol, p) + (rr.lado ? T('motor.ped.lado.serie') : '') + (rol === 'C' || !sube ? '' : ' ' + sube));
     return L;
   }
+  /* la dosis de un biset / triset: series de cada estación */
+  function dosisMultiTip(sl){
+    var parejas = sl.every(function(x){ return x === sl[0]; });
+    return T('motor.lbl.porque') + ': ' + (parejas ? T('motor.ped.porque.BT', { sets: sl[0] }) : T('motor.ped.porque.BT.distintas', { series: unir(sl) })) + ' ' + T('motor.ped.sube.multi');
+  }
+  function unir(l){ l = l.map(String); return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' ' + T('motor.ped.y') + ' ' + l[l.length - 1]; }
+  /* músculo de un ejercicio en palabras: el del patrón o, si no hay patrón, el grupo de la biblioteca */
+  function musculoDe(nombre){
+    var m = kbDe(nombre).m, l = m ? null : exLib(nombre), g = l ? String(l.grupo === 'Brazos' ? (l.patron || l.grupo) : (l.grupo || '')).toLowerCase() : '';
+    return m || (g === 'piernas/glúteos' ? T('motor.ped.musculo.piernas') : g) || T('motor.ped.musculo.def');
+  }
+  /* objetivo del bloque: una línea con el estímulo y para qué */
+  function objetivoCorto(rol, ejs){
+    if(ejs.length < 2){ var o = kbDe(ejs[0]); return o === KB.gen ? T('motor.obj.gen', { musculo: musculoDe(ejs[0]) }) : o.oc; }
+    if(rol === 'C') return T('motor.obj.core');
+    var v = {}, ms = [];
+    ejs.forEach(function(e){ var m = musculoDe(e); if(!v[m]){ v[m] = 1; ms.push(m); } });
+    return T('motor.obj.multi', { musculos: ms.some(function(m){ return / (y|e) /.test(m); }) ? ms.join(' + ') : unir(ms) });
+  }
+  /* NOTA DEL DÍA: la que escribió el coach, sin lo que ya dicen la transición y las series por estación. Se corta por oración entera (la primera va siempre completa) */
+  var RX_NOTA_REPETIDA = /^(en las? (dos )?rondas? que sobran? |mientras uno trabaja, el otro descansa|(antagonistas )?sin pausa entre |antagonistas sin pausa)/i;
+  function notaCorta(x, multi){
+    var os = String(x || '').trim().match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+(?=\S)[^.!?]*)*[.!?]*(?:\s|$)/g) || [String(x || '')], out = [], n = 0;
+    os = os.map(function(o){ return o.trim(); }).filter(Boolean);
+    if(multi) os = os.filter(function(o, k){ return k === 0 || !RX_NOTA_REPETIDA.test(o); });
+    for(var k = 0; k < os.length; k++){ var w = os[k].split(/\s+/).length; if(k && n + w > 28) break; out.push(os[k]); n += w; }
+    return out.join(' ');
+  }
+  /* ejercicio con el peso del cuerpo: no hay kilos que subir ni bajar */
+  function sinPeso(nombre){ var l = exLib(nombre); return kbDe(nombre).id === 'flex_tri' || !!(l && l.equipo === 'Peso corporal'); }
+  /* técnica de intensidad: con el peso del cuerpo no hay carga que bajar, así que se sigue con una versión más fácil y con un tope claro */
+  function tecnicaTip(tec, nombre){
+    var pc = tec === 'drop' && sinPeso(nombre) && (kbDe(nombre).id === 'flex_tri' ? 'flex' : 'pc');
+    return pc ? T('motor.tec.drop.' + pc) : TEC[tec].tip;
+  }
+  function transicionTip(rest){ return 'TRANSICIÓN: ' + T('motor.ped.trans', { rest: rest }); }
+  function porEstacionTip(sl){ return 'SERIES POR ESTACIÓN: ' + sl.map(function(s, k){ return 'A' + (k + 1) + ' ' + s; }).join(' · ') + '. ' + T('motor.ped.sobran'); }
 
   /* texto de un bloque; devuelve { txt, sets, grupos:[{ej,sets}] } */
   function textoBloque(n, fila, niv, esPrimeroFuerza){
@@ -213,40 +216,24 @@
       L.push(dosis);
     });
     L.push('Rest ' + d.rest + 's');
-    var kb0 = kbDe(ejs[0]), objetivo = kb0.o, nr = notasRol(fila.rol, av);
-    if(multi){
-      var kb1 = kbDe(ejs[1]);
-      objetivo = (fila.rol === 'C' ? 'Trabajás el tronco con ' + ejs.length + ' ejercicios que cubren funciones distintas: ' : 'Encadenás ' + ejs.length + ' ejercicios sin pausa para sumar volumen en menos tiempo: ') + kb0.o.charAt(0).toLowerCase() + kb0.o.slice(1) + ' ' + kb1.o;
-      if(ejs.length > 2){ objetivo += ' ' + kbDe(ejs[2]).o; }
-    }
-    if(av && d.tec && TEC[d.tec]) objetivo += ' La técnica de intensidad (' + TEC[d.tec].lb + ') suma estímulo sin sumar series.';
-    L.push('[OBJETIVO FISIOLÓGICO]'); L.push(objetivo);
+    /* pautas cortas: objetivo en una línea, la nota del día, la dosis, ejecución y cuidado por ejercicio y una sola transición. El tempo va en su renglón TEMPO (en un biset lo pasa el importador) */
+    L.push('[OBJETIVO FISIOLÓGICO]'); L.push(objetivoCorto(fila.rol, ejs));
     L.push('[COACHING TIPS & ESTRATEGIA]');
-    nr.pre.forEach(function(x){ L.push(x); });
-    if(fila.n) [].concat(fila.n).forEach(function(x){ L.push('NOTA DEL DÍA: ' + porNivel(x, av)); });
+    if(fila.n) [].concat(fila.n).forEach(function(x){ L.push('NOTA DEL DÍA: ' + notaCorta(porNivel(x, av), multi)); });
+    lineasPedagogia(fila, d, ejs).forEach(function(x){ L.push(x); });
+    ejs.forEach(function(e, k){
+      var kb = kbDe(e), id = multi ? 'A' + (k + 1) + ' · ' : '';
+      L.push(id + 'EJECUCIÓN: ' + kb.h); L.push(id + 'CUIDADO: ' + kb.n);
+    });
     if(!multi){
-      L.push('SET-UP: ' + kb0.s); L.push('CUE EFICIENTE: ' + kb0.c); L.push('CUIDADO / ERROR COMÚN: ' + kb0.x);
       var tp0 = tempoFila(fila, 0, ejs[0]); L.push('TEMPO: Tempo ' + tp0 + ' (' + tempoTxt(tp0) + ')');
-      /* olímpico: series cortas con descanso completo y la serie termina cuando se ensucia la técnica (sin doble progresión por repeticiones) */
-      if(fila.rol === 'O'){ L.push(T('motor.olim.series', { sets: d.sets, reps: d.reps[0] })); L.push(T('motor.olim.carga', { rir: rirTexto(d.rir[0]) })); }
-      else lineasPedagogia(fila, d, ejs, av).forEach(function(x){ L.push(x); });
-      if(fila.rol === 'F' && av) L.push('TOP SET + BACK-OFF: la primera serie efectiva es el top set a RIR 1; en las siguientes bajá 5-8% la carga y mantené RIR 0-1.');
+      if(fila.rol === 'F' && av) L.push('TOP SET + BACK-OFF: La primera serie va pesada, a RIR 1. En las siguientes bajá 5-8% la carga y quedate en RIR 0-1.');
     } else {
-      ejs.forEach(function(e, k){
-        var kb = kbDe(e), id = 'A' + (k + 1);
-        L.push(id + ' · SET-UP: ' + kb.s);
-        L.push(id + ' · CUE EFICIENTE: Tempo ' + tempoFila(fila, k, e) + ' — ' + kb.c);
-        L.push(id + ' · CUIDADO / ERROR COMÚN: ' + kb.x);
-      });
-      L.push('TRANSICIÓN: pasá de una estación a la otra sin descanso; el descanso de ' + d.rest + 's va recién al terminar cada ronda.');
       var sl = ejs.map(function(e, k){ return setsDe(k); });
-      if(sl.some(function(x){ return x !== sl[0]; })){
-        L.push('SERIES POR ESTACIÓN: ' + ejs.map(function(e, k){ return 'A' + (k + 1) + ' ' + sl[k]; }).join(' · ') + ' series. Hacés las rondas completas mientras las estaciones tengan series y en las rondas que sobran solo la que todavía tiene, con el mismo descanso.');
-      }
-      lineasPedagogia(fila, d, ejs, av).forEach(function(x){ L.push(x); });
+      if(sl.some(function(x){ return x !== sl[0]; })) L.push(porEstacionTip(sl));
+      L.push(transicionTip(d.rest));
     }
-    if(av && d.tec && TEC[d.tec]) L.push(TEC[d.tec].tip);
-    nr.pos.forEach(function(x){ L.push(x); });
+    if(av && d.tec && TEC[d.tec]) L.push(tecnicaTip(d.tec, ejs[ejs.length - 1]));
     var grupos = ejs.map(function(e, k){ var x = exLib(e); return { ej: e, grupo: x ? x.grupo : '', patron: x ? x.patron : '', sets: setsDe(k) }; });
     return { txt: L.join('\n'), sets: ejs.reduce(function(a, e, k){ return a + setsDe(k); }, 0), grupos: grupos, mins: mins };
   }
@@ -289,6 +276,6 @@
   /* registros que llenan los archivos de días (src/coach/banco/1x-*.js) y arma 20-armado.js */
   var D = {}, ESTR = [];
 
-  window.__jpPB = { tempoTxt: tempoTxt, KB: KB, kbDe: kbDe, R: R, textoBloque: textoBloque, textoWarmup: textoWarmup, exLib: exLib, etiquetaEj: etiquetaEj, partesDosis: partesDosis, TEC: TEC, nzz: nzz, D: D, ESTR: ESTR, WU: WU, N_ROL: N_ROL,
+  window.__jpPB = { transicionTip: transicionTip, porEstacionTip: porEstacionTip, dosisMultiTip: dosisMultiTip, objetivoCorto: objetivoCorto, notaCorta: notaCorta, tempoTxt: tempoTxt, KB: KB, kbDe: kbDe, R: R, textoBloque: textoBloque, textoWarmup: textoWarmup, exLib: exLib, etiquetaEj: etiquetaEj, partesDosis: partesDosis, TEC: TEC, nzz: nzz, D: D, ESTR: ESTR, WU: WU,
     minBloque: minBloque, WU_MIN: WU_MIN, nombreCorto: nombreCorto, PREF: PREF, TAG: TAG, tempoFila: tempoFila, esUnilateral: esUnilateral, conLado: conLado };
 })();

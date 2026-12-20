@@ -63,6 +63,7 @@
       ['Remo renegado en plancha', 'Renegade Row'],
       ['Elevaciones frontales alternadas con mancuernas', 'Alternating Dumbbell Front Raise'],
       ['Curl alternado con mancuernas', 'Alternating Dumbbell Curl'],
+      ['Press lateral alternado sentado', 'Seated Alternating Dumbbell Press'],
       ['Pivote rotacional 180° en landmine', 'Landmine 180° Rotational Pivot']
     ]
   };

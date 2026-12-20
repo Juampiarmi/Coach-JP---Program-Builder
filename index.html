@@ -1760,7 +1760,9 @@ const EXTRA_EX = [
   ["Press de pecho inclinado en máquina", "Incline Chest Press Machine", "Pectoral", "Empuje horizontal", "Máquina", "", "Espalda apoyada y escápulas fijas: pecho superior con mucha estabilidad."],
   ["Press de pecho declinado en máquina", "Decline Chest Press Machine", "Pectoral", "Empuje horizontal", "Máquina", "", "Pecho inferior con apoyo total; no encojas los hombros."],
   ["Press inclinado en multipower", "Smith Machine Incline Press", "Pectoral", "Empuje horizontal", "Multipower", "hombro", "Banco a 30°: bajá hasta rozar el pecho alto con los codos a unos 45°."],
-  ["Flexiones con pausa", "Paused Push-up", "Pectoral", "Empuje horizontal", "Peso corporal", "", "Pausa de un segundo abajo, con el cuerpo en línea recta: más tensión sin sumar peso."]
+  ["Flexiones con pausa", "Paused Push-up", "Pectoral", "Empuje horizontal", "Peso corporal", "", "Pausa de un segundo abajo, con el cuerpo en línea recta: más tensión sin sumar peso."],
+  /* v91 · video pendiente: lo carga el coach desde la biblioteca */
+  ["Press lateral alternado sentado", "Seated Alternating Dumbbell Press", "Hombros", "Empuje vertical", "Mancuernas", "hombro", "Espalda apoyada y codos apenas por delante del cuerpo. Un brazo por vez, sin encoger el hombro ni bajar más allá de donde no molesta."]
 ];
 
 /* ---------- 2. UTILIDADES ---------- */
@@ -2182,7 +2184,7 @@ function seedExercises(){
   return out;
 }
 /* Incorpora la biblioteca oficial a un storage ya existente sin pisar lo propio */
-const LIB_VERSION = 10; /* v10: 8 ejercicios sin paréntesis en el nombre (el viejo queda como alias). v9: avisos de la biblioteca guardados con «tumbada» pasan a «acostada» (y espinillas a tibias). v8: 44 ejercicios nuevos (glúteos, abdomen, piernas, gemelos, brazos, hombros, espalda y pectoral) y nombres rioplatenses (acostado en lugar de tumbado; el nombre viejo queda como alias para que los planes ya armados sigan encontrando su video); v7: suma peso muerto rumano con déficit, sentadilla búlgara con torso inclinado y patada de glúteo en polea cruzada (plantillas del Constructor de Glúteos); v5: suma la categoría "Multiarticular / Complejo Atlético"; v6: 16 ejercicios usados por las plantillas del sistema (sync aditivo, no pisa datos existentes) */
+const LIB_VERSION = 11; /* v11: suma press lateral alternado sentado (hombros, video pendiente). v10: 8 ejercicios sin paréntesis en el nombre (el viejo queda como alias). v9: avisos de la biblioteca guardados con «tumbada» pasan a «acostada» (y espinillas a tibias). v8: 44 ejercicios nuevos (glúteos, abdomen, piernas, gemelos, brazos, hombros, espalda y pectoral) y nombres rioplatenses (acostado en lugar de tumbado; el nombre viejo queda como alias para que los planes ya armados sigan encontrando su video); v7: suma peso muerto rumano con déficit, sentadilla búlgara con torso inclinado y patada de glúteo en polea cruzada (plantillas del Constructor de Glúteos); v5: suma la categoría "Multiarticular / Complejo Atlético"; v6: 16 ejercicios usados por las plantillas del sistema (sync aditivo, no pisa datos existentes) */
 /* nombres que cambiaron al español rioplatense: el viejo queda como alias (los planes ya armados lo nombran con él y siguen resolviendo el ejercicio, su video y sus avisos) */
 const RENOMBRES_EJ = [['Curl femoral tumbado', 'Curl femoral acostado'], ['Curl femoral a una pierna tumbado', 'Curl femoral a una pierna acostado'], ['Elevación posterior tumbado', 'Elevación posterior acostado'],
   /* v10: nombres sin paréntesis (en la tarjeta quedaban dos paréntesis seguidos: «… (Mancuernas) (Incline Dumbbell Curl)») */
@@ -4095,12 +4097,12 @@ function jpLgFichaEj(ex){
   const campo = ex.grupo === 'Full Body / Cardio' || ex.equipo === 'Cardio' || jpEstacion(ex) === 'pista';
   const kb = (window.__jpPB && window.__jpPB.kbDe) ? window.__jpPB.kbDe(ex.es) : null;
   const generico = !kb || /grupo muscular objetivo con técnica controlada/.test(kb.o || '');
-  const objetivo = !generico ? kb.o : (campo
+  const objetivo = !generico ? (kb.oc || kb.o) : (campo
     ? 'Suma capacidad aeróbica y de fuerza-resistencia con ' + ex.es + ': el esfuerzo se regula con el RIR indicado y la técnica no se negocia aunque llegue la fatiga.'
     : 'Estimulás ' + String(ex.grupo || 'el grupo muscular objetivo').toLowerCase() + (ex.patron ? ' (' + String(ex.patron).toLowerCase() + ')' : '') + ' con ' + ex.es + ', técnica controlada y rango completo.');
   const cue = !generico && kb.c ? kb.c : '';
   const CAU = window.CoachAuto;
-  const pautaLineas = codigo => (CAU && CAU.tipsBanco) ? CAU.tipsBanco(ex, { ath: null, codigo: codigo || '' }) : [];
+  const pautaLineas = codigo => (CAU && CAU.tipsBanco) ? CAU.tipsBanco(ex, { ath: null, codigo: codigo || '', corto: true }) : [];
   const pauta = pautaLineas('').join('\n') || (ex.es.toUpperCase() + ': ' + ([ex.aviso, cue].filter(Boolean).join(' ') || 'Ejecución controlada y rango completo; si una articulación molesta, regresioná el ejercicio.'));
   return { objetivo: objetivo, pauta: pauta, pautaLineas: pautaLineas };
 }
@@ -4180,7 +4182,7 @@ function jpLgReemplazarLista(b, ath, estricto){
   const itemViejo = (Array.isArray(b.items) ? b.items : []).map(l => JP_RX_ALINEA.exec(String(l).trim())).filter(m => m && norm(/^(.+?)(\s+[—–]\s+.*)?$/.exec(m[4])[1].trim()) === norm(nuevoNombre))[0];
   const codigoEst = itemViejo ? itemViejo[1].toUpperCase() + itemViejo[2] : '';
   if(codigoEst) b.tips = String(b.tips || '').split(/\r?\n/).filter(l => !new RegExp('^\\s*' + codigoEst + '\\s*·', 'i').test(l)).join('\n');
-  else if(p.grupo.length === 1) b.tips = String(b.tips || '').split(/\r?\n/).filter(l => !/^\s*(SET-?UP|CUE EFICIENTE|CUIDADO)/i.test(l)).join('\n');
+  else if(p.grupo.length === 1) b.tips = String(b.tips || '').split(/\r?\n/).filter(l => !/^\s*(SET-?UP|CUE EFICIENTE|EJECUCI[ÓO]N|CUIDADO)/i.test(l)).join('\n');
   const lineasAlt = fichaAlt.pautaLineas ? fichaAlt.pautaLineas(codigoEst).join('\n') : fichaAlt.pauta;
   if(lineasAlt) b.tips = (b.tips ? b.tips + '\n' : '') + lineasAlt;
   return { viejo: e.es, nuevo: alt.es, estacion: jpEstacionLb(jpEstacion(alt), alt) };
@@ -4278,6 +4280,15 @@ function jpBisTips(tips, nombre){
   const corto = String(nombre || '').toUpperCase();
   return String(tips || '').split(/\n+/).map(l => l.trim()).filter(Boolean).map(l => (corto && RX_BIS_ROTULO.test(l)) ? corto + ' · ' + l : l).join('\n');
 }
+/* pautas cortas del Banco (EJECUCIÓN y CUIDADO, sin SET-UP): al juntar bloques cada renglón lleva el código de su estación (A3 · EJECUCIÓN) y la dosis, las series por estación y la transición se escriben una sola vez */
+function jpTipsCortas(t){ t = String(t || ''); return /^(?:A\d · )?EJECUCIÓN: /m.test(t) && /^POR QUÉ ESTA CANTIDAD DE SERIES: /m.test(t) && !/SET-UP: /.test(t); }
+function jpBisTipsCortas(tips, nombre, desde){
+  return String(tips || '').split(/\n+/).map(l => l.trim()).filter(l => l && !/^(TRANSICIÓN|SERIES POR ESTACIÓN|POR QUÉ ESTA CANTIDAD DE SERIES): /.test(l)).map(l => {
+    if(/^TEMPO: Tempo /.test(l)) return nombre ? l.replace('TEMPO: ', 'TEMPO: ' + nombre + ' · ') : l;
+    if(/^A\d · /.test(l)) return l.replace(/^A(\d)/, (m, n) => 'A' + (+n + desde - 1));
+    return nombre && !/^TEMPO:/.test(l) && RX_BIS_ROTULO.test(l) ? 'A' + desde + ' · ' + l : l;
+  }).join('\n');
+}
 /* cambia un bloque suelto por su versión portátil: nombre en el título y en las líneas, objetivo y pautas de la ficha del ejercicio nuevo; devuelve el modelo nuevo o null */
 function jpBisPortatil(b, m, opt, contra){
   const PB = window.__jpPB, EST = PB.EST, e = m.ex[0];
@@ -4299,7 +4310,7 @@ function jpBisPortatilCon(b, m, nuevo){
   if(copia.weekItems) Object.keys(copia.weekItems).forEach(k => { if(Array.isArray(copia.weekItems[k])) copia.weekItems[k] = cambiar(copia.weekItems[k]); });
   if(String(copia.titulo || '').indexOf(viejo) >= 0) copia.titulo = String(copia.titulo).replace(viejo, nuevo); else if(!/^(Fuerza principal|Hipertrofia|Accesorios)\s*[–-]/i.test(copia.titulo || '')) copia.titulo = nuevo;
   const kb = PB.kbDe ? PB.kbDe(nuevo) : null;
-  if(kb){ copia.objective = kb.o || copia.objective; copia.tips = ['SET-UP: ' + kb.s, 'CUE EFICIENTE: ' + kb.c, 'CUIDADO / ERROR COMÚN: ' + kb.x].filter(l => !/undefined/.test(l)).join('\n'); }
+  if(kb){ copia.objective = kb.oc || copia.objective; copia.tips = ['EJECUCIÓN: ' + kb.h, 'CUIDADO: ' + kb.n].join('\n'); }
   const m2 = EST.parsearBloque(copia);
   if(!m2 || m2.ex.length !== 1 || m2.ex[0].nombre !== ex.es) return null;
   return { b: copia, m: m2 };
@@ -4333,11 +4344,21 @@ function jpBisFusionar(d, bx, mx, grupo){
   bx.titulo = conPrefijo ? 'Hipertrofia – ' + tipo + ' ' + nombres.join(' + ') + ' (' + PB.minBloque(sets, exs.length, rest) + ' MIN)' : tipo + ' · ' + nombres.join(' + ');
   bx.items = items; bx.restSeconds = rest; bx.modalidad = 'hipertrofia'; bx.category = bx.category || 'strength';
   if(wi) bx.weekItems = wi; else delete bx.weekItems;
+  const sl = exs.map(e => e.efectivas || e.sets || 0);
+  if(todos.every(x => jpTipsCortas(x.b.tips)) && PB.dosisMultiTip){
+    let k = 1; const T = [];
+    todos.forEach(x => { T.push(jpBisTipsCortas(x.b.tips, x.m.ex.length === 1 ? x.m.ex[0].nombre : '', k)); k += x.m.ex.length; });
+    if(sl.some(s => s !== sl[0])) T.push(PB.porEstacionTip(sl));
+    T.push(PB.transicionTip(rest));
+    const L = T.join('\n').split('\n').filter((l, i, t) => !/^TÉCNICA · /.test(l) || t.indexOf(l) === i), i0 = L.findIndex(l => !/^NOTA DEL DÍA: /.test(l));
+    L.splice(i0 < 0 ? L.length : i0, 0, PB.dosisMultiTip(sl));
+    bx.objective = PB.objetivoCorto('B', nombres); bx.tips = L.join('\n');
+  } else {
   bx.objective = todos.map(x => String(x.b.objective || '').trim()).filter(Boolean).join(' ');
   bx.tips = todos.map(x => jpBisTips(x.b.tips, x.m.ex.length === 1 ? x.m.ex[0].nombre : '')).filter(Boolean).join('\n');
-  const sl = exs.map(e => e.efectivas || e.sets || 0);
   if(sl.some(s => s !== sl[0])) bx.tips += '\nSERIES POR ESTACIÓN: ' + sl.map((s, k) => 'A' + (k + 1) + ' ' + s).join(' · ') + ' series. Hacés las rondas completas mientras las estaciones tengan series y en las rondas que sobran solo la que todavía tiene, con el mismo descanso.';
   bx.tips += '\nTRANSICIÓN: pasá de una estación a la otra sin descanso; el descanso de ' + rest + ' s va recién al terminar cada ronda.';
+  }
   if(bx.subtitulo) bx.subtitulo = tipo + ' · sin pausa entre estaciones';
   grupo.forEach(x => { const i = d.bloques.indexOf(x.b); if(i >= 0) d.bloques.splice(i, 1); });
   return bx;
@@ -6680,7 +6701,7 @@ const IMP_RX_ETIQ = /^[\s*_>\-–•·]*(objetivo(?:\s+del\s+est[ií]mulo)?(?:\s
    "CUE MOTOR", "ERROR COMÚN"): son coaching tips del bloque, nunca prescripción */
 /* cabecera de un cue motor, con o sin emoji delante y con o sin letra de estación (biset): "🎯 SET-UP:", "⚡ ACCIÓN:", "🛑 ERROR:", "• A1 🎯 SET-UP:" */
 const IMP_EMO = '(?:[\\u2190-\\u2BFF\\uFE0F\\u200D]|[\\uD83C-\\uD83F][\\uDC00-\\uDFFF])';
-const IMP_RX_TIPHEAD = new RegExp('^[\\s*_>\\-–•·]*(?:' + IMP_EMO + '{1,4}\\s*)?(?:[A-F]\\d\\s*[·:.)\\-–]*\\s*(?:' + IMP_EMO + '{1,4}\\s*)?)?(?:(?:set[\\s-]*up|control\\s+de\\s+la\\s+fase|fase\\s+exc[eé]ntrica|intenci[oó]n\\s+neuromuscular|cue\\s+motor|cue\\s+t[eé]cnico|cue\\s+eficiente|error\\s+com[uú]n)\\b|(?:acci[oó]n|clave|cuidado|transici[oó]n|foco(?:\\s+motor)?|error(?:\\s+a\\s+evitar)?)\\s*:)', 'i');
+const IMP_RX_TIPHEAD = new RegExp('^[\\s*_>\\-–•·]*(?:' + IMP_EMO + '{1,4}\\s*)?(?:[A-F]\\d\\s*[·:.)\\-–]*\\s*(?:' + IMP_EMO + '{1,4}\\s*)?)?(?:(?:set[\\s-]*up|control\\s+de\\s+la\\s+fase|fase\\s+exc[eé]ntrica|intenci[oó]n\\s+neuromuscular|cue\\s+motor|cue\\s+t[eé]cnico|cue\\s+eficiente|error\\s+com[uú]n)\\b|(?:acci[oó]n|clave|ejecuci[oó]n|cuidado|transici[oó]n|foco(?:\\s+motor)?|error(?:\\s+a\\s+evitar)?)\\s*:)', 'i');
 /* una línea de tips queda sin emoji ni viñeta; la letra de la estación se conserva ("A1 · SET-UP: ...") */
 function impNormTipLinea(t){
   let s = String(t || '').trim().replace(/^[\s*_>\-–•·]+/, '');
@@ -6689,7 +6710,7 @@ function impNormTipLinea(t){
   const m = s.match(/^([A-F]\d)\b\s*[·:.)\-–]*\s*/i);
   if(m){
     const resto = s.slice(m[0].length).replace(rxEmo, '');
-    if(/^(?:set[\s-]*up|acci[oó]n|clave|cuidado|foco|error|control|fase|intenci[oó]n|cue)/i.test(resto)) return m[1].toUpperCase() + ' · ' + resto;
+    if(/^(?:set[\s-]*up|acci[oó]n|clave|ejecuci[oó]n\s*:|cuidado|foco|error|control|fase|intenci[oó]n|cue)/i.test(resto)) return m[1].toUpperCase() + ' · ' + resto;
   }
   return s;
 }
@@ -19646,13 +19667,13 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
   /* línea guía del panel: la pauta del coach para ESE ejercicio (cue eficiente) y, si no hay, la primera frase del objetivo del bloque */
   function qrGuia(c, e, i){
     var tips = String(c.tp || '').split(/\\n+|<br\\s*\\/?>/i).map(qrPlano).filter(Boolean), L = regLetra(c, i), nom = regNombreCorto(e.nombre).toLowerCase(), hit = '', kind = 'PAUTA';
-    tips.some(function(l){ var mm = /^([A-F]\\d)\\s*·\\s*CUE EFICIENTE\\s*:\\s*(.+)$/i.exec(l); if(mm && mm[1].toUpperCase() === L){ hit = mm[2]; return true; } return false; });
+    tips.some(function(l){ var mm = /^([A-F]\\d)\\s*·\\s*(?:CUE EFICIENTE|EJECUCI[ÓO]N)\\s*:\\s*(.+)$/i.exec(l); if(mm && mm[1].toUpperCase() === L){ hit = mm[2]; return true; } return false; });
     if(!hit && nom) tips.some(function(l){
       var mm = /^([^:]{3,60}):\\s*(.+)$/.exec(l), et = mm ? mm[1].toLowerCase() : '';
-      if(mm && !/^(set-up|cue eficiente|cuidado|tempo|ramp-up|nota|transici|progresi|[a-f]\\d\\s*·)/.test(et) && (et.indexOf(nom) >= 0 || nom.indexOf(et) >= 0)){ hit = mm[2]; return true; }
+      if(mm && !/^(set-up|cue eficiente|ejecuci|cuidado|tempo|ramp-up|nota|transici|progresi|[a-f]\\d\\s*·)/.test(et) && (et.indexOf(nom) >= 0 || nom.indexOf(et) >= 0)){ hit = mm[2]; return true; }
       return false;
     });
-    if(!hit && c.ex.length === 1) tips.some(function(l){ var mm = /^CUE EFICIENTE\\s*:\\s*(.+)$/i.exec(l); if(mm){ hit = mm[1]; return true; } return false; });
+    if(!hit && c.ex.length === 1) tips.some(function(l){ var mm = /^(?:CUE EFICIENTE|EJECUCI[ÓO]N)\\s*:\\s*(.+)$/i.exec(l); if(mm){ hit = mm[1]; return true; } return false; });
     if(!hit){ var o = qrPlano(c.obj); if(o){ hit = o.split(/[.:]\\s/)[0]; kind = 'OBJETIVO'; } }
     return { k: kind, t: qrCorta(hit, 130) };
   }
@@ -61955,15 +61976,18 @@ body{overflow-x:hidden}
     const pre = o.codigo ? o.codigo + ' · ' : '';
     /* una Coach Note ya escrita en el formato del Banco se respeta tal cual */
     const propio = String(ex.aviso || '');
-    if(/(^|\n)\s*SET-?UP\s*:/i.test(propio) && /CUE EFICIENTE\s*:/i.test(propio)){
+    if(!o.corto && /(^|\n)\s*SET-?UP\s*:/i.test(propio) && /CUE EFICIENTE\s*:/i.test(propio)){
       return propio.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => /^[A-F]\d\s*·/.test(l) ? l : pre + l);
     }
     const kb = (window.__jpPB && typeof window.__jpPB.kbDe === 'function') ? window.__jpPB.kbDe(ex.es) : null;
     /* la base del Banco se busca por palabra clave: una abducción CON BANDA caía en las pautas de la máquina ("pila de pesas"). Si el texto habla de máquina o polea y el ejercicio no lo es, se usan las pautas por patrón */
     const deOtroEquipo = !!kb && /m[áa]quina|pila de pesas|polea|cable/i.test([kb.s, kb.c, kb.x].join(' ')) && !/M[áa]quina|Polea|Multipower/.test(String(ex.equipo || ''));
     const generico = !kb || RX_KB_GENERICO.test(kb.o || '') || deOtroEquipo;
+    /* corto: las dos líneas del Banco (EJECUCIÓN · CUIDADO). Se usa cuando el ejercicio entra en un bloque armado con el Banco */
+    const corto = !!(o.corto && kb && kb.h && !RX_KB_GENERICO.test(kb.o || ''));
     let su, cue, cu;
-    if(!generico){ su = kb.s; cue = kb.c; cu = kb.x; }
+    if(corto){ su = kb.h; cu = kb.n; }
+    else if(!generico){ su = kb.s; cue = kb.c; cu = kb.x; }
     else {
       su = propio || CUE_PATRON[ex.patron] || 'Posición estable, columna neutra y rango completo, de punta a punta.';
       cue = RESP[ex.patron] || 'Movimiento controlado y respiración sostenida: la técnica manda por encima de la carga.';
@@ -61982,6 +62006,7 @@ body{overflow-x:hidden}
       });
       if(msgs.length) cu += ' ' + msgs.join(' ');
     }
+    if(o.corto) return [pre + 'EJECUCIÓN: ' + recortarPalabras(su, 24), pre + 'CUIDADO: ' + cu];
     return [pre + 'SET-UP: ' + recortarPalabras(su, 22), pre + 'CUE EFICIENTE: ' + recortarPalabras(cue, 22), pre + 'CUIDADO / ERROR COMÚN: ' + cu];
   }
   /* cualquier texto de tips (IA, importado, escrito a mano) → rótulos del Banco; las líneas sin rótulo conocido quedan como están */
@@ -62102,9 +62127,12 @@ body{overflow-x:hidden}
   }
   /* al cambiar el ejercicio de un bloque: devuelve las pautas nuevas (formato del Banco) si las actuales estaban vacías o eran las automáticas del ejercicio anterior;
      null = el coach las editó a mano y se respetan */
+  const TEXTOS_ANTES = [['Empujá la barra en línea recta y terminá con la cabeza "pasando" por delante de ella.', 'Empujá el peso en línea recta hasta estirar los brazos, con las muñecas sobre los codos.'],
+    ['pies firmes en el piso y la barra sobre la línea del pecho.', 'pies firmes en el piso y el peso sobre la línea del pecho.'], ['Banco a 30°, mancuernas a la altura del pecho', 'Banco a 30°, el peso a la altura del pecho'],
+    ['un poco hacia adentro, sin chocar las mancuernas.', 'un poco hacia adentro, sin rebotar arriba.'], ['rodillas apenas flexionadas, barra pegada a las piernas', 'rodillas apenas flexionadas, el peso pegado a las piernas']];
   function tipsAlCambiarEjercicio(b, exViejo, exNuevo, ath){
     if(!b || !exNuevo) return null;
-    const actual = String(b.tips || '').trim();
+    const actual = TEXTOS_ANTES.reduce((t, p) => t.split(p[0]).join(p[1]), String(b.tips || '').trim());      /* v91: textos corregidos; lo guardado antes sigue contando como automático */
     const auto = !actual || (exViejo && actual === String(notaCompleta(exViejo, b.tempo, ath)).trim());
     return auto ? notaCompleta(exNuevo, b.tempo, ath) : null;
   }
@@ -87456,6 +87484,8 @@ html body #dayPanel .block > .block-h > input.bt{ flex:1 1 0 !important; min-wid
       [e.es, e.en].forEach(function(nm){
         if(!nm) return;
         var t = toks(nm); if(!t.length) return;
+        /* v91: «alternado» cambia el ejercicio: no se agrega si el coach no lo escribió («Press lateral sentado» no pasa a «Press lateral alternado sentado») */
+        if(/\balternad[oa]|\balternating\b/.test(norm(nm)) && !/alternad|alternating/.test(n)) return;
         var inter = q.filter(function(w){ return t.indexOf(w) >= 0; }).length;
         var uni = q.length + t.length - inter;
         var j = inter / uni;
@@ -89492,7 +89522,7 @@ html body #dayPanel#dayPanel .block > .block-h > .blk-modalidad{ max-width:300px
         bloque.coach.tips = bloque.coach.tips || []; bloque.coach.tips.push(c); campo = 'tips'; return;
       }
       /* continuacion de un campo de coaching abierto */
-      if(campo && bloque && !RX_PRESC.test(t) && (t.length >= 28 || /[.!?:]$/.test(t) || /^[-•*·]\s/.test(t) || (campo === 'tips' && /^(?:set[\s-]*up|cue(?:\s+t[eé]cnico|\s+eficiente)?|error(?:\s+com[uú]n)?|cuidado|clave)\b/i.test(c)))){ bloque.coach[campo].push(t.replace(/^[-•*·]\s+/, '')); return; }
+      if(campo && bloque && !RX_PRESC.test(t) && (t.length >= 28 || /[.!?:]$/.test(t) || /^[-•*·]\s/.test(t) || (campo === 'tips' && /^(?:set[\s-]*up|cue(?:\s+t[eé]cnico|\s+eficiente)?|error(?:\s+com[uú]n)?|ejecuci[oó]n(?=\s*:)|cuidado|clave)(?![a-záéíóúñ])/i.test(c)))){ bloque.coach[campo].push(t.replace(/^[-•*·]\s+/, '')); return; }
       campo = '';
       /* linea de ejercicio */
       if(!bloque){
@@ -91617,16 +91647,16 @@ function esLineaDirectiva(text){
 })(typeof window !== 'undefined' ? window : this);
 </script>
 <script>
-/* Diccionario base (español rioplatense) · textos del generador de plantillas: patrones de ejercicio, notas por rol, técnicas de intensidad y entradas en calor.
+/* Diccionario base (español rioplatense) · textos del generador de plantillas: patrones de ejercicio, entradas en calor.
    Generado una vez desde 10-motor-textos.js; a partir de acá se edita este archivo. Claves: motor.kb.* · motor.rol.* · motor.tec.* · motor.wu.* */
 JP_I18N.add('es', {
   "motor.kb.press_h.o": "Cargás pectoral, deltoide anterior y tríceps con la carga más alta de la semana: tu cuerpo recluta las fibras grandes y fuertes, que son las que más crecen.",
-  "motor.kb.press_h.s": "Escápulas juntas y hacia abajo, pies firmes en el piso y la barra sobre la línea del pecho.",
+  "motor.kb.press_h.s": "Escápulas juntas y hacia abajo, pies firmes en el piso y el peso sobre la línea del pecho.",
   "motor.kb.press_h.c": "Bajá controlado hasta rozar el pecho y empujá como si te alejaras del banco.",
   "motor.kb.press_h.x": "No rebotes ni despegues la cadera del banco; si el hombro molesta, cerrá un poco el agarre.",
   "motor.kb.press_inc.o": "Trabajás la porción superior del pecho y el deltoide anterior con el brazo en un ángulo que estira bien el músculo bajo carga.",
-  "motor.kb.press_inc.s": "Banco a 30°, mancuernas a la altura del pecho y escápulas apoyadas.",
-  "motor.kb.press_inc.c": "Empujá hacia arriba y un poco hacia adentro, sin chocar las mancuernas.",
+  "motor.kb.press_inc.s": "Banco a 30°, el peso a la altura del pecho y escápulas apoyadas.",
+  "motor.kb.press_inc.c": "Empujá hacia arriba y un poco hacia adentro, sin rebotar arriba.",
   "motor.kb.press_inc.x": "No subas el banco más de 30-35°: el hombro toma el trabajo y el pecho se apaga.",
   "motor.kb.aper.o": "Llevás el pectoral a posición estirada, donde recibe más tensión mecánica con poca carga y poco estrés articular.",
   "motor.kb.aper.s": "Pecho afuera, escápulas fijas y codos apenas flexionados durante todo el recorrido.",
@@ -91642,7 +91672,7 @@ JP_I18N.add('es', {
   "motor.kb.pullover.x": "No arquees la espalda baja al estirar: el rango termina donde la lumbar se despega.",
   "motor.kb.press_v.o": "Desarrollás los tres deltoides y el tríceps con carga alta y el tronco estable: ahí se construyen hombros fuertes y anchos.",
   "motor.kb.press_v.s": "Glúteos y abdomen contraídos, costillas abajo y muñecas justo encima de los codos.",
-  "motor.kb.press_v.c": "Empujá la barra en línea recta y terminá con la cabeza \"pasando\" por delante de ella.",
+  "motor.kb.press_v.c": "Empujá el peso en línea recta hasta estirar los brazos, con las muñecas sobre los codos.",
   "motor.kb.press_v.x": "No arquees la espalda baja para ayudarte; si pasa, bajá la carga.",
   "motor.kb.lateral.o": "Aislás la porción lateral del deltoides, la que ensancha el contorno del hombro.",
   "motor.kb.lateral.s": "Torso levemente inclinado, codos apenas flexionados y hombros lejos de las orejas.",
@@ -91669,7 +91699,7 @@ JP_I18N.add('es', {
   "motor.kb.lumbar.c": "Subí hasta alinear el tronco, sin pasarte de ahí, y bajá controlado.",
   "motor.kb.lumbar.x": "No hiperextiendas la zona lumbar arriba: el rango termina con el cuerpo recto.",
   "motor.kb.rdl.o": "Cargás isquiotibiales y glúteo en posición estirada: el rango largo es lo que más hipertrofia genera en la cadena posterior.",
-  "motor.kb.rdl.s": "Cadera atrás, rodillas apenas flexionadas, barra pegada a las piernas y espalda neutra.",
+  "motor.kb.rdl.s": "Cadera atrás, rodillas apenas flexionadas, el peso pegado a las piernas y espalda neutra.",
   "motor.kb.rdl.c": "Empujá la cadera hacia atrás como cerrando una puerta con la cola y subí apretando el glúteo.",
   "motor.kb.rdl.x": "No redondees la espalda baja: el rango termina donde la columna pierde su forma.",
   "motor.kb.pmuerto.o": "Entrenás cadena posterior, espalda y agarre con carga máxima: el ejercicio de fuerza más completo del programa.",
@@ -91732,14 +91762,6 @@ JP_I18N.add('es', {
   "motor.kb.olim_cj.s": "Cargada: barra sobre la mitad del pie, espalda neutra y hombros por delante. Envión: barra en el rack con los codos al frente y los pies al ancho de cadera.",
   "motor.kb.olim_cj.c": "Cargada: despegá controlada y acelerá al pasar la rodilla. Envión: flexión corta de rodillas con el torso vertical y empuje explosivo; recibí con los brazos bloqueados.",
   "motor.kb.olim_cj.x": "No inclines el torso en la flexión del envión ni empujes solo con los brazos: el envión es de piernas. Si la barra se va hacia adelante, bajá el peso.",
-  "motor.rol.O.pq.i": "El levantamiento olímpico va justo después de la entrada en calor porque es lo más técnico y explosivo del día: necesita el sistema nervioso fresco. Entrenás potencia (producir fuerza rápido) y coordinación de todo el cuerpo, que después se trasladan al salto, la sentadilla y la bisagra.",
-  "motor.rol.O.pq.a": "El olímpico abre la sesión con el sistema nervioso fresco: es potencia y técnica, no volumen. Cada repetición rápida y limpia mejora la producción de fuerza que después aprovechan los básicos.",
-  "motor.rol.O.pr.i": "Subí entre 1 y 2,5 kg por semana solo si todas las series salieron rápidas, con la barra pegada al cuerpo y una recepción firme. En la S4 de descarga bajá un 10% el peso y trabajá la técnica.",
-  "motor.rol.O.pr.a": "Subí entre 1 y 2,5 kg cuando todas las series salgan rápidas y estables; si una repetición se frena o se ensucia, repetí la carga la semana siguiente. En la S4, 10% menos y técnica.",
-  "motor.rol.O.se.i": "Barra rápida y liviana en las manos y recepción estable, sin perder la postura. Si sentís que tirás con los brazos o que la barra te arrastra, el peso es alto.",
-  "motor.rol.O.se.a": "Velocidad de barra alta y recepciones firmes de la primera a la última serie. Si la velocidad cae, la serie terminó.",
-  "motor.olim.series": "SERIES: {sets} series cortas de {reps} repeticiones con descanso completo: cada repetición tiene que ser de calidad. Si te ayuda, hacé las repeticiones de a una, volviendo a ubicar la barra entre cada una. Antes de la primera serie, 2 o 3 series con la barra sola o muy liviana.",
-  "motor.olim.carga": "CARGA: un peso con el que las repeticiones salgan rápidas y con la misma técnica de la primera ({rir}). En el olímpico la serie termina cuando la técnica se ensucia, nunca al fallo.",
   "motor.kb.curl.o": "Aislás el bíceps y el braquial con el codo fijo: tensión limpia sobre el músculo.",
   "motor.kb.curl.s": "Codos pegados al costado, hombros atrás y torso quieto.",
   "motor.kb.curl.c": "Subí sin mover los codos y bajá en 3 segundos sintiendo el estiramiento.",
@@ -91788,45 +91810,6 @@ JP_I18N.add('es', {
   "motor.kb.gen.s": "Posición estable, postura neutra y el músculo objetivo activado antes de empezar.",
   "motor.kb.gen.c": "Controlá la bajada y buscá la contracción máxima en cada repetición.",
   "motor.kb.gen.x": "No sacrifiques el rango ni la técnica por mover más carga.",
-  "motor.tec.drop": "TÉCNICA · DROP-SET: en la última serie, al llegar al fallo técnico bajá 20-25% la carga y seguí sin descanso hasta un nuevo fallo.",
-  "motor.tec.myo": "TÉCNICA · MYO-REPS: una serie de activación a 1-2 repeticiones del fallo; después 3-4 mini-series de 4-5 repeticiones con 15 segundos de pausa y respiraciones profundas.",
-  "motor.tec.rp": "TÉCNICA · REST-PAUSE: serie hasta el fallo técnico, descansá 15-20 segundos y sacá 2-4 repeticiones más; repetí una vez.",
-  "motor.rol.F.pq.i": "Es el ejercicio que ordena toda la sesión: va primero porque necesita tu sistema nervioso fresco y es donde más peso movés. Si acá sumás carga con técnica limpia, todo lo que viene después rinde más.",
-  "motor.rol.F.pq.a": "Es el ejercicio que define el día: va primero, con el sistema nervioso fresco y la carga más alta de la sesión. Acá se gana la fuerza que después se convierte en volumen de calidad en el resto de los bloques.",
-  "motor.rol.F.pr.i": "Doble progresión: mantené la carga hasta completar todas las series en el techo del rango con el RIR pedido, y recién ahí sumá 2,5 kg (1 o 2 kg si es tren superior). Si una serie se te rompe, la carga no era esa: bajá un escalón y volvé a empujar.",
-  "motor.rol.F.pr.a": "Top set y back-off: la primera serie efectiva es la más pesada del día. Cuando el top set sale limpio dos semanas seguidas, sumá carga. Las series siguientes bajan entre 5 y 8% y se hacen con la misma velocidad de barra.",
-  "motor.rol.F.se.i": "Pesado y firme. Cada repetición con la técnica de la primera y, al terminar la serie, sabés que te quedaban una o dos más. Si salís cansado sin haber sentido ese control, algo se desordenó.",
-  "motor.rol.F.se.a": "Pesado y afilado. La barra se mueve lenta pero decidida y no negociás ni el rango ni la pausa. Terminás sabiendo que había una repetición más, y no la regalás.",
-  "motor.rol.H.pq.i": "Acá se construye el volumen: rangos medios de repeticiones con carga seria para acumular tensión mecánica sin llegar a la fatiga que arruina el resto de la sesión.",
-  "motor.rol.H.pq.a": "Es el bloque donde se acumula el volumen duro de la sesión: carga alta en rangos de 8 a 12, series cerca del fallo técnico y descansos que te dejan rendir de verdad en cada serie.",
-  "motor.rol.H.pr.i": "Subí repeticiones primero y carga después: cuando completás el techo del rango en todas las series con el RIR pedido, sumá carga y volvé al piso del rango.",
-  "motor.rol.H.pr.a": "Doble progresión estricta: techo del rango en todas las series con RIR 0 o 1 y, recién ahí, más carga. Anotá todo: lo que no se registra no se progresa.",
-  "motor.rol.H.se.i": "Quemazón profunda en el músculo que estás trabajando, no en las articulaciones. La última repetición de cada serie tiene que costar de verdad.",
-  "motor.rol.H.se.a": "Tensión alta y ardor desde la segunda serie. Las últimas repeticiones son lentas pero propias: si hay que ayudarse con el cuerpo, esa repetición no cuenta.",
-  "motor.rol.A.pq.i": "Aislamiento con tensión constante: termina de agotar el músculo que los compuestos dejaron a medias, con muy poco desgaste en las articulaciones.",
-  "motor.rol.A.pq.a": "Aislamiento para llevar el músculo al límite sin fatiga sistémica: acá se refina la forma y se suma volumen efectivo que los compuestos ya no pueden dar.",
-  "motor.rol.A.pr.i": "Rango completo, bajada lenta y progresión por repeticiones. Cuando llegás al techo con RIR 1 en todas las series, subí un escalón de peso.",
-  "motor.rol.A.pr.a": "Misma regla de techo de repeticiones. Si el bloque trae técnica de intensidad, va solo en la última serie y nunca antes.",
-  "motor.rol.A.se.i": "Bombeo y ardor localizados. Es el bloque donde se busca conectar con el músculo: sentilo trabajar en cada repetición.",
-  "motor.rol.A.se.a": "Congestión fuerte y ardor sostenido. Si la última serie no te obliga a frenar y respirar, faltó intención.",
-  "motor.rol.B.pq.i": "Dos ejercicios sin pausa entre sí para sumar volumen y congestión en pocos minutos: es el cierre que deja el grupo muscular realmente cargado.",
-  "motor.rol.B.pq.a": "Biset de cierre: duplicás el trabajo por minuto y llevás el grupo a una congestión que un ejercicio suelto no da.",
-  "motor.rol.B.pr.i": "Misma regla en las dos estaciones: techo del rango con el RIR pedido y, después, más carga. El descanso va recién al terminar la ronda.",
-  "motor.rol.B.pr.a": "Misma regla en las dos estaciones. La última serie puede cerrar con técnica de intensidad si el bloque la indica.",
-  "motor.rol.B.se.i": "Congestión fuerte y respiración agitada, pero con técnica prolija. Si una estación se desarma, bajá la carga: la calidad manda.",
-  "motor.rol.B.se.a": "Congestión al límite y pulsaciones altas. La técnica no se negocia: si una estación se rompe, bajás carga y seguís.",
-  "motor.rol.T.pq.i": "Tres ejercicios encadenados sin pausa: máxima congestión y volumen en el menor tiempo posible, justo al final, cuando ya no queda nada que cuidar.",
-  "motor.rol.T.pq.a": "Triset de cierre: tres estaciones seguidas para llevar el grupo muscular a la máxima congestión. Es el bloque que más se siente y el que menos tiempo ocupa.",
-  "motor.rol.T.pr.i": "Misma regla en las tres estaciones: techo del rango con el RIR pedido y después más carga. El descanso va recién al cerrar la ronda de tres.",
-  "motor.rol.T.pr.a": "Misma regla en las tres estaciones. Si una se rompe antes de terminar la serie, bajás carga en esa estación y no en las otras.",
-  "motor.rol.T.se.i": "Bombeo fuerte, respiración agitada y la sensación de que el músculo está lleno. Cuidá la técnica aunque estés cansado.",
-  "motor.rol.T.se.a": "Congestión máxima y pulsaciones altas. Terminás el bloque con el músculo lleno y la técnica intacta.",
-  "motor.rol.C.pq.i": "El core no es \"abdominales de relleno\": es lo que te permite transmitir fuerza y proteger la columna bajo los kilos de la sesión. Por eso se entrena con la misma seriedad que el resto.",
-  "motor.rol.C.pq.a": "Core con carga y control: el tronco es el eslabón que limita los básicos pesados. Se trabaja con palancas largas y tensión real, no con repeticiones al aire.",
-  "motor.rol.C.pr.i": "Sumá segundos o repeticiones primero; cuando salgan limpias, sumá palanca (rueda más extendida, brazos más largos) o carga.",
-  "motor.rol.C.pr.a": "Progresá con más palanca o más carga antes que con más repeticiones. La técnica estricta de cada serie es lo que cuenta.",
-  "motor.rol.C.se.i": "Tensión profunda en el abdomen, respiración controlada y la zona lumbar quieta. Si se carga la espalda baja, cortá la serie.",
-  "motor.rol.C.se.a": "Abdomen duro como una tabla durante toda la serie. Si la lumbar se despega o el torso gira, la serie terminó ahí.",
   "motor.wu.push.obj": "Subís la temperatura de pecho, hombros y tríceps y despertás el manguito rotador y las escápulas, que son los que sostienen el hombro bajo carga. Cuando llegás al primer press con el hombro \"centrado\", la técnica sale sola y el riesgo baja.",
   "motor.wu.push.tip0": "MOVILIDAD (primeros 2 minutos): rotación torácica lenta y completa. Tenés que sentir que la espalda alta se abre.",
   "motor.wu.push.tip1": "ACTIVACIÓN (siguientes 3 minutos): apertura de banda y rotación externa con tensión suave y constante. No es para cansarte: es para encender lo que protege el hombro.",
@@ -91860,153 +91843,265 @@ JP_I18N.add('es', {
   "motor.wu.full.tip1": "ACTIVACIÓN (siguientes 4 minutos): puente de glúteo, retracciones, rotación externa y dead bug. Activar sin cansar.",
   "motor.wu.full.tip2": "POTENCIACIÓN (últimos 3 minutos): sentadilla goblet con pausa y las series de aproximación del primer ejercicio de la sesión."
 });
-</script>
-<script>
-/* English dictionary · template engine (Builder): intensity techniques and role notes (why / progression / sensation per role and level).
-   Same keys as es.motor.js. What is NOT translated yet (falls back to Spanish): motor.kb.* (exercise knowledge base) and motor.wu.* (warm-up copy). */
-JP_I18N.add('en', {
-  "motor.tec.drop": "TECHNIQUE · DROP SET: on the last set, when you reach technical failure, cut the load by 20-25% and keep going with no rest until a new failure.",
-  "motor.tec.myo": "TECHNIQUE · MYO-REPS: one activation set 1-2 reps short of failure; then 3-4 mini-sets of 4-5 reps with 15 seconds of rest and deep breaths.",
-  "motor.tec.rp": "TECHNIQUE · REST-PAUSE: one set to technical failure, rest 15-20 seconds and squeeze out 2-4 more reps; repeat once.",
-  "motor.rol.O.pq.i": "The Olympic lift comes right after the warm-up because it is the most technical and explosive work of the day: it needs a fresh nervous system. You train power (producing force fast) and whole-body coordination, which carry over to jumping, squatting and hinging.",
-  "motor.rol.O.pq.a": "The Olympic lift opens the session with a fresh nervous system: it is power and technique, not volume. Every fast, clean rep improves the force production the main lifts use afterwards.",
-  "motor.rol.O.pr.i": "Add 1 to 2.5 kg per week only if every set was fast, with the bar close to the body and a solid catch. In the S4 deload, drop the weight 10% and work on technique.",
-  "motor.rol.O.pr.a": "Add 1 to 2.5 kg when every set is fast and stable; if a rep slows down or gets sloppy, repeat the load next week. In S4, 10% less and technique.",
-  "motor.rol.O.se.i": "A fast, light bar in your hands and a stable catch without losing posture. If you feel you are pulling with your arms or the bar drags you, the weight is too heavy.",
-  "motor.rol.O.se.a": "High bar speed and solid catches from the first to the last set. If the speed drops, the set is over.",
-  "motor.olim.series": "SETS: {sets} short sets of {reps} reps with full rest: every rep has to be high quality. If it helps, do the reps one at a time, resetting the bar between them. Before the first set, 2 or 3 sets with the empty bar or very light.",
-  "motor.olim.carga": "LOAD: a weight that lets the reps stay fast and with the same technique as the first one ({rir}). In Olympic lifting the set ends when technique gets sloppy, never at failure.",
-  "motor.rol.F.pq.i": "This is the lift that organizes the whole session: it goes first because it needs a fresh nervous system and it's where you move the most weight. If you add load here with clean technique, everything that follows pays off more.",
-  "motor.rol.F.pq.a": "This is the lift that defines the day: first in the order, with a fresh nervous system and the highest load of the session. Strength is built here and later turns into quality volume in the other blocks.",
-  "motor.rol.F.pr.i": "Double progression: keep the load until you complete every set at the top of the rep range with the prescribed RIR, and only then add 2.5 kg (1 or 2 kg for the upper body). If a set breaks down, that wasn't your load: drop one step and push again.",
-  "motor.rol.F.pr.a": "Top set and back-off: the first working set is the heaviest of the day. When the top set comes out clean two weeks in a row, add load. The following sets drop 5-8% and are done at the same bar speed.",
-  "motor.rol.F.se.i": "Heavy and solid. Every rep with the technique of the first one and, when the set ends, you know you had one or two more in you. If you finish tired without feeling that control, something got out of order.",
-  "motor.rol.F.se.a": "Heavy and sharp. The bar moves slowly but with purpose and you don't trade away range or pause. You finish knowing there was one more rep, and you don't give it away.",
-  "motor.rol.H.pq.i": "This is where volume is built: medium rep ranges with serious load to accumulate mechanical tension without the fatigue that ruins the rest of the session.",
-  "motor.rol.H.pq.a": "This is the block where the hard volume of the session accumulates: heavy load in the 8-12 range, sets close to technical failure and rests that let you really perform on every set.",
-  "motor.rol.H.pr.i": "Add reps first and load second: when you complete the top of the range on every set with the prescribed RIR, add load and go back to the bottom of the range.",
-  "motor.rol.H.pr.a": "Strict double progression: top of the range on every set at RIR 0 or 1 and only then more load. Log everything: what isn't recorded doesn't progress.",
-  "motor.rol.H.se.i": "Deep burn in the muscle you're training, not in the joints. The last rep of every set has to really cost you.",
-  "motor.rol.H.se.a": "High tension and burn from the second set on. The last reps are slow but yours: if you need to help with your body, that rep doesn't count.",
-  "motor.rol.A.pq.i": "Isolation with constant tension: it finishes off the muscle the compound lifts left half-done, with very little wear on the joints.",
-  "motor.rol.A.pq.a": "Isolation to take the muscle to its limit without systemic fatigue: this is where form is refined and effective volume is added that the compound lifts can no longer give.",
-  "motor.rol.A.pr.i": "Full range, slow lowering and progression by reps. When you reach the top of the range at RIR 1 on every set, go up one weight step.",
-  "motor.rol.A.pr.a": "Same top-of-the-range rule. If the block has an intensity technique, it goes only on the last set and never before.",
-  "motor.rol.A.se.i": "Localized pump and burn. This is the block where you look to connect with the muscle: feel it working on every rep.",
-  "motor.rol.A.se.a": "Strong pump and sustained burn. If the last set doesn't force you to stop and breathe, intent was missing.",
-  "motor.rol.B.pq.i": "Two exercises back to back with no rest between them to add volume and pump in a few minutes: it's the finisher that leaves the muscle group truly loaded.",
-  "motor.rol.B.pq.a": "Finisher superset: you double the work per minute and take the muscle group to a pump a single exercise can't give.",
-  "motor.rol.B.pr.i": "Same rule at both stations: top of the range with the prescribed RIR and then more load. Rest comes only at the end of the round.",
-  "motor.rol.B.pr.a": "Same rule at both stations. The last set can finish with an intensity technique if the block calls for it.",
-  "motor.rol.B.se.i": "Strong pump and heavy breathing, but with tidy technique. If a station falls apart, lower the load: quality comes first.",
-  "motor.rol.B.se.a": "Pump at the limit and a high heart rate. Technique is not negotiable: if a station breaks down, lower the load and keep going.",
-  "motor.rol.T.pq.i": "Three exercises chained with no rest: maximum pump and volume in the least possible time, right at the end, when there's nothing left to protect.",
-  "motor.rol.T.pq.a": "Finisher tri-set: three stations in a row to take the muscle group to maximum pump. It's the block you feel the most and the one that takes the least time.",
-  "motor.rol.T.pr.i": "Same rule at all three stations: top of the range with the prescribed RIR and then more load. Rest comes only at the end of the round of three.",
-  "motor.rol.T.pr.a": "Same rule at all three stations. If one breaks down before the set is done, you lower the load at that station and not at the others.",
-  "motor.rol.T.se.i": "Strong pump, heavy breathing and the feeling that the muscle is full. Keep the technique clean even when you're tired.",
-  "motor.rol.T.se.a": "Maximum pump and a high heart rate. You finish the block with the muscle full and the technique intact.",
-  "motor.rol.C.pq.i": "The core is not \"filler abs\": it's what lets you transmit force and protect the spine under the weight of the session. That's why it's trained as seriously as everything else.",
-  "motor.rol.C.pq.a": "Loaded, controlled core work: the trunk is the link that limits heavy basics. It's trained with long levers and real tension, not with reps in the air.",
-  "motor.rol.C.pr.i": "Add seconds or reps first; when they come out clean, add leverage (wheel more extended, longer arms) or load.",
-  "motor.rol.C.pr.a": "Progress with more leverage or more load before more reps. The strict technique of every set is what counts.",
-  "motor.rol.C.se.i": "Deep tension in the abs, controlled breathing and a still lower back. If the lower back takes over, end the set.",
-  "motor.rol.C.se.a": "Abs hard as a board for the whole set. If the lower back lifts off or the torso rotates, the set ended there."
+/* Diccionario base (español rioplatense) · TIPS CORTOS del generador de plantillas: lo que se lee en el gimnasio en pocos segundos.
+   Por patrón de ejercicio, motor.kb.<patrón>.<oc|h|n>:
+     m = músculo, para el objetivo de un biset o triset · oc = objetivo corto (qué se busca y por qué, hasta 16 palabras) · h = EJECUCIÓN (postura y gesto en una o dos frases, hasta 24) · n = CUIDADO (el error a evitar, hasta 16).
+   Las explicaciones largas (o, s, c, x) siguen en es.motor.js: las usan los tips con IA y la ficha de la biblioteca.
+   Los textos hablan de «el peso» y no de «la barra» cuando el patrón también se hace con mancuernas, polea o máquina. */
+JP_I18N.add('es', {
+  "motor.kb.press_h.m": "pecho",
+  "motor.kb.press_h.oc": "Fuerza y volumen de pecho, hombro y tríceps con la carga alta del día.",
+  "motor.kb.press_h.h": "Escápulas juntas y pies firmes. Bajá controlado hasta el pecho y empujá como si te alejaras del banco.",
+  "motor.kb.press_h.n": "No rebotes ni despegues la cadera. Si molesta el hombro, cerrá un poco el agarre.",
+  "motor.kb.press_inc.m": "pecho superior",
+  "motor.kb.press_inc.oc": "Pecho superior y hombro, con el músculo bien estirado abajo.",
+  "motor.kb.press_inc.h": "Banco a 30° y escápulas apoyadas. Empujá hacia arriba y un poco hacia adentro.",
+  "motor.kb.press_inc.n": "No subas más el banco: el hombro le roba trabajo al pecho.",
+  "motor.kb.aper.m": "pecho",
+  "motor.kb.aper.oc": "Pecho en estiramiento, con poca carga y poco desgaste articular.",
+  "motor.kb.aper.h": "Codos apenas flexionados y fijos. Abrí hasta sentir el pecho estirado y cerrá como si abrazaras un tronco.",
+  "motor.kb.aper.n": "No lleves los codos por detrás del torso.",
+  "motor.kb.fondos.m": "pecho",
+  "motor.kb.fondos.oc": "Pecho bajo y tríceps con tu propio peso.",
+  "motor.kb.fondos.h": "Hombros lejos de las orejas y torso apenas inclinado. Bajá hasta que el hombro quede a la altura del codo.",
+  "motor.kb.fondos.n": "No bajes más de lo cómodo. Si molesta el hombro, pasá a una máquina.",
+  "motor.kb.pullover.m": "dorsal",
+  "motor.kb.pullover.oc": "Dorsal y pecho estirados, con el brazo por encima de la cabeza.",
+  "motor.kb.pullover.h": "Brazos casi rectos y costillas abajo. Llevá el peso atrás en arco y volvé apretando el dorsal.",
+  "motor.kb.pullover.n": "No arquees la espalda baja: el recorrido termina ahí.",
+  "motor.kb.press_v.m": "hombro",
+  "motor.kb.press_v.oc": "Hombros y tríceps fuertes, con el tronco estable.",
+  "motor.kb.press_v.h": "Abdomen y glúteos firmes, muñecas sobre los codos. Empujá el peso en línea recta hasta estirar los brazos.",
+  "motor.kb.press_v.n": "No arquees la espalda baja: si pasa, bajá la carga.",
+  "motor.kb.lateral.m": "hombro lateral",
+  "motor.kb.lateral.oc": "Deltoide lateral, el que ensancha el hombro.",
+  "motor.kb.lateral.h": "Torso apenas inclinado. Subí los codos, no las manos, hasta la altura del hombro y bajá lento.",
+  "motor.kb.lateral.n": "No balancees el torso ni encojas los hombros.",
+  "motor.kb.delt_post.m": "hombro posterior",
+  "motor.kb.delt_post.oc": "Deltoide posterior y espalda alta, para el hombro y la postura.",
+  "motor.kb.delt_post.h": "Codos altos y apenas flexionados. Abrí hacia afuera y atrás, juntando las escápulas al final.",
+  "motor.kb.delt_post.n": "No tires con el trapecio ni con impulso de cadera.",
+  "motor.kb.trap.m": "trapecio",
+  "motor.kb.trap.oc": "Trapecio superior, el volumen entre el cuello y el hombro.",
+  "motor.kb.trap.h": "Brazos relajados y pecho arriba. Subí los hombros hacia las orejas y sostené arriba.",
+  "motor.kb.trap.n": "No hagas círculos con los hombros ni adelantes la cabeza.",
+  "motor.kb.tracc_v.m": "dorsal",
+  "motor.kb.tracc_v.oc": "Dorsal en vertical: el ancho de la espalda.",
+  "motor.kb.tracc_v.h": "Pecho hacia la barra y escápulas abajo antes de tirar. Llevá los codos hacia las costillas.",
+  "motor.kb.tracc_v.n": "No te inclines hacia atrás para terminar la repetición.",
+  "motor.kb.remo.m": "espalda",
+  "motor.kb.remo.oc": "Dorsal y espalda alta: el grosor de la espalda.",
+  "motor.kb.remo.h": "Torso firme y abdomen duro. Tirá los codos hacia atrás y juntá las escápulas al final.",
+  "motor.kb.remo.n": "No uses impulso de cadera ni redondees la espalda baja.",
+  "motor.kb.lumbar.m": "espalda baja",
+  "motor.kb.lumbar.oc": "Espalda baja y cadena posterior: la base de los levantamientos pesados.",
+  "motor.kb.lumbar.h": "Cuerpo alineado de la cabeza a los talones. Subí hasta quedar recto y bajá controlado.",
+  "motor.kb.lumbar.n": "No te pases de la línea recta arriba.",
+  "motor.kb.rdl.m": "isquios y glúteo",
+  "motor.kb.rdl.oc": "Isquios y glúteo trabajando estirados, donde más crecen.",
+  "motor.kb.rdl.h": "Rodillas apenas flexionadas y el peso pegado a las piernas. Llevá la cadera atrás y subí apretando el glúteo.",
+  "motor.kb.rdl.n": "No redondees la espalda: bajá solo hasta donde la mantengas firme.",
+  "motor.kb.pmuerto.m": "espalda y piernas",
+  "motor.kb.pmuerto.oc": "Fuerza de piernas, espalda y agarre con carga pesada.",
+  "motor.kb.pmuerto.h": "Barra pegada a las tibias y espalda firme. Empujá el piso: cadera y hombros suben juntos.",
+  "motor.kb.pmuerto.n": "No redondees la espalda. Si la cadera sube primero, bajá la carga.",
+  "motor.kb.hip.m": "glúteo",
+  "motor.kb.hip.oc": "Glúteo mayor con carga alta y pausa arriba.",
+  "motor.kb.hip.h": "Espalda alta apoyada y mentón al pecho. Empujá con los talones y sostené arriba apretando el glúteo.",
+  "motor.kb.hip.n": "No arquees la espalda baja para ganar altura.",
+  "motor.kb.glute_iso.m": "glúteo",
+  "motor.kb.glute_iso.oc": "Más volumen de glúteo sin cargar la espalda baja.",
+  "motor.kb.glute_iso.h": "Abdomen firme y cadera cuadrada. Llevá la pierna atrás, apretá el glúteo y sostené.",
+  "motor.kb.glute_iso.n": "No gires la pelvis ni arquees la espalda para subir más.",
+  "motor.kb.abduccion.m": "glúteo medio",
+  "motor.kb.abduccion.oc": "Glúteo medio: la forma lateral de la cadera y la estabilidad de la pelvis.",
+  "motor.kb.abduccion.h": "Torso quieto y abdomen firme. Abrí empujando con las rodillas y volvé lento, sin soltar la tensión.",
+  "motor.kb.abduccion.n": "No rebotes ni te ayudes con el torso.",
+  "motor.kb.aduccion.m": "aductores",
+  "motor.kb.aduccion.oc": "Aductores, la cara interna del muslo.",
+  "motor.kb.aduccion.h": "Pelvis estable. Cerrá controlado y abrí lento hasta sentir el estiramiento.",
+  "motor.kb.aduccion.n": "No abras más de lo que tu cadera tolera sin dolor.",
+  "motor.kb.sentadilla.m": "cuádriceps y glúteo",
+  "motor.kb.sentadilla.oc": "Fuerza de piernas y tronco con la carga alta del día.",
+  "motor.kb.sentadilla.h": "Pies al ancho de hombros y pecho arriba. Bajá hasta tu mejor profundidad y empujá con todo el pie.",
+  "motor.kb.sentadilla.n": "No metas las rodillas hacia adentro ni redondees la espalda abajo.",
+  "motor.kb.prensa.m": "cuádriceps y glúteo",
+  "motor.kb.prensa.oc": "Volumen de cuádriceps y glúteo sin cargar la espalda.",
+  "motor.kb.prensa.h": "Espalda y cadera pegadas al respaldo. Bajá hasta donde la cadera no se despegue y empujá con todo el pie.",
+  "motor.kb.prensa.n": "No bloquees las rodillas arriba.",
+  "motor.kb.hack.m": "cuádriceps",
+  "motor.kb.hack.oc": "Cuádriceps en rango profundo, con el torso guiado y poca fatiga lumbar.",
+  "motor.kb.hack.h": "Pies a media altura y rodillas en línea con los pies. Bajá profundo y empujá con el medio del pie.",
+  "motor.kb.hack.n": "No despegues los talones ni rebotes abajo.",
+  "motor.kb.unilat.m": "cuádriceps y glúteo",
+  "motor.kb.unilat.oc": "Cuádriceps y glúteo de a una pierna, para emparejar los dos lados.",
+  "motor.kb.unilat.h": "Torso firme y pie de apoyo bien plantado. Bajá controlado y subí empujando con el talón.",
+  "motor.kb.unilat.n": "No dejes que la rodilla se meta hacia adentro.",
+  "motor.kb.curl_fem.m": "isquios",
+  "motor.kb.curl_fem.oc": "Isquios en flexión de rodilla, lo que la bisagra de cadera no cubre.",
+  "motor.kb.curl_fem.h": "Cadera firme y quieta. Flexioná las rodillas y volvé lento hasta casi extender.",
+  "motor.kb.curl_fem.n": "No levantes la cadera para ayudarte.",
+  "motor.kb.ext_cuad.m": "cuádriceps",
+  "motor.kb.ext_cuad.oc": "Cuádriceps aislado, con poco desgaste articular.",
+  "motor.kb.ext_cuad.h": "Espalda apoyada. Extendé, apretá arriba y bajá lento.",
+  "motor.kb.ext_cuad.n": "No lances la pierna ni bloquees la rodilla de golpe.",
+  "motor.kb.gemelo.m": "gemelo",
+  "motor.kb.gemelo.oc": "Gemelo en rango completo, con pausa en el estiramiento.",
+  "motor.kb.gemelo.h": "Puntas de pie en el borde. Bajá el talón hasta estirar, frená abajo y subí al máximo.",
+  "motor.kb.gemelo.n": "No rebotes ni acortes el recorrido.",
+  "motor.kb.olim_clean.m": "potencia",
+  "motor.kb.olim_clean.oc": "Potencia de todo el cuerpo: producir fuerza rápido.",
+  "motor.kb.olim_clean.h": "Empujá el piso y extendé la cadera de golpe. Barra pegada al cuerpo y recepción con los codos altos.",
+  "motor.kb.olim_clean.n": "No tires con los brazos. Si la recepción sale blanda, bajá el peso.",
+  "motor.kb.olim_snatch.m": "potencia",
+  "motor.kb.olim_snatch.oc": "Potencia y estabilidad con la barra por encima de la cabeza.",
+  "motor.kb.olim_snatch.h": "Agarre ancho y barra pegada. Extendé la cadera de golpe y recibí con los brazos bloqueados.",
+  "motor.kb.olim_snatch.n": "No la recibas con los codos flojos ni por delante de la cabeza.",
+  "motor.kb.olim_cj.m": "potencia",
+  "motor.kb.olim_cj.oc": "Potencia en dos gestos: la cadera sube la barra y las piernas la llevan arriba.",
+  "motor.kb.olim_cj.h": "Cargada: acelerá al pasar la rodilla. Envión: flexión corta con el torso vertical y empujá con las piernas.",
+  "motor.kb.olim_cj.n": "No inclines el torso en el envión ni empujes solo con los brazos.",
+  "motor.kb.curl.m": "bíceps",
+  "motor.kb.curl.oc": "Bíceps aislado, con el codo fijo.",
+  "motor.kb.curl.h": "Codos quietos y hombros atrás. Subí sin impulso y bajá lento hasta estirar.",
+  "motor.kb.curl.n": "No balancees el torso: si pasa, bajá el peso.",
+  "motor.kb.triceps.m": "tríceps",
+  "motor.kb.triceps.oc": "Tríceps completo, con el codo fijo y la extensión entera.",
+  "motor.kb.triceps.h": "Codos quietos y muñecas rectas. Extendé del todo y volvé controlado.",
+  "motor.kb.triceps.n": "No abras los codos ni te ayudes con el torso.",
+  "motor.kb.triceps_oh.m": "tríceps",
+  "motor.kb.triceps_oh.oc": "Porción larga del tríceps trabajando estirada, donde más crece.",
+  "motor.kb.triceps_oh.h": "Codos al techo y cerca de la cabeza. Bajá lento hasta sentir el estiramiento y extendé.",
+  "motor.kb.triceps_oh.n": "No abras los codos ni levantes las costillas.",
+  "motor.kb.flex_tri.o": "Cargás el tríceps y el pecho con tu propio peso: con las manos juntas, la extensión de codo hace la mayor parte del trabajo.",
+  "motor.kb.flex_tri.s": "Cuerpo en línea de la cabeza a los talones, manos cerca entre sí bajo el pecho y abdomen firme.",
+  "motor.kb.flex_tri.c": "Bajá con los codos cerca del torso hasta que el pecho casi toque las manos y empujá el piso.",
+  "motor.kb.flex_tri.x": "No hundas la cadera ni abras los codos; si molesta la muñeca, separá un poco las manos.",
+  "motor.kb.flex_tri.m": "tríceps",
+  "motor.kb.flex_tri.oc": "Tríceps y pecho con tu propio peso.",
+  "motor.kb.flex_tri.h": "Cuerpo en línea y codos cerca del torso. Bajá controlado y empujá el piso. Si no salen, apoyá las rodillas.",
+  "motor.kb.flex_tri.n": "No hundas la cadera. Si molesta la muñeca, separá un poco las manos.",
+  "motor.kb.curl_mart.m": "bíceps",
+  "motor.kb.curl_mart.oc": "Braquial, bíceps y antebrazo: el grosor del brazo.",
+  "motor.kb.curl_mart.h": "Palmas enfrentadas y codos al costado. Subí sin girar la muñeca y bajá controlado.",
+  "motor.kb.curl_mart.n": "No balancees el torso ni adelantes los codos.",
+  "motor.kb.core_ant.m": "core",
+  "motor.kb.core_ant.oc": "Tronco firme para proteger la espalda bajo carga.",
+  "motor.kb.core_ant.h": "Costillas abajo y pelvis neutra. Mantené el tronco quieto y respirá sin soltar la tensión.",
+  "motor.kb.core_ant.n": "Terminá la serie cuando se arquea la espalda baja o gira el torso.",
+  "motor.kb.core_flex.m": "core",
+  "motor.kb.core_flex.oc": "Abdominales con control, en un rango que cuida la espalda.",
+  "motor.kb.core_flex.h": "Pelvis hacia atrás y abdomen firme. Acercá las costillas a la pelvis, sin balanceo.",
+  "motor.kb.core_flex.n": "No dejes que la espalda baja se arquee en la bajada.",
+  "motor.kb.rdl_def.m": "glúteo e isquios",
+  "motor.kb.rdl_def.oc": "Glúteo e isquios en su máximo estiramiento, con recorrido extra.",
+  "motor.kb.rdl_def.h": "Sobre un disco de 3 a 5 cm, el peso pegado a las piernas. Cadera atrás, pausa corta abajo y subí.",
+  "motor.kb.rdl_def.n": "No redondees la espalda para ganar profundidad.",
+  "motor.kb.bulg_incl.m": "glúteo",
+  "motor.kb.bulg_incl.oc": "Glúteo estirado, de a una pierna y con poca fatiga de espalda.",
+  "motor.kb.bulg_incl.h": "Paso largo y torso inclinado unos 30°. Bajá lento, frená abajo y subí empujando con el talón.",
+  "motor.kb.bulg_incl.n": "No cargues la pierna de atrás ni metas la rodilla hacia adentro.",
+  "motor.kb.patada_cruz.m": "glúteo",
+  "motor.kb.patada_cruz.oc": "Glúteo con tensión constante y sin carga en la espalda.",
+  "motor.kb.patada_cruz.h": "Apoyo firme con las dos manos. Llevá la pierna atrás y apenas afuera, sostené y volvé lento.",
+  "motor.kb.patada_cruz.n": "No gires la pelvis ni arquees la espalda baja.",
+  "motor.kb.puente_uni.m": "glúteo",
+  "motor.kb.puente_uni.oc": "Glúteo de a una pierna, para emparejar los dos lados.",
+  "motor.kb.puente_uni.h": "Pie cerca de la cola y pelvis nivelada. Empujá con el talón y sostené arriba.",
+  "motor.kb.puente_uni.n": "No dejes caer el lado libre de la pelvis.",
+  "motor.kb.hiper45.m": "glúteo e isquios",
+  "motor.kb.hiper45.oc": "Glúteo e isquios con el torso apoyado y poca carga en la espalda.",
+  "motor.kb.hiper45.h": "Almohadilla bajo la cadera y espalda neutra. Bajá hasta estirar y subí empujando con el glúteo.",
+  "motor.kb.hiper45.n": "No te pases de la línea recta arriba.",
+  "motor.kb.gen.m": "",
+  "motor.kb.gen.oc": "Trabajo del músculo objetivo con técnica controlada.",
+  "motor.kb.gen.h": "Posición estable y postura neutra. Bajá controlado y usá el recorrido completo.",
+  "motor.kb.gen.n": "No pierdas la técnica por mover más peso."
 });
 </script>
 <script>
-/* Diccionario base (español rioplatense) · pautas pedagógicas de cada bloque: series de aproximación, por qué esa cantidad de series y objetivo de carga.
-   Los {marcadores} los completa el generador con los números reales del bloque (series, repeticiones, RIR). */
+/* English dictionary · template engine (Builder). Reserved: motor.kb.* (exercise texts) and motor.wu.* (warm-up copy) are not translated yet and fall back to Spanish.
+   Block dosage and intensity techniques live in en.pedagogia.js. */
+JP_I18N.add('en', {
+});
+</script>
+<script>
+/* Diccionario base (español rioplatense) · dosis del bloque en una línea: series de aproximación, por qué esa cantidad de series y cuándo subir el peso; transición, técnicas de intensidad y objetivo de bisets.
+   Lo usa src/coach/banco/10-motor-textos.js. Los marcadores {asi} los completa el motor con los números reales del bloque: no traducirlos ni borrarlos. Sin "NxM" en los textos. */
 JP_I18N.add('es', {
-  /* rótulos de la pauta: el generador y las listas de exclusión los reconocen */
   'motor.lbl.aprox': 'SERIES DE APROXIMACIÓN',
   'motor.lbl.porque': 'POR QUÉ ESTA CANTIDAD DE SERIES',
-  'motor.lbl.carga': 'OBJETIVO DE CARGA',
-
+  'motor.ped.lado.serie': ' Una serie son los dos lados.',
+  'motor.ped.lado.sufijo': ' por lado',
+  'motor.ped.y': 'y',
   'motor.ped.rango': '{lo} a {hi}',
   'motor.ped.entre': 'entre {lo} y {hi}',
-  'motor.ped.lado.sufijo': ' por lado',
-  'motor.ped.rir.def': 'una o dos repeticiones en reserva',
-  'motor.ped.rir.r0': 'ninguna repetición en reserva (pero con la técnica intacta)',
-  'motor.ped.rir.r01': 'una repetición en reserva como mucho (o ninguna, siempre con la técnica intacta)',
-  'motor.ped.rir.r1': 'una repetición en reserva',
-  'motor.ped.rir.r2': 'dos repeticiones en reserva',
-  'motor.ped.rir.rn': '{n} repeticiones en reserva',
-  'motor.ped.rir.rango': 'entre {lo} y {hi} repeticiones en reserva',
-  'motor.ped.serie.efectiva.one': '{n} serie efectiva',
-  'motor.ped.serie.efectiva.other': '{n} series efectivas',
-  'motor.ped.dosis.reps': '{sets} series de {rango} repeticiones{lado}',
-  'motor.ped.dosis.tiempo': '{sets} series de {rango} segundos',
-  'motor.ped.efectivas': 'Las series efectivas son solo las {dosis} que pide este bloque, con {rir} al terminar cada una.',
-  'motor.ped.efectivas.lado': ' La cifra es POR LADO: hacés las repeticiones con un lado, cambiás y hacés las mismas con el otro, y eso cuenta como una serie. El volumen no se duplica: cada lado recibe esas {sets} series.',
-
-  'motor.ped.aprox.lado': ' En ejercicios por lado, hacé las aproximaciones con cada pierna o brazo.',
-  'motor.ped.aprox.F': 'son tu calentamiento específico, van ANTES de las series efectivas y son siempre livianas. Hacé 3: la primera con la mitad del peso de trabajo y 8 repeticiones fáciles, la segunda con el 70% y 5 repeticiones, la tercera con el 85% y 2 o 3 repeticiones. Descansá 1 minuto entre ellas y no te acerques nunca al fallo: tienen que dejarte listo, no cansado. No se anotan ni cuentan como volumen. {efectivas}{lado}',
-  'motor.ped.aprox.H': 'son calentamiento específico y van ANTES de las series efectivas. Hacé 2: la primera con el 60% del peso de trabajo y 6 repeticiones, la segunda con el 80% y 3 repeticiones, descansando un minuto entre ellas. Si recién hiciste otro ejercicio que trabaja el mismo músculo, alcanza con una sola al 80%. No se anotan ni cuentan como volumen. {efectivas}{lado}',
-  'motor.ped.aprox.A': 'acá casi no hacen falta porque el músculo ya está caliente de los ejercicios anteriores. Si es el primer ejercicio que hacés para ese grupo, hacé una serie liviana con la mitad del peso y 10 repeticiones antes de empezar. {efectivas}',
-
-  'motor.ped.musculo.piernas': 'tren inferior',
-  'motor.ped.musculo.def': 'el músculo',
-  'motor.ped.porque.F': '{series}: es el ejercicio donde más peso movés y donde se gana la fuerza que sostiene el resto de la sesión. Esa cantidad alcanza para estimular las fibras más grandes con la mejor calidad posible; sumar más series acá solo traería fatiga que te quitaría rendimiento en los bloques que siguen, y el resto del volumen de la semana lo ponen los otros ejercicios.',
-  'motor.ped.porque.H': '{series} para {musculo}: este bloque aporta el volumen principal del día con carga seria y un recorrido largo. Sumado a los demás ejercicios del grupo, esa cantidad te lleva al volumen semanal que hace crecer el músculo (más o menos de 10 a 20 series por semana) sin pasarte de lo que podés recuperar entre sesiones.',
-  'motor.ped.porque.A': '{series}: es un aislamiento, así que cada serie es corta en esfuerzo total pero muy exigente para el músculo puntual. Suma volumen donde los ejercicios compuestos ya no llegan, casi sin fatiga general; por eso se hacen pocas series, bien cerca del fallo, en vez de muchas "de relleno".',
-  'motor.ped.porque.BT': '{sets} rondas: cada ronda encadena {estaciones} sin pausa, así que cada estación suma {sets} series efectivas en pocos minutos. Es un cierre de congestión: con esa cantidad el músculo recibe volumen extra y no se acumula fatiga que te arruine la próxima sesión.',
-  'motor.ped.porque.estaciones.2': 'los dos ejercicios',
-  'motor.ped.porque.estaciones.n': 'los {n} ejercicios',
-  'motor.ped.porque.C': '{series}: el abdomen se recupera rápido, pero lo que importa es la calidad. Con esas series bien hechas, con el tronco firme, alcanza para fortalecerlo y marcarlo sin cargar la zona lumbar.',
-
-  'motor.ped.carga.core.tiempo': 'los {rango} segundos',
-  'motor.ped.carga.core.reps': 'las {rango} repeticiones',
-  'motor.ped.carga.core': 'elegí la variante más difícil con la que puedas sostener {que} sin arquear la zona lumbar ni perder la posición, y terminar con {rir}. Si te sobra mucho, sumá palanca o peso; si se rompe la técnica antes, pasá a una versión más fácil.',
-  'motor.ped.carga.multi': 'en cada estación elegí un peso con el que llegues al techo de las repeticiones ({rango}) con la técnica limpia y termines la ronda con {rir}. Como no hay descanso entre estaciones, arrancá un poco más liviano que si hicieras el ejercicio solo y ajustá desde la segunda ronda.',
-  'motor.ped.carga.single': 'buscá un peso exigente pero técnico: el que te permite hacer {entre} repeticiones{lado} con el movimiento completo y que al terminar cada serie te deje con {rir}. RIR es la cantidad de repeticiones que todavía podrías hacer. Si en la primera serie hacés {sube} repeticiones o más, el peso es liviano: subí 2,5 kg (1 kg en brazos y hombros). Si no llegás a {lo} repeticiones, bajá entre 5 y 10%. Cuando completás todas las series en el techo del rango ({hi}), sumá peso y volvé al piso.'
+  'motor.ped.aprox.lado': ' Hacelas con cada lado.',
+  'motor.ped.aprox.F': '8 reps con la mitad del peso, 5 con el 70% y 2 con el 85%. No cuentan como series.',
+  'motor.ped.aprox.H': '6 reps con el 60% del peso y 3 con el 80%. No cuentan como series.',
+  'motor.ped.aprox.O': '2 o 3 series con la barra sola o muy liviana. No cuentan como series.',
+  'motor.ped.musculo.piernas': 'piernas',
+  'motor.ped.musculo.def': 'el músculo objetivo',
+  'motor.ped.porque.F': '{sets} series pesadas alcanzan para ganar fuerza sin llegar cansado al resto.',
+  'motor.ped.porque.H': '{sets} series: el volumen principal de {musculo} de hoy.',
+  'motor.ped.porque.A': '{sets} series cerca del fallo: suman volumen con poca fatiga general.',
+  'motor.ped.porque.C': '{sets} series bien hechas alcanzan. Sumá reps o segundos primero y dificultad después.',
+  'motor.ped.porque.O': '{sets} series cortas de {reps}, nunca al fallo y con descanso completo. Subí 1 a 2,5 kg si todas salen rápidas; cortá si se ensucia la técnica.',
+  'motor.ped.porque.BT': '{sets} rondas: {sets} series por ejercicio en pocos minutos.',
+  'motor.ped.porque.BT.distintas': '{series} series, según el ejercicio, en pocos minutos.',
+  'motor.ped.sube.reps': 'Subí el peso cuando todas lleguen a {hi} reps{lado}.',
+  'motor.ped.sube.pc': 'Sumá dificultad o lastre cuando todas lleguen a {hi} reps{lado}.',
+  'motor.ped.sube.tiempo': 'Sumá dificultad cuando todas lleguen a {hi} segundos{lado}.',
+  'motor.ped.sube.multi': 'Subí el peso o la dificultad de cada uno cuando llegues a su máximo de reps.',
+  'motor.ped.trans': 'Sin pausa entre ejercicios; {rest} s al cerrar la ronda.',
+  'motor.ped.sobran': 'En las rondas que sobran hacés solo el que falta, con el mismo descanso.',
+  'motor.obj.multi': 'Mucho trabajo de {musculos} en poco tiempo.',
+  'motor.obj.core': 'Tronco firme en varias direcciones, para proteger la espalda bajo carga.',
+  'motor.obj.gen': 'Trabajo de {musculo} con técnica controlada y recorrido completo.',
+  'motor.tec.drop': 'TÉCNICA · DROP-SET: Solo en la última serie. Al llegar al fallo, bajá 20-25% el peso y seguí sin descanso.',
+  'motor.tec.drop.flex': 'TÉCNICA · DROP-SET: Una sola vez, en la última ronda. Al fallar, seguí con las manos en un banco y cortá cuando se hunda la cadera.',
+  'motor.tec.drop.pc': 'TÉCNICA · DROP-SET: Una sola vez, en la última serie. Al fallar, seguí con una versión más fácil y cortá cuando pierdas la técnica.',
+  'motor.tec.myo': 'TÉCNICA · MYO-REPS: Una serie hasta casi fallar y después 3-4 mini-series de 4-5 reps con 15 segundos de pausa.',
+  'motor.tec.rp': 'TÉCNICA · REST-PAUSE: Llegá al fallo técnico, descansá 15-20 segundos y sacá 2-4 reps más. Repetí una vez.'
 });
 </script>
 <script>
-/* English dictionary · coaching cues for each block: warm-up (approach) sets, why this many sets and how to choose the load.
-   Same keys and {placeholders} as es.pedagogia.js. Missing keys fall back to Spanish. */
+/* English dictionary · block dosage in one line (same keys and placeholders as es.pedagogia.js). */
 JP_I18N.add('en', {
   'motor.lbl.aprox': 'WARM-UP SETS',
   'motor.lbl.porque': 'WHY THIS MANY SETS',
-  'motor.lbl.carga': 'LOAD TARGET',
-
+  'motor.ped.lado.serie': ' One set is both sides.',
+  'motor.ped.lado.sufijo': ' per side',
+  'motor.ped.y': 'and',
   'motor.ped.rango': '{lo} to {hi}',
   'motor.ped.entre': 'between {lo} and {hi}',
-  'motor.ped.lado.sufijo': ' per side',
-  'motor.ped.rir.def': 'one or two reps in reserve',
-  'motor.ped.rir.r0': 'no reps in reserve (but with your technique intact)',
-  'motor.ped.rir.r01': 'one rep in reserve at most (or none, always with your technique intact)',
-  'motor.ped.rir.r1': 'one rep in reserve',
-  'motor.ped.rir.r2': 'two reps in reserve',
-  'motor.ped.rir.rn': '{n} reps in reserve',
-  'motor.ped.rir.rango': 'between {lo} and {hi} reps in reserve',
-  'motor.ped.serie.efectiva.one': '{n} working set',
-  'motor.ped.serie.efectiva.other': '{n} working sets',
-  'motor.ped.dosis.reps': '{sets} sets of {rango} reps{lado}',
-  'motor.ped.dosis.tiempo': '{sets} sets of {rango} seconds',
-  'motor.ped.efectivas': 'Your working sets are only the {dosis} this block asks for, finishing each one with {rir}.',
-  'motor.ped.efectivas.lado': ' The number is PER SIDE: do the reps on one side, switch, and do the same on the other; that counts as one set. Volume is not doubled: each side gets those {sets} sets.',
-
-  'motor.ped.aprox.lado': ' For one-sided exercises, do the warm-up sets with each leg or arm.',
-  'motor.ped.aprox.F': 'these are your specific warm-up sets: they go BEFORE the working sets and are always light. Do 3: the first with half of your working weight for 8 easy reps, the second with 70% for 5 reps, the third with 85% for 2 or 3 reps. Rest 1 minute between them and never get close to failure: they should leave you ready, not tired. They are not logged and do not count as volume. {efectivas}{lado}',
-  'motor.ped.aprox.H': 'these are specific warm-up sets and go BEFORE the working sets. Do 2: the first with 60% of your working weight for 6 reps, the second with 80% for 3 reps, resting a minute between them. If you just did another exercise for the same muscle, a single set at 80% is enough. They are not logged and do not count as volume. {efectivas}{lado}',
-  'motor.ped.aprox.A': 'you barely need them here because the muscle is already warm from the previous exercises. If this is the first exercise you do for that muscle group, do one light set with half the weight for 10 reps before starting. {efectivas}',
-
-  'motor.ped.musculo.piernas': 'lower body',
-  'motor.ped.musculo.def': 'the muscle',
-  'motor.ped.porque.F': '{series}: this is the exercise where you move the most weight and where you build the strength that supports the rest of the session. That amount is enough to stimulate the biggest fibers with the best possible quality; adding more sets here would only bring fatigue that costs you performance in the blocks that follow, and the rest of the weekly volume comes from the other exercises.',
-  'motor.ped.porque.H': '{series} for {musculo}: this block provides the main volume of the day with serious load and a long range of motion. Added to the other exercises for the same muscle group, that amount takes you to the weekly volume that makes the muscle grow (roughly 10 to 20 sets per week) without going past what you can recover between sessions.',
-  'motor.ped.porque.A': '{series}: it is an isolation exercise, so each set is short in total effort but very demanding for the specific muscle. It adds volume where the compound lifts no longer reach, with almost no general fatigue; that is why you do few sets, close to failure, instead of many "filler" sets.',
-  'motor.ped.porque.BT': '{sets} rounds: each round chains {estaciones} with no rest, so every station adds {sets} working sets in a few minutes. It is a pump finisher: with that amount the muscle gets extra volume without building fatigue that ruins your next session.',
-  'motor.ped.porque.estaciones.2': 'both exercises',
-  'motor.ped.porque.estaciones.n': 'all {n} exercises',
-  'motor.ped.porque.C': '{series}: abs recover quickly, but quality is what matters. With those sets done well, with a firm trunk, it is enough to strengthen and define them without loading the lower back.',
-
-  'motor.ped.carga.core.tiempo': 'the {rango} seconds',
-  'motor.ped.carga.core.reps': 'the {rango} reps',
-  'motor.ped.carga.core': 'choose the hardest variation you can hold {que} without arching your lower back or losing position, and finish with {rir}. If it feels too easy, add leverage or weight; if your form breaks earlier, switch to an easier version.',
-  'motor.ped.carga.multi': 'at each station choose a weight that lets you reach the top of the rep range ({rango}) with clean technique and finish the round with {rir}. Since there is no rest between stations, start a bit lighter than you would for the exercise on its own and adjust from the second round.',
-  'motor.ped.carga.single': 'look for a challenging but technical weight: one that lets you do {entre} reps{lado} through the full range of motion and leaves you with {rir} at the end of each set. RIR is the number of reps you could still do. If you get {sube} reps or more on your first set, the weight is too light: add 2.5 kg (1 kg for arms and shoulders). If you cannot reach {lo} reps, drop it by 5 to 10%. When you complete every set at the top of the range ({hi}), add weight and go back to the bottom.'
+  'motor.ped.aprox.lado': ' Do them on each side.',
+  'motor.ped.aprox.F': '8 reps with half the weight, 5 with 70% and 2 with 85%. They do not count as sets.',
+  'motor.ped.aprox.H': '6 reps with 60% of the weight and 3 with 80%. They do not count as sets.',
+  'motor.ped.aprox.O': '2 or 3 sets with the empty bar or very light. They do not count as sets.',
+  'motor.ped.musculo.piernas': 'legs',
+  'motor.ped.musculo.def': 'the target muscle',
+  'motor.ped.porque.F': '{sets} heavy sets are enough to build strength without reaching the rest of the session tired.',
+  'motor.ped.porque.H': '{sets} sets: the main {musculo} volume of the day.',
+  'motor.ped.porque.A': '{sets} sets close to failure: they add volume with little overall fatigue.',
+  'motor.ped.porque.C': '{sets} clean sets are enough. Add reps or seconds first and difficulty later.',
+  'motor.ped.porque.O': '{sets} short sets of {reps}, never to failure and with full rest. Add 1 to 2.5 kg if every set is fast; stop if technique gets sloppy.',
+  'motor.ped.porque.BT': '{sets} rounds: {sets} sets per exercise in a few minutes.',
+  'motor.ped.porque.BT.distintas': '{series} sets, depending on the exercise, in a few minutes.',
+  'motor.ped.sube.reps': 'Add weight when every set reaches {hi} reps{lado}.',
+  'motor.ped.sube.pc': 'Make it harder or add load when every set reaches {hi} reps{lado}.',
+  'motor.ped.sube.tiempo': 'Make it harder when every set reaches {hi} seconds{lado}.',
+  'motor.ped.sube.multi': 'Add weight or difficulty to each one when you reach the top of its rep range.',
+  'motor.ped.trans': 'No rest between exercises; {rest} s after each round.',
+  'motor.ped.sobran': 'In the extra rounds do only the one that is left, with the same rest.',
+  'motor.obj.multi': 'A lot of work for {musculos} in little time.',
+  'motor.obj.core': 'A firm trunk in several directions, to protect your back under load.',
+  'motor.obj.gen': 'Work for {musculo} with controlled technique and full range.',
+  'motor.tec.drop': 'TECHNIQUE · DROP SET: Only on the last set. At failure, cut the weight by 20-25% and keep going with no rest.',
+  'motor.tec.drop.flex': 'TECHNIQUE · DROP SET: Once only, on the last round. At failure, keep going with your hands on a bench and stop when your hips sag.',
+  'motor.tec.drop.pc': 'TECHNIQUE · DROP SET: Once only, on the last set. At failure, switch to an easier version and stop when your form breaks.',
+  'motor.tec.myo': 'TECHNIQUE · MYO-REPS: One set close to failure, then 3-4 mini-sets of 4-5 reps with 15 seconds of rest.',
+  'motor.tec.rp': 'TECHNIQUE · REST-PAUSE: Reach technical failure, rest 15-20 seconds and get 2-4 more reps. Repeat once.'
 });
 </script>
 <script>
@@ -92022,13 +92117,14 @@ JP_I18N.add('en', {
   function nzz(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
 
   /* ---------- base de conocimiento por patrón: objetivo + set-up + cue + cuidado + tempo ---------- */
-  /* los textos de cada patrón (objetivo, set-up, cue, cuidado) viven en el diccionario: src/shared/i18n/es.motor.js, claves motor.kb.<patrón>.<o|s|c|x>; acá solo queda el tempo */
+  /* los textos de cada patrón viven en el diccionario; acá solo queda el tempo. Los que escribe el Banco son los cortos (músculo, objetivo, ejecución y cuidado):
+     src/shared/i18n/es.tips.js, claves motor.kb.<patrón>.<m|oc|h|n>. Los largos (o|s|c|x, es.motor.js) los usan los tips con IA y la ficha de la biblioteca. */
   function T(k, p){ return (typeof window.jpT === 'function') ? window.jpT(k, p) : k; }
-  var KB_TEMPO = {'press_h':'3010', 'press_inc':'3110', 'aper':'3011', 'fondos':'3010', 'pullover':'3011', 'press_v':'2011', 'lateral':'2011', 'delt_post':'2011', 'trap':'1012', 'tracc_v':'2011', 'remo':'2011', 'lumbar':'2012', 'rdl':'3110', 'pmuerto':'2010', 'hip':'2011', 'glute_iso':'2011', 'abduccion':'2011', 'aduccion':'3011', 'sentadilla':'3010', 'prensa':'3110', 'hack':'3110', 'unilat':'2110', 'curl_fem':'3110', 'ext_cuad':'3011', 'gemelo':'2211', 'curl':'3011', 'triceps':'2011', 'triceps_oh':'3011', 'curl_mart':'2011', 'olim_clean':'10X0', 'olim_snatch':'10X0', 'olim_cj':'10X0', 'core_ant':'3011', 'core_flex':'3011', 'rdl_def':'3210', 'bulg_incl':'3110', 'patada_cruz':'3011', 'puente_uni':'3012', 'hiper45':'3110', 'gen':'2011'};
+  var KB_TEMPO = {'press_h':'3010', 'press_inc':'3110', 'aper':'3011', 'fondos':'3010', 'pullover':'3011', 'press_v':'2011', 'lateral':'2011', 'delt_post':'2011', 'trap':'1012', 'tracc_v':'2011', 'remo':'2011', 'lumbar':'2012', 'rdl':'3110', 'pmuerto':'2010', 'hip':'2011', 'glute_iso':'2011', 'abduccion':'2011', 'aduccion':'3011', 'sentadilla':'3010', 'prensa':'3110', 'hack':'3110', 'unilat':'2110', 'curl_fem':'3110', 'ext_cuad':'3011', 'gemelo':'2211', 'curl':'3011', 'triceps':'2011', 'triceps_oh':'3011', 'flex_tri':'2011', 'curl_mart':'2011', 'olim_clean':'10X0', 'olim_snatch':'10X0', 'olim_cj':'10X0', 'core_ant':'3011', 'core_flex':'3011', 'rdl_def':'3210', 'bulg_incl':'3110', 'patada_cruz':'3011', 'puente_uni':'3012', 'hiper45':'3110', 'gen':'2011'};
   var KB = {};
   Object.keys(KB_TEMPO).forEach(function(id){
-    var e = { t: KB_TEMPO[id] };
-    ['o', 's', 'c', 'x'].forEach(function(f){ Object.defineProperty(e, f, { enumerable: true, get: function(){ return T('motor.kb.' + id + '.' + f); } }); });
+    var e = { id: id, t: KB_TEMPO[id] };
+    ['o', 's', 'c', 'x', 'm', 'oc', 'h', 'n'].forEach(function(f){ Object.defineProperty(e, f, { enumerable: true, get: function(){ return T('motor.kb.' + id + '.' + f); } }); });
     KB[id] = e;
   });
   /* ejercicio -> patrón del KB (el primero que coincide) */
@@ -92050,7 +92146,7 @@ JP_I18N.add('en', {
     [/aperturas|cruce de cables|pec deck|contractor de pecho/, 'aper'],
     [/fondos en paralelas|fondos de triceps/, 'fondos'],
     [/pull-?over/, 'pullover'],
-    [/press militar|press de hombros|press arnold|push press|strict press/, 'press_v'],
+    [/press militar|press de hombros|press arnold|push press|strict press|press lateral alternado/, 'press_v'],
     [/elevaciones laterales|elevacion lateral/, 'lateral'],
     [/pajaro|elevaciones posteriores|cruce de cables deltoides|face pull|deltoide posterior/, 'delt_post'],
     [/encogimientos/, 'trap'],
@@ -92071,7 +92167,8 @@ JP_I18N.add('en', {
     [/extension de cuadriceps/, 'ext_cuad'],
     [/gemelos|talones/, 'gemelo'],
     [/(extension|extensiones) (de )?triceps.*(tras nuca|sobre la cabeza|overhead)/, 'triceps_oh'],
-    [/triceps|press frances|press de banca agarre cerrado|patada de triceps|flexiones diamante|flexiones cerradas/, 'triceps'],
+    [/flexiones diamante|flexiones cerradas|diamond push|close-grip push/, 'flex_tri'],      /* antes caían en las extensiones de tríceps («extendé hasta bloquear sin sacudir») */
+    [/triceps|press frances|press de banca agarre cerrado|patada de triceps/, 'triceps'],
     [/curl martillo|curl con agarre neutro/, 'curl_mart'],
     [/curl/, 'curl'],
     [/rueda abdominal|plancha|pallof|dead bug|bird dog|hollow|woodchopper|copenhagen/, 'core_ant'],
@@ -92125,19 +92222,6 @@ JP_I18N.add('en', {
   var TAG = { O: 'FUERZA', F: 'FUERZA', H: 'HIPERTROFIA', B: 'HIPERTROFIA', T: 'HIPERTROFIA', A: 'ACCESORIO', M: 'FINISHER', K: 'CARDIO', C: 'CORE' };
   var PREF = { O: 'Olímpico', F: 'Fuerza principal', H: 'Hipertrofia', A: 'Accesorios', M: 'Finisher', K: 'Cardio', C: 'Core' };
 
-  /* ---------- notas por rol: por qué está en la sesión, cómo se progresa y qué se tiene que sentir ----------
-     cada rol trae [intermedio, avanzado]. Las líneas empiezan con una etiqueta en mayúsculas (el importador las toma como pautas del bloque). */
-  var N_ROL = {};
-  ['O', 'F', 'H', 'A', 'B', 'T', 'C'].forEach(function(r){
-    var o = {};
-    ['pq', 'pr', 'se'].forEach(function(f){ Object.defineProperty(o, f, { enumerable: true, get: function(){ return [T('motor.rol.' + r + '.' + f + '.i'), T('motor.rol.' + r + '.' + f + '.a')]; } }); });
-    N_ROL[r] = o;
-  });
-  function notasRol(rol, av){
-    var N = N_ROL[rol]; if(!N) return { pre: [], pos: [] };
-    var k = av ? 1 : 0;
-    return { pre: ['POR QUÉ ESTÁ ACÁ: ' + N.pq[k]], pos: ['PROGRESIÓN: ' + N.pr[k], 'SENSACIÓN OBJETIVO: ' + N.se[k]] };
-  }
   function porNivel(x, av){ return Array.isArray(x) ? (av && x[1] != null ? x[1] : x[0]) : x; }
 
   /* bloque libre (finisher metabólico o cardio): el coach escribe las líneas tal cual; se usa para lo que no es series x repeticiones.
@@ -92153,9 +92237,9 @@ JP_I18N.add('en', {
     return { txt: L.join('\n'), sets: 0, grupos: [], mins: v.min };
   }
 
-  /* ---------- pautas pedagógicas por bloque: series de aproximación, por qué esa cantidad de series y cómo elegir la carga ----------
-     Los textos viven en el diccionario (motor.ped.* en src/shared/i18n/es.pedagogia.js y en.pedagogia.js); acá solo se calculan los números reales del bloque (series, repeticiones, RIR)
-     y se arma el texto con jpT(). Sin "NxM" dentro del texto (el importador lo leería como una dosis). Los rótulos (motor.lbl.*) los reconocen las listas de exclusión del Builder. */
+  /* ---------- dosis del bloque en una línea: por qué esa cantidad de series y cuándo subir el peso ----------
+     Los textos viven en el diccionario (motor.ped.* en src/shared/i18n/es.pedagogia.js y en.pedagogia.js); acá solo se calculan los números reales del bloque y se arma el texto con jpT().
+     Sin "NxM" dentro del texto (el importador lo leería como una dosis). Los rótulos (motor.lbl.*) los reconocen las listas de exclusión del Builder. */
   /* ejercicios que se hacen de a un lado por vez: su dosis es SIEMPRE por lado (cada serie = un lado y después el otro). Una sola regla para todas las plantillas, el editor del Banco y los swaps. */
   var RX_UNILATERAL = /a una (pierna|mano|brazo)|unilateral|bulgar|bulgarian|split squat|step ?up|step ?down|pistol|zancada|plancha lateral|pallof|dead bug|bird dog|copenhagen|patada de (gluteo|triceps)|elevaci(on|ones) laterales?.*polea|woodchop|lenador|curl concentrado|curl femoral de pie|abduccion de cadera (en polea|acostada)/;
   function esUnilateral(nombre){ return RX_UNILATERAL.test(nzz(String(nombre).replace(/\s*\(.*\)\s*$/, ''))); }
@@ -92172,39 +92256,53 @@ JP_I18N.add('en', {
     var lo = parseInt(m[1], 10), hi = parseInt(m[2] || m[1], 10);
     return { lo: lo, hi: hi, tiempo: tiempo, lado: lado, txt: lo === hi ? String(lo) : T('motor.ped.rango', { lo: lo, hi: hi }), entre: lo === hi ? String(lo) : T('motor.ped.entre', { lo: lo, hi: hi }) };
   }
-  function rirTexto(rir){
-    var n = String(rir == null ? '' : rir).match(/\d+/g);
-    if(!n) return T('motor.ped.rir.def');
-    var lo = Math.min.apply(null, n.map(Number)), hi = Math.max.apply(null, n.map(Number));
-    if(lo === 0 && hi === 0) return T('motor.ped.rir.r0');
-    if(lo === 0 && hi === 1) return T('motor.ped.rir.r01');
-    if(lo === hi) return lo === 1 ? T('motor.ped.rir.r1') : (lo === 2 ? T('motor.ped.rir.r2') : T('motor.ped.rir.rn', { n: lo }));
-    return T('motor.ped.rir.rango', { lo: lo, hi: hi });
-  }
-  function seriesTxt(n){ return T('motor.ped.serie.efectiva', { n: n }); }
-  function lineasPedagogia(fila, d, ejs, av){
-    var L = [], rol = fila.rol, rr = rangoRepsTxt(conLado(ejs[0], d.reps[0])), rir = d.rir[0], multi = ejs.length > 1;
-    var lib0 = exLib(ejs[0]), grupo = (lib0 && lib0.grupo) ? String(lib0.grupo).toLowerCase() : '';
-    var musculo = grupo === 'piernas/glúteos' ? T('motor.ped.musculo.piernas') : (grupo ? grupo : T('motor.ped.musculo.def'));
-    var dosisTxt = rr.tiempo ? T('motor.ped.dosis.tiempo', { sets: d.sets, rango: rr.txt }) : (rr.hi ? T('motor.ped.dosis.reps', { sets: d.sets, rango: rr.txt, lado: rr.lado ? T('motor.ped.lado.sufijo') : '' }) : d.sets + '');
-    var efectivas = T('motor.ped.efectivas', { dosis: dosisTxt, rir: rirTexto(rir) }) + (rr.lado ? T('motor.ped.efectivas.lado', { sets: d.sets }) : '');
-    var lblAprox = T('motor.lbl.aprox') + ': ';
-    if(!multi && (rol === 'F' || rol === 'H')){
-      L.push(lblAprox + T('motor.ped.aprox.' + rol, { efectivas: efectivas, lado: rr.lado ? T('motor.ped.aprox.lado') : '' }));
-    } else if(!multi && rol === 'A'){
-      L.push(lblAprox + T('motor.ped.aprox.A', { efectivas: efectivas }));
-    }
-    var porQue;
-    if(rol === 'F' || rol === 'H' || rol === 'A' || rol === 'C') porQue = T('motor.ped.porque.' + rol, { series: seriesTxt(d.sets), musculo: musculo });
-    else porQue = T('motor.ped.porque.BT', { sets: d.sets, estaciones: ejs.length === 2 ? T('motor.ped.porque.estaciones.2') : T('motor.ped.porque.estaciones.n', { n: ejs.length }) });
-    L.push(T('motor.lbl.porque') + ': ' + porQue);
-    var carga;
-    if(rol === 'C' || rr.tiempo) carga = T('motor.ped.carga.core', { que: rr.tiempo ? T('motor.ped.carga.core.tiempo', { rango: rr.txt }) : T('motor.ped.carga.core.reps', { rango: rr.txt }), rir: rirTexto(rir) });
-    else if(multi) carga = T('motor.ped.carga.multi', { rango: rr.txt, rir: rirTexto(rir) });
-    else carga = T('motor.ped.carga.single', { entre: rr.entre, lado: rr.lado ? T('motor.ped.lado.sufijo') : '', rir: rirTexto(rir), sube: rr.hi + 3, lo: rr.lo, hi: rr.hi });
-    L.push(T('motor.lbl.carga') + ': ' + carga.charAt(0).toUpperCase() + carga.slice(1));
+  /* SERIES DE APROXIMACIÓN (solo los básicos) y POR QUÉ ESTA CANTIDAD DE SERIES, que arranca con la cantidad real y cierra con la regla para progresar */
+  function lineasPedagogia(fila, d, ejs){
+    var L = [], rol = fila.rol, rr = rangoRepsTxt(conLado(ejs[0], d.reps[0])), multi = ejs.length > 1;
+    var sube = rol === 'O' ? '' : T('motor.ped.sube.' + (rr.tiempo ? 'tiempo' : (sinPeso(ejs[0]) ? 'pc' : 'reps')), { hi: rr.hi || rr.txt, lado: rr.lado ? T('motor.ped.lado.sufijo') : '' });
+    var p = { sets: d.sets, musculo: musculoDe(ejs[0]), reps: d.reps[0] };
+    if(!multi && T('motor.ped.aprox.' + rol) !== 'motor.ped.aprox.' + rol) L.push(T('motor.lbl.aprox') + ': ' + T('motor.ped.aprox.' + rol) + (rr.lado ? T('motor.ped.aprox.lado') : ''));
+    if(multi && rol !== 'C') L.push(dosisMultiTip(ejs.map(function(e, k){ return d.setsL[k] != null ? d.setsL[k] : d.sets; })));
+    else L.push(T('motor.lbl.porque') + ': ' + T('motor.ped.porque.' + rol, p) + (rr.lado ? T('motor.ped.lado.serie') : '') + (rol === 'C' || !sube ? '' : ' ' + sube));
     return L;
   }
+  /* la dosis de un biset / triset: series de cada estación */
+  function dosisMultiTip(sl){
+    var parejas = sl.every(function(x){ return x === sl[0]; });
+    return T('motor.lbl.porque') + ': ' + (parejas ? T('motor.ped.porque.BT', { sets: sl[0] }) : T('motor.ped.porque.BT.distintas', { series: unir(sl) })) + ' ' + T('motor.ped.sube.multi');
+  }
+  function unir(l){ l = l.map(String); return l.length < 2 ? l.join('') : l.slice(0, -1).join(', ') + ' ' + T('motor.ped.y') + ' ' + l[l.length - 1]; }
+  /* músculo de un ejercicio en palabras: el del patrón o, si no hay patrón, el grupo de la biblioteca */
+  function musculoDe(nombre){
+    var m = kbDe(nombre).m, l = m ? null : exLib(nombre), g = l ? String(l.grupo === 'Brazos' ? (l.patron || l.grupo) : (l.grupo || '')).toLowerCase() : '';
+    return m || (g === 'piernas/glúteos' ? T('motor.ped.musculo.piernas') : g) || T('motor.ped.musculo.def');
+  }
+  /* objetivo del bloque: una línea con el estímulo y para qué */
+  function objetivoCorto(rol, ejs){
+    if(ejs.length < 2){ var o = kbDe(ejs[0]); return o === KB.gen ? T('motor.obj.gen', { musculo: musculoDe(ejs[0]) }) : o.oc; }
+    if(rol === 'C') return T('motor.obj.core');
+    var v = {}, ms = [];
+    ejs.forEach(function(e){ var m = musculoDe(e); if(!v[m]){ v[m] = 1; ms.push(m); } });
+    return T('motor.obj.multi', { musculos: ms.some(function(m){ return / (y|e) /.test(m); }) ? ms.join(' + ') : unir(ms) });
+  }
+  /* NOTA DEL DÍA: la que escribió el coach, sin lo que ya dicen la transición y las series por estación. Se corta por oración entera (la primera va siempre completa) */
+  var RX_NOTA_REPETIDA = /^(en las? (dos )?rondas? que sobran? |mientras uno trabaja, el otro descansa|(antagonistas )?sin pausa entre |antagonistas sin pausa)/i;
+  function notaCorta(x, multi){
+    var os = String(x || '').trim().match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+(?=\S)[^.!?]*)*[.!?]*(?:\s|$)/g) || [String(x || '')], out = [], n = 0;
+    os = os.map(function(o){ return o.trim(); }).filter(Boolean);
+    if(multi) os = os.filter(function(o, k){ return k === 0 || !RX_NOTA_REPETIDA.test(o); });
+    for(var k = 0; k < os.length; k++){ var w = os[k].split(/\s+/).length; if(k && n + w > 28) break; out.push(os[k]); n += w; }
+    return out.join(' ');
+  }
+  /* ejercicio con el peso del cuerpo: no hay kilos que subir ni bajar */
+  function sinPeso(nombre){ var l = exLib(nombre); return kbDe(nombre).id === 'flex_tri' || !!(l && l.equipo === 'Peso corporal'); }
+  /* técnica de intensidad: con el peso del cuerpo no hay carga que bajar, así que se sigue con una versión más fácil y con un tope claro */
+  function tecnicaTip(tec, nombre){
+    var pc = tec === 'drop' && sinPeso(nombre) && (kbDe(nombre).id === 'flex_tri' ? 'flex' : 'pc');
+    return pc ? T('motor.tec.drop.' + pc) : TEC[tec].tip;
+  }
+  function transicionTip(rest){ return 'TRANSICIÓN: ' + T('motor.ped.trans', { rest: rest }); }
+  function porEstacionTip(sl){ return 'SERIES POR ESTACIÓN: ' + sl.map(function(s, k){ return 'A' + (k + 1) + ' ' + s; }).join(' · ') + '. ' + T('motor.ped.sobran'); }
 
   /* texto de un bloque; devuelve { txt, sets, grupos:[{ej,sets}] } */
   function textoBloque(n, fila, niv, esPrimeroFuerza){
@@ -92225,40 +92323,24 @@ JP_I18N.add('en', {
       L.push(dosis);
     });
     L.push('Rest ' + d.rest + 's');
-    var kb0 = kbDe(ejs[0]), objetivo = kb0.o, nr = notasRol(fila.rol, av);
-    if(multi){
-      var kb1 = kbDe(ejs[1]);
-      objetivo = (fila.rol === 'C' ? 'Trabajás el tronco con ' + ejs.length + ' ejercicios que cubren funciones distintas: ' : 'Encadenás ' + ejs.length + ' ejercicios sin pausa para sumar volumen en menos tiempo: ') + kb0.o.charAt(0).toLowerCase() + kb0.o.slice(1) + ' ' + kb1.o;
-      if(ejs.length > 2){ objetivo += ' ' + kbDe(ejs[2]).o; }
-    }
-    if(av && d.tec && TEC[d.tec]) objetivo += ' La técnica de intensidad (' + TEC[d.tec].lb + ') suma estímulo sin sumar series.';
-    L.push('[OBJETIVO FISIOLÓGICO]'); L.push(objetivo);
+    /* pautas cortas: objetivo en una línea, la nota del día, la dosis, ejecución y cuidado por ejercicio y una sola transición. El tempo va en su renglón TEMPO (en un biset lo pasa el importador) */
+    L.push('[OBJETIVO FISIOLÓGICO]'); L.push(objetivoCorto(fila.rol, ejs));
     L.push('[COACHING TIPS & ESTRATEGIA]');
-    nr.pre.forEach(function(x){ L.push(x); });
-    if(fila.n) [].concat(fila.n).forEach(function(x){ L.push('NOTA DEL DÍA: ' + porNivel(x, av)); });
+    if(fila.n) [].concat(fila.n).forEach(function(x){ L.push('NOTA DEL DÍA: ' + notaCorta(porNivel(x, av), multi)); });
+    lineasPedagogia(fila, d, ejs).forEach(function(x){ L.push(x); });
+    ejs.forEach(function(e, k){
+      var kb = kbDe(e), id = multi ? 'A' + (k + 1) + ' · ' : '';
+      L.push(id + 'EJECUCIÓN: ' + kb.h); L.push(id + 'CUIDADO: ' + kb.n);
+    });
     if(!multi){
-      L.push('SET-UP: ' + kb0.s); L.push('CUE EFICIENTE: ' + kb0.c); L.push('CUIDADO / ERROR COMÚN: ' + kb0.x);
       var tp0 = tempoFila(fila, 0, ejs[0]); L.push('TEMPO: Tempo ' + tp0 + ' (' + tempoTxt(tp0) + ')');
-      /* olímpico: series cortas con descanso completo y la serie termina cuando se ensucia la técnica (sin doble progresión por repeticiones) */
-      if(fila.rol === 'O'){ L.push(T('motor.olim.series', { sets: d.sets, reps: d.reps[0] })); L.push(T('motor.olim.carga', { rir: rirTexto(d.rir[0]) })); }
-      else lineasPedagogia(fila, d, ejs, av).forEach(function(x){ L.push(x); });
-      if(fila.rol === 'F' && av) L.push('TOP SET + BACK-OFF: la primera serie efectiva es el top set a RIR 1; en las siguientes bajá 5-8% la carga y mantené RIR 0-1.');
+      if(fila.rol === 'F' && av) L.push('TOP SET + BACK-OFF: La primera serie va pesada, a RIR 1. En las siguientes bajá 5-8% la carga y quedate en RIR 0-1.');
     } else {
-      ejs.forEach(function(e, k){
-        var kb = kbDe(e), id = 'A' + (k + 1);
-        L.push(id + ' · SET-UP: ' + kb.s);
-        L.push(id + ' · CUE EFICIENTE: Tempo ' + tempoFila(fila, k, e) + ' — ' + kb.c);
-        L.push(id + ' · CUIDADO / ERROR COMÚN: ' + kb.x);
-      });
-      L.push('TRANSICIÓN: pasá de una estación a la otra sin descanso; el descanso de ' + d.rest + 's va recién al terminar cada ronda.');
       var sl = ejs.map(function(e, k){ return setsDe(k); });
-      if(sl.some(function(x){ return x !== sl[0]; })){
-        L.push('SERIES POR ESTACIÓN: ' + ejs.map(function(e, k){ return 'A' + (k + 1) + ' ' + sl[k]; }).join(' · ') + ' series. Hacés las rondas completas mientras las estaciones tengan series y en las rondas que sobran solo la que todavía tiene, con el mismo descanso.');
-      }
-      lineasPedagogia(fila, d, ejs, av).forEach(function(x){ L.push(x); });
+      if(sl.some(function(x){ return x !== sl[0]; })) L.push(porEstacionTip(sl));
+      L.push(transicionTip(d.rest));
     }
-    if(av && d.tec && TEC[d.tec]) L.push(TEC[d.tec].tip);
-    nr.pos.forEach(function(x){ L.push(x); });
+    if(av && d.tec && TEC[d.tec]) L.push(tecnicaTip(d.tec, ejs[ejs.length - 1]));
     var grupos = ejs.map(function(e, k){ var x = exLib(e); return { ej: e, grupo: x ? x.grupo : '', patron: x ? x.patron : '', sets: setsDe(k) }; });
     return { txt: L.join('\n'), sets: ejs.reduce(function(a, e, k){ return a + setsDe(k); }, 0), grupos: grupos, mins: mins };
   }
@@ -92301,7 +92383,7 @@ JP_I18N.add('en', {
   /* registros que llenan los archivos de días (src/coach/banco/1x-*.js) y arma 20-armado.js */
   var D = {}, ESTR = [];
 
-  window.__jpPB = { tempoTxt: tempoTxt, KB: KB, kbDe: kbDe, R: R, textoBloque: textoBloque, textoWarmup: textoWarmup, exLib: exLib, etiquetaEj: etiquetaEj, partesDosis: partesDosis, TEC: TEC, nzz: nzz, D: D, ESTR: ESTR, WU: WU, N_ROL: N_ROL,
+  window.__jpPB = { transicionTip: transicionTip, porEstacionTip: porEstacionTip, dosisMultiTip: dosisMultiTip, objetivoCorto: objetivoCorto, notaCorta: notaCorta, tempoTxt: tempoTxt, KB: KB, kbDe: kbDe, R: R, textoBloque: textoBloque, textoWarmup: textoWarmup, exLib: exLib, etiquetaEj: etiquetaEj, partesDosis: partesDosis, TEC: TEC, nzz: nzz, D: D, ESTR: ESTR, WU: WU,
     minBloque: minBloque, WU_MIN: WU_MIN, nombreCorto: nombreCorto, PREF: PREF, TAG: TAG, tempoFila: tempoFila, esUnilateral: esUnilateral, conLado: conLado };
 })();
 </script>
@@ -94197,7 +94279,7 @@ JP_I18N.add('en', {
   'use strict';
   var PB = window.__jpPB; if(!PB || !PB.construirDias) return;
   var R = PB.R, D = PB.D;
-  var VER = 1, ID = 'bk_box_f5_i', NOMBRE = 'Box · Glúteo, Piernas y Core + Olímpico · Femenino · 5 días · Desarrollo-Intermedio';
+  var VER = 2, ID = 'bk_box_f5_i', NOMBRE = 'Box · Glúteo, Piernas y Core + Olímpico · Femenino · 5 días · Desarrollo-Intermedio';
 
   D.BX_1 = { short: 'LUN', label: 'Olímpico + Cuádriceps y Glúteo', title: 'Lunes · Hang Power Clean, Sentadilla Frontal y Glúteo', wu: 'olim', chips: ['🥇 Olímpico · Hang Power Clean', '🍑 Glúteo + cuádriceps', '🧱 Core'],
     foco: 'Primer día olímpico de la semana: el hang power clean abre la sesión justo después de la entrada en calor, con el sistema nervioso fresco, para entrenar potencia de cadera. Después, la sentadilla frontal es el único patrón axial pesado del día y el trabajo de glúteo y pierna va en dos bisets armados en la misma zona: hip thrust con la espalda en un cajón junto a la abducción caminando con banda, y zancada inversa con mancuernas junto al gemelo a una pierna. El hollow body cierra el core.',
@@ -98728,7 +98810,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
    ========================================================= */
 (function(){
   'use strict';
-  var VER = 9;      /* 9: Running · 6 sesiones base (Rodaje Z2, VO2 máx, Tempo, Fartlek, Cuestas, Post-fuerza), sembrada como plantilla nueva; 8: recomposición femenina con activación y cierres que rotan (un solo día de alta intensidad), Lower A más liviano y la búlgara fuera del core; 7: un solo básico recto por sesión y el resto en bisets; 6: regla anti-colisión (Hyrox: core sin dos poleas); 5: la descripción de las versiones mujer explica qué cambia; 4: mujeres con más glúteo y gemelo (Recomposición, MTB y Hyrox); 3: sin battle ropes y recomposición femenina con cardio pre-entreno + cierre en máquina; 2: Hyrox rehecho (14-dias-hyrox.js); la ficha de las plantillas ya guardadas se refresca en sembrar() */
+  var VER = 10;      /* 10: pautas cortas (objetivo, dosis, ejecución y cuidado); 9: Running · 6 sesiones base (Rodaje Z2, VO2 máx, Tempo, Fartlek, Cuestas, Post-fuerza), sembrada como plantilla nueva; 8: recomposición femenina con activación y cierres que rotan (un solo día de alta intensidad), Lower A más liviano y la búlgara fuera del core; 7: un solo básico recto por sesión y el resto en bisets; 6: regla anti-colisión (Hyrox: core sin dos poleas); 5: la descripción de las versiones mujer explica qué cambia; 4: mujeres con más glúteo y gemelo (Recomposición, MTB y Hyrox); 3: sin battle ropes y recomposición femenina con cardio pre-entreno + cierre en máquina; 2: Hyrox rehecho (14-dias-hyrox.js); la ficha de las plantillas ya guardadas se refresca en sembrar() */
 
   /* ---------- 0 · helpers de redacción ---------- */
   var LET = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -100889,7 +100971,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     var out = [];
     String(b.tips || '').split(/\n+/).forEach(function(l){
       var m = /^(?:[A-F]\d\s*·\s*)?([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ0-9 \-\/+()'.]{2,60}):/.exec(l.trim()); if(!m) return;
-      if(/^(?:SET-UP|CUE EFICIENTE|CUIDADO|TEMPO|RAMP-UP|SERIES DE APROXIMACI|POR QU[ÉE] ESTA CANTIDAD|OBJETIVO DE CARGA|WARM-UP SETS|WHY THIS MANY SETS|LOAD TARGET|NOTA|TRANSICI|PROGRESI|GESTI|TIP|OJO|ERROR)/.test(m[1])) return;
+      if(/^(?:SET-UP|CUE EFICIENTE|EJECUCI|CUIDADO|TEMPO|RAMP-UP|SERIES DE APROXIMACI|POR QU[ÉE] ESTA CANTIDAD|OBJETIVO DE CARGA|WARM-UP SETS|WHY THIS MANY SETS|LOAD TARGET|NOTA|TRANSICI|PROGRESI|GESTI|TIP|OJO|ERROR)/.test(m[1])) return;
       var ex = (typeof jpExDeNombre === 'function') ? jpExDeNombre(m[1].toLowerCase()) : null; if(ex && out.indexOf(ex) < 0) out.push(ex);
     });
     return out;
@@ -100920,9 +101002,9 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     if(!b.modalidad) b.modalidad = cat.mod;
     if(!b.category) b.category = cat.cat;
     var kb0 = kbDe(exs[0]);
-    if(!String(b.objective || '').trim() && kb0 && kb0.o) b.objective = kb0.o;
+    if(!String(b.objective || '').trim() && kb0 && kb0.o) b.objective = kb0.oc || kb0.o;
     if(!String(b.tips || '').trim()){
-      exs.forEach(function(e, i){ var k = kbDe(e); if(!k) return; var p = exs.length > 1 ? 'A' + (i + 1) + ' · ' : ''; tips.push(p + 'SET-UP: ' + k.s); tips.push(p + 'CUE EFICIENTE: ' + k.c); tips.push(p + 'CUIDADO / ERROR COMÚN: ' + k.x); });
+      exs.forEach(function(e, i){ var k = kbDe(e); if(!k) return; var p = exs.length > 1 ? 'A' + (i + 1) + ' · ' : ''; tips.push(p + 'EJECUCIÓN: ' + k.h); tips.push(p + 'CUIDADO: ' + k.n); });
       if(tips.length) b.tips = tips.join('\n');
     }
     /* el tempo vive en las pautas, nunca en la línea de dosis */
@@ -106085,6 +106167,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .jpq.jpq-cambiando .jp
       ['Remo renegado en plancha', 'Renegade Row'],
       ['Elevaciones frontales alternadas con mancuernas', 'Alternating Dumbbell Front Raise'],
       ['Curl alternado con mancuernas', 'Alternating Dumbbell Curl'],
+      ['Press lateral alternado sentado', 'Seated Alternating Dumbbell Press'],
       ['Pivote rotacional 180° en landmine', 'Landmine 180° Rotational Pivot']
     ]
   };

@@ -81,3 +81,5 @@ No aparecen en tus planes. Van con el valor propuesto; si alguno no va, se cambi
 | 50 | Lanzamiento rotacional con balón medicinal | Medicine Ball Rotational Throw | Sí | De a un lado |  |
 | 51 | Swing lateral con kettlebell y paso cruzado | Lateral Crossover Kettlebell Swing | No | De a un lado |  |
 | 52 | Arrastre lateral en trineo con banda de resistencia | Banded Lateral Sled Drag | No | De a un lado | Un tramo por lado |
+
+Se suma después de la lista aprobada, a pedido del coach: **Press lateral alternado sentado** (Seated Alternating Dumbbell Press), alternado.

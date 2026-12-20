@@ -13,7 +13,7 @@
   'use strict';
   var PB = window.__jpPB; if(!PB || !PB.construirDias) return;
   var R = PB.R, D = PB.D;
-  var VER = 1, ID = 'bk_box_f5_i', NOMBRE = 'Box · Glúteo, Piernas y Core + Olímpico · Femenino · 5 días · Desarrollo-Intermedio';
+  var VER = 2, ID = 'bk_box_f5_i', NOMBRE = 'Box · Glúteo, Piernas y Core + Olímpico · Femenino · 5 días · Desarrollo-Intermedio';
 
   D.BX_1 = { short: 'LUN', label: 'Olímpico + Cuádriceps y Glúteo', title: 'Lunes · Hang Power Clean, Sentadilla Frontal y Glúteo', wu: 'olim', chips: ['🥇 Olímpico · Hang Power Clean', '🍑 Glúteo + cuádriceps', '🧱 Core'],
     foco: 'Primer día olímpico de la semana: el hang power clean abre la sesión justo después de la entrada en calor, con el sistema nervioso fresco, para entrenar potencia de cadera. Después, la sentadilla frontal es el único patrón axial pesado del día y el trabajo de glúteo y pierna va en dos bisets armados en la misma zona: hip thrust con la espalda en un cajón junto a la abducción caminando con banda, y zancada inversa con mancuernas junto al gemelo a una pierna. El hollow body cierra el core.',

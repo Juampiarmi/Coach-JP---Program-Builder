@@ -234,6 +234,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
 
+## Pautas cortas del Banco (`cases-v91.js`)
+
+`v91.tip.*`: textos del generador (flexiones diamante, rango propio en bisets y trisets, press con mancuernas), rótulos y largo en las plantillas, cambio de ejercicio y nota del día. `v91.bib.01`: press lateral alternado sentado.
+
 ## De a un lado y reemplazos por lesión (`cases-v90.js`)
 
 `v90.lado.*`: la tabla aprobada (52 ejercicios), el cambio de ejercicio, el selector de la ficha y «Salto lateral». `v90.rep.*`: alternativas de toda la biblioteca con y sin lesión, prohibidos, elegidos por el coach y lectura de las zonas.

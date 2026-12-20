@@ -924,13 +924,13 @@
   /* línea guía del panel: la pauta del coach para ESE ejercicio (cue eficiente) y, si no hay, la primera frase del objetivo del bloque */
   function qrGuia(c, e, i){
     var tips = String(c.tp || '').split(/\n+|<br\s*\/?>/i).map(qrPlano).filter(Boolean), L = regLetra(c, i), nom = regNombreCorto(e.nombre).toLowerCase(), hit = '', kind = 'PAUTA';
-    tips.some(function(l){ var mm = /^([A-F]\d)\s*·\s*CUE EFICIENTE\s*:\s*(.+)$/i.exec(l); if(mm && mm[1].toUpperCase() === L){ hit = mm[2]; return true; } return false; });
+    tips.some(function(l){ var mm = /^([A-F]\d)\s*·\s*(?:CUE EFICIENTE|EJECUCI[ÓO]N)\s*:\s*(.+)$/i.exec(l); if(mm && mm[1].toUpperCase() === L){ hit = mm[2]; return true; } return false; });
     if(!hit && nom) tips.some(function(l){
       var mm = /^([^:]{3,60}):\s*(.+)$/.exec(l), et = mm ? mm[1].toLowerCase() : '';
-      if(mm && !/^(set-up|cue eficiente|cuidado|tempo|ramp-up|nota|transici|progresi|[a-f]\d\s*·)/.test(et) && (et.indexOf(nom) >= 0 || nom.indexOf(et) >= 0)){ hit = mm[2]; return true; }
+      if(mm && !/^(set-up|cue eficiente|ejecuci|cuidado|tempo|ramp-up|nota|transici|progresi|[a-f]\d\s*·)/.test(et) && (et.indexOf(nom) >= 0 || nom.indexOf(et) >= 0)){ hit = mm[2]; return true; }
       return false;
     });
-    if(!hit && c.ex.length === 1) tips.some(function(l){ var mm = /^CUE EFICIENTE\s*:\s*(.+)$/i.exec(l); if(mm){ hit = mm[1]; return true; } return false; });
+    if(!hit && c.ex.length === 1) tips.some(function(l){ var mm = /^(?:CUE EFICIENTE|EJECUCI[ÓO]N)\s*:\s*(.+)$/i.exec(l); if(mm){ hit = mm[1]; return true; } return false; });
     if(!hit){ var o = qrPlano(c.obj); if(o){ hit = o.split(/[.:]\s/)[0]; kind = 'OBJETIVO'; } }
     return { k: kind, t: qrCorta(hit, 130) };
   }

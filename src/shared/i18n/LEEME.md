@@ -7,9 +7,10 @@ Base para vender la app en inglés sin reescribirla. El español rioplatense es 
 | Archivo | Qué es |
 |---|---|
 | `../i18n.js` | Runtime: `JP_I18N` (`add`, `t`, `setLang`, `lang`, `claves`, `faltantes`, `cobertura`, `incoherentes`), `jpT('clave', {n: 3})` y `jpNombreEj(ej, conIngles)` |
-| `es.motor.js` | Motor de textos del Builder: base de conocimiento por ejercicio (`motor.kb.*`), notas por rol (`motor.rol.*`), técnicas (`motor.tec.*`), calentamiento (`motor.wu.*`) |
-| `es.pedagogia.js` / `en.pedagogia.js` | Pautas pedagógicas del bloque (`motor.ped.*`) y sus rótulos (`motor.lbl.*`) |
-| `en.motor.js` | Inglés de roles y técnicas del motor |
+| `es.motor.js` | Motor de textos del Builder: textos largos por ejercicio (`motor.kb.*`, para los tips con IA y la ficha) y calentamiento (`motor.wu.*`) |
+| `es.tips.js` | Tips cortos por ejercicio que escribe el Banco (`motor.kb.<patrón>.m`, `.oc`, `.h`, `.n`) |
+| `es.pedagogia.js` / `en.pedagogia.js` | Dosis del bloque (`motor.ped.*`), objetivo de bisets (`motor.obj.*`), técnicas de intensidad (`motor.tec.*`) y rótulos (`motor.lbl.*`) |
+| `en.motor.js` | Reservado: los textos por ejercicio todavía no están en inglés |
 | `es.app.js` / `en.app.js` | Rótulos fijos de la app del alumno (`app.*`): primer lote, la tarjeta del bloque |
 
 Los archivos se incluyen con `@@include` en `src/index.src.html` (Builder) y `src/alumno/index.html` (app del alumno), antes del código que los usa.

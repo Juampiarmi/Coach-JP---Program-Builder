@@ -119,6 +119,7 @@
 <script src="cases-v88.js"></script>
 <script src="cases-v89.js"></script>
 <script src="cases-v90.js"></script>
+<script src="cases-v91.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -194,6 +195,7 @@
     v88:          { run: function(i){ return v88Caso(i); }, valor: function(r){ return r; } },
     f2:           { run: function(i){ return f2Caso(i); }, valor: function(r){ return r; } },
     v90:          { run: function(i){ return v90Caso(i); }, valor: function(r){ return r; } },
+    v91:          { run: function(i){ return v91Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -1180,13 +1182,13 @@
         bloquesTrabajo(r).forEach(function(x){
           var b = x.b, tips = String(b.tips || ''), items = (b.items || []).join('\n'), multi = /^A2\./m.test(items), rol = /^Fuerza principal/.test(b.titulo) ? 'F' : (/^Accesorios/.test(b.titulo) ? 'A' : (/^Core/.test(b.titulo) ? 'C' : (/Biset|Triset/.test(b.titulo) ? 'B' : 'H'))), tag = titulo(r, x.d) + ' · ' + String(b.titulo).slice(0, 48);
           var sets = parseInt((/^(\d+)x/m.exec(items) || [])[1], 10);
-          ['POR QUÉ ESTA CANTIDAD DE SERIES:', 'OBJETIVO DE CARGA:'].forEach(function(l){ if(tips.indexOf(l) < 0) P.push(tag + ': falta «' + l + '»'); });
+          ['POR QUÉ ESTA CANTIDAD DE SERIES:', 'EJECUCIÓN:', 'CUIDADO:'].forEach(function(l){ if(tips.indexOf(l) < 0) P.push(tag + ': falta «' + l + '»'); });
           var apro = /SERIES DE APROXIMACIÓN: ([^\n]*)/.exec(tips);
-          if(!multi && (rol === 'F' || rol === 'H' || rol === 'A')){
+          if(!multi && (rol === 'F' || rol === 'H')){
             if(!apro) P.push(tag + ': falta «SERIES DE APROXIMACIÓN:»');
-            else if(rol !== 'A' && (!/ANTES de las series efectivas/.test(apro[1]) || !/No se anotan ni cuentan como volumen/.test(apro[1]))) P.push(tag + ': la aproximación no aclara que va antes y que no cuenta');
-            else if(apro[1].indexOf('Las series efectivas son solo las ' + sets + ' series') < 0) P.push(tag + ': la aproximación no nombra las ' + sets + ' series efectivas del bloque');
+            else if(!/No cuentan como series/.test(apro[1])) P.push(tag + ': la aproximación no aclara que no cuenta');
           }
+          if(!multi && !/Sub[íi] el peso|Sum[áa] /.test(tips)) P.push(tag + ': no dice cuándo progresar');
           if(multi && apro) P.push(tag + ': un biset no lleva series de aproximación');
           var pq = /POR QUÉ ESTA CANTIDAD DE SERIES: ([^\n]*)/.exec(tips);
           if(pq && pq[1].indexOf(String(sets)) !== 0) P.push(tag + ': el porqué de las series no arranca con la cantidad real (' + sets + ')');
@@ -1196,9 +1198,8 @@
     } else if(c.caso === 'carga'){
       /* el objetivo de carga usa el rango y el RIR reales del bloque, en palabras */
       var ej = PB.textoBloque(1, { rol: 'H', ej: ['Press inclinado con mancuernas'], i: '3x8-10|0-1|90', a: '3x8-10|0-1|90' }, 'avanzado', false).txt;
-      var carga = /OBJETIVO DE CARGA: ([^\n]*)/.exec(ej)[1], apro = /SERIES DE APROXIMACIÓN: ([^\n]*)/.exec(ej)[1];
-      return { rango: carga.indexOf('entre 8 y 10 repeticiones') >= 0, rir: carga.indexOf('una repetición en reserva como mucho') >= 0, techo: carga.indexOf('(10)') >= 0, sube: carga.indexOf('13 repeticiones o más') >= 0, baja: carga.indexOf('no llegás a 8') >= 0,
-        aproxSeries: apro.indexOf('60%') >= 0 && apro.indexOf('80%') >= 0, efectivas: apro.indexOf('las 3 series de 8 a 10 repeticiones') >= 0, sinDosis: !/\d+x\d+/.test(ej.split('[COACHING TIPS & ESTRATEGIA]')[1] || '') };
+      var pq = /POR QUÉ ESTA CANTIDAD DE SERIES: ([^\n]*)/.exec(ej)[1], apro = /SERIES DE APROXIMACIÓN: ([^\n]*)/.exec(ej)[1];
+      return { series: pq.indexOf('3 series') === 0, techo: pq.indexOf('cuando todas lleguen a 10 reps') >= 0, aproxSeries: apro.indexOf('60%') >= 0 && apro.indexOf('80%') >= 0, noCuentan: /No cuentan como series/.test(apro), breve: pq.split(/\s+/).length <= 30, sinDosis: !/\d+x\d+/.test(ej.split('[COACHING TIPS & ESTRATEGIA]')[1] || '') };
     } else if(c.caso === 'mujeres'){
       reg.filter(function(r){ return r.genero === 'f'; }).forEach(function(r){
         var txt = JSON.stringify(r.dias || []);
@@ -1789,7 +1790,7 @@
     }
     if(c.caso === 'textoLado'){
       var t = PB.textoBloque(1, { rol: 'H', ej: ['Sentadilla búlgara'], i: '3x10-12|1|90', a: '3x10-12|1|90' }, 'intermedio', false).txt;
-      return { lineaConLado: /^3x10-12 por lado \|/m.test(t), seriesPorLado: /cada serie es un lado|hacés las repeticiones con un lado, cambiás/i.test(t) && /POR LADO/.test(t), sinInflar: t.indexOf('Las series efectivas son solo las 3 series') >= 0 && /no se duplica/i.test(t) };
+      return { lineaConLado: /^3x10-12 por lado \|/m.test(t), seriesPorLado: /Una serie son los dos lados/.test(t) && /lleguen a 12 reps por lado/.test(t) && /Hacelas con cada lado/.test(t), sinInflar: /CANTIDAD DE SERIES: 3 series/.test(t) };
     }
     if(c.caso === 'plantillasLado'){
       reg.forEach(function(r){
@@ -1875,8 +1876,8 @@
         volver(); var es1 = PB.textoBloque(1, BLOQUE_H, 'intermedio', false).txt;
         I.setLang('en'); var en1 = PB.textoBloque(1, BLOQUE_H, 'intermedio', false).txt; volver();
         var es2 = PB.textoBloque(1, BLOQUE_H, 'intermedio', false).txt;
-        var ped = en1.split('\n').filter(function(l){ return /^(WARM-UP SETS|WHY THIS MANY SETS|LOAD TARGET):/.test(l); });
-        return { rotulos: ped.length === 3, sinEspanol: ped.length === 3 && !/series efectivas|repeticiones|peso de trabajo|descansando/i.test(ped.join(' ')) && !/SERIES DE APROXIMACI|POR QUÉ ESTA CANTIDAD|OBJETIVO DE CARGA/.test(en1.split('[COACHING TIPS & ESTRATEGIA]')[1] || ''),
+        var ped = en1.split('\n').filter(function(l){ return /^(WARM-UP SETS|WHY THIS MANY SETS):/.test(l); });
+        return { rotulos: ped.length === 2, sinEspanol: ped.length === 2 && !/cuentan|lleguen|peso|cuando|lado/i.test(ped.join(' ')) && !/SERIES DE APROXIMACI|POR QUÉ ESTA CANTIDAD|OBJETIVO DE CARGA/.test(en1.split('[COACHING TIPS & ESTRATEGIA]')[1] || ''),
           dosisIntacta: /^3x8-10 \| Tempo \d{4} \| RIR 0-1$/m.test(en1) || /^3x8-10 \|/m.test(en1), vuelveEs: es1 === es2 && /SERIES DE APROXIMACIÓN:/.test(es2) };
       } finally { volver(); }
     } else if(c.caso === 'nombres'){
@@ -3447,6 +3448,48 @@
       else if(caso === 'deshacer'){ var foto = JSON.parse(J(p.dias)); foto[0].bloques[0].ejs = undefined; E.conservar(p.dias, foto); o = { conserva: J(foto[0].bloques[0].ejs) === J(b0().ejs) }; }
       return o;
     } finally { E.estado(listo0); S.plans[id] = undefined; delete S.plans[id]; S.athletes.splice(S.athletes.indexOf(F), 1); }
+  }
+  /* v91 · pautas cortas del Banco: lo que escribe el motor, lo que queda al juntar bloques y al cambiar un ejercicio */
+  function v91Caso(i){
+    var PB = win.__jpPB, S = getS(), P = [], tips = function(t){ return t.split('[COACHING TIPS & ESTRATEGIA]')[1] || ''; };
+    var bloque = function(rol, ej, dosis, av){ return PB.textoBloque(1, { rol: rol, ej: ej, i: dosis, a: dosis }, av ? 'avanzado' : 'intermedio', false).txt; };
+    var TRI = ['Cruce de cables en polea baja', 'Extensión tríceps tras nuca a 2 manos', 'Flexiones diamante'];
+    if(i.caso === 'flexiones'){
+      var t = tips(bloque('T', TRI, '3x12-15/10-12/10-15|0|75|drop', true)), a3 = /A3 · EJECUCIÓN: ([^\n]*)/.exec(t)[1], d = /TÉCNICA · DROP-SET: ([^\n]*)/.exec(t)[1], otro = tips(bloque('H', ['Press de pecho en máquina'], '3x10-12|0|90|drop', true));
+      return { empujaElPiso: /empujá el piso/.test(a3), noExtension: !/Extendé del todo|bloquear/.test(a3), cerradas: PB.kbDe('Flexiones cerradas').id === 'flex_tri', triceps: PB.kbDe('Extensión de tríceps en polea alta').id, unaVez: /Una sola vez, en la última ronda/.test(d), tope: /cortá cuando se hunda la cadera/.test(d), sinPeso: !/20-25%/.test(d), conPeso: /20-25% el peso/.test(otro) };
+    }
+    if(i.caso === 'rango'){
+      var r = tips(bloque('T', TRI, '3x12-15/10-12/10-15|0|75', true)), q = /POR QUÉ ESTA CANTIDAD DE SERIES: ([^\n]*)/.exec(r)[1];
+      return { cadaUno: /de cada uno cuando llegues a su máximo de reps/.test(q), sinRangoDeA1: !/12|15/.test(q), sinCarga: !/OBJETIVO DE CARGA/.test(r), transiciones: r.split('TRANSICIÓN:').length - 1 };
+    }
+    if(i.caso === 'barra'){
+      return { press: ['Press de hombros sentado', 'Press inclinado con mancuernas', 'Press lateral alternado sentado', 'Peso muerto rumano con mancuernas'].filter(function(n){ var k = PB.kbDe(n); return /barra|mancuerna/i.test([k.h, k.n, k.oc].join(' ')) || /la barra|, barra|mancuernas/i.test([k.s, k.c].join(' ')); }) };
+    }
+    if(i.caso === 'plantillas'){
+      var n = 0;
+      (S.banco || []).filter(function(r){ return /^bkstd_jp26_[mf]\d_[ia]$|^bk_box_f5_i$|_hyx_/.test(r.id || ''); }).forEach(function(r){ (r.dias || []).forEach(function(x, k){ (x.bloques || []).forEach(function(b){
+        var T = String(b.tips || ''), tag = r.id + ' día ' + (k + 1) + ' · ' + String(b.titulo).slice(0, 40); if(!/POR QUÉ ESTA CANTIDAD DE SERIES:/.test(T)) return; n++;
+        if(/SET-UP:|CUE EFICIENTE:|POR QUÉ ESTÁ ACÁ|SENSACIÓN OBJETIVO|OBJETIVO DE CARGA|PROGRESIÓN:/.test(T)) P.push(tag + ': rótulo viejo');
+        if(String(b.objective || '').length > 110) P.push(tag + ': objetivo de ' + b.objective.length + ' letras');
+        if(/\d+x\d|undefined|motor\.|\{\w+\}/.test(T + b.objective)) P.push(tag + ': texto roto');
+        var est = (b.items || []).filter(function(l){ return /^A\d\. /.test(l); }).length || 1, ej = (T.match(/EJECUCIÓN:/g) || []).length, cu = (T.match(/CUIDADO:/g) || []).length;
+        if(ej !== est || cu !== est) P.push(tag + ': ' + est + ' ejercicios, ' + ej + ' ejecuciones y ' + cu + ' cuidados');
+        if(est > 1 && (T.match(/TRANSICIÓN:/g) || []).length !== 1) P.push(tag + ': transición repetida o ausente');
+        if(T.split('POR QUÉ ESTA CANTIDAD DE SERIES').length !== 2) P.push(tag + ': dosis repetida');
+      }); }); });
+      return { problemas: P.slice(0, 8), bloques: n > 400 };
+    }
+    if(i.caso === 'cambio'){
+      var ex = S.exercises.filter(function(e){ return e.es === 'Press inclinado con mancuernas'; })[0], c = win.CoachAuto.tipsBanco(ex, { ath: null, codigo: 'A2', corto: true }), g = win.CoachAuto.tipsBanco(ex, { ath: null });
+      return { corto: c.length === 2 && /^A2 · EJECUCIÓN: /.test(c[0]) && /^A2 · CUIDADO: /.test(c[1]), iaIgual: g.length === 3 && /^SET-UP: /.test(g[0]), ficha: win.eval('jpLgFichaEj')(ex).pautaLineas('A1').length };
+    }
+    if(i.caso === 'nota'){
+      return { primeraEntera: PB.notaCorta('Una sola oración larga que tiene que quedar completa aunque sume muchas palabras porque la escribió el coach y cortarla a la mitad cambiaría lo que quiso decir en ese bloque del día.', false).slice(-4), sinRepetir: PB.notaCorta('Codos altos. Mientras uno trabaja, el otro descansa.', true), sola: PB.notaCorta('Codos altos. Pausa de 1.5 segundos abajo.', false) };
+    }
+    if(i.caso === 'biblioteca'){
+      var e = S.exercises.filter(function(x){ return x.es === 'Press lateral alternado sentado'; })[0] || {};
+      return { en: e.en, grupo: e.grupo, patron: e.patron, equipo: e.equipo, riesgo: e.riesgo, video: e.videoId || '', lado: win.JPQ.lado(e.es), pautas: PB.kbDe(e.es).id, otroNombre: win.jpAutoFormat.procesarTexto('Press Lateral Sentado\n3x10-12 | RIR 1').lineas[0], version: win.eval('LIB_VERSION') >= 11 };
+    }
   }
   /* Fase 2 C · lado y reemplazos por lesión: sobre el Builder cargado, con alumnos de prueba en memoria (nada se guarda) */
   function v90Caso(i){
@@ -6612,7 +6655,7 @@
     o.sinAlertas = !dias.some(function(d){ return EST.alertasDia(d, { niv: 'intermedio', genero: 'f' }).length; }) && !EST.alertasPlan(dias).length && !((win.JP_SANEO_LOG || {})[B.id] || []).filter(function(c){ return c.accion !== 'tempo'; }).length;
     o.duracion = dias.every(function(d){ var m = d.bloques.reduce(function(s0, b){ var x = /\((\d+)\s*MIN\)/i.exec(b.titulo || ''); return s0 + (x ? +x[1] : 0); }, 0); return m >= 45 && m <= 90; });
     var t1 = String(dias[0].bloques[1].tips || '');
-    o.pautasOlimpico = /nunca al fallo/.test(t1) && /SET-UP: Barra colgada/.test(t1) && !/Doble progresión/.test(t1) && /triple extensión/.test(dias[0].bloques[1].objective || '');
+    o.pautasOlimpico = /nunca al fallo/.test(t1) && /EJECUCIÓN: [^\n]*extendé la cadera de golpe/.test(t1) && /Subí 1 a 2,5 kg/.test(t1) && /^Potencia/.test(dias[0].bloques[1].objective || '');
     o.calentamientoOlimpico = [0, 2, 4].every(function(i){ var w = dias[i].bloques[0]; return /\(7 MIN\)/.test(w.titulo) && (w.items || []).some(function(l){ return /Rotación torácica/.test(l); }); });
     var m = /glúteo (\d+)[^.]*?cuádriceps (\d+)[^.]*?isquiotibiales (\d+)[^.]*?core (\d+)/.exec(String(reg && reg.notas || ''));
     o.textoCoincide = !!m && +m[1] === g('Glúteo') && +m[2] === g('Cuádriceps') && +m[3] === g('Isquios') && +m[4] === g('Core');

@@ -11,7 +11,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'Todo ejercicio que se hace de a un lado por vez muestra su dosis con «por lado» (sentadilla búlgara, pistol, plancha lateral, Pallof, elevación lateral en polea); si ya lo dice no se duplica y los bilaterales no se tocan' },
   { id: 'uni.02', area: 'Dosis · por lado', fn: 'i18nBib', input: { caso: 'textoLado' },
     expect: { lineaConLado: true, seriesPorLado: true, sinInflar: true }, modo: 'subset',
-    nota: 'El texto del bloque de una búlgara 3 series de 10-12 dice «por lado», aclara que cada serie es un lado y el otro y NO duplica las series (las series efectivas siguen siendo 3)' },
+    nota: 'El texto del bloque de una búlgara 3 series de 10-12 dice «por lado», aclara que una serie son los dos lados y NO duplica las series (siguen siendo 3)' },
   { id: 'uni.03', area: 'Dosis · por lado', fn: 'i18nBib', input: { caso: 'plantillasLado' }, expect: [],
     nota: 'En las 12 plantillas Bodybuilding (intermedio y avanzado) ningún ejercicio unilateral queda sin aclaración por lado y ningún grupo muscular de las 6 plantillas avanzadas se sale de su rango semanal de series (la dosis por lado no infla el volumen)' },
 
@@ -40,7 +40,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'Los diccionarios en inglés no tienen claves huérfanas ni marcadores {x} distintos al español; la pedagogía, los roles y las técnicas del motor y los rótulos de la tarjeta están traducidos al 100%' },
   { id: 'i18n.03', area: 'i18n · pautas en inglés', fn: 'i18nBib', input: { caso: 'pautasEn' },
     expect: { rotulos: true, sinEspanol: true, dosisIntacta: true, vuelveEs: true }, modo: 'subset',
-    nota: 'Con el idioma en inglés, las pautas del bloque salen con rótulos y frases en inglés (WARM-UP SETS, WHY THIS MANY SETS, LOAD TARGET), la dosis «3x8-10» queda idéntica y al volver a español el texto es el original' },
+    nota: 'Con el idioma en inglés, las pautas del bloque salen con rótulos y frases en inglés (WARM-UP SETS, WHY THIS MANY SETS), la dosis «3x8-10» queda idéntica y al volver a español el texto es el original' },
   { id: 'i18n.04', area: 'i18n · nombres de video', fn: 'i18nBib', input: { caso: 'nombres' },
     expect: { siempreEs: true, conIngles: true, vacio: true, enInglesNoCambia: true }, modo: 'subset',
     nota: 'Aunque la app esté en inglés, el nombre del ejercicio y del video se muestra siempre en español; el inglés es solo una etiqueta secundaria entre paréntesis' },
