@@ -3556,6 +3556,14 @@
         o.cerca = /menos de 48 h/.test(av(RU, ['LUN', 'MAR', 'JUE', 'VIE'], 1).join()); o.lejos = av(RU, ['LUN', 'MIÉ', 'JUE', 'VIE'], 1).length; o.rir = /RIR 1 y va con RIR 2/.test(av(['Peso muerto rumano', '3x8 | RIR 1'], ['LUN', 'MIÉ', 'JUE', 'VIE'], 2).join());
         o.hip = /^Hip thrust con barra \(Día 2\): tiene RIR 1 y va con RIR 2 o más\.$/.test(av(['Hip thrust con barra 4x8 RIR 1'], ['LUN', 'MAR', 'JUE', 'VIE'], 1).join('|')); o.calor = av(['Peso muerto rumano', '2x10'], ['LUN', 'MAR', 'JUE', 'VIE'], 1, 'calentamiento').length; return o;
       }
+      if(i.caso === 'barra'){
+        var fr = document.getElementById('app'), w0 = fr.style.width, v1 = D2.querySelector('.view.on'); win.renderBuilder = rb; alta({}, SEM); win.go('builder'); win.renderBuilder(); U.aplicar(); o.enDosRenglones = []; o.justos = [];
+        var ac = D2.querySelector('#dayPanel .jp-dayactions'); if(!ac.querySelector('[data-jpxabrir]')){ var px = D2.createElement('button'); px.className = 'btn'; px.textContent = 'Progresión y cargas'; ac.appendChild(px); } if(!ac.querySelector('[data-jps="panel"]')){ px = D2.createElement('button'); px.className = 'btn'; px.textContent = 'Desde preset'; ac.appendChild(px); }
+        try{ [1250, 1280, 1366, 1381, 1421, 1440, 1600, 1641, 1920].forEach(function(an){
+          fr.style.width = an + 'px'; var k = [].filter.call(ac.children, function(x){ return x.offsetHeight; }), usa = k.reduce(function(s, x){ var r = D2.createRange(), z = win.getComputedStyle(x); r.selectNodeContents(x); return s + r.getBoundingClientRect().width + parseFloat(z.paddingLeft) + parseFloat(z.paddingRight) + 2; }, 0) + parseFloat(win.getComputedStyle(ac).columnGap) * (k.length - 1);
+          if(k.length < 5 || ac.offsetHeight > 60) o.enDosRenglones.push(an + ': ' + k.length + ' botones, ' + ac.offsetHeight + ' px'); if(ac.clientWidth - usa < 40) o.justos.push(an + ': ' + Math.round(ac.clientWidth - usa)); }); }
+        finally { fr.style.width = w0; if(v1 && v1.id) win.go(v1.id.replace(/^v-|^view-/, '')); } return o;
+      }
       if(i.caso === 'panel'){
         win.renderBuilder = rb; var v0 = D2.querySelector('.view.on'), a = alta({ nivel: 'Intermedio' }); win.go('builder'); win.renderBuilder(); U.aplicar();
         o.boton = !!D2.querySelector('#dayPanel .jp-dayactions [data-jpbn="abrir"]'); U.estado.fam = ''; var m = U.panel(true); o.abre = !!m && !m.hidden && U.estado.nivel === 2 && /^L2 · /.test(m.querySelector('.jpbn-nom').textContent);

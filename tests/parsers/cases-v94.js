@@ -21,6 +21,7 @@
     c('v94.pm.01', 'reemplaza', { dia: 1, quedan: 0, total: 3, avisos: 2, deshacer: true }, 'Peso muerto L3: toma el lugar de la bisagra más pesada de la semana, en su día, y avisa de las otras'),
     c('v94.pm.02', 'bloquea', { compartido: true, sinTocar: true, cambiar: true }, 'Si la bisagra más pesada comparte bloque, o ya hay una más pesada al cambiar de nivel, no se suma nada'),
     c('v94.pm.03', 'horas', { cerca: true, lejos: 0, rir: true, hip: true, calor: 0 }, '48 h con los días de la semana y RIR 2 o más en el resto; la entrada en calor no cuenta'),
-    c('v94.ui.01', 'panel', { boton: true, abre: true, tactil: [], aplica: true, fila: true, crossfit: false }, 'Panel en el Builder: se abre, se aplica y los botones miden 44 px o más')
+    c('v94.ui.01', 'panel', { boton: true, abre: true, tactil: [], aplica: true, fila: true, crossfit: false }, 'Panel en el Builder: se abre, se aplica y los botones miden 44 px o más'),
+    c('v94.ui.02', 'barra', { enDosRenglones: [], justos: [] }, 'Las cinco acciones del día entran en un renglón desde 1250 px, con 40 px libres o más (otra letra o la barra de desplazamiento no la parten)')
   ]);
 })();
