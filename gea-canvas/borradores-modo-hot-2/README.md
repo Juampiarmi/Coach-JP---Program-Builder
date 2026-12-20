@@ -1,6 +1,6 @@
 # Modo hot · paquete 2 · borradores
 
-Todo en borrador: el Reel en **540p** y las estáticas a su medida de publicación. **Ningún 1080p renderizado.**
+**Aprobado.** El Reel final 1080×1920 está en `remotion-studio/out/gea-reglas-de-la-suite-master.mp4` (copia en `../entrega-modo-hot-2/`, no se versiona). Las estáticas de esta carpeta ya son finales; el MP4 de 540p queda como referencia.
 Se regenera con `npm run borradores:hot2` desde `remotion-studio/` (incluye el grading de fotos y clips; antes hace falta `npm run media`). Copys: `COPYS.md`. Láminas limpias: `_laminas/`.
 
 | # | Pieza | Archivo | Final |
