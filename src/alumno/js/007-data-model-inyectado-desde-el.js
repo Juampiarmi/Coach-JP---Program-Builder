@@ -507,9 +507,20 @@ function sanearPeso(v){
 function sanearReps(v){
   return String(v == null ? '' : v).replace(/[^0-9]/g, '').slice(0, 3);
 }
+/* exIdx es la posición GUARDADA del ejercicio: quien la arma desde la pantalla pasa antes por jpPosSB. Si el bloque trae posiciones viejas (claves.antes) y la serie está
+   anotada ahí, devuelve esa clave: se lee y se corrige en su lugar, sin duplicar. Sin `claves` es la clave de siempre */
 function getLoadKey(weekIdx, dayId, blockId, exIdx, setIdx){
-  return weekIdx + '|' + dayId + '|' + blockId + '|' + exIdx + '|' + setIdx;
+  var base = weekIdx + '|' + dayId + '|' + blockId + '|', c = jpClavesDe(dayId, blockId);
+  if(c && c.antes) exIdx = jpCl.lugar(state.loads, c, weekIdx, base, String(exIdx), setIdx);
+  return base + exIdx + '|' + setIdx;
 }
+function jpClavesDe(dayId, blockId){
+  if(typeof DAYS === 'undefined' || !Array.isArray(DAYS)) return null;
+  for(var i = 0; i < DAYS.length; i++){ if(!DAYS[i] || DAYS[i].id !== dayId) continue; var bs = DAYS[i].blocks || []; for(var j = 0; j < bs.length; j++) if(bs[j] && bs[j].id === blockId) return bs[j].claves || null; }
+  return null;
+}
+/* posición en pantalla ('e1', 'b0s0') → posición donde se guardan sus cargas */
+function jpPosSB(block, weekIdx, visto){ return jpCl.pos(block && block.claves, weekIdx, visto); }
 /* misma normalización que usa el módulo de PR (Training View, _nrm) --
    duplicada acá en el ámbito superior porque renderSetRows() vive afuera
    de esa IIFE: ambas deben coincidir letra por letra para que la clave
@@ -519,8 +530,12 @@ function nrmHist(s){
 }
 function ultimoHistorial(nombreEx){
   const hk = nrmHist(nombreEx);
-  return hk ? (state.historialCargas[hk] || null) : null;
+  let u = hk ? (state.historialCargas[hk] || null) : null;
+  jpNombresDe(nombreEx).forEach(function(n){ [n, n.replace(/\s*\([^)]*\)\s*$/, '')].forEach(function(x){ const h = state.historialCargas[nrmHist(x)]; if(h && (!u || (h.ts || 0) > (u.ts || 0))) u = h; }); });
+  return u;
 }
+/* v89: nombres con que se anotó este ejercicio (S2 a S4 podían llegar con otro nombre hasta la v88). Lo guardado no se renombra: se lee con todos */
+function jpNombresDe(nombre){ return typeof DAYS === 'undefined' || !nombre ? [] : jpCl.alias(DAYS, nombre); }
 function getLoad(key){ return state.loads[key] || {}; }
 /* "2,5" y "2.5" son el mismo número (nunca "25"); fmtJP los muestra siempre con punto */
 function numJP(v){ var n = parseFloat(String(v == null ? '' : v).replace(',', '.')); return isFinite(n) ? n : 0; }
@@ -1733,12 +1748,14 @@ window.jpWake = jpWake;
    ejercicio fantasma en el Glosario Técnico (el mismo renderer genérico
    paralelo que ya limpia nombreLimpioParaVideo() en renderLine(), ver
    más abajo). */
+/*[lector-sb]*/
 const RX_LINEA_DIRECTIVA = /^[-–—].*[-–—]$|^\(.*\)$|^(cap|rest|descanso|nota|amrap|emom|e2mom|e3mom|for\s*time|ft|min\s*\d+\s*:)\b|^\d+\s*rondas?\b|\b(biset|superset|triset|circuito)\b/i;
 function esLineaDirectiva(text){
   const t = String(text == null ? '' : text).trim();
   if(!t) return true;
   return RX_LINEA_DIRECTIVA.test(t);
 }
+/*[/lector-sb]*/
 /* FASE 2.2 -- extrae una "dosis" corta y prolija (5/LADO, 2X15S, 2 MIN,
    8 REPS) del detalle libre que el coach escribió después del " — ". Cada
    patrón exige que el detalle EMPIECE con ese número/unidad (^...), y si

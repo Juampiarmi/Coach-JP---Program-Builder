@@ -83,7 +83,7 @@ Una entrada nueva en el archivo que corresponda con `id`, `area`, `fn`, `input`,
 
 ## Auditoría del Banco (`cases-banco.js`)
 
-Cada día de cada plantilla tiene que cumplir: entrada en calor primero (5+ ejercicios), ejercicio principal de fuerza, 2+ bloques de hipertrofia (1+ en Hyrox), biset o triset, core, cardio o finisher; objetivo fisiológico y 3+ pautas por bloque; foco de 200+ caracteres; volumen mínimo; y ningún biset reemplazado ni separado por la logística de salón (todos los ejercicios de un grupo en la misma estación). Si se agrega o cambia una sesión en `src/coach/banco/`, esta auditoría dice qué falta.
+Cada día de cada plantilla tiene que cumplir: entrada en calor primero (5+ ejercicios), ejercicio principal de fuerza, 2+ bloques de hipertrofia (1+ en Hyrox), biset o triset, core, cardio o finisher; objetivo fisiológico y 3+ pautas por bloque (2 en la entrada en calor); foco de 200+ caracteres; volumen mínimo; y ningún biset reemplazado ni separado por la logística de salón (todos los ejercicios de un grupo en la misma estación). Si se agrega o cambia una sesión en `src/coach/banco/`, esta auditoría dice qué falta.
 
 ## Dosis por lado, vocabulario, biblioteca e i18n (`cases-i18n.js`)
 
@@ -225,3 +225,63 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 ## Estilo premium de la app del alumno (`cases-v87.js`)
 
 3 casos. `alumnoV87`: el bloque es una sola superficie con luz y sombra (ejercicio y biset sin caja propia), rótulo sin corchetes ni «BIOMECÁNICA APLICADA», encabezado del ejercicio en una fila (miniatura 76 × 54 con la etiqueta 01 / A1 en la esquina, nombre y «Cambiar» 44 × 44), pautas en lista plana (`jpPautasPlanasSB`: un solo desplegable, adentro todo abierto, sin mover la página), contraste ≥ 4,5:1 en los dos modos, 44 px, sin emojis, ninguna regla de la capa 135 toca `.jp-brief-hud` (KG TONELAJE · BLOQUES · RPE OBJETIVO) y Modo Claro sin grises lavados. Pasaron al diseño nuevo `v37.tips.01` (tips abiertos como lista), `v61.nom.01`, `v65.blo.01`, `v70.blo.01`, `v70.blo.02`, `v72.bis.01`, `v72.bis.02`, `v75.alu.01`, `v76.alu.01`, `v81.alu.02` y `v85.vid.01`. `medirV82` espera al redibujo del bloque y anota `_falta` si un elemento del Builder no está.
+
+## Contrato jp.v1 · lectores de dosis (`cases-contrato.js`)
+
+5 casos sobre `contrato/corpus.js` (44 bloques anotados a mano, sin datos de alumnos). Comparan los lectores reales con lo anotado (`contrato/lectores.js`) y con la foto de hoy (`contrato/linea-base.js`): una divergencia nueva, una que cambia o una resuelta hacen fallar el caso. `ctr.his.01` congela la posición de cada ejercicio en la clave de cargas; `ctr.fmt.01`, lo que el auto-formato cambia de la dosis; `ctr.esq.*`, que el corpus entre en `docs/contrato/jp-v1.schema.json` y que lo mal formado se rechace. Después de arreglar una divergencia: `node tools/mapa-lectores.mjs --fijar`. Lectura de los datos en `docs/contrato/README.md`.
+
+## Posición fija de las cargas y nombres (`cases-v89.js`)
+
+`f2.b.*`: lo que calcula el Builder al exportar (`ejs` y `claves`), con 400 cadenas de ediciones al azar. `f2.a.*`: lo que lee y escribe la app del alumno, incluido el historial con nombres viejos. `v89.al.*`: aclimatación y tramos con RPE entre paréntesis.
+
+## Bloques por nivel de glúteo, pierna, isquios y core (`cases-v95.js`, borrador)
+
+`v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
+
+## «Ondular» en plantillas jp26 (`cases-v99.js`, borrador)
+
+`v99.*`: al volver a ondular una plantilla de Bodybuilding de nivel avanzado, los básicos (hiperextensiones incluidas) no bajan de RIR 1 en S2 y S3 y los aislamientos llegan a RIR 0-1, igual que al asignarla; Etapa D, exportación y panel «Progresión y cargas» usan el mismo tope; en el nivel intermedio los básicos quedan en RIR 1-2 y los aislamientos en RIR 1; el resto del Banco (también el box femenino) y los planes propios siguen con la regla general. `v99.elb.01`: encabezados neutros de la rutina de espalda baja. `v99.pro.01`: los programas del Banco Pro quedan archivados (se ven, no se asignan) sin tocar lo guardado.
+
+La suite completa va en una sola corrida: `--solo` saltea la preparación del Builder y de la IA, así que partirla por prefijos da fallas falsas.
+
+## Estándar de Bodybuilding (`cases-v98.js`, borrador)
+
+`v98.*`: las 12 plantillas salen del formato editable (`PB.sesion` en `src/coach/banco/12-dias-masculino.js` y `13-dias-femenino.js`: ejercicios, series, reps, RIR, descanso, técnica, notas y bloques opcionales; el avanzado lleva solo lo que cambia). Cardio siempre opcional y tradicional (bici, cinta o remo), nada de HYROX ni bandas en el trabajo, entrada en calor sin cardio, ningún biset partido, 90 minutos como máximo, volumen del resumen igual al de `EST.volumen` y en rango, cues sin implementos ajenos ni género contrario, y `JPTD` (`23-tips-desfasados.js`) marca los tips desfasados y conserva la NOTA DEL COACH al regenerar con IA. `bank.bb.01`, `bank.bb.03`, `bank.glu.01`, `met.banco.01`, `elite.bb.0*`, `elite.ed.01`/`06`, `bis.04`, `lectura.03`, `cp.dup.04` y `v97.core.01`/`v97.gen.01` se actualizaron al contenido v98.
+
+## Plantillas de Bodybuilding (`cases-v97.js`, borrador)
+
+`v97.*`: las 12 plantillas de Bodybuilding después de la revisión v97. En avanzado, los básicos quedan en RIR 1 en S3 y el RIR 0 solo en la última serie de los aislamientos; Mujer sin nombres en masculino; core obligatorio en 2 días por semana con dosis medible (isométricos por tiempo, maleta 3x30 m por lado, crunch en polea a RIR 1); abducción con carga semanal en Mujer y segundo hip thrust a 10-12; variedad, a lo sumo 2 finishers con alternativa simple, desafío semanal y densidad; ninguna sesión de más de 90 minutos; días parejos en 4 días intermedio y salto de al menos 20 % de intermedio a avanzado en Mujer; encabezado corto sin «sentado», sin tocar la clave de las cargas. `bank.bb.01`, `bank.bb.04`, `met.banco.01`, `version.04`, `elite.ed.07`, `lectura.01` y `v94.cam.04`/`v94.ond.01` cuentan el core y el finisher por semana.
+
+## Bloques por nivel de pecho, espalda y hombro (`cases-v96.js`, borrador)
+
+`v96.*`: 12 familias de torso (press de banca, inclinado, press militar, remos pesados, jalones y dominadas) con el mismo caso que v95 (`v95Caso` con `set: 'v96'`): todas las combinaciones, variantes por lesión, tope de RIR 1 al ondular, al recalcular y en «Progresión y cargas», Sustituir, panel y nombres cortos. `v96.bco.01` revisa los rótulos del Banco: «Sentada» en los textos de Mujer y los títulos en español de «rutina 5 dias mujer dolor espalda baja».
+
+## Semanas que siguen a S1 (`cases-etapa-d.js`)
+
+`etd.*`: campo `prog` de la Etapa D. Sin «Ondular» nada cambia; las semanas del motor siguen a S1, las editadas quedan; el motor no reescribe solo; la exportación y las posiciones de carga, iguales.
+
+## Bloques por nivel (`cases-v94.js`)
+
+`v94.niv.*`: dosis aprobadas, las 42 combinaciones de familia, nivel, variante y fatiga acumulada, y que el alumno lea todas las pautas. `v94.alu.01`: nivel y variante desde la ficha. `v94.cam.*`: cambiar de nivel sin pisar lo editado ni mezclar cargas. `v94.ond.*`: «Ondular» y «Progresión y cargas» nunca bajan de RIR 1 en estos bloques. `v94.pm.*`: peso muerto L3 (reemplaza, 48 h, RIR 2 o más). `v94.ui.01`: el panel.
+
+## Entrada en calor corta (`cases-v93.js`)
+
+`v93.cal.*`: los 8 textos base (objetivo, EJECUCIÓN y CUIDADO), los 125 bloques del Banco que los usan, las rondas de Hyrox y Olímpico, y que el alumno lea todas las pautas.
+
+## Encabezado corto del alumno (`cases-v92.js`)
+
+`v92.nc.01`: nombres cortos contra la biblioteca. `v92.enc.*`: un solo chip (RPE o %), series escalonadas, sin dato y lo que no se toca. `v92.pau.*`: tempo, RIR, semana anterior, última ronda y base científica plegada. `v92.rot.01`: rótulos nuevos. `v92.vid.01`: videos en S2-S4.
+
+## Pautas cortas del Banco (`cases-v91.js`)
+
+`v91.tip.*`: textos del generador (flexiones diamante, rango propio en bisets y trisets, press con mancuernas), rótulos y largo en las plantillas, cambio de ejercicio y nota del día. `v91.bib.01`: press lateral alternado sentado.
+
+## De a un lado y reemplazos por lesión (`cases-v90.js`)
+
+`v90.lado.*`: la tabla aprobada (52 ejercicios), el cambio de ejercicio, el selector de la ficha y «Salto lateral». `v90.rep.*`: alternativas de toda la biblioteca con y sin lesión, prohibidos, elegidos por el coach y lectura de las zonas.
+
+## Dosis completa, auto-formato y clave estable (`cases-v88.js`)
+
+40 casos. `v88.al.*`: tramos en bisets, pausa de la repetición y dos renglones de dosis en la app del alumno, siempre con la posición de cada ejercicio (`e0`, `e2`, `b0s1`), que es la clave de las cargas. `v88.al.10` lo comprueba en la tarjeta real con cargas puestas. `v88.pdf.*` y `v88.tit.*`: PDF, planilla y nombre desde el título. `v88.af.*`: auto-formato con isométricos, acumulados, escaleras y prosa, en dos pasadas. `ctr.ei.*`: `ejs`, la identidad de cada ejercicio que el Builder anota al exportar. `ctr.ei.11` exige que el Builder y la app calculen las mismas posiciones en el corpus y en todo el Banco.
+
+Para iterar: `node tools/test-runner.mjs --solo=v88,ctr.ei` corre solo esos casos en unos segundos. Saltea la preparación del Builder, así que los casos que la usan fallan; antes de publicar va la suite completa.

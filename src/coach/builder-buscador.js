@@ -102,10 +102,17 @@
   }
   /* v85 · ¿el ejercicio se hace de a un lado? La regla del motor de plantillas más las variantes que se nombran de otra forma (en español o en inglés) */
   var RX_UNI = /\b(?:single|one) ?(?:arm|leg|hand)\b|\b(?:un|una|1) (?:solo |sola )?(?:brazo|pierna|mano)\b|alternad|alternat|alterna\b|\blunge|estocada|step ?(?:up|down)|subida al (?:cajon|banco)|half kneeling|semi ?arrodillad|\bclam|almeja|kickback|patada|\brotacion|\brotation|rotacional|suitcase|maleta|\b90 90\b|gorila|gorilla|meadow|kroc|renegad|lat sweep|lateral inclinada polea|leaning|lateral tras la espalda|cross body|lateral bound|salto lateral|cossack|cosaca|curtsy|skater|paloma|pigeon|extension de cadera en polea|(?:remo|snatch|clean|arranque|cargada|curl) (?:con )?mancuerna$|(?:unilateral|lateral) en polea|split\b/;
-  function esUnilateral(nombre){
-    var p = partesLinea(nombre), ex = enLibreria(p.es, lista_()), M = window.__jpPB;
-    return [p.es, p.en, ex && ex.es, ex && ex.en].some(function(x){ return !!x && (RX_UNI.test(nrm(x)) || !!(M && M.esUnilateral && M.esUnilateral(x))); });
+  /* v90 · 1 de a un lado, 2 alternado, 0 los dos a la vez: lo elegido en la ficha > la tabla aprobada (ejercicios-lado.js) > la regla por nombre */
+  function ladoPorNombre(){
+    var ns = Array.prototype.filter.call(arguments, Boolean), T = window.jpLado, M = window.__jpPB, i, v;
+    for(i = 0; T && i < ns.length; i++){ v = T.tabla(ns[i]); if(v != null) return v; }
+    return !ns.some(function(x){ return RX_UNI.test(nrm(x)) || !!(M && M.esUnilateral && M.esUnilateral(x)); }) ? 0 : ns.some(function(x){ return /\balterna|\balternat/.test(nrm(x)); }) ? 2 : 1;
   }
+  function lado(nombre){
+    var p = partesLinea(nombre), ex = enLibreria(p.es, lista_());
+    return ex && window.jpLado && window.jpLado.valido(ex.lado) ? ex.lado : ladoPorNombre(p.es, ex && ex.es, ex && ex.en, p.en);
+  }
+  function esUnilateral(nombre){ return lado(nombre) > 0; }
   /* el mismo ejercicio escrito de otra forma (una tilde, una palabra vacía, su nombre en inglés): no es un cambio */
   function mismoEj(a, b){
     var x = partesLinea(a).es, y = partesLinea(b).es, L = lista_(), ex = enLibreria(x, L);
@@ -149,7 +156,21 @@
   /* alternativas para cambiar un ejercicio: su familia de swaps del Banco (filtrada por género) y, si quedan pocas, los de la biblioteca del mismo grupo y
      patrón. v57: sin repetidos (mismo nombre normalizado, mismas palabras de contenido o el mismo ejercicio de la biblioteca), ordenadas por equivalencia
      biomecánica (mismo patrón de movimiento, nombre más parecido, con video) y con los ajustes del coach (fijados primero, ocultos fuera). */
-  function alternativas(nombre, lista, genero, athId){
+  /* v90 · LESIONES Y PROHIBIDOS DEL ALUMNO en lo que su app le ofrece. null si su ficha no tiene nada que cuidar; si tiene: f(ejercicio) →
+       { prohibido: 'texto de la ficha' | '', zonas: zonas lesionadas que carga, nuevas: las que el ejercicio indicado no cargaba ya, fuera: no se ofrece } */
+  function cuidado(ath, nombre, lista){
+    if(!ath || typeof zonasDeTag !== 'function' || typeof matchNombre !== 'function') return null;
+    var pro = (ath.prohibidos || []).filter(function(x){ return String(x || '').trim(); }), les = {};
+    (ath.tags || []).forEach(function(t){ zonasDeTag(t).forEach(function(z){ les[z] = 1; }); });
+    if(!pro.length && !Object.keys(les).length) return null;
+    var lib = baseDe(nombre, lista).lib, propias = (lib && lib.riesgo) || [];
+    return function(x){
+      var e = (x && x.riesgo) ? x : (enLibreria(x && x.es, lista) || x || {}), zs = (e.riesgo || []).filter(function(z){ return les[z]; });
+      var p = pro.filter(function(t){ return matchNombre(t, e.es) || matchNombre(t, e.en); })[0] || '', nv = zs.filter(function(z){ return propias.indexOf(z) < 0; });
+      return { prohibido: p, zonas: zs, nuevas: nv, fuera: !!p || nv.length > 0 };
+    };
+  }
+  function alternativas(nombre, lista, genero, athId, cuida){
     var PB = window.__jpPB, b = baseDe(nombre, lista), exacto = b.exacto, lib = b.lib, base = b.es;
     var fem = String(genero || '').toLowerCase() === 'f', noFem = (PB && PB.ELITE && PB.ELITE.NO_FEM) || [];
     var A = ajustesTodo(), aj0 = ajusteDe(nombre, lista) || { ocultar: [], agregar: [] }, al = (athId && ajusteAlumnoDe(nombre, athId, lista)) || { ocultar: [], agregar: [] };
@@ -164,21 +185,23 @@
     marcar({ es: nombre }); if(exacto) marcar({ es: base, id: exacto.id });      /* un nombre escrito a mano NO marca su versión de la biblioteca: esa va primera */
     /* 1 · fijados por el coach, en su orden */
     var fijados = [];
-    (aj.agregar || []).forEach(function(n){ var x = enLibreria(n, lista) || { es: n, en: '' }; if(visto(x)) return; marcar(x); fijados.push(x); });
+    var suyos = {}; (al.agregar || []).forEach(function(n){ suyos[claveContenido(n)] = 1; });
+    /* lo que el coach eligió para ESTE alumno se respeta aunque cargue la zona; un prohibido de su ficha no sale nunca */
+    (aj.agregar || []).forEach(function(n){ var x = enLibreria(n, lista) || { es: n, en: '' }, c = cuida && cuida(x); if(visto(x) || (c && (c.prohibido || (c.fuera && !suyos[claveContenido(n)])))) return; marcar(x); fijados.push(x); });
     /* 2 · candidatos: la versión de la biblioteca de un nombre escrito a mano, su familia del Banco y, si quedan pocos, el mismo grupo y patrón */
-    var cand = [];
-    if(lib && !exacto){ cand.push({ x: lib, o: -1 }); }
+    var cand = [], apto = function(x){ return !cuida || !cuida(x).fuera; };
+    if(lib && !exacto && apto(lib)){ cand.push({ x: lib, o: -1 }); }
     var E = PB && PB.ELITE, conoce = !!(E && ((E.CAT && E.CAT[base]) || (E.FAM || []).some(function(fm){ return fm.indexOf(base) >= 0; })));
     var nombres = []; try{ if(conoce && PB.EST && typeof PB.EST.alternativas === 'function') nombres = PB.EST.alternativas(base, genero) || []; }catch(e){}
-    nombres.forEach(function(n, i){ cand.push({ x: enLibreria(n, lista) || { es: n, en: '' }, o: i }); });
+    nombres.forEach(function(n, i){ var x = enLibreria(n, lista) || { es: n, en: '' }; if(apto(x)) cand.push({ x: x, o: i }); });
     if(cand.length < 6 && lib && lib.grupo) (lista || []).forEach(function(e, i){
       if(!e || !e.es || e.grupo !== lib.grupo || e.patron !== lib.patron) return;
-      if(fem && noFem.indexOf(e.es) >= 0) return;
+      if((fem && noFem.indexOf(e.es) >= 0) || !apto(e)) return;
       cand.push({ x: e, o: 1000 + i });
     });
     var puntaje = function(c){ var x = c.x, we = palabras(x.es); return { pat: (patron && x.patron) ? (x.patron === patron ? 0 : 2) : 1, com: comunes(wb, we) + (wb.length && we.indexOf(wb[0]) >= 0 ? 0.5 : 0), vid: tieneVideo(x) ? 0 : 1 }; };
-    cand.forEach(function(c){ c.p = puntaje(c); });
-    cand.sort(function(a, b2){ return (a.o < 0 ? -1 : 0) - (b2.o < 0 ? -1 : 0) || (a.p.pat - b2.p.pat) || (b2.p.com - a.p.com) || (a.p.vid - b2.p.vid) || (a.o - b2.o); });
+    cand.forEach(function(c){ c.p = puntaje(c); c.z = cuida && cuida(c.x).zonas.length ? 1 : 0; });
+    cand.sort(function(a, b2){ return (a.o < 0 ? -1 : 0) - (b2.o < 0 ? -1 : 0) || (a.p.pat - b2.p.pat) || (a.z - b2.z) || (b2.p.com - a.p.com) || (a.p.vid - b2.p.vid) || (a.o - b2.o); });
     var elegidos = [exacto ? base : nombre].concat(fijados.map(function(x){ return x.es; }));
     cand.forEach(function(c){ if(out.length + fijados.length >= 8 || visto(c.x) || elegidos.some(function(n){ return casiIgual(n, c.x.es); })) return; marcar(c.x); out.push(c.x); elegidos.push(c.x.es); });
     return fijados.concat(out).slice(0, 8);
@@ -186,13 +209,14 @@
   /* v51 · «máquina ocupada» en la app del alumno: para cada ejercicio de los bloques de trabajo del plan (todas las semanas), hasta 4 alternativas de su
      familia, filtradas por género y por lo que tiene la sede del alumno (CoachGestion.sedeOk). Viaja compilado en PROGRAM_CONFIG.alternativas; no se guarda en el plan. */
   /* v71 · lo que ese alumno ve en «Cambiar» de su app para un ejercicio: hasta 4, en orden; los que el coach eligió para él no se filtran por la sede
-     (los eligió a propósito); el resto, solo si su sede tiene el equipo. Es la misma lista que viaja compilada (alternativasPlan) y la que muestra el editor. */
+     (los eligió a propósito); el resto, solo si su sede tiene el equipo. v90: sin los prohibidos de su ficha ni los que cargan una zona lesionada que el
+     ejercicio indicado no cargaba; si ya la cargaba, van después de los que no. Es la misma lista que viaja compilada (alternativasPlan) y la que muestra el editor. */
   function alternativasAlumno(nombre, ath, lista){
     lista = lista || lista_();
     var gen = (ath && ath.genero) || '', id = ath && ath.id, al = id ? ajusteAlumnoDe(nombre, id, lista) : null, elegidos = {};
     ((al && al.agregar) || []).forEach(function(x){ elegidos[claveContenido(x)] = 1; });
     var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(ath, x); }catch(e){ return true; } };
-    return alternativas(nombre, lista, gen, id).filter(function(x){ return elegidos[claveContenido(x.es)] || enSede(x); }).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
+    return alternativas(nombre, lista, gen, id, cuidado(ath, nombre, lista)).filter(function(x){ return elegidos[claveContenido(x.es)] || enSede(x); }).slice(0, 4).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '' }; });
   }
   function alternativasPlan(plan, ath){
     var lista = lista_(), V = window.JPVol, out = {}, n = 0;
@@ -410,5 +434,5 @@
   var pend = 0;
   try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; montar(); }, 120); }).observe(D.body, { childList: true, subtree: true }); }catch(e){}
   montar();
-  window.JPQ = { ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, esUnilateral: esUnilateral, mismoEj: mismoEj, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
+  window.JPQ = { lado: lado, ladoPorNombre: ladoPorNombre, partesLinea: partesLinea, cuidado: cuidado, ajusteAlumnoDe: ajusteAlumnoDe, alternativasAlumno: alternativasAlumno, enLibreria: enLibreria, claveEj: claveEj, casiIgual: casiIgual, esUnilateral: esUnilateral, mismoEj: mismoEj, abrirAjustes: abrirAjustes, cerrarAjustes: cerrarAjustes, ajustar: ajustar, ajusteDe: ajusteDe, claveContenido: claveContenido, alternativasPlan: alternativasPlan, buscar: buscar, insertar: insertar, montar: montar, reemplazarTexto: reemplazarTexto, partesLinea: partesLinea, alternativas: alternativas, cambiar: cambiar, salir: salir };
 })();

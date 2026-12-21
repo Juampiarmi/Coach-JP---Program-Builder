@@ -318,7 +318,7 @@
   var ROT_CONOCIDOS = [
     [/^set\s*-?\s*up(?:\s*(?:y|&)\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\s*(?:\/|y|&)\s*cuidado$/i, 'CONTROL / CUIDADO'],
     [/^cuidado(?:\s*\/\s*error(?:\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
-    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^[uú]ltima\s+ronda$/i, 'ÚLTIMA RONDA'], [/^(?:base|evidencia|sustento)\s+cient[ií]fic[ao]$/i, 'BASE CIENTÍFICA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
     [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\s+de\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
     [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
   ];

@@ -48,7 +48,7 @@
   /* toma la foto del plan activo si cambió (dedup por contenido, sin el sello _ts) */
   function foto(etiqueta, id){
     id = id || activo(); var p = id && planDe(id); if(!p) return null;
-    var dias = JSON.stringify(p.dias || [], sinTs), meso = JSON.stringify(p.meso || [], sinTs), firma = dias.length + '|' + meso.length + '|' + dias + meso;
+    var dias = JSON.stringify(p.dias || [], sinTs), meso = JSON.stringify(p.meso || [], sinTs), firma = JSON.stringify(p.dias || [], function(k, v){ return k === 'ejs' ? undefined : sinTs(k, v); }) + '|' + meso;      /* ejs (lo anota la exportación) no es un cambio del coach */
     if(ULT[id] === firma) return null;
     var lista = VERS[id] = VERS[id] || [], previa = lista[lista.length - 1], r = resumen(dias);
     var v = { t: Date.now(), dias: dias, meso: meso, r: r, etiqueta: etiqueta || queCambio(previa && previa.r, r), peso: dias.length + meso.length };
@@ -59,7 +59,7 @@
   function volver(idx, id){
     id = id || activo(); var arr = VERS[id] || [], v = arr[arr.length - 1 - idx], p = planDe(id); if(!v || !p) return false;
     foto('Antes de volver a la versión de las ' + hora(v.t), id);
-    p.dias = JSON.parse(v.dias); p.meso = JSON.parse(v.meso);
+    var diasV = JSON.parse(v.dias); if(window.jpEjs) window.jpEjs.conservar(p.dias, diasV); p.dias = diasV; p.meso = JSON.parse(v.meso);
     ULT[id] = null;
     try{ window.save(); }catch(e){}
     try{ if(typeof window.renderBuilder === 'function') window.renderBuilder(); }catch(e2){}

@@ -2,7 +2,7 @@
    v58 · RESPALDO ANTES DE FUSIONAR (Builder) — IndexedDB «coachjp_respaldos» › store «fusiones» (clave aprobada por el coach)
    Antes de cada «Fusionar» (y de «Reemplazar lo local») se guarda una foto de lo que tiene ESTE equipo: alumnos, biblioteca, planes, sedes y borrados.
      · No cuenta para los ~5 MB de localStorage y sobrevive a cerrar la app en el celular.
-     · Se guardan los últimos 5; restaurar uno guarda antes una foto del estado actual (también se puede deshacer).
+     · Se guardan los últimos 5, más los FIJOS (antes-de-fase2), que nunca se borran solos; restaurar uno guarda antes una foto del estado actual (también se puede deshacer).
      · Si en la fusión hubo planes editados en los dos lados, la versión de la nube que NO se aplicó queda anexada al respaldo (conflictos).
    No toca localStorage ni ninguna clave existente. API: window.JPRes = { guardar, listar, anexar, restaurar, abrir }.
    Registro: { id: ms, motivo: 'fusion' | 'reemplazo' | 'antes-de-restaurar', equipo: 'celular' | 'pc', resumen, datos: {...}, conflictos?: { athId: planDeLaNube } }
@@ -10,7 +10,7 @@
 (function(){
   'use strict';
   if(window.JPRes) return;
-  var DB = 'coachjp_respaldos', ST = 'fusiones', MAX = 5, D = document;
+  var DB = 'coachjp_respaldos', ST = 'fusiones', MAX = 5, FIJOS = { 'antes-de-fase2': 1 }, D = document;
   function S_(){ try{ return window.eval('S'); }catch(e){ return null; } }
   function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   function aviso(t, k){ try{ if(typeof window.toast === 'function') window.toast(t, k); }catch(e){} }
@@ -47,7 +47,7 @@
     });
   }
   function podar(){
-    return listar().then(function(l){ var viejos = l.slice(MAX); if(!viejos.length) return; return tx('readwrite', function(st){ viejos.forEach(function(r){ st.delete(r.id); }); }); });
+    return listar().then(function(l){ var viejos = l.filter(function(r){ return !FIJOS[r.motivo]; }).slice(MAX); if(!viejos.length) return; return tx('readwrite', function(st){ viejos.forEach(function(r){ st.delete(r.id); }); }); });
   }
   function guardar(motivo){
     var d = foto(), reg = { id: Date.now(), motivo: motivo || 'fusion', equipo: equipo(), resumen: resumen(d), datos: d };
@@ -75,7 +75,7 @@
   }
   /* ---------- UI: aviso con «Deshacer» después de fusionar y lista en la configuración de la nube ---------- */
   function cuando(id){ var d = new Date(id); return d.toLocaleDateString('es-AR', { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }); }
-  var MOT = { fusion: 'Antes de fusionar', reemplazo: 'Antes de reemplazar con la nube', 'antes-de-restaurar': 'Antes de restaurar un respaldo', 'antes-de-tipsdic': 'Antes de guardar los tips una sola vez' };
+  var MOT = { fusion: 'Antes de fusionar', reemplazo: 'Antes de reemplazar con la nube', 'antes-de-restaurar': 'Antes de restaurar un respaldo', 'antes-de-tipsdic': 'Antes de guardar los tips una sola vez', 'antes-de-fase2': 'Antes de fijar el lugar de las cargas' };
   function avisoFusion(id, conflictos){
     var v = D.getElementById('jpResAviso'); if(v) v.remove();
     v = D.createElement('div'); v.id = 'jpResAviso'; v.className = 'jpres-aviso'; v.setAttribute('role', 'status');
@@ -88,7 +88,7 @@
     if(!cont) return;
     listar().then(function(l){
       cont.innerHTML = '<div class="jpres-t"><b>Respaldos antes de fusionar</b><small>Los últimos ' + MAX + ', guardados en este equipo (no ocupan la memoria de 5 MB).</small></div>' +
-        (l.length ? l.map(function(r){ return '<div class="jpres-f"><div><b>' + esc(MOT[r.motivo] || r.motivo) + ' · ' + esc(cuando(r.id)) + '</b><small>' + esc(r.resumen) + ' · ' + esc(r.equipo) + (r.conflictos ? ' · ' + r.conflictos + ' en conflicto' : '') + '</small></div>' +
+        (l.length ? l.map(function(r){ return '<div class="jpres-f"><div><b>' + esc(MOT[r.motivo] || r.motivo) + ' · ' + esc(cuando(r.id)) + '</b><small>' + esc(r.resumen) + ' · ' + esc(r.equipo) + (r.conflictos ? ' · ' + r.conflictos + ' en conflicto' : '') + (FIJOS[r.motivo] ? ' · fijo, no se borra solo' : '') + '</small></div>' +
           '<button type="button" data-jpres="restaurar" data-id="' + r.id + '">Restaurar</button></div>'; }).join('') : '<p class="jpres-v">Todavía no hay respaldos: se crean solos antes de cada fusión.</p>');
     }, function(e){ cont.innerHTML = '<p class="jpres-v">No se pudieron leer los respaldos: ' + esc(e && e.message || e) + '</p>'; });
   }

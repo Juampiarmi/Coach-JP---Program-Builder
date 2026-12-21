@@ -9,6 +9,7 @@ JP_I18N.add('es', {
   'app.card.obj.t': 'OBJETIVO FISIOLÓGICO',
   'app.card.obj.s': 'Qué trabajás y por qué',
   'app.card.tempo.t': 'TEMPO (CADENCIA)',
+  'app.card.base': 'Base científica', 'app.card.ult': 'Última ronda',
   /* notas del ejercicio agrupadas, versión de la sesión y plan de cargas */
   'app.verMas': 'Ver más', 'app.verMenos': 'Ver menos', 'app.notas.lb': 'Notas', 'app.notas.tips': 'Coaching', 'app.notas.obj': 'Objetivo', 'app.notas.objBloque': 'Objetivo del bloque', 'app.notas.tempo': 'Tempo',
   'app.ver.t': 'Versión de la sesión', 'app.ver.std': 'ESTÁNDAR', 'app.ver.ext': 'EXTENDIDA', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',

@@ -92,12 +92,28 @@
         resto = (p.slice(0, p.indexOf(m[0])) + resto.replace(/^\s*(?:reps?|repeticiones)\b\.?/i, '')).replace(RX_LADO, '').trim(); if(resto) out.extra.push(resto); return; }
       if((m = p.match(/^tempo\s*([0-9xX]{3,4})/i))){ out.tempo = m[1].toUpperCase(); return; }
       if((m = p.match(/^RIR\s*(\d+(?:[.,]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,]\d+)?))?/i))){ var r1 = parseFloat(m[1].replace(',', '.')), r2 = m[2] != null ? parseFloat(m[2].replace(',', '.')) : r1; out.rir = rirTxt(r1, r2); out.rirCorto = 'RIR ' + m[1] + (m[2] != null ? '-' + m[2] : ''); return; }
+      if(RX_PAUSA_REP.test(p)){ out.extra.push(p); return; }      /* v88: «pausa 2 s arriba» es parte de la repetición, no un descanso de 2 segundos */
       if((m = p.match(/^(?:rest|descanso|pausa)\s*:?\s*(\d.*)$/i))){ out.rest = segundosDe(m[1]); return; }
       if((m = p.match(/^@?\s*(\d+(?:[.,]\d+)?)\s*(kg|lbs?|%)/i))){ out.carga = m[1].replace('.', ',') + ' ' + m[2].toLowerCase().replace('lb', 'lbs').replace('lbss', 'lbs'); return; }
       if(!RX_LADO.test(p) || p.replace(RX_LADO, '').trim()) out.extra.push(p.replace(RX_LADO, '').trim());
     });
     out.extra = out.extra.filter(Boolean);
     return out;
+  }
+  var RX_DOS = /^\s*\d+\s*(?:(?:x|×)\s*\d|(?:series?|sets?)\b\s*:?\s*(?:\d|al fallo))/i;
+  var RX_PAUSA_REP = /^pausa\s+(?:de\s+)?[1-9](?:\s*[-–]\s*[1-9])?\s*(?:s|segs?|seg\w*|")(?![A-Za-záéíóúñ0-9])(?!\s*entre)/i;
+  /* v88 · dos renglones de dosis para el mismo ejercicio («3x5 | RPE 8» y debajo «2x8 | RPE 7»): se cuentan las cinco series y se detalla cada parte (antes el segundo se perdía) */
+  function sumarDosis(a, t, b){
+    var parte = function(d, x){ var e = d.rirCorto || (/\bRPE\s*\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?/i.exec(x) || [''])[0]; return d.series + ' × ' + d.reps + (d.unidad ? ' ' + d.unidad : '') + (d.carga ? ' · ' + d.carga : '') + (e ? ' · ' + e : ''); };
+    var ps = a.partes || [parte(a, a.linea || '')], n = a.series + b.series, uno = function(d){ if(/-.*-/.test(d.reps) || /\//.test(d.reps)) return d.reps; var r = []; for(var i = 0; i < d.series; i++) r.push(d.reps); return r.join('-'); };
+    var simple = /^\d+(?:-\d+)*$/.test(a.lista || uno(a)) && !/^\d+-\d+$/.test(a.reps) && /^\d+$/.test(b.reps) && a.unidad === b.unidad;
+    if(simple){ a.lista = (a.lista || uno(a)) + '-' + uno(b); a.reps = a.lista; } else if(a.reps.split(' / ').indexOf(b.reps) < 0){ a.reps += ' / ' + b.reps; a.lista = 'x'; }
+    a.partes = ps.concat(parte(b, t)); a.series = n;
+    if(b.carga !== a.carga) a.carga = '';
+    if(b.rirCorto !== a.rirCorto){ a.rir = ''; a.rirCorto = ''; }      /* esfuerzo distinto en cada parte: va en el detalle */
+    a.extra = [a.partes.join(' + ')].concat(a.extra.filter(function(x){ return x !== a.detalle && !/^RPE/i.test(x); })); a.detalle = a.extra[0];
+    if(b.tempo && !a.tempo) a.tempo = b.tempo; if(b.rest) a.rest = Math.max(a.rest, b.rest); if(b.lado) a.lado = true;
+    b.extra.forEach(function(x){ if(!/^RPE/i.test(x) && a.extra.indexOf(x) < 0) a.extra.push(x); });
   }
   /* v83 · bloque en formato libre (EMOM, For Time, rondas, escalera, acumulado…): se cuenta por partes, sin forzarlo a «series × reps» */
   function libre(partes){
@@ -112,11 +128,12 @@
     var b = { ejercicios: [], rondas: '', rest: 0, notas: [] }, cur = null;
     (lineas || []).forEach(function(l0){
       var t = String(l0 == null ? '' : l0).trim(), m; if(!t) return;
-      if((m = t.match(/^(?:rest|descanso)\b\s*:?\s*(\d.*)$/i))){ var sg = segundosDe(m[1]); if(cur && !cur.dosis.rest) cur.dosis.rest = sg; else b.rest = sg; return; }
+      if((m = t.match(/^(?:rest|descanso)\b\s*:?\s*(\d.*)$/i))){ var sg = segundosDe(m[1]); if(cur && cur.dosis.partes) cur.dosis.rest = Math.max(cur.dosis.rest, sg); else if(cur && !cur.dosis.rest) cur.dosis.rest = sg; else b.rest = sg; return; }
       if((m = t.match(/^(\d+)\s*rondas?\b\s*:?\s*(.*)$/i))){ b.rondas = m[1] + ' rondas' + (m[2] ? ' · ' + m[2] : ''); return; }
       if(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?/i.test(t)){ (cur ? cur.notas : b.notas).push(t.replace(/^(?:nota|tip|clave|cuidado|importante)\b\s*:?\s*/i, '')); return; }
       if(RX_ES_DOSIS.test(t)){
-        if(cur && !cur.dosis.series && !cur.cantidad) cur.dosis = dosis(t);
+        if(cur && !cur.dosis.series && !cur.cantidad){ cur.dosis = dosis(t); cur.dosis.linea = t; }
+        else if(cur && cur.dosis.series && cur.dosis.reps && RX_DOS.test(t) && dosis(t).reps) sumarDosis(cur.dosis, t, dosis(t));
         else if(cur){ if(RX_SERIES.test(t)) cur.notas.push(t); var d2 = dosis(t); if(d2.tempo && !cur.dosis.tempo) cur.dosis.tempo = d2.tempo; if(d2.rir && !cur.dosis.rir){ cur.dosis.rir = d2.rir; cur.dosis.rirCorto = d2.rirCorto; } }
         else b.notas.push(t);
         return;

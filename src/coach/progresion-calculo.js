@@ -58,10 +58,12 @@
     var v = o.rir.v.replace('+', '').split(/\s*[-–]\s*/).map(num); if(o.rir.u === 'RIR') v = v.map(function(x){ return 10 - x; });
     v.sort(function(a, b){ return a - b; }); return { lo: v[0], hi: v[v.length - 1], u: o.rir.u };
   }
-  /* modo: auto (respeta lo que usa S1), rpe, rpepct. base = RPE de S1 si el renglón no lo dice. soloEscrito: no agrega nada que S1 no traiga (lo usa «Ondular») */
+  /* modo: auto (respeta lo que usa S1), rpe, rpepct. piso: RIR mínimo en S2 y S3. base = RPE de S1 si el renglón no lo dice. soloEscrito: no agrega nada que S1 no traiga (lo usa «Ondular») */
   function linea(L, nombre, wk, op){
     op = op || {}; var o = leer(L); if(o.k !== 'dosis') return L;
     var modo = op.modo || 'auto', tp = tipo(nombre), s1 = efecto(o, op.base || [7, 8]), e = wk ? esfuerzo(s1.lo, s1.hi, tp, wk) : [s1.lo, s1.hi], out = L, d = o.d;
+    var inter = op.piso === '1-2', min = inter ? 1 : op.piso;      /* v99: '1-2' = básico de una jp26 intermedia */
+    if(min && (wk === 1 || wk === 2)) e = e.map(function(x){ return Math.min(x, 10 - min); });      /* v94: bloques por nivel, nunca por debajo de RIR 1 */
     var rr = d.tramos || !d.reps ? null : /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(d.reps.v), lo = rr ? +rr[1] : 0, hi = rr ? +(rr[2] || rr[1]) : 0, r = rr ? repsDe(lo, hi, wk, tp) : null;
     var hayPct = !!(o.carga && /%/.test(o.carga.v)), quierePct = hayPct || (modo === 'rpepct' && rr && tp !== 'postural');
     var f1 = rr ? pct((lo + hi) / 2, (s1.lo + s1.hi) / 2) : 0, fk = r ? pct((r[0] + r[1]) / 2, (e[0] + e[1]) / 2) : 0;
@@ -74,7 +76,7 @@
     o = leer(out); if(o.k !== 'dosis') return L;
     if(o.rir && s1.u === 'RIR' && modo !== 'auto') out = out.slice(0, o.rir.ini) + 'RPE ' + rango(e[0], e[1]) + out.slice(o.rir.e);
     else if(o.rir && s1.u === 'RIR'){
-      if(wk){ var q = wk === 3 ? [3, 4] : jpRirSemana(10 - s1.hi, 10 - s1.lo, wk); if(tp === 'postural' && q[0] < 1) q = [1, Math.max(1, q[1])]; out = poner(out, o.rir, rango(q[0], q[1])); }
+      if(wk){ var q = wk === 3 ? [3, 4] : jpRirSemana(10 - s1.hi, 10 - s1.lo, wk); if((tp === 'postural' || min) && q[0] < 1) q = [1, Math.max(1, q[1])]; if(inter && wk !== 3 && tp !== 'postural') q = jpRirBasicoInter(q[0], q[1], 10 - s1.lo); out = poner(out, o.rir, rango(q[0], q[1])); }
     }
     else if(o.rir){ if(wk) out = poner(out, o.rir, rango(e[0], e[1])); }
     else if(!o.rirTexto && !op.soloEscrito && (wk || modo !== 'auto') && !(modo === 'auto' && hayPct)) out = insertar(out, o, 'RPE ' + rango(e[0], e[1]));
@@ -91,9 +93,9 @@
     return out;
   }
   /* «Ondular mesociclo»: los renglones escritos con RPE o % también progresan (los de RIR siguen con la regla de siempre). null = no es de esos */
-  function ondular(L, nombre, wk){
+  function ondular(L, nombre, wk, piso){
     if(/\brir\s*\d/i.test(L) || !/\brpe\s*[:=]?\s*\d|[|@]\s*\d[\d.,\s–-]*%/i.test(L)) return null;
-    var o = leer(L); return o.k === 'dosis' && (o.rir || o.carga) ? linea(L, nombre, wk, { soloEscrito: true }) : null;
+    var o = leer(L); return o.k === 'dosis' && (o.rir || o.carga) ? linea(L, nombre, wk, { soloEscrito: true, piso: piso }) : null;
   }
 
   /* ---------- 3 · lo que mandó el alumno ---------- */
@@ -190,12 +192,12 @@
     ((d && d.bloques) || []).forEach(function(b){
       if(!b || b.tipo !== 'list' || !b.sportsPizarra || !Array.isArray(b.items) || jpBloqueSinOndular(b)) return;
       var ls = jpLineasSemana(b.items); try{ if(jpFormatoBloque(ls, b.titulo || '').libre) return; }catch(e){}
-      var s1 = dosisDe(ls);
+      var s1 = dosisDe(ls), pisoB = window.jpPisoRir ? window.jpPisoRir(b, p) : 0;
       s1.forEach(function(f, i){
         var nom = f.nombre || String(b.titulo || '').replace(/^[^–]{3,30}\s–\s/, '').replace(/\s*\(\d+\s*min\)\s*$/i, '');
-        var ini = inicio(f.o), L1 = ls[f.l], r = { b: b.id, di: di, i: i, nombre: nom, celdas: [] };
+        var ini = inicio(f.o), L1 = ls[f.l], r = { b: b.id, di: di, i: i, nombre: nom, celdas: [] }, piso = window.jpPisoLinea ? window.jpPisoLinea(pisoB, nom, '') : pisoB;
         for(var k = 0; k < nW; k++){
-          var sug = linea(L1, nom, k, { modo: op.modo, base: base }), cel = { k: k, sug: sug.slice(ini), actual: sug.slice(ini), est: 'sug' };
+          var sug = linea(L1, nom, k, { modo: op.modo, base: base, piso: piso }), cel = { k: k, sug: sug.slice(ini), actual: sug.slice(ini), est: 'sug' };
           if(k === 0){ cel.actual = L1.slice(ini); cel.est = sug === L1 ? 'base' : 'suma'; }
           else if(jpSemanaPropia(b, k)){
             var lk = jpLineasSemana(b.weekItems[k]), w = dosisDe(lk), c = w.length === s1.length ? w[i] : w.filter(function(x){ return normEx(x.nombre) === normEx(f.nombre); })[0];

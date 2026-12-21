@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><title>cargando</title></head>
+<body>
+<!-- Banco de prueba del contrato (Fase 0): abre el Builder en memoria (?jpSandbox=1), compila una app de alumno de ejemplo y deja listos los lectores reales.
+     Lo usa tools/mapa-lectores.mjs. No guarda nada. -->
+<iframe id="app" style="width:420px;height:800px"></iframe>
+<script src="corpus.js"></script>
+<script src="lectores.js"></script>
+<script>
+(function(){
+  var marco = document.getElementById('app');      /* ?app=/otra.html abre otra versión del Builder (para comparar la publicada con la local) */
+  marco.src = (new URLSearchParams(location.search).get('app') || '../../../index.html') + '?jpSandbox=1';
+  var win = marco.contentWindow, n = 0, alu = null;
+  function S(){ return win.eval('S'); }
+  function alumno(cb){
+    var s = S(), id = 'ath_contrato', f = { id: id, nombre: 'Prueba', apellido: 'Runner', freq: 4, nivel: 'intermedio', genero: 'M', createdAt: Date.now() }, html = '';
+    s.athletes.push(f);
+    try{ s.plans[id] = win.newPlan(f); html = win.compile(f); } finally { delete s.plans[id]; s.athletes.splice(s.athletes.indexOf(f), 1); }
+    alu = document.createElement('iframe'); document.body.appendChild(alu); alu.srcdoc = html;
+    var k = 0; (function esp(){ try{ if(alu.contentWindow.parsearPizarraSB && alu.contentWindow.jpLibre) return cb(); }catch(e){} if(++k > 120) throw new Error('la app del alumno no cargó'); setTimeout(esp, 150); })();
+  }
+  var t = setInterval(function(){
+    var ok = false;
+    try{ var b = S().banco || []; ok = !!(win.JPL && win.JPFS && win.JPVol && win.CoachLecturaDia && win.jpAutoFormat && win.__jpPB && win.__jpPB.EST && b.some(function(r){ return r && r.depDeporte === 'hyx' && (r.dias || []).length; }) && b.some(function(r){ return r && r.std && (r.dias || []).length; })); }catch(e){}
+    if(!ok){ if(++n > 300){ clearInterval(t); document.title = 'ERROR: el Builder no cargó'; } return; }
+    clearInterval(t);
+    alumno(function(){ window.JP_LISTO = { win: win, alu: alu.contentWindow, banco: S().banco }; document.title = 'LISTO'; });
+  }, 200);
+})();
+</script>
+</body></html>

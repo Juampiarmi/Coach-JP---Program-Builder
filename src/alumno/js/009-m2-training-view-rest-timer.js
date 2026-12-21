@@ -814,6 +814,17 @@
     return null;
   }
   function regUltReg(c, e, set){ return regUltRegKey(c, e, set + (e.ko || 0)); }
+  /* v92 · lo anotado en este ejercicio la última semana anterior que tenga algo: { w, un, series: [{ kg, reps }] } o null. Solo lectura, con las mismas claves del registro */
+  window.jpSemanaAnterior = function(card){
+    var k = qrCtx(card); if(!k) return null; var c = k.c, e = k.e, w, j;
+    var mio = [e.nombre].concat(jpNombresDe(e.nombre)).map(function(n){ return jpCl.corto(n); }), es = function(l){ return !l.ex || mio.indexOf(jpCl.corto(l.ex + ' (x)')) >= 0; };      /* sin claves, esa posición pudo ser de otro ejercicio */
+    for(w = c.w - 1; w >= 0; w--){
+      if(!jpCambioMismaPos(c, e, w)) continue; var c2 = { w: w, d: c.d, b: c.b }, s = [];
+      for(j = 1; j <= qrSetsBase(e); j++){ var l = getLoad(qrClaveSerie(c2, e, j)); if(l.done !== false && l.reps != null && l.reps !== '' && es(l)) s.push({ kg: qrNum(l.kg) > 0 ? String(l.kg).replace('.', ',') : '', reps: String(l.reps) }); }
+      if(s.length) return { w: w, un: e.u || 'reps', series: s };
+    }
+    return null;
+  };
   function qrTec(e){ return (e && QR_TEC_NOM[e.tec] && e.sets > 1) ? e.tec : ''; }
   function qrKey(cfg){ return cfg.w + '|' + cfg.d + '|' + cfg.b; }
   function qrNum(v){ var n = parseFloat(String(v).replace(',', '.')); return isFinite(n) ? n : 0; }
@@ -924,13 +935,13 @@
   /* línea guía del panel: la pauta del coach para ESE ejercicio (cue eficiente) y, si no hay, la primera frase del objetivo del bloque */
   function qrGuia(c, e, i){
     var tips = String(c.tp || '').split(/\n+|<br\s*\/?>/i).map(qrPlano).filter(Boolean), L = regLetra(c, i), nom = regNombreCorto(e.nombre).toLowerCase(), hit = '', kind = 'PAUTA';
-    tips.some(function(l){ var mm = /^([A-F]\d)\s*·\s*CUE EFICIENTE\s*:\s*(.+)$/i.exec(l); if(mm && mm[1].toUpperCase() === L){ hit = mm[2]; return true; } return false; });
+    tips.some(function(l){ var mm = /^([A-F]\d)\s*·\s*(?:CUE EFICIENTE|EJECUCI[ÓO]N)\s*:\s*(.+)$/i.exec(l); if(mm && mm[1].toUpperCase() === L){ hit = mm[2]; return true; } return false; });
     if(!hit && nom) tips.some(function(l){
       var mm = /^([^:]{3,60}):\s*(.+)$/.exec(l), et = mm ? mm[1].toLowerCase() : '';
-      if(mm && !/^(set-up|cue eficiente|cuidado|tempo|ramp-up|nota|transici|progresi|[a-f]\d\s*·)/.test(et) && (et.indexOf(nom) >= 0 || nom.indexOf(et) >= 0)){ hit = mm[2]; return true; }
+      if(mm && !/^(set-up|cue eficiente|ejecuci|cuidado|tempo|ramp-up|nota|transici|progresi|[a-f]\d\s*·)/.test(et) && (et.indexOf(nom) >= 0 || nom.indexOf(et) >= 0)){ hit = mm[2]; return true; }
       return false;
     });
-    if(!hit && c.ex.length === 1) tips.some(function(l){ var mm = /^CUE EFICIENTE\s*:\s*(.+)$/i.exec(l); if(mm){ hit = mm[1]; return true; } return false; });
+    if(!hit && c.ex.length === 1) tips.some(function(l){ var mm = /^(?:CUE EFICIENTE|EJECUCI[ÓO]N)\s*:\s*(.+)$/i.exec(l); if(mm){ hit = mm[1]; return true; } return false; });
     if(!hit){ var o = qrPlano(c.obj); if(o){ hit = o.split(/[.:]\s/)[0]; kind = 'OBJETIVO'; } }
     return { k: kind, t: qrCorta(hit, 130) };
   }
@@ -1224,6 +1235,7 @@
     if(!cont){ cont = document.createElement('div'); cont.className = 'jp-details-content'; det.appendChild(cont); }
     return cont;
   }
+  window.jpPautasDelBloque = jpPautasDelBloqueSB;
   function jpNotasAgrupar(root){
     if(!root || !root.querySelectorAll) return;
     var unidades = root.matches && root.matches('.jp-sb-ex, .jp-sb-subex-resumen') ? [root] : Array.prototype.slice.call(root.querySelectorAll('.jp-sb-ex, .jp-sb-subex-resumen'));
@@ -3297,6 +3309,7 @@
      el closure donde vive pizarra()/decorar() no define la suya, así
      que se agrega acá una copia mínima, mismo criterio ya establecido
      en el resto del archivo. */
+  /*[lector-sb]*/
   function escSB(s){ return (s == null ? '' : String(s)).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
   var TAGS_TECNICA_SB = [
     { reBracket:/\[\s*drop\s*-?\s*set\s*\]/i, reLibre:/\bdrop[\s-]?set\b/i, v:'dropset' },
@@ -3437,8 +3450,19 @@
     else if(/\bisom[eé]tric[oa]\b/i.test(t)) out.notaSecundaria = 'Isométrico';
     return out;
   }
+  /* v88 · «4x10-12 | RIR 3 | pausa 2 s arriba»: la pausa DENTRO de la repetición es parte de la dosis (viaja como nota del ejercicio). Antes sus letras hacían que el
+     renglón entero abriera un ejercicio fantasma y el de verdad quedaba sin series. «pausa 90 s» sigue siendo un descanso. */
+  var RX_PAUSA_REP_SB = /\s*\|?\s*(?:\bcon\s+)?\bpausa\s+(?:de\s+)?([1-9](?:\s*[-\u2013]\s*[1-9])?)\s*(?:segundos?|segs?|s|"|\u2033)(?![a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f10-9])((?:\s+(?:abajo|arriba|al\s+(?:medio|final)|en\s+(?:el|la)\s+[a-z\u00e1\u00e9\u00ed\u00f3\u00fa\u00f1]+(?:\s+(?:alto|alta|bajo|baja|medio|media))?))?)(?!\s*entre)/i;
+  var REGLA_88_SB = false;              /* true: se lee como la v88 (solo el Builder, para saber dónde guardó cada ejercicio la última app exportada) */
+  var LECTURA_ANTERIOR_SB = false;      /* true mientras se calculan las posiciones de la lectura anterior (ver ubicarComoAntesSB) */
+  function pausaRepSB(linea){
+    var m = RX_PAUSA_REP_SB.exec(String(linea || ''));
+    return m ? 'Pausa ' + m[1].replace(/\s+/g, '') + ' s' + m[2].replace(/\s+/g, ' ') : '';
+  }
   function esSoloDosisSB(linea, dosis){
     if(!(dosis.sets || dosis.reps || dosis.tempo || dosis.restSeconds || dosis.rir)) return false;
+    /* solo dentro de un renglón de dosis: una «pausa» sola en su renglón se sigue leyendo como siempre */
+    if(!LECTURA_ANTERIOR_SB && String(linea).search(RX_DOSIS_SB) === 0) linea = String(linea).replace(RX_PAUSA_REP_SB, ' ').replace(/\|\s*pausa\s*(?:de\s+)?:?\s*\d[^|]*/gi, '');
     /* directiva ("Motor de Ondulación S1 -> S4"): el RIR que genera
        ondularMesocicloAutomatico() en el Builder viene en rango ("RIR
        0-1") y S3 suma el sufijo "/ Fallo técnico" -- el strip original
@@ -3552,7 +3576,7 @@
   var ROT_CONOCIDOS = [
     [/^set\s*-?\s*up(?:\s*(?:y|&)\s*anclaje)?$/i, 'SET-UP'], [/^ejecuci[oó]n$/i, 'EJECUCIÓN'], [/^control\s*(?:\/|y|&)\s*cuidado$/i, 'CONTROL / CUIDADO'],
     [/^cuidado(?:\s*\/\s*error(?:\s+com[uú]n)?)?$/i, 'CUIDADO'], [/^error(?:\s+com[uú]n)?$/i, 'ERROR COMÚN'], [/^control$/i, 'CONTROL'], [/^progresi[oó]n$/i, 'PROGRESIÓN'],
-    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
+    [/^nota\s+del\s+d[ií]a$/i, 'NOTA DEL DÍA'], [/^[uú]ltima\s+ronda$/i, 'ÚLTIMA RONDA'], [/^(?:base|evidencia|sustento)\s+cient[ií]fic[ao]$/i, 'BASE CIENTÍFICA'], [/^clave$/i, 'CLAVE'], [/^cue(?:\s+eficiente)?$/i, 'CUE EFICIENTE'], [/^transici[oó]n(?:\s*(?:y|&)\s*descanso)?$/i, 'TRANSICIÓN'],
     [/^objetivo$/i, 'OBJETIVO'], [/^tempo$/i, 'TEMPO'], [/^respiraci[oó]n$/i, 'RESPIRACIÓN'], [/^series\s+de\s+aproximaci[oó]n$/i, 'SERIES DE APROXIMACIÓN'],
     [/^t[eé]cnica$/i, 'TÉCNICA'], [/^ritmo$/i, 'RITMO'], [/^pacing$/i, 'PACING'], [/^intensidad$/i, 'INTENSIDAD']
   ];
@@ -3645,20 +3669,39 @@
      la dosis llega en las líneas siguientes. El prefijo sólo con número ("1.") exige estar ya dentro de un biset. */
   var RX_ESTACION_SB = /^([A-Za-z]?)(\d+)[.)]\s+(\S.*)$/;
   /* vuelca una línea de dosis ("3x12 | Tempo 3010 | RIR 2", "Rest 90s") sobre una estación del biset */
+  /* v88 · tramos de un renglón de dosis: «1x8 (Aclimatación) + 1x5 (Carga alta) + 2x5 (Back-off)» → uno por tramo, con su etiqueta. null si es una dosis común
+     (una pirámide «4x10-8-6-6» sigue viajando en las reps, como siempre) */
+  function tramosDeSB(txt){
+    if(typeof jpDosisCanon !== 'function' || !/\d[^|]*\+\s*\d+\s*(?:x|\u00d7|sets?|series?)/i.test(String(txt || ''))) return null;
+    var c = jpDosisCanon(txt); if(!(c.tramos.length > 1)) return null;
+    return c.tramos.map(function(t){ var u = /^(\d+(?:-\d+)*)(s|min|m|cal)$/.exec(String(t.reps)); return { sets: t.sets, reps: u ? u[1] : t.reps, unidad: u ? { s: 'seg', m: 'mts' }[u[2]] || u[2] : 'reps', tempo: '', rir: '', rest: 0, etq: t.etq || '' }; });
+  }
+  function sumarTramosSB(dst){
+    dst.sets = dst.tramos.reduce(function(a, t){ return a + t.sets; }, 0);
+    var may = dst.tramos.reduce(function(a, t){ return t.sets > a.sets ? t : a; }, dst.tramos[0]); dst.reps = may.reps; dst.unidad = may.unidad || 'reps';
+  }
   function aplicarDosisSubSB(sub, entry, txt){
     var res = extraerTecnicaSB(txt);
     var d = parsearDosisSB(res.texto);
-    if(d.sets || d.reps){ if(d.sets) sub.sets = d.sets; if(d.reps){ sub.reps = d.reps; sub.unidad = d.unidad || sub.unidad; } }
+    var trS = res.tecnica ? null : tramosDeSB(res.texto), previa = sub.conDosis && sub.sets && sub.reps && !sub.tecnica && !res.tecnica && d.sets && d.reps && res.texto.search(RX_DOSIS_SB) === 0;
+    if(trS || previa){
+      /* v88 · la estación lleva todos sus tramos; un segundo renglón de dosis debajo del primero se suma, no lo reemplaza */
+      var etS = (/\(([^)]*)\)/.exec(res.texto) || [])[1] || '';
+      if(previa && !sub.tramos) sub.tramos = [{ sets: sub.sets, reps: sub.reps, unidad: sub.unidad || 'reps', tempo: '', rir: sub.rir || '', rest: 0, etq: '', carga: sub.carga || '' }];
+      sub.tramos = (previa ? sub.tramos : []).concat(trS || [{ sets: d.sets, reps: d.reps, unidad: d.unidad || 'reps', tempo: '', rir: d.rir || '', rest: 0, etq: etS.trim(), carga: d.carga || '' }]);
+      sumarTramosSB(sub); d.sets = sub.sets;
+    } else if(d.sets || d.reps){ if(d.sets) sub.sets = d.sets; if(d.reps){ sub.reps = d.reps; sub.unidad = d.unidad || sub.unidad; } }
+    if(d.sets && d.reps) sub.conDosis = true;
     if(d.tempo && !sub.tempo) sub.tempo = d.tempo;
     if(d.rir && !sub.rir) sub.rir = d.rir;
-    if(d.carga) sub.carga = d.carga;
+    if(d.carga && !previa) sub.carga = d.carga;
     if(d.restSeconds !== undefined) sub.restSeconds = d.restSeconds;
     if(res.tecnica) sub.tecnica = res.tecnica;
     if(res.tecnica === 'dropset') sub.tecnicaPct = extraerPctSB(res.texto);
     var myoC = txt.match(RX_MYO_CLAUSE_SB);
     if(myoC){ sub.tecnica = 'myoreps'; sub.myoInfo = extraerMyoInfoSB(myoC[1] || ''); }
     var parenM = res.texto.match(/\(([^)]+)\)/);
-    var extra = [parenM ? parenM[1] : '', (d.notaSecundaria && d.notaSecundaria !== 'Por pierna' && d.notaSecundaria !== 'Por lado') ? d.notaSecundaria : ''].filter(Boolean).join(' · ');
+    var extra = [parenM && !sub.tramos ? parenM[1] : '', pausaRepSB(res.texto), (d.notaSecundaria && d.notaSecundaria !== 'Por pierna' && d.notaSecundaria !== 'Por lado') ? d.notaSecundaria : ''].filter(Boolean).join(' · ');
     if(extra) sub.nota = sub.nota ? sub.nota + ' · ' + extra : extra;
     if(d.notaSecundaria === 'Por pierna' || d.notaSecundaria === 'Por lado') sub.unilateral = d.notaSecundaria;
     if(d.sets && !entry.rondasExp){ entry.rondas = Math.max(entry.rondasAuto || 0, d.sets); entry.rondasAuto = entry.rondas; }
@@ -3805,13 +3848,22 @@
      de dosis: RPE pasa al RIR equivalente (la tarjeta ya muestra RPE = 10 − RIR) y, si están los dos, manda el RIR escrito. Una consigna en prosa queda como está. */
   var RX_RPE_SB = /\s*(?:[|@,(]\s*)?\brpe\s*[:=]?\s*(\d+(?:[.,]\d+)?)(?:\s*(?:[-\u2013]|a)\s*(\d+(?:[.,]\d+)?))?(?:\s*\/\s*10)?\s*\)?/i;
   var RX_PCT_SB = /(?:@|\|)\s*(\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?)\s*%(?:\s*(?:del\s*)?1?\s*RM\b)?(?:\s*\(\s*[\u2248~]?\s*(\d+(?:[.,]\d+)?(?:\s*[-\u2013]\s*\d+(?:[.,]\d+)?)?)\s*kg\s*\))?(?=\s*(?:\||$))/i;
-  function jpRpeARirSB(linea){
-    var l = String(linea == null ? '' : linea), m = RX_RPE_SB.exec(l);
+  function jpRpeARirSB(linea, como88){
+    var l = String(linea == null ? '' : linea);
+    /* v89 · «1x3 (Aclimatación RPE 8) + 1x6 (Top Set) + 2x8 (Back-off)»: ese RPE es solo de su tramo y queda en la etiqueta. Antes se llevaba el paréntesis y el tramo siguiente desaparecía */
+    if(!como88 && RX_MULTI_TRAMO_SB.test(l)){
+      var gT = [], lT = l.replace(/\([^()]*\brpe\b[^()]*\)/gi, function(x){ gT.push(x); return '(\u00a4' + (gT.length - 1) + ')'; });
+      if(gT.length) return jpRpeARirSB(lT).replace(/\(\u00a4(\d+)\)/g, function(x, n){ return gT[+n]; });
+    }
+    var m = RX_RPE_SB.exec(l);
+    /* v89 · «(Aclimatación pesada RPE 7-8)»: el paréntesis que cierra es de la etiqueta, no del RPE. Antes se perdía y el renglón abría un ejercicio fantasma que se llevaba la dosis del de arriba */
+    if(m && !como88 && /\)$/.test(m[0]) && m[0].indexOf('(') < 0 && /\([^()]*$/.test(l.slice(0, m.index)) && l.search(RX_DOSIS_SB) === 0) m = { 0: m[0].slice(0, -1), 1: m[1], 2: m[2], index: m.index, dentro: true };
     if(!m || !(RX_DOSIS_SB.test(l) || RX_REPS_SUELTAS_SB.test(l) || /^\s*rpe\b/i.test(l))) return l;
     var resto = l.slice(0, m.index) + l.slice(m.index + m[0].length);
     if(/\brir\s*\d/i.test(resto)) return resto;
     var num = function(x){ return Math.max(0, Math.round((10 - parseFloat(String(x).replace(',', '.'))) * 2) / 2); }, a = num(m[1]), b = m[2] != null ? num(m[2]) : a;
     var v = a === b ? String(a) : Math.min(a, b) + '-' + Math.max(a, b);
+    if(m.dentro) return resto.replace(')', ')' + ' | RIR ' + v.replace(/\./g, ','));
     return l.slice(0, m.index) + (l.slice(0, m.index).trim() ? ' | ' : '') + 'RIR ' + v.replace(/\./g, ',') + ' ' + l.slice(m.index + m[0].length);
   }
   window.jpRpeARirSB = jpRpeARirSB;
@@ -3819,9 +3871,12 @@
     /* v83 · formatos libres (EMOM, For Time, rondas, escalera, acumulado...): los lee el mismo lector del Builder */
     var fLib = window.jpLibre ? window.jpLibre.leer(lineas, opts && opts.titulo) : null;
     if(fLib) return window.jpLibre.entradas(fLib, opts && opts.titulo);
-    var entries = [], actual = null;
-    lineas = separarMetaPizarraSB(lineas).lineas.map(function(l){
-      return jpRpeARirSB(l).replace(/(%(?:\s*(?:del\s*)?1?\s*RM)?)\s*\(\s*[\u2248~]?\s*(\d[\d.,]*(?:\s*[-\u2013]\s*\d[\d.,]*)?)\s*kgs?\s*\)/gi, '$1 | $2 kg').replace(/(tempo\s*:?\s*)([0-9Xx]{3,4})\b/gi, function(m, a, b){ return /[Xx]/.test(b) ? a + b.replace(/[Xx]/g, '\u00a7') : m; });
+    var entries = [], actual = null, crudas = lineas;
+    var como88 = REGLA_88_SB || LECTURA_ANTERIOR_SB, etqRpe = false, parA = [];
+    lineas = separarMetaPizarraSB(lineas).lineas;
+    if(!como88) lineas.forEach(function(l){ if(jpRpeARirSB(l) !== jpRpeARirSB(l, true)) etqRpe = true; var mA = /^\s*([A-Fa-f])(\d)\s*[.)]\s+\S/.exec(l); if(mA) parA.push(mA[1].toUpperCase() + mA[2]); });
+    lineas = lineas.map(function(l){
+      return jpRpeARirSB(l, como88).replace(/(%(?:\s*(?:del\s*)?1?\s*RM)?)\s*\(\s*[\u2248~]?\s*(\d[\d.,]*(?:\s*[-\u2013]\s*\d[\d.,]*)?)\s*kgs?\s*\)/gi, '$1 | $2 kg').replace(/(tempo\s*:?\s*)([0-9Xx]{3,4})\b/gi, function(m, a, b){ return /[Xx]/.test(b) ? a + b.replace(/[Xx]/g, '\u00a7') : m; });
     });
     var hayIntSB = false;
     lineas = lineas.reduce(function(a, l){
@@ -3833,7 +3888,14 @@
     /* el título del bloque ("Superserie", "Biset: ...") habilita las estaciones sólo-número ("1." / "2.") */
     var titBiset = !!(opts && opts.titulo && RX_BISET_HEAD_SB.test(String(opts.titulo)));
     var titSuper = !!(opts && opts.titulo && /super/i.test(String(opts.titulo)));
-    lineas.forEach(function(raw){
+    var unio = etqRpe;      /* v88: algún renglón pasó a ser parte del ejercicio de arriba */
+    function pegadoSB(a){
+      for(var z = entries.length - 1; z >= 0; z--){ if(entries[z] === a) return true; if(entries[z].tipo !== 'hueco' && entries[z].tipo !== 'nota') return false; }
+      return false;
+    }
+    function descansoTramoSB(a, seg){ a.tramos[a.tramos.length - 1].rest = seg; a.restSeconds = Math.max(a.restSeconds || 0, seg); }
+    lineas.forEach(function(raw, iL){ var n0 = entries.length; leerLineaSB(raw); for(; n0 < entries.length; n0++) entries[n0].ln = iL; });
+    function leerLineaSB(raw){
       var linea = String(raw || '').trim();
       if(!linea) return;
       if(esLineaMetaSB(linea)) return;
@@ -3853,7 +3915,10 @@
       /* "BARBELL BACK SQUAT × 1x3 (Aclimatación) + 1x6 (Top Set) + 2x8 (Back-off) | TEMPO 3110 | REST 120-180s": un solo ejercicio con tres tramos
          (4 sets en total), nunca solo la primera dosis. Sin nombre en la línea, los tramos pasan al ejercicio recién nombrado. */
       var cnT = (typeof jpDosisCanon === 'function') ? jpDosisCanon(linea) : null;
-      if(((cnT && cnT.tramos.length > 1) || (!cnT && RX_MULTI_TRAMO_SB.test(linea))) && !(actual && actual.tipo === 'biserie' && actual.subs.length)){
+      /* v89 · «A1. Press banca: 1x8 + 2x5» con su A2 es una estación del biset con sus tramos, no un ejercicio suelto */
+      var estA = /^([A-Fa-f])(\d)\s*[.)]\s+[A-Za-z\u00c0-\u00ff]/.exec(linea), conPar = !!estA && parA.some(function(x){ return x.charAt(0) === estA[1].toUpperCase() && x.charAt(1) !== estA[2]; });
+      if(conPar && ((cnT && cnT.tramos.length > 1) || RX_MULTI_TRAMO_SB.test(linea))) unio = true;
+      if(!conPar && ((cnT && cnT.tramos.length > 1) || (!cnT && RX_MULTI_TRAMO_SB.test(linea))) && !(actual && actual.tipo === 'biserie' && actual.subs.length)){
         var iTr = cnT ? cnT.corte : linea.search(/\d+\s*[x\u00d7]\s*\d+/i);
         var nomTr = (typeof jpLimpiarNombreEj === 'function') ? jpLimpiarNombreEj(linea.slice(0, iTr)) : linea.slice(0, iTr).replace(/^[\s\-\u2013\u2014\u2022*]+/, '').replace(/\s+[x\u00d7]\s*$/i, '').replace(/[\s\u00d7:|\-\u2013\u2014(]+$/, '').trim();
         var colaTr = linea.slice(iTr), segTr = colaTr.split('|')[0], tramosTr = [], mTr2;
@@ -3888,7 +3953,7 @@
       var mDosisE = estM ? estM[3].match(RX_DOSIS_SB) : null;
       var corteE = (estM && !mDosisE) ? estM[3].search(RX_CORTE_DOSIS_SB) : -1;
       var idxDosisE = mDosisE ? mDosisE.index : (corteE > 0 ? corteE : -1);
-      var nomPuroE = estM ? (idxDosisE >= 0 ? estM[3].slice(0, idxDosisE) : estM[3]).replace(/[\s:|\-\u2013\u2014]+$/, '').trim() : '';
+      var nomPuroE = estM ? (idxDosisE >= 0 ? estM[3].slice(0, idxDosisE) : estM[3]).replace(/(?:[\s:|\-\u2013\u2014]|\s\u00d7)+$/, '').trim() : '';
       if(estM && nomPuroE && (estM[1] || titBiset || (actual && actual.tipo === 'biserie'))){
         var letraE = estM[1].toUpperCase();
         if(!actual || actual.tipo !== 'biserie' || (letraE && actual.letra && actual.letra !== letraE) || (estM[2] === '1' && actual.subs.length)){
@@ -3913,11 +3978,14 @@
            (ver jp-sb-unilateral en el render, más abajo), nunca mezclados
            dentro de la nota en cursiva genérica. */
         var esUnilateralSub = dosisSub.notaSecundaria === 'Por pierna' || dosisSub.notaSecundaria === 'Por lado';
-        var notaSubCombinada = [parenM ? parenM[1] : '', (!esUnilateralSub && dosisSub.notaSecundaria) || ''].filter(Boolean).join(' · ');
+        var notaSubCombinada = [parenM && !(!resSub.tecnica && tramosDeSB(resSub.texto)) ? parenM[1] : '', pausaRepSB(resSub.texto), (!esUnilateralSub && dosisSub.notaSecundaria) || ''].filter(Boolean).join(' · ');
         actual.subs.push({ nombre: limpiarPrefijoEstacionSB(subM[2]), reps: dosisSub.reps || '', tempo: dosisSub.tempo || '', tecnica: resSub.tecnica, nota: notaSubCombinada, unilateral: esUnilateralSub ? dosisSub.notaSecundaria : '', unidad: dosisSub.unidad || 'reps', rir: dosisSub.rir || '', carga: dosisSub.carga || '', restSeconds: dosisSub.restSeconds || 0, sets: dosisSub.sets || 0,
           tecnicaPct: resSub.tecnica === 'dropset' ? extraerPctSB(resSub.texto) : null,
           myoInfo: (subM[3].match(RX_MYO_CLAUSE_SB) ? extraerMyoInfoSB(subM[3].match(RX_MYO_CLAUSE_SB)[1] || '') : null) });
         if(subM[3].match(RX_MYO_CLAUSE_SB)) actual.subs[actual.subs.length - 1].tecnica = 'myoreps';
+        var ulM = actual.subs[actual.subs.length - 1], trM = ulM.tecnica ? null : tramosDeSB(resSub.texto);      /* v88 */
+        ulM.conDosis = !!(dosisSub.sets && dosisSub.reps);
+        if(trM){ ulM.tramos = trM; sumarTramosSB(ulM); dosisSub.sets = ulM.sets; }
         if(dosisSub.sets && !actual.rondasExp){ actual.rondas = Math.max(actual.rondasAuto || 0, dosisSub.sets); actual.rondasAuto = actual.rondas; }
         return;
       }
@@ -4007,6 +4075,21 @@
       var dosis = parsearDosisSB(lineaParaDosis);
       /* detalle del protocolo Myo-Reps escrito como línea de dosis ("3 sets x 4 reps con 5 respiraciones"): es del ejercicio con la
          técnica; nunca abre una tarjeta nueva "3 SETS | 4 REPS" */
+      /* v88 · dos renglones de dosis para el mismo ejercicio («3x5 | RPE 8» y debajo «2x8 | RPE 7»): son tramos suyos. Antes el segundo aparecía como otro ejercicio,
+         llamado «2x8 | RIR 3». Solo si va pegado al ejercicio (sin fase ni otro encabezado en el medio) y no trae nombre ni técnica propios. */
+      if(!LECTURA_ANTERIOR_SB && actual && actual.tipo === 'simple' && actual.dosisAsignada && actual.sets && actual.reps && !actual.tecnica && !hayIntSB && dosis.sets && dosis.reps && lineaParaDosis.search(RX_DOSIS_SB) === 0 &&
+         !extraerTecnicaSB(linea).tecnica && pegadoSB(actual) && esSoloDosisSB(lineaParaDosis.replace(/\([^)]*\)/g, '').replace(/\+/g, ''), dosis)){
+        var etqR = (/\(([^)]*)\)/.exec(lineaParaDosis) || [])[1] || '', masR = tramosDeSB(lineaParaDosis);
+        if(!actual.tramos) actual.tramos = [{ sets: actual.sets, reps: actual.reps, unidad: actual.unidad || 'reps', tempo: '', rir: actual.rir || '', rest: 0, etq: '', carga: actual.carga || '' }];
+        if(!actual.porRenglon){ actual.porRenglon = true; actual.tramos[actual.tramos.length - 1].rest = actual.restSeconds || 0; }
+        actual.tramos = actual.tramos.concat(masR || [{ sets: dosis.sets, reps: dosis.reps, unidad: dosis.unidad || 'reps', tempo: dosis.tempo || '', rir: dosis.rir || '', rest: 0, etq: etqR.trim(), carga: dosis.carga || '' }]);
+        if(dosis.restSeconds) descansoTramoSB(actual, dosis.restSeconds);
+        sumarTramosSB(actual);
+        var paR = pausaRepSB(lineaParaDosis); if(paR && actual.notas.indexOf(paR) < 0) actual.notas.push(paR);
+        if(!actual.unilateral && (dosis.notaSecundaria === 'Por pierna' || dosis.notaSecundaria === 'Por lado')) actual.unilateral = dosis.notaSecundaria;
+        unio = true;
+        return;
+      }
       /* series escalonadas: "1 Set × 3 reps (Aclimatación pesada) | Tempo 31X0" bajo "Sentadilla con barra" son TRAMOS del mismo
          ejercicio (aclimatación, top set, back-off), nunca ejercicios nuevos. Solo si la línea empieza con la dosis y no trae nombre propio. */
       if(actual && actual.tipo === 'simple' && (actual.tramos || (!actual.dosisAsignada && !actual.tecnica)) && dosis.sets && lineaParaDosis.search(RX_DOSIS_SB) === 0){
@@ -4014,6 +4097,7 @@
         var sinTr = restoTr.replace(/\([^)]*\)/g, '').replace(/^\s*(?:reps?|repeticiones)\b/i, '').replace(/tempo\s*[\d\u00a7]{3,4}/gi, '')
           .replace(/rir\s*\d+(?:[.,]\d)?(?:\s*-\s*\d+(?:[.,]\d)?)?(?:\s*\/\s*fallo\s*t[eé]cnico)?/gi, '').replace(/(?:rest|descanso)\s*[^|]+/gi, '').replace(/[|.:,\-\u2013\u2014\/@%\s]/g, '');
         if((actual.tramos || parenTr) && !/[A-Za-z\u00c0-\u00ff]{3}/.test(sinTr)){
+          if(actual.porRenglon) unio = true;
           actual.tramos = actual.tramos || [];
           actual.tramos.push({ sets: dosis.sets, reps: dosis.reps || '', unidad: dosis.unidad || 'reps', tempo: dosis.tempo || '', rir: dosis.rir || '', rest: dosis.restSeconds || 0, etq: parenTr ? parenTr[1].trim() : '' });
           var mayorTr = actual.tramos.reduce(function(a, t){ return t.sets > a.sets ? t : a; }, actual.tramos[0]);
@@ -4037,6 +4121,9 @@
         if(dosis.carga) actual.carga = dosis.carga;
         actual.unidad = dosis.unidad || actual.unidad;
         actual.dosisAsignada = true;
+        var paS = pausaRepSB(lineaParaDosis);
+        if(paS) actual.notas.push(paS);
+        if(/\bpausa\b/i.test(lineaParaDosis)) unio = true;
         if(dosis.notaSecundaria){
           if(dosis.notaSecundaria === 'Por pierna' || dosis.notaSecundaria === 'Por lado') actual.unilateral = dosis.notaSecundaria;
           else actual.notas.push(dosis.notaSecundaria);
@@ -4073,7 +4160,7 @@
       /* una línea "Rest 120s" / "Rest 0s" suelta tras la dosis fija el descanso del ejercicio
          (la dosis y el descanso se redactan en renglones separados); "Rest 0s" = sin descanso */
       if(actual && actual.tipo === 'simple' && /^\s*(?:rest|descanso)\b/i.test(linea) && dosis.restSeconds !== undefined){
-        actual.restSeconds = dosis.restSeconds;
+        if(actual.porRenglon && dosis.restSeconds) descansoTramoSB(actual, dosis.restSeconds); else actual.restSeconds = dosis.restSeconds;
         if(dosis.restLabel) actual.restLabel = dosis.restLabel;
         if(dosis.restSeconds === 0) actual.restCero = true;
         return;
@@ -4160,7 +4247,7 @@
         myoInfo: resTecLinea.tecnica === 'myoreps' ? extraerMyoInfoSB(resTecLinea.texto) : null,
         notas:[], unidad:'reps' };
       entries.push(actual);
-    });
+    }
     /* una estación sin prescripción propia hereda la de la estación más cercana que sí la trae (nunca una caja con sólo "3 SERIES") */
     entries.forEach(function(en){
       if(en.tipo !== 'biserie' || en.subs.length < 2) return;
@@ -4170,7 +4257,7 @@
         for(j = i + 1; j < en.subs.length && !fuente; j++) if(en.subs[j].reps) fuente = en.subs[j];
         for(k = i - 1; k >= 0 && !fuente; k--) if(en.subs[k].reps) fuente = en.subs[k];
         if(!fuente) return;
-        s.reps = fuente.reps; s.sets = s.sets || fuente.sets; s.unidad = fuente.unidad;
+        s.reps = fuente.reps; s.sets = s.sets || fuente.sets; s.unidad = fuente.unidad; if(fuente.tramos){ s.tramos = fuente.tramos; s.sets = fuente.sets; }
         if(!s.tempo) s.tempo = fuente.tempo;
         if(!s.rir) s.rir = fuente.rir;
       });
@@ -4178,6 +4265,7 @@
     entries.forEach(function(en){
       if(en.tipo !== 'biserie' || !en.base) return;
       en.subs.forEach(function(s){
+        if(!s.reps && en.base.tramos){ s.tramos = en.base.tramos; s.sets = en.base.sets; }
         if(!s.reps) s.reps = en.base.reps;
         if(!s.sets) s.sets = en.base.sets;
         if(!s.tempo) s.tempo = en.base.tempo;
@@ -4193,7 +4281,29 @@
       if(en.tipo === 'fase'){ hdrAct = null; return; }
       if(hdrAct && en.tipo === 'simple') aplicarIntervaloSB(en, hdrAct);
     });
+    if(LECTURA_ANTERIOR_SB) return entries;
+    if(unio) entries = ubicarComoAntesSB(entries, crudas, opts);
+    entries.forEach(function(en){ delete en.ln; });
     return restaurarTempoSB(entries);
+  }
+  /* v88 · LA POSICIÓN ES LA CLAVE DE LAS CARGAS (e0, e1, b2s0…). Cuando un renglón pasa a ser parte del ejercicio de arriba, los que siguen correrían un lugar y perderían lo
+     que el alumno ya anotó. Por eso, solo en ese caso, se calculan también las posiciones de la lectura anterior (mismo código, sin las uniones) y cada ejercicio vuelve a la
+     suya, reconocida por el renglón que lo abre. El lugar que queda libre es un «hueco»: no se dibuja ni se cuenta. */
+  function ubicarComoAntesSB(entries, crudas, opts){
+    var antes; LECTURA_ANTERIOR_SB = true;
+    try{ antes = parsearPizarraSB(crudas, opts); }catch(e){ return entries; } finally { LECTURA_ANTERIOR_SB = false; }
+    var lugar = {}; antes.forEach(function(en, i){ lugar[en.ln] = i; });
+    /* una dosis suelta («RIR 1») que antes caía dentro del ejercicio fantasma queda como nota del ejercicio; ante cualquier otra diferencia se conserva la lectura anterior entera */
+    var ult = null, ok = true;
+    entries = entries.filter(function(en){
+      if(lugar[en.ln] != null){ if(en.tipo === 'simple') ult = en; return true; }
+      if(ult && en.tipo === 'simple' && !en.dosisAsignada && esSoloDosisSB(en.titulo, parsearDosisSB(en.titulo))){ ult.notas.push(en.titulo); return false; }
+      ok = false; return true;
+    });
+    if(!ok) return antes;
+    var out = antes.map(function(){ return null; }), duenio = '';
+    entries.forEach(function(en){ out[lugar[en.ln]] = en; });
+    return out.map(function(en){ if(en){ if(en.tipo === 'simple') duenio = en.titulo; return en; } return { tipo: 'hueco', nombre: duenio }; });
   }
   /* directiva maestra ("Reporte táctico de sesión a WhatsApp") -- expuesta
      a window para que el desglose por bloque/set del reporte (otra IIFE,
@@ -4225,6 +4335,7 @@
     if(/^cal(?:or[ií]as?)?\b/i.test(t)) return 'cal';
     return 'reps';
   }
+  /*[/lector-sb]*/
   /* directiva maestra ("Registro ágil de 1 toque para Drop Sets y Myo-
      Reps") -- en sala de pesas no hay pausa pasiva entre bajadas/micro-
      series para manipular el celular: un ejercicio con técnica MYO-REPS
@@ -4777,9 +4888,12 @@
     var pend = 0;
     try{ new MutationObserver(function(){ if(pend) return; pend = setTimeout(function(){ pend = 0; try{ jpEscaleraMarcar(); }catch(e){} }, 150); }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] }); }catch(e){}
   })();
+  /* v88 · reps y etiqueta de cada serie de un ejercicio con tramos, para el registro */
+  function repsTramosSB(tr){ return tr ? tr.reduce(function(a, t){ for(var k = 0; k < t.sets; k++) a.push(t.reps); return a; }, []) : null; }
+  function etqTramosSB(tr){ return tr ? tr.reduce(function(a, t){ for(var k = 0; k < t.sets; k++) a.push(t.etq || ''); return a; }, []) : null; }
   /* ejercicio con tramos de carga (aclimatación / top set / back-off): total de sets, un chip por tramo y la fila de pausa y cadencia */
   function tramosHtmlSB(en){
-    var lad = en.tramos.length >= 3 && en.tramos.every(function(t){ return t.sets == 1 && /^\d+$/.test(String(t.reps)) && !t.etq; });
+    var lad = en.tramos.length >= 3 && en.tramos.every(function(t){ return !t.carga && t.sets == 1 && /^\d+$/.test(String(t.reps)) && !t.etq; });
     if(lad){
       var ns = en.tramos.map(function(t){ return parseInt(t.reps, 10); }), dir = ns[1] - ns[0];
       lad = !!dir && ns.every(function(n, i){ return i === 0 || (n - ns[i - 1]) * dir > 0; });
@@ -4798,7 +4912,7 @@
     var pirU = String(en.tramos[0].unidad || 'reps'), pirR = en.tramos[0].rir || '', pirNs = [];
     var pirOk = en.tramos.length >= 2 && en.tramos.every(function(t){
       var s = parseInt(t.sets, 10);
-      return !t.etq && /^\d+$/.test(String(t.reps)) && s >= 1 && s <= 6 && String(t.unidad || 'reps') === pirU && (t.rir || '') === pirR;
+      return !t.etq && !t.carga && /^\d+$/.test(String(t.reps)) && s >= 1 && s <= 6 && String(t.unidad || 'reps') === pirU && (t.rir || '') === pirR;
     });
     if(pirOk){
       en.tramos.forEach(function(t){ for(var q = 0; q < parseInt(t.sets, 10); q++) pirNs.push(String(t.reps)); });
@@ -4811,9 +4925,11 @@
       return pirHtml.replace('<div class="jp-dose-bar">', '<div class="jp-dose-bar jp-db-pir" data-pir="' + escSB(pirNs.join('-')) + '">');
     }
     var t0 = en.tramos[0].tempo, tempoComun = en.tempo || ((t0 && en.tramos.every(function(t){ return t.tempo === t0; })) ? t0 : '');
+    var restDist = en.porRenglon && en.tramos.some(function(t){ return t.rest && t.rest !== en.restSeconds; });      /* v88: cada renglón con su descanso */
     var chips = en.tramos.map(function(t){
-      var extra = t.rir ? 'RIR ' + t.rir : '';
-      return '<span class="jp-db-seg jp-db-vol jp-tr-chip">' + t.sets + (t.sets == 1 ? ' SERIE' : ' SERIES') + ' \u00d7 ' + escSB(t.reps) + ' ' + escSB(String(t.unidad || 'reps').toUpperCase()) +
+      var extra = [t.carga ? '@ ' + t.carga : '', t.rir ? 'RIR ' + t.rir : '', restDist && t.rest ? 'descanso ' + fmtRestSB(t.rest) : ''].filter(Boolean).join(' \u00b7 ');
+      var dt = { sets: t.sets, reps: t.reps, un: t.unidad || 'reps', etq: t.etq || '', carga: t.carga || '', rir: t.rir || '', rest: restDist && t.rest ? fmtRestSB(t.rest) : '' };      /* v92: los datos del tramo, para el encabezado corto (008-2) */
+      return '<span class="jp-db-seg jp-db-vol jp-tr-chip" data-tr="' + escSB(JSON.stringify(dt)).replace(/"/g, '&quot;') + '">' + t.sets + (t.sets == 1 ? ' SERIE' : ' SERIES') + ' \u00d7 ' + escSB(t.reps) + ' ' + escSB(String(t.unidad || 'reps').toUpperCase()) +
         (t.etq ? ' <em>(' + escSB(t.etq) + ')</em>' : '') + (extra ? ' \u00b7 ' + escSB(extra) : '') + '</span>';
     }).join('');
     var rb = restBadgeSB(en.restSeconds, en.restLabel);
@@ -4822,7 +4938,7 @@
     var tmpT = '';
     var rirT = (en.rir && !en.tramos.some(function(t){ return t.rir; })) ? '<span class="jp-db-seg jp-db-rir jp-rir-' + tierRirSB(en.rir) + '">' + ICONO_RIR_SB[tierRirSB(en.rir)] + ' RIR ' + escSB(en.rir) + '</span>' : '';
     var r2 = (rb || tmpT || rirT) ? '<div class="jp-db-row jp-db-r2">' + tmpT + rirT + rb + '</div>' : '';
-    return '<div class="jp-dose-bar"><div class="jp-db-row jp-db-r1"><span class="jp-tr-total">' + en.sets + ' SERIES</span></div><div class="jp-db-row jp-db-tr">' + chips + '</div>' + r2 + filaUnilateralSB(en.unilateral) + '</div>';
+    return '<div class="jp-dose-bar">' + (en.tramos.length > 1 ? '<div class="jp-db-row jp-db-r1"><span class="jp-tr-total">' + en.sets + ' SERIES</span></div>' : '') + '<div class="jp-db-row jp-db-tr">' + chips + '</div>' + r2 + filaUnilateralSB(en.unilateral) + '</div>';
   }
   function tempoLimpioSB(tempo){
     var s = String(tempo == null ? '' : tempo).replace(/^\s*tempo\s*[:\-]?\s*/i, '').trim();
@@ -5023,6 +5139,7 @@
      mantenga su clave de registro de siempre (e<idx>): las cargas que el alumno ya anotó siguen apareciendo. El plan guardado no se toca. */
   /* v53 · también se enlazan: título «biserie / triserie», letras con guion («C1 - Press», «C2 - Aperturas») y una pausa explícita en 0 entre ejercicios
      («3x10 | Rest 0s»: el par va sin pausa). Sin nada de eso, dos ejercicios con un solo descanso al final siguen siendo series rectas. */
+  /*[lector-sb]*/
   var RX_LETRA_GUION_SB = /^([A-F])(\d{1,2})\s*[-–:]\s+/i;
   function jpLineasEnlazadasSB(lineas){
     var ls = (lineas || []).map(function(l){ return String(l || '').trim(); }).filter(Boolean);
@@ -5044,10 +5161,11 @@
     if(!simples.every(function(e){ return e.dosisAsignada && (e.reps || e.sets) && !e.int && !e.tecnica; })) return entries;
     var subs = simples.map(function(e){
       return { nombre: porLetra ? String(e.titulo).replace(RX_LETRA_GUION_SB, '') : e.titulo, reps: escDe(e) || e.reps || '', tempo: e.tempo || '', tecnica: '', nota: (e.notas || []).join(' · '), unilateral: e.unilateral || '', unidad: e.unidad || 'reps',
-               rir: e.rir || '', restSeconds: 0, sets: e.sets, carga: e.carga || '', idxOrig: entries.indexOf(e) };
+               rir: e.rir || '', restSeconds: 0, sets: e.sets, carga: e.carga || '', idxOrig: entries.indexOf(e), tramos: e.tramos && !escDe(e) && e.tramos.some(function(t){ return t.etq || t.rir || t.carga || e.porRenglon || /-/.test(t.reps); }) ? e.tramos : undefined };
     });
     var rest = +simples[simples.length - 1].restSeconds || Math.max.apply(null, simples.map(function(e){ return +e.restSeconds || 0; })) || 0;
     subs[subs.length - 1].restSeconds = rest;
+    if(subs.some(function(s){ return s.tramos; })) simples = simples.slice().sort(function(a, b){ return (b.sets || 0) - (a.sets || 0); });      /* v88: con tramos, las rondas son las de la estación que más series lleva */
     var bis = { tipo: 'biserie', titulo: 'Biset / Triset', subs: subs, rondas: simples[0].sets || 3, restSeconds: rest, letra: porLetra ? letras[0] : 'A', rondasAuto: simples[0].sets || 3, porTitulo: true };
     var puesto = false;
     return entries.map(function(e){
@@ -5056,6 +5174,7 @@
       return { tipo: 'agrupada' };
     });
   }
+  /*[/lector-sb]*/
   window.jpAgruparBisetPorTitulo = jpAgruparBisetPorTituloSB;
   function rirSemanaAnteriorSB(block, weekIdx, idx, si){
     if(!(weekIdx > 0)) return '';
@@ -5092,12 +5211,12 @@
   }
   window.jpCambioMismaPos = jpCambioMismaPos;
   /* aplica los cambios guardados a las entradas del bloque (mismas claves que el registro: 'e' + posición, o 'e' + índice original en un biset) */
-  function jpAplicarCambiosSB(entries, w, d, b){
+  function jpAplicarCambiosSB(entries, w, d, b, bloque){
     entries.forEach(function(en, ix){
       if(!en) return;
-      if(en.tipo === 'simple'){ var cb = jpCambioDe(w, d, b, 'e' + ix); if(cb){ en.cambio = { de: cb.de, a: cb.a }; en.titulo = jpNombreCambio(cb); } }
+      if(en.tipo === 'simple'){ var cb = jpCambioDe(w, d, b, jpPosSB(bloque, w, 'e' + ix)); if(cb){ en.cambio = { de: cb.de, a: cb.a }; en.titulo = jpNombreCambio(cb); } }
       else if(en.tipo === 'biserie') (en.subs || []).forEach(function(sb, si){
-        var k = sb.idxOrig != null ? 'e' + sb.idxOrig : 'b' + ix + 's' + si, cb2 = jpCambioDe(w, d, b, k);
+        var k = jpPosSB(bloque, w, sb.idxOrig != null ? 'e' + sb.idxOrig : 'b' + ix + 's' + si), cb2 = jpCambioDe(w, d, b, k);
         if(cb2){ sb.cambio = { de: cb2.de, a: cb2.a }; sb.nombre = jpNombreCambio(cb2); }
       });
     });
@@ -5173,7 +5292,7 @@
     if(!entries.length && !fLibre) return;
     const esCalentamiento = esBloqueCalentamientoSB(block);
     if(!esCalentamiento && !fLibre) entries = jpAgruparBisetPorTituloSB(entries, block.title, jpLineasEnlazadasSB(lineas));      /* «Biset · Espalda» sin A1/A2 también se dibuja como biset */
-    if(!esCalentamiento) jpAplicarCambiosSB(entries, weekIdx, dayId, block.id);      /* v51: «máquina ocupada» de esta sesión */
+    if(!esCalentamiento) jpAplicarCambiosSB(entries, weekIdx, dayId, block.id, block);      /* v51: «máquina ocupada» de esta sesión */
     const contS = (esCalentamiento || fLibre) ? null : jpContinuoInfo(block, lineas, true);
     /* directiva ("Jerarquía Cromática Coach JP"): el PRIMER ejercicio con
        dosis real de cada bloque es el "ancla" (el movimiento pesado
@@ -5182,6 +5301,8 @@
        un bloque de calentamiento (ahí no hay ancla, es activación). */
     let anclaUsada = false;
     let nIndiv = 0;                  /* badge [ E1 ] [ E2 ]... de los ejercicios individuales del bloque */
+    const vivas = [], posDe = function(v){ const g = jpPosSB(block, weekIdx, v); if(vivas.indexOf(g) < 0) vivas.push(g); return g; };      /* posición en pantalla → donde guarda */
+    const posSub = function(sub, i, si){ return posDe(sub.idxOrig != null ? 'e' + sub.idxOrig : 'b' + i + 's' + si); };      /* agrupado por título: conserva la clave que ya tenía */
     const regCfg = [];               /* ejercicios de intervalo: se registran desde el bottom sheet, sin casilleros en la tarjeta */
     const gruposInt = {};            /* cuantos ejercicios cuelgan de cada encabezado de intervalo (para el rotulo [ E1 ] / [ E1–E2 ]) */
     entries.forEach(function(en){
@@ -5225,12 +5346,14 @@
           return;
         }
         const rondasN = entry.rondas || 3;
+        /* v88 · con tramos en una estación, cada una lleva sus propias series (A1 con 5, A2 con 3): no se le agregan rondas a la que no las tiene escritas */
+        const conTramos = entry.subs.some(function(s){ return s.tramos; }), nDe = function(sub){ return conTramos && sub.sets ? sub.sets : rondasN; };
         const subsInfo = entry.subs.map(function(sub, si){
-          const exIdx = sub.idxOrig != null ? 'e' + sub.idxOrig : 'b' + idx + 's' + si;      /* agrupado por título: conserva la clave de registro que ya tenía */
+          const exIdx = posSub(sub, idx, si);
           /* entre estaciones del mismo biset no hay descanso (A1 -> A2 sin pausa): el Rest real corresponde a la ultima estacion */
           const restSub = sub.restSeconds ? sub.restSeconds : (si < entry.subs.length - 1 ? '0' : (entry.restSeconds || ''));      /* v77: sin «Rest» escrito queda vacío (antes 90 s fijos) */
           const tmp = document.createElement('div');
-          tmp.innerHTML = renderSetRowsNativeSB(weekIdx, dayId, block.id, exIdx, rondasN, sub.unidad, true, sub.tecnica ? { tecnica: sub.tecnica, pct: sub.tecnicaPct, myo: sub.myoInfo } : null, (sub.idxOrig != null ? rirSemanaAnteriorSB(block, weekIdx, sub.idxOrig) : rirSemanaAnteriorSB(block, weekIdx, idx, si)), sub.nombre, sub.unidad === 'reps' || !sub.unidad ? sub.reps : '');
+          tmp.innerHTML = renderSetRowsNativeSB(weekIdx, dayId, block.id, exIdx, nDe(sub), sub.unidad, true, sub.tecnica ? { tecnica: sub.tecnica, pct: sub.tecnicaPct, myo: sub.myoInfo } : null, (sub.idxOrig != null ? rirSemanaAnteriorSB(block, weekIdx, sub.idxOrig) : rirSemanaAnteriorSB(block, weekIdx, idx, si)), sub.nombre, sub.unidad === 'reps' || !sub.unidad ? sub.reps : '');
           const rows = Array.prototype.map.call(tmp.querySelectorAll('.jp-set-row-native'), function(r){ return r.outerHTML; });
           const myo = tmp.querySelector('.jp-myo-mod');
           return { sub: sub, si: si, restSub: restSub, rows: rows, myo: myo ? myo.outerHTML : '' };
@@ -5239,14 +5362,15 @@
           const trans = o.si > 0 ? '<div class="jp-sb-trans" role="note"><span class="jp-sb-trans-pill"><i aria-hidden="true">\u2193</i> SIN PAUSA \u00b7 PAS\u00c1 AL ' + (entry.letra || 'A') + (o.si + 1) + '</span></div>' : '';
           return trans + '<div class="jp-sb-subex-resumen">' +
               '<div class="jp-sb-subex-head"><span class="jp-sb-letra">' + (entry.letra || 'A') + (o.si + 1) + '</span>' +
-                '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + jpBotonCambioSB(weekIdx, dayId, block.id, (o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si), o.sub.nombre, o.sub.cambio) + '</div>' + subEsSB(o.sub.nombre, block) +
-              jpConEscaleraSB(o.sub.reps, rondasN, o.sub.unidad, dosisCompletaSB(entry.rondas, o.sub.reps, o.sub.unidad, o.sub.tempo, o.sub.rir, o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0), o.sub.carga ? '@ ' + o.sub.carga : '', o.sub.unilateral, o.si < subsInfo.length - 1, undefined, true)) +
+                '<span class="jp-sb-subex-tit">' + nombreHibridoSB(o.sub.nombre, block) + '</span>' + verTecnicaSB(o.sub.nombre, block) + jpBotonCambioSB(weekIdx, dayId, block.id, posSub(o.sub, idx, o.si), o.sub.nombre, o.sub.cambio) + '</div>' + subEsSB(o.sub.nombre, block) +
+              (conTramos ? tramosHtmlSB(Object.assign({}, o.sub, { tramos: o.sub.tramos || [{ sets: nDe(o.sub), reps: o.sub.reps, unidad: o.sub.unidad, carga: o.sub.carga || '' }], restLabel: '', restSeconds: o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0) })) : '') +
+              (conTramos ? '' : jpConEscaleraSB(o.sub.reps, rondasN, o.sub.unidad, dosisCompletaSB(entry.rondas, o.sub.reps, o.sub.unidad, o.sub.tempo, o.sub.rir, o.sub.restSeconds || (o.si === subsInfo.length - 1 ? entry.restSeconds : 0), o.sub.carga ? '@ ' + o.sub.carga : '', o.sub.unilateral, o.si < subsInfo.length - 1, undefined, true))) +
               (o.sub.tecnica && o.sub.tecnica !== 'fallo' ? estructuraTecnicaSB({ tecnica: o.sub.tecnica, sets: rondasN, ronda: true, pct: o.sub.tecnicaPct, microReps: o.sub.myoInfo && o.sub.myoInfo.microReps }) : '') +
               (o.sub.nota && !o.sub.tecnica ? '<div class="jp-sb-nota">' + escSB(o.sub.nota) + '</div>' : '') +
             '</div>';
         }).join('');
         subsInfo.forEach(function(o){
-          regCfg.push({ grp: 'b' + idx, gn: subsInfo.length, idx: o.sub.idxOrig != null ? 'e' + o.sub.idxOrig : 'b' + idx + 's' + o.si, nombre: o.sub.nombre, sets: rondasN, reps: o.sub.reps || '', rp: jpEscRepsSB(o.sub.reps, rondasN) || undefined, carga: o.sub.carga || '', u: o.sub.unidad && o.sub.unidad !== 'reps' ? o.sub.unidad : '', rir: String(o.sub.rir != null ? o.sub.rir : (entry.rir || '')), r: String(o.restSub) === '0' ? -1 : (parseInt(o.restSub, 10) || 0), tec: o.sub.tecnica || '', uni: o.sub.unilateral || '' });
+          regCfg.push({ grp: 'b' + idx, gn: subsInfo.length, idx: posSub(o.sub, idx, o.si), nombre: o.sub.nombre, sets: nDe(o.sub), reps: o.sub.reps || '', rp: repsTramosSB(o.sub.tramos) || jpEscRepsSB(o.sub.reps, nDe(o.sub)) || undefined, et: etqTramosSB(o.sub.tramos) || undefined, carga: o.sub.carga || '', u: o.sub.unidad && o.sub.unidad !== 'reps' ? o.sub.unidad : '', rir: String(o.sub.rir != null ? o.sub.rir : (entry.rir || '')), r: String(o.restSub) === '0' ? -1 : (parseInt(o.restSub, 10) || 0), tec: o.sub.tecnica || '', uni: o.sub.unilateral || '' });
         });
         const subsHtml = cabeceras + subsInfo.map(function(o){ return o.myo; }).join('');
         const tituloBiset = entry.titulo === 'Biset / Triset' ? (entry.subs.length === 2 ? 'Biset' : (entry.subs.length === 3 ? 'Triset' : 'Superserie')) : entry.titulo;
@@ -5268,8 +5392,12 @@
           '<span class="jp-int-t">EVERY ' + hhmm + (entry.sets ? ' \u00d7 ' + entry.sets + ' SERIES' : '') + '</span></div>';
         return;
       }
+      if(entry.tipo === 'hueco'){      /* v88: lo que se haya anotado en la tarjeta fantasma de antes sigue a la vista (solo lectura) */
+        if(!esCalentamiento && !block.claves && window.jpLibre && window.jpLibre.previasHtml) filas += window.jpLibre.previasHtml(block, weekIdx, dayId, 'e' + idx, entries);
+        return;
+      }
       if(entry.tipo !== 'simple') return;
-      const exIdx = 'e' + idx;
+      const exIdx = posDe('e' + idx);
       if(entry.int && !esCalentamiento && !entry.tecnica){
         nIndiv++;
         regCfg.push({ idx: exIdx, nombre: entry.titulo, sets: entry.sets || 1, reps: entry.reps || '', carga: entry.carga || '', u: entry.unidad && entry.unidad !== 'reps' ? entry.unidad : '', rir: String(entry.rir || ''), r: -1, tec: entry.tecnica || '' });
@@ -5336,7 +5464,7 @@
           }
         }
         const partesPlain = jpCfSplit(entry.titulo);
-        const pillTxt = entry.sets ? (entry.sets + (entry.reps ? 'x' + entry.reps : '') + (entry.unidad && entry.unidad !== 'reps' ? ' ' + entry.unidad : '')) : partesPlain.val;
+        const pillTxt = entry.porRenglon ? entry.tramos.map(function(t){ return t.sets + 'x' + t.reps + (t.unidad && t.unidad !== 'reps' ? ' ' + t.unidad : ''); }).join(' + ') : entry.sets ? (entry.sets + (entry.reps ? 'x' + entry.reps : '') + (entry.unidad && entry.unidad !== 'reps' ? ' ' + entry.unidad : '')) : partesPlain.val;
         /* nombre de estación limpio: sin el guion de viñeta ni la "x" que queda colgando cuando la cantidad pasó a la pastilla ("- Sled push / Trineo x" -> "Sled push / Trineo") */
         const nombrePlain = esCalentamiento ? limpiarGuionActivacionSB(partesPlain.nm) : jpLimpiarNombreEstacionSB(partesPlain.nm);
         /* la línea de formato ("Cuatro rondas: ...", AMRAP, EMOM, For Time) es una consigna, no una estación: va en una banda sin número */
@@ -5371,7 +5499,7 @@
       }
       if(entry.tramos){
         var cfgTr = regCfg[regCfg.length - 1]; cfgTr.rp = []; cfgTr.et = [];
-        entry.tramos.forEach(function(t){ for(var k = 0; k < t.sets; k++){ cfgTr.rp.push(t.reps); cfgTr.et.push(t.etq || ''); } });
+        cfgTr.rp = repsTramosSB(entry.tramos); cfgTr.et = etqTramosSB(entry.tramos);
       }
       /* directiva técnica ("Auditoría integral del reloj emergente") --
          mismo data-rest-sec que .jp-sb-subex, ver comentario ahí arriba. */
@@ -5384,6 +5512,7 @@
         '</div>';
     });
     if(!filas) return;
+    if(block.claves && !contS && !fLibre && !esCalentamiento && window.jpLibre && window.jpLibre.sueltasHtml) filas += window.jpLibre.sueltasHtml(block, weekIdx, dayId, vivas);      /* lo anotado en un ejercicio que el coach sacó o cambió */
     /* directiva ("Unificación de tips/videos"): UN SOLO acordeón por
        bloque -- absorbe lo que antes se veía triplicado (este mismo
        acordeón + "Criterio del Coach" + "Pautas Técnicas, Tips y
@@ -5418,6 +5547,8 @@
       return propio;      /* dos párrafos distintos: queda un único resumen, el del campo propio */
     };
     const objetivoHtml = unirMetaSB(block.objective, sepMeta.objective);
+    const conEC = !esCalentamiento && !fLibre && !!window.jpEC && !document.body.classList.contains('cf-disc');
+    const aparteTips = conEC ? window.jpEC.aparte(block.tips) : { texto: String(block.tips || ''), ult: [], base: [] };      /* v92: ÚLTIMA RONDA y BASE CIENTÍFICA tienen su lugar */
     const nombresTips = {};
     entries.forEach(function(en){
       if(en && en.tipo === 'biserie' && en.subs){
@@ -5428,7 +5559,7 @@
     const tipsHtml = /<[a-z][^>]*>/i.test(String(block.tips || ''))
       ? unirMetaSB(block.tips, sepMeta.tips)
       : formatTipsSB(quitarTipsDeTarjetaSB((function(){
-          var p = String(block.tips || ''), x = String(sepMeta.tips || '');
+          var p = aparteTips.texto, x = String(sepMeta.tips || '');
           if(!x) return p;
           if(!p) return x;
           var np = normTitSB(p), nx = normTitSB(x);
@@ -5498,6 +5629,7 @@
     body.insertAdjacentHTML('afterbegin', htmlFinal);
     try{ jpQrAcomodar(body); }catch(eQr){ console.warn('registro 1 toque', eQr); }
     try{ jpCajasTarjetaSB(body, objetivoHtml); }catch(eCj){ console.warn('cajas de la tarjeta', eCj); }
+    if(conEC){ try{ window.jpEC.aplicar(body.querySelector('[data-sportsboard]'), aparteTips); }catch(eEc){ console.warn('encabezado corto', eEc); } }
     if(!esCalentamiento && (block.modalidad === 'fuerza' || block.modalidad === 'hipertrofia')){ try{ jpConectarEstacionesSB(body); }catch(eSg){ console.warn('estaciones consecutivas', eSg); } }
     body.querySelectorAll('.ex-row, .wu-phase, .coach-note').forEach(function(el){
       if(!el.closest('[data-sportsboard]')) el.style.display = 'none';
@@ -6036,14 +6168,14 @@
         if(entry.tipo === 'simple' && (entry.sets || entry.tecnica === 'dropset')){
           var setsTxt = [];
           for(var i = 1; i <= (entry.sets || 1); i++){
-            var ld = getLoad(getLoadKey(weekIdx, day.id, block.id, 'e' + idx, i));
+            var ld = getLoad(getLoadKey(weekIdx, day.id, block.id, jpPosSB(block, weekIdx, 'e' + idx), i));
             if(ld && ld.done && numJP(ld.reps) > 0){
               setsTxt.push(lineaSetWA(i, ld));
             }
           }
           if(entry.tecnica === 'dropset'){
             ['d1', 'd2'].forEach(function(ds, di){
-              var ldd = getLoad(getLoadKey(weekIdx, day.id, block.id, 'e' + idx, ds));
+              var ldd = getLoad(getLoadKey(weekIdx, day.id, block.id, jpPosSB(block, weekIdx, 'e' + idx), ds));
               if(ldd && ldd.done && numJP(ldd.reps) > 0) setsTxt.push('  \u2022 Drop ' + (di + 1) + ': ' + (numJP(ldd.kg) > 0 ? fmtJP(numJP(ldd.kg)) + ' kg \u00d7 ' : '') + fmtJP(numJP(ldd.reps)) + ' reps');
             });
           }
@@ -6053,7 +6185,7 @@
             var setsTxt = [];
             var totalSets = entry.rondas || 3;
             for(var i = 1; i <= totalSets; i++){
-              var ld = getLoad(getLoadKey(weekIdx, day.id, block.id, 'b' + idx + 's' + si, i));
+              var ld = getLoad(getLoadKey(weekIdx, day.id, block.id, jpPosSB(block, weekIdx, 'b' + idx + 's' + si), i));
               if(ld && ld.done && numJP(ld.reps) > 0){
                 setsTxt.push(lineaSetWA(i, ld));
               }
@@ -6078,7 +6210,7 @@
       hechas += h; total += dias.length; ton += t;
     }
     var mejores = {};
-    ((state.session && state.session.prDetalle) || []).forEach(function(p){ if(!p || !p.ex) return; var k = nrmHist(p.ex), m = mejores[k]; if(!m || (p.e1rm || 0) > (m.e1rm || 0)) mejores[k] = p; });
+    ((state.session && state.session.prDetalle) || []).forEach(function(p){ if(!p || !p.ex) return; var k = nrmHist(p.ex), al = jpNombresDe(p.ex); if(al.length){ k = nrmHist(al[0]); if(al[0] !== p.ex) p = Object.assign({}, p, { ex: al[0] }); } var m = mejores[k]; if(!m || (p.e1rm || 0) > (m.e1rm || 0)) mejores[k] = p; });
     var prs = Object.keys(mejores).map(function(k){ return mejores[k]; }).sort(function(a, b){ return (b.e1rm || 0) - (a.e1rm || 0); });
     var pct = total ? Math.round(hechas / total * 100) : 0;
     /* tendencia: tonelaje de la S1 frente a la mejor semana de carga (sin la descarga) */

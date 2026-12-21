@@ -5,7 +5,7 @@
 window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
 
   { id: 'met.banco.01', area: 'Banco · cierres metabólicos', fn: 'bancoMetabolicos', input: '', expect: [],
-    nota: 'Los cierres metabólicos de las 12 plantillas de Bodybuilding usan estaciones y formato de competición (SkiErg, trineo, wall balls, bici, remo, burpee broad jump; EMOM, AMRAP, For Time o intervalos) y están alineados al día: empuje sin press ni slam, tracción sin remo ni SkiErg, pierna y glúteo sin trineo de empuje ni escaladora ni zancadas, torso con piernas y cardio' },
+    nota: 'v98: el cardio de las 12 plantillas de Bodybuilding es siempre opcional, va al final del día y es tradicional (bicicleta, cinta inclinada o remo ergómetro), sin SkiErg, trineo, wall balls ni formatos de competición; trae cómo saltearlo y su alternativa, el día de tracción no usa remo y la entrada en calor no trae cardio fijo' },
 
   { id: 'met.est.01', area: 'App del alumno · estaciones', fn: 'alumnoEstaciones', input: { caso: 'nombre', nm: '- Sled push / Trineo x' }, expect: 'Sled push / Trineo',
     nota: 'El nombre de la estación llega sin el guion de viñeta ni la "x" que queda colgando cuando la cantidad pasó a la pastilla' },
@@ -26,5 +26,5 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
   { id: 'met.est.06', area: 'App del alumno · estaciones', fn: 'alumnoEstaciones', input: { caso: 'consigna', txt: 'HIIT por intervalos: 4 rondas de tres estaciones, 40 segundos de trabajo' }, expect: true,
     nota: 'La consigna de formato se reconoce por cómo arranca (HIIT, rondas, AMRAP, EMOM)' },
   { id: 'met.circ.01', area: 'App del alumno · estaciones', fn: 'alumnoCircuitos', input: {}, expect: [],
-    nota: 'En todos los cierres metabólicos del Banco el circuito se dibuja igual: una sola banda de formato arriba y todas las estaciones con número, nombre corto, cantidad en su pastilla y aclaración (sin mezclar filas numeradas con filas de cronómetro), con objetivo fisiológico y pautas del bloque con contenido' }
+    nota: 'En todos los cierres de cardio del Banco el bloque se dibuja igual: una sola banda de formato arriba y todas las estaciones con número, nombre corto, cantidad en su pastilla y aclaración (sin mezclar filas numeradas con filas de cronómetro), con objetivo fisiológico y pautas del bloque con contenido' }
 ]);

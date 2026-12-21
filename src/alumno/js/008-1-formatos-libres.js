@@ -6,7 +6,7 @@
        (índices desde 42: las claves de registro nuevas nunca se mezclan con las de un bloque anterior)
      · filas(…): el tablero. Cada parte lleva su cabecera (formato, tiempo, tope, descanso, reloj), sus ejercicios, las consignas y las notas
    Las partes contra reloj usan el «Registro del WOD» de siempre. No guarda nada por su cuenta ni crea claves de almacenamiento.
-   API: window.jpLibre = { leer, entradas, filas, modo, avance, reloj, previas, conAntes }. Los ayudantes de la vista llegan por window.jpSBx (009).
+   API: window.jpLibre = { leer, entradas, filas, modo, avance, reloj, previas, previasHtml, conAntes }. Los ayudantes de la vista llegan por window.jpSBx (009).
 ========================================================= */
 (function(){
   'use strict';
@@ -35,8 +35,9 @@
     var ls = itemsDeSemana(block, w).filter(function(l){ return l != null && String(l).trim() !== ''; }); ANTES = true;
     try{ return (X().agrupar || function(e){ return e; })(window.parsearPizarraSB(ls, { titulo: block.title }), block.title, ls) || []; }catch(e){ return []; } finally { ANTES = false; }
   }
-  function previas(block, w, d){
-    var ks = deAntes(w, d, block.id), en = ks.length ? entradasDeAntes(block, w) : [], out = [], por = {};
+  /* v88: con «id» (e1) y las entradas ya leídas, solo lo anotado en esa posición */
+  function previas(block, w, d, id, entradas){
+    var ks = deAntes(w, d, block.id).filter(function(k){ return !id || k.split('|')[3] === id; }), en = ks.length ? (entradas || entradasDeAntes(block, w)) : [], out = [], por = {};
     ks.forEach(function(k){
       var p = k.split('|'), m = /^([eb])(\d+)(?:s(\d+))?/.exec(p[3]), l = state.loads[k], e = en[+m[2]];
       if(!por[p[3]]){ var s = e && m[1] === 'b' && e.subs && e.subs[+m[3] || 0], c = state.cambiosEj && state.cambiosEj[[w, d, block.id, p[3]].join('|')]; out.push(por[p[3]] = { id: p[3], nombre: (c && c.a) || (s && s.nombre) || (e && (e.titulo || e.nombre)) || 'Ejercicio ' + (+m[2] + 1), series: [] }); }
@@ -50,8 +51,21 @@
     var s = String(t).replace(/\s*\([^()]*\)/g, '').replace(/\s*:\s.*$/, '').trim() || String(t);
     return may(s.length > 56 ? s.slice(0, 56).replace(/\s+\S*$/, '').replace(/[,;.]$/, '') + '…' : s);
   }
-  function previasHtml(block, w, d){
-    var ps = previas(block, w, d), n = ps.reduce(function(s, p){ return s + p.series.length; }, 0); if(!n) return '';
+  function previasHtml(block, w, d, id, entradas){ return listaPrevias(previas(block, w, d, id, entradas)); }
+  /* Fase 2 · cargas de un ejercicio que el coach sacó o cambió: siguen a la vista, con el nombre con que se anotaron */
+  function sueltasHtml(block, w, d, vivas){
+    if(!block || !block.claves || typeof state === 'undefined') return '';
+    var base = w + '|' + d + '|' + block.id + '|', out = [], por = {};
+    jpCl.sueltas(state.loads || {}, block.claves, w, base, vivas).forEach(function(k){
+      var r = k.slice(base.length).split('|'), l = state.loads[k]; if(/^e(\d+)/.test(r[0]) && +r[0].slice(1) >= BASE && +r[0].slice(1) < 100) return;      /* de un formato abierto: las muestra su tablero */
+      var nm = l.ex || l.__ex || ((state.loads[base + r[0] + '|1'] || {}).ex) || 'Ejercicio'; if(!por[r[0]]) out.push(por[r[0]] = { id: r[0], nombre: nm, series: [] });
+      por[r[0]].series.push({ n: r[1], kg: l.kg, reps: l.reps, u: l.u || 'reps', done: !!l.done });
+    });
+    out.forEach(function(o){ o.series.sort(function(a, b){ return (parseFloat(a.n) || 99) - (parseFloat(b.n) || 99); }); });
+    return listaPrevias(out);
+  }
+  function listaPrevias(ps){
+    var n = ps.reduce(function(s, p){ return s + p.series.length; }, 0); if(!n) return '';
     var UN = { reps: 'reps', seg: 's', s: 's', mts: 'm', m: 'm', cal: 'cal', km: 'km', min: 'min' }, un = 'kg';
     return '<details class="jp-prev"><summary><span>Lo que ya anotaste</span><em>' + n + (n === 1 ? ' serie' : ' series') + '</em></summary><ul>' + ps.map(function(p){
       return '<li><b>' + h(corto(p.nombre)) + '</b>' + p.series.map(function(s){ return h([s.kg != null && s.kg !== '' ? String(s.kg).replace('.', ',') + ' ' + un : '', s.reps != null && s.reps !== '' ? String(s.reps).replace('.', ',') + ' ' + (UN[s.u] || s.u) : ''].filter(Boolean).join(' × ') || 'hecha'); }).join(' · ') + '</li>';
@@ -253,5 +267,5 @@
     var pc = Math.min(100, Math.round(t / Math.max(1, meta.n) * 100)), fm = function(n){ return meta.t ? reloj(n) : String(Math.round(n)); };
     return '<div class="jp-fl-av' + (pc >= 100 ? ' ok' : '') + '" role="progressbar" aria-label="Avance del acumulado" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pc + '"><div><i style="width:' + pc + '%"></i></div><span>' + (pc >= 100 ? 'Objetivo cumplido · ' + fm(t) : 'Llevás <b>' + fm(t) + '</b> de ' + fm(meta.n)) + '</span></div>';
   }
-  window.jpLibre = { leer: leer, entradas: entradas, filas: filas, modo: modo, avance: avance, falta: falta, faltaTxt: faltaTxt, reloj: cfgReloj, previas: previas, conAntes: conAntes };
+  window.jpLibre = { leer: leer, entradas: entradas, filas: filas, modo: modo, avance: avance, falta: falta, faltaTxt: faltaTxt, reloj: cfgReloj, previas: previas, previasHtml: previasHtml, sueltasHtml: sueltasHtml, conAntes: conAntes };
 })();

@@ -2,6 +2,7 @@
 /* =========================================================
    Corre TODA la suite de tests/parsers (runner.html) en Chromium headless y sale con código 1 si algo falla.
    Uso:  node tools/test-runner.mjs            (local o en CI; necesita el paquete «playwright» con Chromium instalado)
+         node tools/test-runner.mjs --solo=v88,ctr   solo los casos cuyo id empieza así (para iterar)
    - Levanta un servidor estático propio sobre la raíz del repo (puerto libre), abre /tests/parsers/runner.html a 1440 × 900 (escritorio,
      como se corre a mano) y espera el título «✓ N/N · Tests de parsers» o «✗ x/N …».
    - Imprime el resumen y, si hay fallas, cada caso con lo esperado y lo obtenido.
@@ -14,6 +15,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SOLO = (process.argv.find(x => x.startsWith('--solo=')) || '').slice(7);
 const TOPE_MS = Number(process.env.JP_TESTS_TOPE_MS || 8 * 60 * 1000);
 
 async function cargarPlaywright(){
@@ -51,7 +53,7 @@ try{
   const errores = [];
   pag.on('pageerror', e => errores.push(String(e && e.message || e)));
   const t0 = Date.now();
-  await pag.goto(`http://127.0.0.1:${puerto}/tests/parsers/runner.html`, { waitUntil: 'load' });
+  await pag.goto(`http://127.0.0.1:${puerto}/tests/parsers/runner.html${SOLO ? '?solo=' + encodeURIComponent(SOLO) : ''}`, { waitUntil: 'load' });
   await pag.waitForFunction(() => /\d+\/\d+ · Tests/.test(document.title), null, { timeout: TOPE_MS, polling: 1000 });
   const titulo = await pag.title();
   const fallas = await pag.evaluate(() => document.body.innerText.split(/\n(?=FALLA)/).filter(x => /^FALLA/.test(x))

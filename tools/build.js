@@ -50,7 +50,14 @@ function expandir(texto, desde, pila){
      @@template ruta@@ = igual que @@include, pero el resultado completo se escapa para un template literal (se usa una sola vez, en el TEMPLATE_HTML del alumno) */
   /* @@estilo ruta@@ = incluye un CSS de estilos de tarjeta con los selectores "@est" ya expandidos (ver tools/estilos.js) */
   const estilo = rel => expandirEstilos(leer(resolver(rel, desde)));
+  /* @@tramo ruta marca@@ = copia solo lo que está entre /*[marca]*\/ y /*[/marca]*\/ (uno o varios tramos): así el Builder usa el lector de la app del alumno sin duplicar el código */
+  const tramo = (rel, marca) => {
+    const t = leer(resolver(rel, desde)), ini = '/*[' + marca + ']*/', fin = '/*[/' + marca + ']*/', ps = t.split(ini).slice(1);
+    if(!ps.length || ps.some(p => p.split(fin).length !== 2)) throw new Error('tramo «' + marca + '» mal marcado en ' + rel);
+    return ps.map(p => p.split(fin)[0].replace(/^\n/, '').replace(/[ \t]+$/, '')).join('');
+  };
   return texto
+    .replace(/^@@tramo ([^\s@]+) ([\w-]+)@@\n/gm, (m, rel, marca) => tramo(rel, marca))
     .replace(/^@@estilo ([^\s@]+)@@\n/gm, (m, rel) => estilo(rel))
     .replace(/@@estilo ([^\s@]+)@@/g, (m, rel) => estilo(rel))
     .replace(/^@@include ([^\s@]+)@@\n/gm, (m, rel) => sub(rel, false))

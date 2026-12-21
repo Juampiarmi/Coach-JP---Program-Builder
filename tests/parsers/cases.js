@@ -110,7 +110,7 @@ window.JP_PARSER_CASES = [
   { id: 'af.meta.05', area: 'Auto-formato · tempo / RIR / RPE como campos', fn: 'autoformat',
     nota: 'Isometrico: segundos (no "reps"), sin «Tempo Isométrico | RIR 0» agregado',
     input: 'Plancha 3x30s',
-    expect: ['Plank RKC', '3 Series: 30 seg'] },
+    expect: ['Plancha', '3 Series: 30 seg'] },
   { id: 'af.meta.06', area: 'Auto-formato · tempo / RIR / RPE como campos', fn: 'autoformat',
     nota: 'Rango de reps y RIR con rango',
     input: 'Press banca 4x8-10 rir 1-2',

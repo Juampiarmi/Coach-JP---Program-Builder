@@ -36,11 +36,16 @@
     var q = Q(), L = lista(), id = a && a.id;
     var enApp = q.alternativasAlumno(nombre, a, L);
     var todas = q.alternativas(nombre, L, (a && a.genero) || '', id);
+    var cu = q.cuidado ? q.cuidado(a, nombre, L) : null, motivo = function(x){      /* v90 · por qué no se ofrece, o qué cuidar si el coach lo eligió igual */
+      var c = cu && cu(x); if(!c || (!c.prohibido && !c.zonas.length)) return null;
+      return { prohibido: !!c.prohibido, fuera: c.fuera, txt: c.prohibido ? 'prohibido en su ficha' : 'carga ' + c.zonas.map(function(z){ return String((typeof ZONA_LB !== 'undefined' && ZONA_LB[z]) || z).toLowerCase(); }).join(' y ') };
+    };
+    enApp.forEach(function(x){ x.cuidar = motivo(x); });
     var vis = {}; enApp.forEach(function(x){ vis[cc(x.es)] = 1; });
     var G = window.CoachGestion, enSede = function(x){ try{ return !(G && typeof G.sedeOk === 'function' && x.equipo) || G.sedeOk(a, x); }catch(e){ return true; } };
-    var mas = todas.filter(function(x){ return !vis[cc(x.es)]; }).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '', sinSede: !enSede(x) }; });
+    var mas = todas.filter(function(x){ return !vis[cc(x.es)]; }).map(function(x){ return { es: x.es, en: x.en || '', v: x.videoId || '', sinSede: !enSede(x), cuidar: motivo(x) }; });
     var al = (id && q.ajusteAlumnoDe(nombre, id, L)) || null, gl = q.ajusteDe(nombre, L) || null;
-    return { enApp: enApp, mas: mas, al: al, gl: gl, ocultosAl: (al && al.ocultar) || [], ocultosGl: (gl && gl.ocultar) || [] };
+    return { enApp: enApp, mas: mas, motivo: motivo, cuida: !!cu, al: al, gl: gl, ocultosAl: (al && al.ocultar) || [], ocultosGl: (gl && gl.ocultar) || [] };
   }
   function ajusteActual(dt){ return UI.alcance === 'todos' ? dt.gl : dt.al; }
   /* ---------- acciones (alcance: solo este alumno o todos) ---------- */
@@ -78,10 +83,16 @@
   var SVG_X = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   var SVG_UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
   function fila(x, i, n){
-    return '<li class="jpr-it"><span class="jpr-pos">' + (i + 1) + '</span><span class="jpr-n"><b>' + esc(x.es) + '</b>' + (x.en && cc(x.en) !== cc(x.es) ? '<small>' + esc(x.en) + '</small>' : '') + '</span>' +
+    return '<li class="jpr-it"><span class="jpr-pos">' + (i + 1) + '</span><span class="jpr-n"><b>' + esc(x.es) + '</b>' + (x.en && cc(x.en) !== cc(x.es) ? '<small>' + esc(x.en) + '</small>' : '') + (x.cuidar ? '<small class="jpr-cuida">' + esc(x.cuidar.txt.charAt(0).toUpperCase() + x.cuidar.txt.slice(1)) + (x.cuidar.fuera ? ': lo elegiste vos' : ', igual que el ejercicio indicado') + '</small>' : '') + '</span>' +
       '<em class="' + (tieneVideo(x) ? 'v' : 'nv') + '">' + (tieneVideo(x) ? 'VIDEO' : 'SIN VIDEO') + '</em>' +
       '<span class="jpr-acts">' + (i > 0 ? '<button type="button" class="jpr-ic" data-jpr="primero" data-n="' + esc(x.es) + '" title="Ponerlo primero" aria-label="Poner primero: ' + esc(x.es) + '">' + SVG_UP + '</button>' : '<span class="jpr-ic jpr-ph" aria-hidden="true"></span>') +
       '<button type="button" class="jpr-ic jpr-quitar" data-jpr="quitar" data-n="' + esc(x.es) + '" title="Quitar de la lista" aria-label="Quitar: ' + esc(x.es) + '">' + SVG_X + '</button></span></li>';
+  }
+  /* v90: lo prohibido en la ficha no se puede sumar para ese alumno; lo que carga una zona lesionada sí, con el aviso a la vista */
+  function chip(x, c, nota, titulo){
+    var no = !!(c && c.prohibido && UI.alcance !== 'todos'), tx = [c && c.txt, nota].filter(Boolean).join(' · ');
+    if(no) titulo = 'Está prohibido en la ficha del alumno: no se le ofrece'; else if(c && c.fuera) titulo = 'No se le ofrece por su lesión; si lo sumás, se respeta';
+    return '<button type="button" class="jpr-chip' + (c ? ' jpr-ojo' : '') + '"' + (no ? ' disabled' : ' data-jpr="sumar"') + ' data-n="' + esc(x.es) + '" title="' + esc(titulo) + '"><span aria-hidden="true">' + (no ? '–' : '+') + '</span>' + esc(x.es) + (tx ? '<small>' + esc(tx) + '</small>' : '') + '</button>';
   }
   function seccion(b, e, a){
     var dt = datos(e.nombre, a), aj = ajusteActual(dt), cod = codigo(b, e.nombre), ajustado = !!(aj && ((aj.agregar || []).length || (aj.ocultar || []).length));
@@ -92,9 +103,7 @@
       '<small class="jpr-lb">En la app · ' + dt.enApp.length + ' de 4</small>';
     h += dt.enApp.length ? '<ol class="jpr-l">' + dt.enApp.map(function(x, i){ return fila(x, i, dt.enApp.length); }).join('') + '</ol>'
                          : '<p class="jpr-vacio">' + (dt.mas.length || ocultos.length ? 'Sin reemplazos en la app: el alumno no ve «Cambiar» en este ejercicio.' : 'Sin reemplazos predeterminados para este ejercicio: sumá uno desde la biblioteca.') + '</p>';
-    if(dt.mas.length) h += '<small class="jpr-lb">Más predeterminadas</small><div class="jpr-chips">' + dt.mas.map(function(x){
-      return '<button type="button" class="jpr-chip" data-jpr="sumar" data-n="' + esc(x.es) + '" title="' + (x.sinSede ? 'Su sede no tiene el equipo; igual podés sumarlo' : 'Sumarlo a la app') + '"><span aria-hidden="true">+</span>' + esc(x.es) + (x.sinSede ? '<small>sin equipo en la sede</small>' : '') + '</button>';
-    }).join('') + '</div>';
+    if(dt.mas.length) h += '<small class="jpr-lb">Más predeterminadas</small><div class="jpr-chips">' + dt.mas.map(function(x){ return chip(x, x.cuidar, x.sinSede ? 'sin equipo en la sede' : '', x.sinSede ? 'Su sede no tiene el equipo; igual podés sumarlo' : 'Sumarlo a la app'); }).join('') + '</div>';
     if(ocultos.length) h += '<small class="jpr-lb">Quitados' + (UI.alcance === 'todos' ? ' para todos' : ' para ' + esc(nombreAlumno(a))) + '</small><div class="jpr-chips">' + ocultos.map(function(n){
       return '<button type="button" class="jpr-chip jpr-off" data-jpr="volver" data-n="' + esc(n) + '" title="Volver a ofrecerlo"><span aria-hidden="true">↺</span>' + esc(n) + '</button>';
     }).join('') + '</div>';
@@ -104,10 +113,10 @@
   }
   function resultados(nombre, q, dt){
     var qq = Q(); if(!qq || String(q || '').trim().length < 2) return '';
-    var ya = {}; ya[cc(nombre)] = 1; (dt || datos(nombre, alumno())).enApp.forEach(function(x){ ya[cc(x.es)] = 1; });
+    dt = dt || datos(nombre, alumno()); var ya = {}; ya[cc(nombre)] = 1; dt.enApp.forEach(function(x){ ya[cc(x.es)] = 1; });
     var res = qq.buscar(q, lista(), 9).filter(function(e){ return !ya[cc(e.es)]; }).slice(0, 6);
     if(!res.length) return '<p class="jpr-vacio">Sin coincidencias en la biblioteca</p>';
-    return '<div class="jpr-chips">' + res.map(function(e){ return '<button type="button" class="jpr-chip" data-jpr="sumar" data-n="' + esc(e.es) + '"><span aria-hidden="true">+</span>' + esc(e.es) + '<small>' + (tieneVideo(e) ? 'video' : 'sin video') + '</small></button>'; }).join('') + '</div>';
+    return '<div class="jpr-chips">' + res.map(function(e){ return chip(e, dt.motivo(e), tieneVideo(e) ? 'video' : 'sin video', 'Sumarlo a la app'); }).join('') + '</div>';
   }
   function pintar(ov){
     ov = ov || D.getElementById('jpRepOv'); if(!ov) return;

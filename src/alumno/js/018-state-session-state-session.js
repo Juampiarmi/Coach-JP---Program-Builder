@@ -132,7 +132,7 @@
       var p = k.split('|');
       if(vig && !vig[p[2]]) return;
       var l = state.loads[k], kg = parseFloat(l && l.kg);
-      if(kg > mejor.kg) mejor = { kg: kg, ex: nombres[p[2] + '|' + p[3]] || (l && l.__ex) || '' };
+      if(kg > mejor.kg) mejor = { kg: kg, ex: nombreDeCargaDia(nombres, p, l) };
     });
     return mejor;
   }
@@ -145,12 +145,17 @@
         if(!b.sportsPizarra || typeof window.parsearPizarraSB !== 'function') return;
         var lin = itemsDeSemana(b, state.currentWeek).filter(function(l){ return l != null && String(l).trim(); });
         window.parsearPizarraSB(lin, { titulo: b.title }).forEach(function(en, idx){
-          if(en.tipo === 'simple') nombres[b.id + '|e' + idx] = en.titulo;
-          else if(en.tipo === 'biserie') en.subs.forEach(function(s, si){ nombres[b.id + '|b' + idx + 's' + si] = s.nombre; });
+          var P = function(v){ return b.id + '|' + jpPosSB(b, state.currentWeek, v); };
+          if(en.tipo === 'simple') nombres[P('e' + idx)] = en.titulo;
+          else if(en.tipo === 'hueco'){ if(!nombres[P('e' + idx)]) nombres[P('e' + idx)] = en.nombre; }      /* v88: renglón de dosis que ahora es parte del ejercicio de arriba */
+          else if(en.tipo === 'biserie') en.subs.forEach(function(s, si){ nombres[P('b' + idx + 's' + si)] = s.nombre; });
         });
       });
     }catch(e){}
     return nombres;
+  }
+  function nombreDeCargaDia(nombres, p, l){
+    return jpClavesDe(p[1], p[2]) ? jpCl.nombre(nombres, p[2] + '|', p[3], l) : (nombres[p[2] + '|' + p[3]] || (l && l.__ex) || '');
   }
   /* ejercicios con al menos una serie tildada hoy (aunque no lleven kg) */
   function ejerciciosHechosDia(){
@@ -160,7 +165,7 @@
       var l = state.loads[k] || {}, p = k.split('|');
       if(vig && !vig[p[2]]) return;
       if(!l.done) return;
-      var nm = nombres[p[2] + '|' + p[3]] || l.__ex || '';
+      var nm = nombreDeCargaDia(nombres, p, l);
       if(!nm || vistos[nm]) return;
       vistos[nm] = 1; out.push(nm);
     });
@@ -174,7 +179,7 @@
       var l = state.loads[k] || {}, p = k.split('|');
       if(vig && !vig[p[2]]) return;
       if(!l.done) return;
-      var nm = nombres[p[2] + '|' + p[3]] || l.__ex || '';
+      var nm = nombreDeCargaDia(nombres, p, l);
       if(!nm) return;
       var m = mapa[nm]; if(!m){ m = mapa[nm] = { ex: nm, kg: 0, reps: 0, vol: 0, n: 0 }; orden.push(nm); }
       m.n++;
@@ -220,7 +225,7 @@
       if(vig && !vig[p[2]]) return;
       var kg = parseFloat(l.kg), rp = parseFloat(l.reps);
       if(!l.done || !(kg > 0)) return;
-      var nm = nombres[p[2] + '|' + p[3]] || l.__ex || '';
+      var nm = nombreDeCargaDia(nombres, p, l);
       if(!nm) return;
       var r = rp > 0 ? rp : 1, m = mapa[nm] || (mapa[nm] = { ex: nm, kg: 0, reps: 0, vol: 0, blk: {} });
       m.blk[p[2]] = 1;

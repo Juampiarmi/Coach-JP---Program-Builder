@@ -645,7 +645,7 @@
         else if(en.tipo === 'biserie' && en.subs && en.subs.length){
           var w = 0; en.subs.forEach(function(sb){ w += tut(sb.reps); });
           tot += (en.rondas || 3) * (w + (en.restSeconds || 90) / 60);
-        } else if(!en.sets){ tot += 1; }
+        } else if(!en.sets && en.tipo !== 'hueco'){ tot += 1; }
       });
     });
     return tot > 0 ? Math.round(tot + 5) : 0;
@@ -766,7 +766,7 @@
     var entries; try{ entries = window.parsearPizarraSB(lineas, { titulo: block.title }); }catch(e){ return out; }
     entries.forEach(function(en, idx){
       if(en.tipo === 'simple' && en.sets){
-        var arr = setsDe(week, day.id, block.id, 'e' + idx, en.sets), myo = myoLinea(week, day.id, block.id, 'e' + idx);
+        var pe = jpPosSB(block, week, 'e' + idx), arr = setsDe(week, day.id, block.id, pe, en.sets), myo = myoLinea(week, day.id, block.id, pe);
         if(arr.length || myo){
           out.push('*' + limpiarNombreRep(en.titulo) + '*');
           agruparSB(arr, en.unidad, 'series').forEach(function(l){ out.push(l); });
@@ -776,11 +776,11 @@
         var porSub = en.subs.map(function(){ return []; }), rondas = Math.max(en.rondas || 3, 12), hay = false;
         for(var r = 1; r <= rondas; r++){
           en.subs.forEach(function(sub, si){
-            var kB = getLoadKey(week, day.id, block.id, 'b' + idx + 's' + si, r), ld = getLoad(kB);
+            var kB = getLoadKey(week, day.id, block.id, jpPosSB(block, week, 'b' + idx + 's' + si), r), ld = getLoad(kB);
             if(ld && (nJP(ld.kg) > 0 || nJP(ld.reps) > 0)){ usadas[kB] = 1; hay = true; porSub[si].push({ i: r, kg: nJP(ld.kg), reps: nJP(ld.reps) }); }
           });
         }
-        var myos = en.subs.map(function(sub, si){ return myoLinea(week, day.id, block.id, 'b' + idx + 's' + si, 'A' + (si + 1) + ' '); });
+        var myos = en.subs.map(function(sub, si){ return myoLinea(week, day.id, block.id, jpPosSB(block, week, 'b' + idx + 's' + si), 'A' + (si + 1) + ' '); });
         if(hay || myos.some(Boolean)){
           var L0 = en.letra || 'A', nSub = en.subs.length, tipo = nSub === 2 ? 'BISET' : (nSub === 3 ? 'TRISET' : 'SUPERSERIE');
           out.push('*' + tipo + '* · ' + en.subs.map(function(sub, si){ return L0 + (si + 1) + ' ' + limpiarNombreRep(sub.nombre); }).join(' + '));
@@ -809,20 +809,20 @@
     var entries; try{ entries = window.parsearPizarraSB(lineas, { titulo: block.title }); }catch(e){ return out; }
     entries.forEach(function(en, idx){
       if(en.tipo === 'simple' && en.sets){
-        var arr = setsDe(week, day.id, block.id, 'e' + idx, en.sets), myo = myoLinea(week, day.id, block.id, 'e' + idx);
+        var pe = jpPosSB(block, week, 'e' + idx), arr = setsDe(week, day.id, block.id, pe, en.sets), myo = myoLinea(week, day.id, block.id, pe);
         if(arr.length || myo){ out.push('• ' + en.titulo + ':'); lineasSets(arr, en.unidad).forEach(function(l){ out.push(l); }); if(myo) out.push(myo); }
       } else if(en.tipo === 'biserie' && en.subs && en.subs.length){
         var l2 = [], rondas = Math.max(en.rondas || 3, 12);
         for(var r = 1; r <= rondas; r++){
           en.subs.forEach(function(sub, si){
-            var kB = getLoadKey(week, day.id, block.id, 'b' + idx + 's' + si, r), ld = getLoad(kB);
+            var kB = getLoadKey(week, day.id, block.id, jpPosSB(block, week, 'b' + idx + 's' + si), r), ld = getLoad(kB);
             if(ld && (nJP(ld.kg) > 0 || nJP(ld.reps) > 0)){
               usadas[kB] = 1;
               l2.push('  - R' + r + ' · A' + (si + 1) + ' ' + sub.nombre + ': ' + (nJP(ld.kg) > 0 ? fJP(nJP(ld.kg)) + ' kg' : '') + (nJP(ld.kg) > 0 && nJP(ld.reps) > 0 ? ' × ' : '') + (nJP(ld.reps) > 0 ? fJP(nJP(ld.reps)) + ' reps' : ''));
             }
           });
         }
-        en.subs.forEach(function(sub, si){ var my = myoLinea(week, day.id, block.id, 'b' + idx + 's' + si, 'A' + (si + 1) + ' '); if(my) l2.push(my); });
+        en.subs.forEach(function(sub, si){ var my = myoLinea(week, day.id, block.id, jpPosSB(block, week, 'b' + idx + 's' + si), 'A' + (si + 1) + ' '); if(my) l2.push(my); });
         if(l2.length){
           out.push('• Biset ' + en.subs.map(function(s, i){ return 'A' + (i + 1) + ' ' + s.nombre; }).join(' + ') + ':');
           l2.forEach(function(l){ out.push(l); });
@@ -887,7 +887,7 @@
       if(/^m\d/.test(String(idx))) return;      /* mini-sets de Myo-Reps: los cubre myoLinea */
       var ld = state.loads[k] || {};
       if(!(nJP(ld.kg) > 0 || nJP(ld.reps) > 0)) return;
-      if(!porEj[ex]){ porEj[ex] = { nombre: ld.__ex || '', sets: [] }; orden.push(ex); }
+      if(!porEj[ex]){ porEj[ex] = { nombre: ld.__ex || ld.ex || '', sets: [] }; orden.push(ex); }
       if(!porEj[ex].nombre && ld.__ex) porEj[ex].nombre = ld.__ex;
       porEj[ex].sets.push({ i: parseInt(idx, 10) || porEj[ex].sets.length + 1, kg: nJP(ld.kg), reps: nJP(ld.reps) });
       usadas[k] = 1;
