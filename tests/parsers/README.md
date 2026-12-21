@@ -238,6 +238,12 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
 
+## «Ondular» en plantillas jp26 (`cases-v99.js`, borrador)
+
+`v99.*`: al volver a ondular una plantilla de Bodybuilding de nivel avanzado, los básicos (hiperextensiones incluidas) no bajan de RIR 1 en S2 y S3 y los aislamientos llegan a RIR 0-1, igual que al asignarla; Etapa D, exportación y panel «Progresión y cargas» usan el mismo tope; en el nivel intermedio los básicos quedan en RIR 1-2 y los aislamientos en RIR 1; el resto del Banco (también el box femenino) y los planes propios siguen con la regla general. `v99.elb.01`: encabezados neutros de la rutina de espalda baja. `v99.pro.01`: los programas del Banco Pro quedan archivados (se ven, no se asignan) sin tocar lo guardado.
+
+La suite completa va en una sola corrida: `--solo` saltea la preparación del Builder y de la IA, así que partirla por prefijos da fallas falsas.
+
 ## Estándar de Bodybuilding (`cases-v98.js`, borrador)
 
 `v98.*`: las 12 plantillas salen del formato editable (`PB.sesion` en `src/coach/banco/12-dias-masculino.js` y `13-dias-femenino.js`: ejercicios, series, reps, RIR, descanso, técnica, notas y bloques opcionales; el avanzado lleva solo lo que cambia). Cardio siempre opcional y tradicional (bici, cinta o remo), nada de HYROX ni bandas en el trabajo, entrada en calor sin cardio, ningún biset partido, 90 minutos como máximo, volumen del resumen igual al de `EST.volumen` y en rango, cues sin implementos ajenos ni género contrario, y `JPTD` (`23-tips-desfasados.js`) marca los tips desfasados y conserva la NOTA DEL COACH al regenerar con IA. `bank.bb.01`, `bank.bb.03`, `bank.glu.01`, `met.banco.01`, `elite.bb.0*`, `elite.ed.01`/`06`, `bis.04`, `lectura.03`, `cp.dup.04` y `v97.core.01`/`v97.gen.01` se actualizaron al contenido v98.

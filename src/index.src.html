@@ -8253,20 +8253,66 @@ function jpRirSemana(lo, hi, wk){
   return [lo, hi];
 }
 function jpRirTexto(par){ return 'RIR ' + (par[0] === par[1] ? par[0] : par[1] + '-' + par[0]); }
-/* v94 · piso de RIR de un bloque por nivel (1) al proyectar S2 y S3; 0 = sin piso, la regla de siempre */
-function jpPisoRir(b){ try{ return window.JPBN ? window.JPBN.pisoRir(b) : 0; }catch(e){ return 0; } }
+/* básicos con tope RIR 1 en el nivel avanzado de las plantillas de Bodybuilding (jp26). La misma lista la usan la asignación (semanaPJ) y «Ondular».
+   v98: las hiperextensiones con carga también (seguridad lumbar: nunca a RIR 0) */
+const JP_RX_BASICO_BB = /peso muerto|rumano|press de banca|press banca|press (?:plano|inclinado)|press de (?:pecho|hombros)|press militar|press arnold|hack|prensa|sentadilla|hip thrust|b[uú]lgar|bulgarian|split squat|step up|zancada|remo|jal[oó]n|dominadas|fondos|hiperextensi/i;
+/* v99 · ¿de qué nivel de las plantillas jp26 es el día? 'avanzado' | 'intermedio' | ''. No se guarda nada nuevo: se reconoce por el cierre del foco del día que escribe la plantilla y,
+   si el coach lo cambió, por el nombre del plan junto con el título del día (los dos: así un día de otro origen metido en ese plan sigue con la regla general).
+   La plantilla de box femenino usa el mismo cierre de foco y no es jp26: queda afuera por el título de sus días */
+function jpDiaBBNivel(d, p){
+  if(!d) return '';
+  const PB = window.__jpPB, foco = String(d.focusText || '');
+  if(/Nivel avanzado \/ élite:/i.test(foco)) return 'avanzado';
+  if(!PB || !PB.LISTA) return '';
+  if(/Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos/i.test(foco))
+    return Object.keys(PB.D).some(function(id){ return /^BX_/.test(id) && PB.D[id].title === d.title; }) ? '' : 'intermedio';
+  const nom = String((p && p.meta && p.meta.mesoName) || '').trim(); if(!nom) return '';
+  const t = PB.LISTA.find(function(t){ return /^jp26_/.test(t.id) && t.nombre === nom && t.dias.some(function(id){ return PB.D[id] && PB.D[id].title === d.title; }); });
+  return t ? t.niv : '';
+}
+/* piso de RIR de un bloque al proyectar S2 y S3: 1 = todo el bloque (v94, bloques por nivel) · 'basicos' = solo los básicos (v99, jp26 avanzado) ·
+   'intermedio' = básicos en RIR 1-2 y aislamientos en RIR 1 (v99, jp26 intermedio) · 0 = la regla de siempre. p: el plan del bloque; sin él, el del alumno activo */
+function jpPisoRir(b, p){
+  let n = 0; try{ n = window.JPBN ? window.JPBN.pisoRir(b) : 0; }catch(e){}
+  if(n || !b) return n;
+  try{
+    p = p || (S.activeId ? S.plans[S.activeId] : null);
+    const d = p && (p.dias || []).find(function(x){ return x && (x.bloques || []).indexOf(b) >= 0; }), nv = jpDiaBBNivel(d, p);
+    return nv === 'avanzado' ? 'basicos' : nv === 'intermedio' ? 'intermedio' : 0;
+  }catch(e){ return 0; }
+}
+/* el piso que le toca a un renglón: 0 | 1 | '1-2' (básico del intermedio). El nombre puede venir en el mismo renglón que la dosis («A1. Hack squat: 4x8») o en uno anterior */
+function jpPisoLinea(piso, nombre, linea){
+  if(piso !== 'basicos' && piso !== 'intermedio') return piso || 0;
+  const cab = String(linea || '').split(/\d+\s*(?:x|×|series?\b|sets?\b|rondas?\b)/i)[0], n = /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(cab) ? cab : nombre;
+  const bas = JP_RX_BASICO_BB.test(n) && !JP_RX_POSTURAL.test(n);
+  return piso === 'basicos' ? (JP_RX_BASICO_BB.test(n) ? 1 : 0) : (bas ? '1-2' : 1);
+}
+/* básicos del intermedio en S2 y S3: RIR 1-2, como dice el texto de la plantilla (al asignarla salen en RIR 1, el extremo exigente de ese rango). Si S1 ya estaba en RIR 1 se queda en 1: una semana de pico no afloja la base */
+function jpRirBasicoInter(lo, hi, s1hi){ lo = Math.max(lo, 1); return [lo, Math.max(hi, lo, Math.min(2, s1hi))]; }
+window.jpPisoLinea = jpPisoLinea;
+/* todos los días con bloques de la pizarra son de una jp26 intermedia (con un solo día de otro origen, el rótulo de la semana sigue la regla general) */
+function jpPlanBBIntermedio(p){
+  const ds = ((p && p.dias) || []).filter(function(d){ return (d.bloques || []).some(function(b){ return b.tipo === 'list' && b.sportsPizarra && !jpBloqueSinOndular(b); }); });
+  return ds.length > 0 && ds.every(function(d){ return jpDiaBBNivel(d, p) === 'intermedio'; });
+}
 function jpOndularBloque(items, wk, estructurado, piso){
   let nombre = '';
   return items.map(function(linea){
     const t = String(linea || '');
     if(!/\d\s*(?:x|×)\s*\d|^\s*\d+\s*rondas?\b/i.test(t) && !RX_DOSIS_SERIES.test(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t)) nombre = t;
-    const porRpe = window.JPX ? JPX.ondular(t, nombre || t, wk, piso) : null; if(porRpe) return porRpe;      /* v86: escrito con RPE o % */
+    const pl = jpPisoLinea(piso, nombre, t);
+    const porRpe = window.JPX ? JPX.ondular(t, nombre || t, wk, pl) : null; if(porRpe) return porRpe;      /* v86: escrito con RPE o % */
     let out = estructurado ? ondularLineaEstructurada(t, wk) : ondularLineaSports(t, wk);
     const r1 = t.match(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i);
     if(!estructurado && r1 && (wk === 1 || wk === 2) && /\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i.test(out)){
       out = out.replace(/\|\s*RIR\s*\d+(?:\s*-\s*\d+)?\s*$/i, '| ' + jpRirTexto(jpRirSemana(+r1[1], r1[2] != null ? +r1[2] : +r1[1], wk)));
     }
-    return (wk !== 3 && (piso || JP_RX_POSTURAL.test(nombre + ' ' + t))) ? jpRirPosturalMin1(out) : out;
+    if(pl === '1-2' && wk !== 3 && !JP_RX_POSTURAL.test(nombre + ' ' + t) && (out.match(/\bRIR\s*\d/gi) || []).length === 1){
+      const s1hi = r1 ? Math.max(+r1[1], r1[2] != null ? +r1[2] : 0) : 2;
+      return out.replace(/\bRIR\s*(\d+)(?:\s*[-–]\s*(\d+))?/i, function(m, a, b){ const x = +a, y = b != null ? +b : +a, q = jpRirBasicoInter(Math.min(x, y), Math.max(x, y), s1hi); return 'RIR ' + (q[0] === q[1] ? q[0] : q[0] + '-' + q[1]); });
+    }
+    return (wk !== 3 && (pl || JP_RX_POSTURAL.test(nombre + ' ' + t))) ? jpRirPosturalMin1(out) : out;
   });
 }
 /* metadata de S2 / S3 desde la de S1 (mismo criterio que las líneas); sin RIR en S1 se usan los valores fijos de siempre */
@@ -8337,7 +8383,7 @@ function jpSemanasAReescribir(p){
   let n = 0;
   ((p && p.dias) || []).forEach(d => (d.bloques || []).forEach(b => {
     if(!(b && b.tipo === 'list' && b.sportsPizarra && Array.isArray(b.items) && b.items.length) || jpBloqueSinOndular(b)) return;
-    const piso = jpPisoRir(b);
+    const piso = jpPisoRir(b, p);
     [1, 2, 3].forEach(k => { if(jpSemanaPropia(b, k) && b.weekItems[k].join('\n') !== b.items.join('\n') && b.weekItems[k].join('\n') !== jpOndularBloque(b.items, k, false, piso).join('\n')) n++; });
   }));
   return n;
@@ -8360,7 +8406,7 @@ function ondularMesocicloAutomatico(opts){
     diasTocados++;
     bloques.forEach(function(b){
       if(!Array.isArray(b.weekItems)) b.weekItems = [];
-      const piso = jpPisoRir(b);
+      const piso = jpPisoRir(b, p);
       [1, 2, 3].forEach(function(wk){
         b.weekItems[wk] = jpOndularBloque(b.items, wk, !!(opts && opts.estructurado), piso);
       });
@@ -8389,6 +8435,8 @@ function ondularMesocicloAutomatico(opts){
       });
     }
   }
+  /* v99: en una plantilla jp26 intermedia ningún renglón llega al fallo; el rótulo de S3 dice lo mismo que la dosis (el mismo que deja la asignación) */
+  if(Array.isArray(p.meso) && p.meso[2] && jpPlanBBIntermedio(p)){ const m3 = String(p.meso[2].rpe || ''); if(/RIR\s*(?:0|1\s*-\s*0)\b/i.test(m3)) p.meso[2].rpe = 'RPE 8-9 (RIR 2-1)'; p.meso[2].fail = false; }
   save(); renderBuilder();
   if(!(opts && opts.silencioso)) toast('🪄 Mesociclo ondulado: S2, S3 y S4 generadas en los ' + diasTocados + ' día(s) con Pizarra (' + bloquesTocados + ' bloques)');
   return bloquesTocados;
@@ -24130,9 +24178,19 @@ body.man-mode .gs-fab{right:318px}
   const discLb = id => ((UX().disciplinas || []).find(d => d.id === id) || {}).lb || '—';
   const nivLb  = id => ((UX().niveles || []).find(n => n.id === id) || {}).lb || (id === 'competitivo' ? 'Competitivo · Élite' : '—');
 
+  /* v99 · PLANTILLAS ARCHIVADAS: los programas del Banco Pro (reemplazados por el estándar jp26) salen de la lista y no se asignan. No se borra ni se marca nada:
+     se reconocen por su nombre exacto en jpBancoPro.lista. Una que el coach haya editado, renombrado o duplicado es suya y sigue activa. «ver» vive solo en memoria */
+  const ARCH = window.jpBancoArch = {
+    ver: false,
+    es: r => !!(r && !r.editada && window.jpBancoPro && Array.isArray(window.jpBancoPro.lista) && window.jpBancoPro.lista.some(p => p.lb === r.nombre)),
+    visibles: () => banco().filter(r => ARCH.es(r) === ARCH.ver),
+    cuantas: () => banco().filter(ARCH.es).length,
+    aviso: 'Plantilla archivada: se puede ver, pero no asignar. Para usarla, duplicala o elegí una de las plantillas actuales.'
+  };
   function renderBanco(){
     const g = $('#bankGrid'); if(!g) return;
-    const list = banco();
+    if(ARCH.ver && !ARCH.cuantas()) ARCH.ver = false;
+    const list = ARCH.visibles();
     g.innerHTML = list.length ? list.map(r => {
       const nEj = (r.dias || []).reduce((n, d) => n + (d.bloques || []).reduce((m, b) => m + ((b.tipo === 'list' && b.sportsPizarra && typeof contarEjerciciosSB === 'function') ? (b.modalidad === 'calentamiento' ? 0 : contarEjerciciosSB(b.items)) : blockExIds(b).length), 0), 0);
       return '<div class="bank-card" data-bank="' + r.id + '">' +
@@ -24146,12 +24204,12 @@ body.man-mode .gs-fab{right:318px}
         (r.notas ? '<div class="mini" style="font-size:11.5px;color:var(--txt-2);line-height:1.5">' + esc(r.notas) + '</div>' : '') +
         '<div class="bank-days">' + (r.dias || []).map(d => '<div><b>' + esc(d.short) + '</b> ' + esc(d.title || d.label || '') + ' · ' + (d.bloques || []).length + ' bloques</div>').join('') + '</div>' +
         '<div class="row bank-act" style="margin-top:12px">' +
-          '<button class="btn sm gold" data-bkasig="' + r.id + '">⚡ CLONAR / ASIGNAR</button>' +
+          (ARCH.ver ? '<span class="bank-arch" title="' + esc(ARCH.aviso) + '">Archivada · solo lectura</span>' : '<button class="btn sm gold" data-bkasig="' + r.id + '">⚡ CLONAR / ASIGNAR</button>') +
           '<span class="bank-sec">' +
             '<button class="btn sm ghost" data-bkview="' + r.id + '" title="Ver la rutina completa (días, ejercicios, dosis y pautas) sin asignarla">👁️ Previsualizar</button>' +
             '<button class="btn sm ghost" data-bkdup="' + r.id + '" title="Duplicar">📋 Duplicar</button>' +
-            '<button class="btn sm ghost" data-bkedit="' + r.id + '" title="Editar">✏️ Editar</button>' +
-            '<button class="btn sm ghost" data-bkdel="' + r.id + '" title="Borrar">🗑️</button>' +
+            (ARCH.ver ? '' : '<button class="btn sm ghost" data-bkedit="' + r.id + '" title="Editar">✏️ Editar</button>' +
+            '<button class="btn sm ghost" data-bkdel="' + r.id + '" title="Borrar">🗑️</button>') +
           '</span>' +
         '</div></div>';
     }).join('') :
@@ -24239,6 +24297,7 @@ body.man-mode .gs-fab{right:318px}
   let asigId = null;
   function openAsig(id){
     const r = banco().find(x => x.id === id); if(!r) return;
+    if(ARCH.es(r)){ toast(ARCH.aviso, 'warn'); return; }
     if(!S.athletes.length){ toast('Registrá al menos un alumno/a', 'warn'); return; }
     asigId = id;
     $('#asigInfo').innerHTML = '<div class="alert info" style="padding:10px 12px"><span class="ic">🗂️</span><div><b>' + esc(r.nombre) + '</b>' +
@@ -24250,6 +24309,7 @@ body.man-mode .gs-fab{right:318px}
   }
   function asignar(){
     const r = banco().find(x => x.id === asigId); if(!r) return;
+    if(ARCH.es(r)){ toast(ARCH.aviso, 'warn'); return; }
     const ath = getAth($('#asigAth').value); if(!ath) return;
     if(!(r.dias || []).length){ toast('Esa plantilla está vacía', 'warn'); return; }
     if(!jpProtegerPlan(plan(ath.id), null, 'Asignar «' + r.nombre + '»')) return;
@@ -27512,6 +27572,8 @@ body.man-mode .gs-fab{right:318px}
 .cp-f:hover{border-style:solid;color:var(--txt)}
 .cp-f.on{border-style:solid;border-color:var(--teal);background:rgba(74,147,184,.12);color:#B7DEF2}
 .cp-f .cn{font-size:10.5px;opacity:.7}
+@media (pointer:coarse),(max-width:760px){.cp-f.cp-arch{min-height:44px}}
+.bank-arch{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:9px;border:1px dashed var(--line-2);color:var(--txt-2);font-size:12px;font-weight:600}
 .cp-sub{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:9px}
 .cp-sub .lb{margin:0 2px 0 0}
 .cp-chip{font-size:11px;padding:4px 10px;border-radius:20px;border:1px solid var(--line-2);background:transparent;
@@ -27588,18 +27650,29 @@ body.man-mode .gs-fab{right:318px}
     }
     return true;
   }
-  const cuentaTab = id => banco().filter(r => tabDe(r) === id).length;
-  const cuentaFold = id => banco().filter(r => (!F.tab || tabDe(r) === F.tab) && carpetaDe(r) === id).length;
+  /* v99: lo que se cuenta y se ordena es lo que se ve (las archivadas van aparte) */
+  const ARCH = () => window.jpBancoArch || { ver: false, es: () => false, cuantas: () => 0 };
+  const lista = () => banco().filter(r => ARCH().es(r) === ARCH().ver);
+  const cuentaTab = id => lista().filter(r => tabDe(r) === id).length;
+  const cuentaFold = id => lista().filter(r => (!F.tab || tabDe(r) === F.tab) && carpetaDe(r) === id).length;
 
   /* Limpiar filtros / Limpiar todo: blanquea TODOS los estados (disciplina, carpeta, sección, género, nivel, días, búsqueda y los chips de
      deportes y meses de CrossFit) y deja la vista general completa. Un solo camino para los dos botones. */
   function limpiarTodo(){
     F = { tab:'', fold:'', gen:'', niv:'', freq:'', sec:'', q:'' }; guardarF();
+    const enArch = ARCH().ver; ARCH().ver = false;
     document.querySelectorAll('#depBar .cp-chip.on, #cfmBar .cp-chip.on').forEach(b => { try{ b.click(); }catch(e){} });
     const q = document.getElementById('bkQ'); if(q) q.value = '';
     const q2 = document.getElementById('cpQ'); if(q2) q2.value = '';
-    pintar();
+    if(enArch && typeof window.renderBanco === 'function') window.renderBanco(); else pintar();
     try{ if(window.CoachBancoHUD && typeof window.CoachBancoHUD.repintar === 'function') window.CoachBancoHUD.repintar(); }catch(e){}
+  }
+
+  /* entra o sale de «Archivadas»: al entrar se limpian los filtros para que se vean todas */
+  function verArchivadas(on){
+    if(on) limpiarTodo();
+    ARCH().ver = !!on;
+    if(typeof window.renderBanco === 'function') window.renderBanco(); else pintar();
   }
 
   /* ============ C. BARRA DE NAVEGACIÓN ============ */
@@ -27616,6 +27689,7 @@ body.man-mode .gs-fab{right:318px}
       w.addEventListener('click', e => {
         const t = e.target.closest('[data-cptab]');
         if(t){ F.tab = t.dataset.cptab === F.tab ? '' : t.dataset.cptab; F.fold = ''; guardarF(); pintar(); return; }
+        if(e.target.closest('[data-cparch]')){ verArchivadas(!ARCH().ver); return; }
         const f = e.target.closest('[data-cpfold]');
         if(f){ F.fold = f.dataset.cpfold === F.fold ? '' : f.dataset.cpfold; guardarF(); pintar(); return; }
         const g = e.target.closest('[data-cpgen]'); if(g){ F.gen = g.dataset.cpgen === F.gen ? '' : g.dataset.cpgen; guardarF(); pintar(); return; }
@@ -27633,7 +27707,7 @@ body.man-mode .gs-fab{right:318px}
   /* secciones del Banco (Hipertrofia, Full-Body, Fuerza, Recomposición, CrossFit, Hyrox, Deportes, Readaptación...): ver CoachAuditoria.secciones */
   function seccionesChips(){
     const CA = window.CoachAuditoria; if(!CA) return '';
-    const cuenta = {}; banco().forEach(r => { const s = CA.seccionDe(r); cuenta[s] = (cuenta[s] || 0) + 1; });
+    const cuenta = {}; lista().forEach(r => { const s = CA.seccionDe(r); cuenta[s] = (cuenta[s] || 0) + 1; });
     return CA.secciones.filter(s => cuenta[s.id]).map(s => '<button class="cp-chip sec ' + (F.sec === s.id ? 'on' : '') + '" data-cpsec="' + s.id + '">' + s.ic + ' ' + esc(s.lb) + ' <span class="cn">' + cuenta[s.id] + '</span></button>').join('');
   }
   /* orden del Banco: sección → género → días → nivel → nombre, con una cabecera por sección (solo se reordena lo que se ve; los datos guardados no cambian) */
@@ -27641,7 +27715,7 @@ body.man-mode .gs-fab{right:318px}
   function ordenarBanco(grid){
     const CA = window.CoachAuditoria; if(!CA) return;
     grid.querySelectorAll('.cp-sec-h').forEach(x => x.remove());
-    const recs = banco().slice().sort(CA.comparar), visiblesPorSec = {};
+    const recs = lista().sort(CA.comparar), visiblesPorSec = {};
     recs.forEach(r => { const c = grid.querySelector('[data-bank="' + r.id + '"]'); if(c && c.style.display !== 'none'){ const s = CA.seccionDe(r); visiblesPorSec[s] = (visiblesPorSec[s] || 0) + 1; } });
     let ult = null;
     recs.forEach(r => {
@@ -27687,6 +27761,7 @@ body.man-mode .gs-fab{right:318px}
       '<div class="cp-fold">' +
         FOLDERS.map(f => '<button class="cp-f ' + (F.fold === f.id ? 'on' : '') + '" data-cpfold="' + f.id + '">' +
           f.ic + ' ' + esc(f.lb) + ' <span class="cn">' + cuentaFold(f.id) + '</span></button>').join('') +
+        (ARCH().cuantas() ? '<button class="cp-f cp-arch ' + (ARCH().ver ? 'on' : '') + '" data-cparch="1" aria-pressed="' + ARCH().ver + '" title="Programas viejos del Banco Pro: se ven, pero no se asignan">Archivadas <span class="cn">' + ARCH().cuantas() + '</span></button>' : '') +
       '</div>' +
       '<div class="cp-sub">' +
         '<input id="cpQ" class="in" placeholder="Buscar plantilla…" value="' + esc(F.q) + '" style="max-width:230px;padding:6px 10px;font-size:12.5px">' +
@@ -27708,7 +27783,7 @@ body.man-mode .gs-fab{right:318px}
   function pintarTarjetas(){
     const grid = document.getElementById('bankGrid'); if(!grid) return;
     let visibles = 0;
-    banco().forEach(r => {
+    lista().forEach(r => {
       const card = grid.querySelector('[data-bank="' + r.id + '"]');
       if(!card) return;
       const ok = pasa(r);
@@ -27725,8 +27800,8 @@ body.man-mode .gs-fab{right:318px}
     try{ ordenarBanco(grid); }catch(eOr){ console.warn('orden del banco', eOr); }
     const c = document.getElementById('cpCount');
     if(c){
-      const tot = banco().length;
-      c.textContent = visibles === tot
+      const tot = lista().length;
+      c.textContent = ARCH().ver ? visibles + ' archivada/s: se ven, pero no se asignan' : visibles === tot
         ? tot + ' planificación/es en el centro'
         : visibles + ' de ' + tot + ' planificaciones con los filtros activos';
     }
@@ -33655,6 +33730,7 @@ details.cf-acc-tac select:focus,details.cf-acc-tac input:focus{
   function cargar(){
     const p = PRO.filter(x => x.id === sel)[0];
     if(!p){ try{ toast('Elegí un programa primero', 'warn'); }catch(e){} return; }
+    if(window.jpBancoArch && window.jpBancoArch.es({ nombre: p.lb })){ try{ toast(window.jpBancoArch.aviso, 'warn'); }catch(e){} return; }      /* v99: archivado */
     const ath = (typeof active === 'function') ? active() : null;
     if(!ath){ try{ toast('Elegí un alumno activo', 'warn'); }catch(e){} return; }
     const f = ficha(p);
@@ -46151,7 +46227,7 @@ var jpLectorSB = (function(window){
   }
   /* v97 · tope de RIR 1 en los básicos de las plantillas de Bodybuilding avanzado (jp26): en S3 los compuestos pesados (rumano, banca, hack, prensa, hip thrust, búlgara, remos, jalones, press)
      se quedan en RIR 1 y el fallo técnico (RIR 0) queda solo para la última serie de los aislamientos (RIR 0-1). Solo lo pide la asignación de jp26 (o.tope); el resto de las plantillas no cambia. */
-  var RX_BASICO_PJ = /peso muerto|rumano|press de banca|press banca|press (?:plano|inclinado)|press de (?:pecho|hombros)|press militar|press arnold|hack|prensa|sentadilla|hip thrust|b[uú]lgar|bulgarian|split squat|step up|zancada|remo|jal[oó]n|dominadas|fondos|hiperextensi/i;      /* v98: las hiperextensiones con carga también (seguridad lumbar: nunca a RIR 0) */
+  var RX_BASICO_PJ = JP_RX_BASICO_BB;      /* v99: una sola lista, compartida con «Ondular» (ver jpPisoRir) */
   function semanaPJ(items, wk, av, o){
     var nombre = '', tope = !!(o && o.tope && av);
     return items.map(function(l){
@@ -46509,6 +46585,7 @@ var jpLectorSB = (function(window){
     f.innerHTML = '<button class="btn ghost" data-pvx="1">← Volver al listado</button><div class="spacer"></div>' + rest +
       (editando
         ? '<button class="btn ghost" id="pvCancel">Cancelar</button><button class="btn gold" id="pvSave">💾 Guardar cambios</button>'
+        : (window.jpBancoArch && window.jpBancoArch.es(actual)) ? '<span class="bank-arch">Archivada · solo lectura</span>'      /* v99 */
         : '<button class="btn ghost" id="pvEdit">✏️ Editar plantilla</button>' + botonDesfasados() + '<button class="btn ghost" id="pvIA">✨ Regenerar tips con IA</button><button class="btn gold" id="pvAsig">⚡ Clonar / asignar</button>');
   }
   /* v98 · tips desfasados (JPTD, 23-tips-desfasados.js): cuántos bloques tienen tips que ya no coinciden con su ejercicio o su dosis */
@@ -53011,7 +53088,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     var r = reg(id); if(!r) return;
     if(!(r.dias || []).length){ try{ if(window.CoachDeporte) window.CoachDeporte.hidratar(); }catch(e){} }
     QV = { id: id, dia: 0, sem: 0 };
-    var m = document.getElementById('mBkQuick');
+    var m = document.getElementById('mBkQuick'), arch = !!(window.jpBancoArch && window.jpBancoArch.es(r));
     if(!m){
       m = document.createElement('div'); m.className = 'modal-bg'; m.id = 'mBkQuick';
       m.innerHTML = '<div class="modal bq-modal" role="dialog" aria-modal="true" aria-labelledby="bqTit"><div class="modal-h"><h3 id="bqTit"></h3><div class="spacer"></div><button class="icon-btn" data-bqx="1" aria-label="Cerrar">✕</button></div>' +
@@ -53026,6 +53103,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
         else if(e.target.closest('#bqFull')) go2('[data-bkview="#"]');
       });
     }
+    var as = document.getElementById('bqAsig'); if(as) as.style.display = arch ? 'none' : '';      /* v99: una archivada se ve, no se asigna */
     pintarQuick(); openModal('mBkQuick');
   }
   document.addEventListener('keydown', function(e){

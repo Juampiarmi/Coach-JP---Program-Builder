@@ -122,5 +122,8 @@ var JP_NOMBRES_CORTOS = {
     'Elevaciones laterales en máquina': 'Laterales en máquina',
     'Contractor de pecho / Pec Deck inverso': 'Pec deck inverso',
     'Elevaciones Y en banco inclinado': 'Elevaciones Y',
-    'Elevaciones W con mancuernas': 'Elevaciones W'
+    'Elevaciones W con mancuernas': 'Elevaciones W',
+    /* v99 · rutina de espalda baja (elb_5d_f): encabezado sin «sentado». El primero es el nombre con el que la app muestra «Seated Hip Abduction» (es_display) */
+    'Abductores en máquina sentado': 'Abductores máquina',
+    'Extensión de tríceps a una mano sentado': 'Tríceps a una mano'
 };

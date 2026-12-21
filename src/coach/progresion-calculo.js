@@ -62,7 +62,8 @@
   function linea(L, nombre, wk, op){
     op = op || {}; var o = leer(L); if(o.k !== 'dosis') return L;
     var modo = op.modo || 'auto', tp = tipo(nombre), s1 = efecto(o, op.base || [7, 8]), e = wk ? esfuerzo(s1.lo, s1.hi, tp, wk) : [s1.lo, s1.hi], out = L, d = o.d;
-    if(op.piso && (wk === 1 || wk === 2)) e = e.map(function(x){ return Math.min(x, 10 - op.piso); });      /* v94: bloques por nivel, nunca por debajo de RIR 1 */
+    var inter = op.piso === '1-2', min = inter ? 1 : op.piso;      /* v99: '1-2' = básico de una jp26 intermedia */
+    if(min && (wk === 1 || wk === 2)) e = e.map(function(x){ return Math.min(x, 10 - min); });      /* v94: bloques por nivel, nunca por debajo de RIR 1 */
     var rr = d.tramos || !d.reps ? null : /^(\d+)(?:\s*[-–]\s*(\d+))?$/.exec(d.reps.v), lo = rr ? +rr[1] : 0, hi = rr ? +(rr[2] || rr[1]) : 0, r = rr ? repsDe(lo, hi, wk, tp) : null;
     var hayPct = !!(o.carga && /%/.test(o.carga.v)), quierePct = hayPct || (modo === 'rpepct' && rr && tp !== 'postural');
     var f1 = rr ? pct((lo + hi) / 2, (s1.lo + s1.hi) / 2) : 0, fk = r ? pct((r[0] + r[1]) / 2, (e[0] + e[1]) / 2) : 0;
@@ -75,7 +76,7 @@
     o = leer(out); if(o.k !== 'dosis') return L;
     if(o.rir && s1.u === 'RIR' && modo !== 'auto') out = out.slice(0, o.rir.ini) + 'RPE ' + rango(e[0], e[1]) + out.slice(o.rir.e);
     else if(o.rir && s1.u === 'RIR'){
-      if(wk){ var q = wk === 3 ? [3, 4] : jpRirSemana(10 - s1.hi, 10 - s1.lo, wk); if((tp === 'postural' || op.piso) && q[0] < 1) q = [1, Math.max(1, q[1])]; out = poner(out, o.rir, rango(q[0], q[1])); }
+      if(wk){ var q = wk === 3 ? [3, 4] : jpRirSemana(10 - s1.hi, 10 - s1.lo, wk); if((tp === 'postural' || min) && q[0] < 1) q = [1, Math.max(1, q[1])]; if(inter && wk !== 3 && tp !== 'postural') q = jpRirBasicoInter(q[0], q[1], 10 - s1.lo); out = poner(out, o.rir, rango(q[0], q[1])); }
     }
     else if(o.rir){ if(wk) out = poner(out, o.rir, rango(e[0], e[1])); }
     else if(!o.rirTexto && !op.soloEscrito && (wk || modo !== 'auto') && !(modo === 'auto' && hayPct)) out = insertar(out, o, 'RPE ' + rango(e[0], e[1]));
@@ -191,10 +192,10 @@
     ((d && d.bloques) || []).forEach(function(b){
       if(!b || b.tipo !== 'list' || !b.sportsPizarra || !Array.isArray(b.items) || jpBloqueSinOndular(b)) return;
       var ls = jpLineasSemana(b.items); try{ if(jpFormatoBloque(ls, b.titulo || '').libre) return; }catch(e){}
-      var s1 = dosisDe(ls), piso = window.jpPisoRir ? window.jpPisoRir(b) : 0;
+      var s1 = dosisDe(ls), pisoB = window.jpPisoRir ? window.jpPisoRir(b, p) : 0;
       s1.forEach(function(f, i){
         var nom = f.nombre || String(b.titulo || '').replace(/^[^–]{3,30}\s–\s/, '').replace(/\s*\(\d+\s*min\)\s*$/i, '');
-        var ini = inicio(f.o), L1 = ls[f.l], r = { b: b.id, di: di, i: i, nombre: nom, celdas: [] };
+        var ini = inicio(f.o), L1 = ls[f.l], r = { b: b.id, di: di, i: i, nombre: nom, celdas: [] }, piso = window.jpPisoLinea ? window.jpPisoLinea(pisoB, nom, '') : pisoB;
         for(var k = 0; k < nW; k++){
           var sug = linea(L1, nom, k, { modo: op.modo, base: base, piso: piso }), cel = { k: k, sug: sug.slice(ini), actual: sug.slice(ini), est: 'sug' };
           if(k === 0){ cel.actual = L1.slice(ini); cel.est = sug === L1 ? 'base' : 'suma'; }
