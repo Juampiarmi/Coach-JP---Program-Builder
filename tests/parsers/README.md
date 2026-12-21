@@ -238,6 +238,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
 
+## Importador · lista por bloques (`cases-v100.js`, borrador)
+
+`v100.imp.*`: «--- DÍA X ---», «[NOMBRE DEL DÍA- …]», «[FOCO DEL COACH- …]», «BLOQUE N», «[OBJETIVO FISIOLÓGICO]» y «[COACHING TIPS & ESTRATEGIA]» con los ejercicios en barras, un tramo por renglón o rotulados. El volcado de 3 días es ficticio (misma estructura que el caso reportado): nombre y foco van al día, 0 bloques vacíos, los ejercicios de un BLOQUE quedan juntos y el formato de siempre no cambia.
+
 ## «Ondular» en plantillas jp26 (`cases-v99.js`, borrador)
 
 `v99.*`: al volver a ondular una plantilla de Bodybuilding de nivel avanzado, los básicos (hiperextensiones incluidas) no bajan de RIR 1 en S2 y S3 y los aislamientos llegan a RIR 0-1, igual que al asignarla; Etapa D, exportación y panel «Progresión y cargas» usan el mismo tope; en el nivel intermedio los básicos quedan en RIR 1-2 y los aislamientos en RIR 1; el resto del Banco (también el box femenino) y los planes propios siguen con la regla general. `v99.elb.01`: encabezados neutros de la rutina de espalda baja. `v99.pro.01`: los programas del Banco Pro quedan archivados (se ven, no se asignan) sin tocar lo guardado.

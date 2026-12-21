@@ -7121,7 +7121,7 @@ function impCerrarBloqueSports(b){
     if(!/^\d+x|^A\d+[.)]|^\[|^[-•*·]|^(?:rest|tempo|rir)\b/i.test(p) && p.length <= 60 && !lineaSoloDosisSB(p)){ b.titulo = p; b.items.shift(); }
   }
   if(!b.titulo && b.tag) b.titulo = impTituloDeTag(b.tag);
-  b.modalidad = impModalidadSB(b, tagOriginal);
+  b.modalidad = (b.numerado && b.fase === 'warmup') ? 'calentamiento' : impModalidadSB(b, tagOriginal);
   if(restos.length && b.rest === undefined) b.rest = restos[0];       /* puede ser 0 ("Rest 0s") */
   delete b._g;
 }
@@ -7171,7 +7171,60 @@ function impFaseDeTag(tag){
   const s = IMP_FASES_SOFT.find(x => x.rx.test(t));
   return s ? s.fase : '';
 }
+/* v100 · FORMATO DE LISTA POR BLOQUES (texto que llega de otro asistente o de una planilla):
+     --- DÍA 1 ---
+     [NOMBRE DEL DÍA- Tren inferior]        [FOCO DEL COACH- Bajá controlado]
+     BLOQUE 2
+     [OBJETIVO FISIOLÓGICO] …               [COACHING TIPS & ESTRATEGIA] …
+     - Back squat / 4x6 / RPE 8 / Rest 150s  (o el nombre y debajo «4x6», «RPE 8», «Rest 150s»; o «Ejercicio: …», «Series x Reps: …», «RPE: …», «Rest: …»)
+   Se reescribe con la sintaxis que el importador ya conoce: el valor pegado a la etiqueta con un guion pasa afuera del corchete, «BLOQUE N» suelto pasa a «[BLOQUE N]» y cada
+   ejercicio queda en un renglón con su dosis debajo. Lo que ya venía en el formato de siempre no cambia. Solo texto: no se guarda nada. */
+const IMP_RX_TAG_GUION = /^(\s*[^\[\]\wÁÉÍÓÚáéíóúñÑ]*\[\s*)(nombre\s+del\s+d[ií]a|foco\s+del\s+coach|foco(?:\s+t[aá]ctico)?|objetivo(?:\s+fisiol[oó]gico|\s+del\s+est[ií]mulo)?|coaching\s+tips(?:\s*(?:&|y)\s*estrategia)?)\s*[-–—:]\s*([^\]]*?)\s*\]\s*(.*)$/i;
+const IMP_RX_TAG_DESPUES = /^(\s*[^\[\]\wÁÉÍÓÚáéíóúñÑ]*\[\s*(?:nombre\s+del\s+d[ií]a|foco\s+del\s+coach|foco(?:\s+t[aá]ctico)?|objetivo(?:\s+fisiol[oó]gico|\s+del\s+est[ií]mulo)?|coaching\s+tips(?:\s*(?:&|y)\s*estrategia)?)\s*\])\s*[-–—]\s+(.*)$/i;
+const IMP_RX_BLOQUE_SUELTO = /^[\s#*_=>~-]*bloque\s*(\d{1,2})\s*[#*_=~]*\s*(?:[:.\-–—·|]\s*[#*_]*\s*(.*?))?[\s#*_=~-]*$/i;
+const IMP_RX_ROTULO_DOSIS = /^\s*(ejercicio|movimiento|series?\s*(?:x|×|y)\s*reps?|series|sets|reps?|repeticiones|rpe|rir|tempo|rest|descanso|pausa|carga|peso)\s*:\s*(.+)$/i;
+const IMP_RX_OBJ_CALOR = /calent|activa(?:r|ci[oó]n)|movilidad|entrada\s+en\s+calor|warm\s*-?\s*up/i;
+function impNormalizarListaBloques(texto){
+  const ls = String(texto == null ? '' : texto).split(/\r?\n/);
+  const sinVineta = q => String(q).replace(/^\s*[-–—•*·]\s+/, '').trim();
+  /* «RPE: 8» -> «RPE 8», «Series x Reps: 4x6» -> «4x6», «Ejercicio: Back squat» -> nombre «Back squat» */
+  const desrotular = q => { const m = IMP_RX_ROTULO_DOSIS.exec(sinVineta(q)); if(!m) return null; const k = m[1].toLowerCase(), v = m[2].trim(); return { nombre: /^(?:ejercicio|movimiento)$/.test(k), t: /^(?:ejercicio|movimiento|series|sets|reps?|repeticiones|carga|peso)$|^series?\s*(?:x|×|y)/.test(k) ? v : m[1].replace(/^\w/, x => x.toUpperCase()) + ' ' + v }; };
+  /* tramo de dosis: «4x6», «RPE 8», «Rest 150s», «3x10 por lado» (la aclaración no lo convierte en un nombre) */
+  const esDosis = q => { const d = desrotular(q); if(d) return !d.nombre; const z = sinVineta(q); try{ const x = impDosisSB(z); return x.soloDosis || (x.tieneDosis && !x.nombre && /^\d/.test(z)); }catch(e){ return false; } };
+  const esRest = q => /^(?:rest|descanso|pausa)\b/i.test(q);
+  /* nombre + tramos -> el nombre en su renglón, la dosis en uno («4x6 | RPE 8») y el descanso aparte: lo que el importador ya lee como UN ejercicio */
+  const armar = (nom, tramos) => { const ds = tramos.map(q => { const d = desrotular(q); return d ? d.t : sinVineta(q); }), rest = ds.filter(esRest), resto = ds.filter(q => !esRest(q)); return [nom].concat(resto.length ? [resto.join(' | ')] : [], rest); };
+  const out = [];
+  let enBloque = false, cambio = false;
+  for(let i = 0; i < ls.length; i++){
+    let t = String(ls[i]), m;
+    if(impMatchDia(t.trim())){ enBloque = false; out.push(t); continue; }
+    if((m = IMP_RX_TAG_GUION.exec(t))){ cambio = true; out.push(m[1] + m[2] + '] ' + [m[3], m[4]].filter(x => String(x).trim()).join(' ')); continue; }
+    if((m = IMP_RX_TAG_DESPUES.exec(t))){ cambio = true; out.push(m[1] + ' ' + m[2]); continue; }
+    if((m = IMP_RX_BLOQUE_SUELTO.exec(t)) && !/\[/.test(t)){ cambio = true; enBloque = true; out.push('[BLOQUE ' + m[1] + ']' + (m[2] ? ' ' + m[2].trim() : '')); continue; }
+    if(/^\s*(?:\d+[.)]\s*)?\[/.test(t)){ if(/^\s*(?:\d+[.)]\s*)?\[\s*bloque\b/i.test(t)) enBloque = true; out.push(t); continue; }
+    if(!enBloque || !t.trim()){ out.push(t); continue; }
+    /* «- Back squat / 4x6 / RPE 8 / Rest 150s»: el nombre es lo que está antes del primer tramo de dosis (un nombre con « / » adentro se respeta) */
+    const partes = sinVineta(t).split(/\s+[\/|]\s+/);
+    if(partes.length > 1){
+      const k = partes.findIndex((q, j) => j > 0 && partes.slice(j).every(esDosis) && !partes.slice(0, j).some(esDosis));      /* «4x6 | RPE 8» es solo dosis: no tiene nombre */
+      if(k > 0){ const n0 = partes.slice(0, k).join(' / '), dn = desrotular(n0); cambio = true; armar(dn && dn.nombre ? dn.t : n0, partes.slice(k)).forEach(x => out.push(x)); continue; }
+    }
+    /* «- Back squat» (o «Ejercicio: Back squat») con la dosis en los renglones de abajo, uno por tramo */
+    const dn = desrotular(t), esNom = dn ? dn.nombre : (!esDosis(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && sinVineta(t).length <= 70 && !/[.;:]\s*$/.test(t));
+    if(esNom){
+      const tramos = []; let j = i + 1;
+      while(j < ls.length && String(ls[j]).trim() && esDosis(ls[j])){ tramos.push(ls[j]); j++; }
+      if(tramos.length){ cambio = true; armar(dn ? dn.t : sinVineta(t), tramos).forEach(x => out.push(x)); i = j - 1; continue; }
+      if(dn){ cambio = true; out.push(dn.t); continue; }
+    }
+    out.push(t);
+  }
+  /* sin nada para normalizar, el texto vuelve tal cual (formato de siempre: ni un espacio cambia) */
+  return cambio && out.join('\n') !== ls.join('\n') ? out.join('\n') : String(texto == null ? '' : texto);
+}
 function parsearImportacion(texto, sports, soloClasico){
+  if(sports) texto = impNormalizarListaBloques(texto);      /* v100 */
   /* v83: sesión pegada con encabezados libres («BLOQUE 1: ...», «A:», «WARM UP:») y formatos que no son series x reps; si no aplica, devuelve null y sigue el importador de siempre */
   if(sports && !soloClasico && typeof window.jpImportarLibre === 'function'){
     try{ const libre = window.jpImportarLibre(texto); if(libre) return libre; }catch(eLb){ console.warn('importar formatos', eLb); }
@@ -7233,6 +7286,8 @@ function parsearImportacion(texto, sports, soloClasico){
         const contenido = (m[2] || '').trim();
         bloque.cierre[campo] = contenido ? (bloque.cierre[campo] ? bloque.cierre[campo] + '\n' : '') + contenido : (bloque.cierre[campo] || '');
         campoAct = campo;
+        /* v100: «BLOQUE 1» sin nombre cuyo objetivo es activar / calentar / movilidad es la entrada en calor (lista de texto, nunca «90 series x 5 reps») */
+        if(sports && campo === 'objetivo' && bloque.numerado && !bloque.items.length && !bloque.titulo && IMP_RX_OBJ_CALOR.test(bloque.cierre.objetivo || '')) bloque.fase = 'warmup';
       } else {
         dia.foco = (dia.foco ? dia.foco + '\n' : '') + t; enFoco = true;
       }
@@ -7266,8 +7321,12 @@ function parsearImportacion(texto, sports, soloClasico){
       campoAct = 'tips';
       return;
     }
+    /* v100: en un bloque numerado, un ejercicio después del objetivo o de los tips («Back squat» con la dosis abajo, «Back squat 4x6», «- Movilidad x 5») vuelve a ser ejercicio */
+    const ejNumerado = !!(sports && bloque && bloque.numerado && (impDosisSB(t).nombre || impDosisSB(t).soloDosis || (t.length <= 70 && !/[.;:]\s*$/.test(t) && impDosisSB((arr[i + 1] || '').trim()).soloDosis) || /^[-–—•*·]\s+.*(?:\bx\s*\d|\d\s*x\b|\d+\s*(?:reps?|seg|s|min|m)\b)/i.test(t)));
+    if(ejNumerado) campoAct = '';
     if(campoAct && bloque && !IMP_RX_PARECE_EJERCICIO.test(t) && !t.match(IMP_RX_CORCH) && !t.match(IMP_RX_BLOQUE_VIEJO) && !t.match(IMP_RX_LETRA)){
       { const tt = campoAct === 'tips' ? impNormTipLinea(t) : t; bloque.cierre[campoAct] = bloque.cierre[campoAct] ? bloque.cierre[campoAct] + '\n' + tt : tt; }      /* continuación multilínea del tip */
+      if(sports && campoAct === 'objetivo' && bloque.numerado && !bloque.items.length && !bloque.titulo && IMP_RX_OBJ_CALOR.test(bloque.cierre.objetivo || '')) bloque.fase = 'warmup';
       return;
     }
     campoAct = '';
@@ -7300,12 +7359,14 @@ function parsearImportacion(texto, sports, soloClasico){
         /* "[BLOQUE 1]" seguido (línea siguiente) de "[ACCESORIO] Entrada en calor": el bloque
            vacío recién abierto se REUTILIZA -- una etiqueta de categoría no genera otro bloque */
         const reutiliza = sports && bloque && !bloque.items.length && !bloque.titulo && !bloque.cierre && /^bloque\s*\d*$/i.test(bloque.tag || '') && !/^bloque\s*\d*$/i.test(tagB);
+        const numerado = sports && (/^bloque\s*\d*$/i.test(tag) || (reutiliza && bloque.numerado));      /* v100: «[BLOQUE N]» agrupa lo que sigue hasta el próximo bloque */
         if(reutiliza){
           bloque.fase = faseB; bloque.titulo = tituloB; bloque.tag = tagB; bloque.lb = tagB.toUpperCase(); enFoco = false;
         } else {
           cerrar();
           bloque = { fase: faseB, titulo: tituloB, items: [], tag: tagB, lb: (f && !sports) ? f.lb : tagB.toUpperCase() }; dia.bloques.push(bloque); enFoco = false;
         }
+        if(numerado) bloque.numerado = true;
         bloque.estado = (nivel === 'ok') ? 'ok' : 'warn';      /* semáforo de la vista previa: verde = reconocido al 100% · amarillo = inferido */
         /* "[BLOQUE 1] Press banca 4x8 @ RIR 2 Rest 2:00": nombre y dosis en el mismo renglón */
         if(sports && bloque.titulo && impDosisSB(bloque.titulo).nombre){ const raw = bloque.titulo; bloque.titulo = ''; impPushLineaSports(bloque, raw, avisos); }
@@ -7344,7 +7405,7 @@ function parsearImportacion(texto, sports, soloClasico){
       const sigL = (arr[i + 1] || '').trim();
       /* "Nota: pausa arriba" / "Obs: ..." antes de un "Rest" es una aclaración del ejercicio, no el nombre de otro */
       const nombreSolo = !xi.tieneDosis && t.length <= 60 && !/^[\-–•*#]/.test(t) && !/^(?:notas?|obs(?:ervaci[oó]n(?:es)?)?|note|cue|ojo|importante)\s*[:\-–]/i.test(t) && !!sigL && impDosisSB(sigL).soloDosis;
-      if((xi.nombre || nombreSolo) && (!bloque || (bloque._g && bloque._g.d.sets))){
+      if((xi.nombre || nombreSolo) && (!bloque || (bloque._g && bloque._g.d.sets && !bloque.numerado))){
         cerrar();
         const nB = dia.bloques.length + 1;
         bloque = { fase: 'strength', titulo: '', items: [], tag: 'BLOQUE ' + nB, lb: 'BLOQUE ' + nB };
@@ -7374,6 +7435,7 @@ function parsearImportacion(texto, sports, soloClasico){
   cerrar();
   /* Sports: purga de bloques espurios generados durante la ingesta (sin ninguna línea) */
   if(sports) dias.forEach(d => { d.bloques = d.bloques.filter(b => b.items.length > 0 || b.titulo); });
+  dias.forEach(d => d.bloques.forEach(b => { delete b.numerado; }));      /* v100: marca de trabajo, nunca sale del parser */
   /* un bloque sin cuerpo es casi seguro un error de tipeo del delimitador */
   dias.forEach(d => d.bloques.forEach(b => { if(!b.items.length) avisos.push((d.num ? 'Día ' + d.num : 'Día') + ': el bloque "' + (b.titulo || b.fase) + '" no tiene prescripción'); }));
   /* causa real de "el Día 1 queda vacío": una línea suelta antes del primer encabezado (título del plan, "SEMANA 1"...)

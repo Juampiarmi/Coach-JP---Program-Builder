@@ -129,6 +129,7 @@
 <script src="cases-v97.js"></script>
 <script src="cases-v98.js"></script>
 <script src="cases-v99.js"></script>
+<script src="cases-v100.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -214,6 +215,7 @@
     v97:          { run: function(i){ return v97Caso(i); }, valor: function(r){ return r; } },
     v98:          { run: function(i){ return v98Caso(i); }, valor: function(r){ return r; } },
     v99:          { run: function(i){ return v99Caso(i); }, valor: function(r){ return r; } },
+    v100:         { run: function(i){ return v100Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3848,6 +3850,67 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
   /* v97 · plantillas de Bodybuilding: RIR de los básicos en avanzado, nombres neutros en Mujer, core obligatorio, glúteo, variedad, duración y encabezado corto */
   /* v98 · estándar de las 12 plantillas de Bodybuilding (formato editable, cardio opcional, volumen real, cues y tips desfasados) */
   /* v99 · «Ondular» sobre las plantillas jp26: alumnos de prueba en memoria (nada se guarda) */
+  /* v100 · importador con el formato de lista por bloques (volcado ficticio de 3 días en cases-v100.js) */
+  function v100Caso(i){
+    var S = getS(), J = JSON.stringify, V = window.JP_V100_VOLCADO, imp = function(t){ return win.parsearImportacion(t, true); }, o = {};
+    var plano = function(r){ return r.dias.map(function(d){ return { t: d.titulo, f: d.foco, b: d.bloques.map(function(b){ return { tag: b.tag || '', tit: b.titulo || '', fase: b.fase, mod: b.modalidad, items: b.items, c: b.cierre || {} }; }) }; }); };
+    if(i.caso === 'volcado'){
+      var r = imp(V), d = plano(r);
+      o.dias = d.length; o.titulos = d.map(function(x){ return x.t; }); o.focos = d.every(function(x){ return x.f && !/\[|NOMBRE|FOCO/i.test(x.f); }); o.bloques = d.map(function(x){ return x.b.length; });
+      o.vacios = []; o.huerfanos = []; o.sinObjetivo = []; o.sinTips = []; o.avisos = r.avisos;
+      d.forEach(function(x, di){ x.b.forEach(function(b, bi){ var k = 'D' + (di + 1) + ' B' + (bi + 1);
+        if(!b.items.length) o.vacios.push(k);
+        if(/nombre del d|foco del coach|objetivo|coaching/i.test(b.tag + ' ' + b.tit) || b.items.some(function(l){ return /^\[|^BLOQUE\s*\d/i.test(l); })) o.huerfanos.push(k + ' ' + b.tag);
+        if(!b.c.objetivo) o.sinObjetivo.push(k); if(!b.c.tips) o.sinTips.push(k); }); });
+    }
+    if(i.caso === 'agrupa'){
+      var d = plano(imp(V));
+      o.b2 = d[0].b[1].items; o.b3 = d[0].b[2].items; o.d2 = d[1].b[1].items; o.d3 = d[2].b[0].items; o.objetivo = d[0].b[1].c.objetivo; o.tips2 = d[1].b[0].c.tips; o.calor = d[0].b[0].fase; o.calorItems = d[0].b[0].items.length;
+    }
+    if(i.caso === 'variantes'){
+      var uno = function(t){ var d = plano(imp(t)); return d.length === 1 ? d[0] : null; };
+      var a = uno('--- DÍA 1 ---\n[NOMBRE DEL DÍA-Tren inferior]\n[FOCO DEL COACH-Bajá controlado]\nBLOQUE 2\n- Back squat 4x6 RPE 8 Rest 150s\n- Romanian deadlift 3x8 RPE 7 Rest 120s');
+      o.guionSinEspacio = !!a && a.t === 'Tren inferior' && a.f === 'Bajá controlado' && a.b.length === 1;
+      o.enLinea = !!a && J(a.b[0].items) === J(['Back squat', '4x6 | RPE 8', 'Rest 150s', 'Romanian deadlift', '3x8 | RPE 7', 'Rest 120s']);
+      var b = uno('--- DÍA 2 ---\n[NOMBRE DEL DÍA] - Torso\n[FOCO DEL COACH] - Escápulas firmes\nBLOQUE 1\n- Press de banca / 4x8 / RPE 8');
+      o.despuesDelCorchete = !!b && b.t === 'Torso' && b.f === 'Escápulas firmes' && b.b.length === 1;
+      var cc = uno('=== DÍA 1: Pierna ===\n[NOMBRE DEL DÍA] Pierna\n[BLOQUE 2] Fuerza\nBack squat\n4x6 | RPE 8\nRest 150s\nRomanian deadlift\n3x8 | RPE 7\nRest 120s');
+      o.corcheteViejo = !!cc && cc.b.length === 1 && cc.b[0].tit === 'Fuerza' && cc.b[0].items.length === 6;
+      var e = uno('--- DÍA 1 ---\nBLOQUE 1\n- Press / remo en polea / 3x12 / RPE 8 / Rest 60s');
+      o.nombreConBarra = !!e && e.b.length === 1 && e.b[0].tit === 'Press / remo en polea' && e.b[0].items[0] === '3x12 | RPE 8';
+      var f = uno('--- DÍA 1 ---\nBLOQUE 3: Glúteo\n- Hip thrust / 4x10 / RPE 8\n- Abducción en máquina / 3x15 / RPE 9');
+      o.bloqueConNombre = !!f && f.b.length === 1 && f.b[0].tit === 'Glúteo' && f.b[0].items.length === 4;
+      if(!o.enLinea && a) o._a = a.b; if(!o.corcheteViejo && cc) o._cc = cc.b;
+    }
+    if(i.caso === 'retro'){
+      o.igual = [];
+      var viejos = [win.eval('IMP_PLACEHOLDER'), '=== DÍA 1: Empuje ===\n[NOMBRE DEL DÍA] Empuje\n[FOCO DEL COACH] Codos a 45°\n[FUERZA] Press de banca\n4x8 | RIR 2\nRest 120s\n[OBJETIVO FISIOLÓGICO] Fuerza\n[COACHING TIPS & ESTRATEGIA] Escápulas atrás',
+        '[BLOQUE 1] [FUERZA] Sentadilla con barra\n4x6 | RPE 8\nRest 150s\n[BLOQUE 2] [HIPERTROFIA] Prensa 45°\n3x10 | RPE 8\nRest 90s', 'Día 1 - Pierna\nFOCO: bajá lento\n[WARM-UP]\n- Bici 5 min\n[FUERZA] Sentadilla\n5x5'];
+      viejos.forEach(function(t, k){ if(win.impNormalizarListaBloques(t) !== t) o.igual.push(k); });
+      var sp = plano(imp('[FUERZA]\nPress de banca con barra\n4x8 | RPE 8\nRest 120s\nSentadilla con barra\n5x5 | RPE 8\nRest 150s'))[0];
+      o.separa = !!sp && sp.b.length === 2;
+      var vb = plano(imp(viejos[2]))[0]; o.viejoBloques = vb ? vb.b.length : 0;
+      /* el texto que arma el Builder al exportar un día («=== DÍA 1: … ===», «[NOMBRE DEL DÍA] …», «[FOCO DEL COACH] …») sigue entrando igual */
+      var arm = plano(imp(viejos[1]))[0]; o.armado = !!arm && arm.t === 'Empuje' && arm.f === 'Codos a 45°' && arm.b.length === 1 && arm.b[0].c.objetivo === 'Fuerza' && /Escápulas/.test(arm.b[0].c.tips || '');
+    }
+    if(i.caso === 'importa'){
+      var act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, cf0 = win.confirm, ts = win.toast, sv = win.save, otros = J(Object.keys(S.plans).filter(function(k){ return k !== 'ath_prueba_v100'; }).map(function(k){ return [k, S.plans[k]]; }));
+      var a = { id: 'ath_prueba_v100', nombre: 'Prueba', apellido: 'Runner', freq: 3, nivel: 'Intermedio', genero: 'F', tags: [], prohibidos: [], createdAt: Date.now() };
+      S.athletes.push(a); S.plans[a.id] = win.newPlan(a); S.activeId = a.id; S.ui.day = 0; S.ui.week = 0; win.confirm = function(){ return true; }; win.toast = function(){};
+      try {
+        o.ok = win.ejecutarImportacion(V, 'semana') === true;
+        var p = S.plans[a.id];
+        o.titulos = J(p.dias.map(function(d){ return d.title; })) === J(['Glúteo y cuádriceps · Fuerza', 'Torso · Empuje y tracción', 'Isquios y glúteo · Volumen']);
+        o.focos = p.dias.every(function(d){ return d.focusText && !/\[/.test(d.focusText); }); o.bloques = p.dias.map(function(d){ return d.bloques.length; });
+        o.objetivos = p.dias.every(function(d){ return d.bloques.every(function(b){ return !!b.objective; }); }); o.tips = p.dias.every(function(d){ return d.bloques.every(function(b){ return !!b.tips; }); });
+        o.calor = p.dias[0].bloques[0].modalidad;
+        var h = win.compile(a); o.alumno = h.indexOf('Romanian deadlift') > 0 && h.indexOf('Back squat') > 0 && h.indexOf('Curl femoral acostado') > 0;
+        o.nadaMas = J(Object.keys(S.plans).filter(function(k){ return k !== a.id; }).map(function(k){ return [k, S.plans[k]]; })) === otros;
+        if(!o.titulos) o._t = p.dias.map(function(d){ return d.title; });
+      } finally { win.confirm = cf0; win.toast = ts; win.save = sv; delete S.plans[a.id]; S.athletes = S.athletes.filter(function(x){ return x.id !== a.id; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; }
+    }
+    return o;
+  }
   function v99Caso(i){
     var S = getS(), J = JSON.stringify, PB = win.__jpPB, CB = win.CoachBaseJP, P = win.JPProg, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, ts = win.toast, cf0 = win.confirm, ids = [];
     var BAS = /peso muerto|rumano|press|hack|prensa|sentadilla|hip thrust|b[uú]lgar|remo|jal[oó]n|hiperextensi/i, AIS = /extensi[oó]n de cu[aá]driceps|curl|elevaciones? lateral|abducci[oó]n|patada|cruce|extensi[oó]n tr[ií]ceps|extensi[oó]n de tr[ií]ceps|aperturas/i;
