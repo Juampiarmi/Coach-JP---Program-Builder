@@ -89,6 +89,7 @@ export const PORTION_CAPS: Record<string, SexRange> = {
   'copos-maiz': both(20, 45),
   'harina-arroz': both(20, 60),
   'pan-rallado': both(10, 30),
+  'aceite-fritura': both(5, 25),
   // Almidones (cocidos)
   arroz: STARCH,
   yamani: STARCH,

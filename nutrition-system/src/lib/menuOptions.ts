@@ -1,6 +1,7 @@
 import { MAIN_MEATS, portionCap } from './portionCaps';
 import { FOOD_BY_ID, FOODS, macrosFor, round1, round2, snapUnit, type FoodRef } from './foods';
 import { uid } from './seed';
+import { COAT_IDS } from './breading';
 import { dishTitleCase } from './foodBrandDb';
 import { fitsSlot } from './mealSlots';
 import { MAX_OPTIONS, type FoodItem, type Meal, type MealOption, type MealRole } from './types';
@@ -320,6 +321,8 @@ export interface ComboPart {
   min?: number;
   /** Redondeo en gramos (huevo = 60 → unidades enteras). */
   step?: number;
+  /** Rebozador (pan rallado): sus gramos siguen a la proteína del plato (12 g por 100 g). */
+  coat?: boolean;
 }
 export interface Combo {
   title: string;
@@ -896,7 +899,7 @@ export function compensateSwap(items: FoodItem[], swappedId: string, before: Foo
   const tweak = (macro: 'f' | 'c', delta: number, groups: string[], tol: number) => {
     if (Math.abs(delta) <= tol) return;
     const host = next
-      .filter((i) => i.id !== swappedId && i.foodId && groups.includes(FOOD_BY_ID[i.foodId]?.group ?? '') && FOOD_BY_ID[i.foodId]![macro] > 0)
+      .filter((i) => i.id !== swappedId && i.foodId && !COAT_IDS.has(i.foodId) && groups.includes(FOOD_BY_ID[i.foodId]?.group ?? '') && FOOD_BY_ID[i.foodId]![macro] > 0)
       .sort((a, b) => b[macro] - a[macro])[0];
     if (!host || !host.foodId) return;
     const per = FOOD_BY_ID[host.foodId][macro] / 100;

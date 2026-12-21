@@ -6,6 +6,7 @@ import { CATALOG, catalogRecipe, type CatCategory } from './catalog';
 import { FOOD_BY_ID, netCarbs, unitStep } from './foods';
 import { comboSteps, type Combo, type ComboPart } from './menuOptions';
 import { missingPromises } from './coherence';
+import { coatGrams, withBreadingNote } from './breading';
 import { isLiquid, mealVolumeCap, portionCap, solidGrams, type CapCtx } from './portionCaps';
 import { itemFromFood, uid } from './seed';
 import type { AthletePlan, FoodItem, Macros, Meal, MealDay, MealRole, Phase, Sex } from './types';
@@ -241,6 +242,15 @@ const P = (id: string, extra: Partial<ComboPart> = {}): ComboPart => ({ id, r: '
 const C = (id: string, extra: Partial<ComboPart> = {}): ComboPart => ({ id, r: 'c', ...extra });
 const F = (id: string, extra: Partial<ComboPart> = {}): ComboPart => ({ id, r: 'f', ...extra });
 const X = (id: string, g: number): ComboPart => ({ id, r: 'x', g });
+/** Rebozador de una milanesa: sus gramos siguen a la proteína (12 g de pan rallado por 100 g) y sus HC se descuentan de la guarnición. */
+const COAT = (id = 'pan-rallado'): ComboPart => ({ id, r: 'x', g: 0, coat: true });
+/** El pan rallado acompaña a la proteína del plato (se recalcula cada vez que cambian sus gramos). */
+function recoat(rec: R, g: Record<string, number>) {
+  const c = rec.parts.find((p) => p.coat);
+  const pid = rec.parts.find((p) => p.r === 'p')?.id;
+  if (!c || !pid) return;
+  g[c.id] = Math.min(coatGrams(g[pid] ?? 0), portionCap(c.id, {}).max);
+}
 const SELLO = 'Elegí fiambres, quesos, yogures, dulces y suplementos con el sello oficial «Sin TACC».';
 
 const STD: Record<SlotKind, R[]> = {
@@ -266,6 +276,7 @@ const STD: Record<SlotKind, R[]> = {
     { title: 'Fideos con bolognesa magra', parts: [P('picada'), C('fideos'), F('oliva', { max: 10 }), X('tomate', 100)], steps: ['Dorá {picada} de carne picada especial con cebolla[ y {oliva} de aceite].', 'Sumá {tomate} de salsa de tomate natural y cociná 10 min.', 'Mezclá con {fideos} de fideos cocidos al dente.'] },
     { title: 'Merluza a la plancha con puré de calabaza y papa', parts: [P('merluza'), C('papa'), F('oliva'), X('calabaza', 150)], steps: ['Cociná {merluza} de merluza a la plancha 3-4 min por lado.', 'Pisá {papa} de papa y {calabaza} de calabaza hervidas con {oliva} de aceite de oliva.'] },
     { title: 'Ensalada completa de pollo, huevo y arroz', parts: [P('pollo'), C('arroz'), F('oliva'), X('huevo', 60), X('vegetales', 200)], steps: ['Cortá {pollo} de pollo grillado en tiras y {huevo} de huevo duro.', 'Mezclá con {arroz} de arroz frío y {vegetales} de verduras.', 'Condimentá con {oliva} de aceite de oliva y limón.'] },
+    { title: 'Milanesas de pollo al horno con puré de papa y ensalada', parts: [P('pollo'), C('papa'), F('oliva', { max: 10 }), COAT(), X('vegetales', 150)], steps: ['Cortá {pollo} de pechuga en láminas finas, humedecelas con agua y mostaza y pasalas por {pan-rallado} de pan rallado.', 'Hornealas a 200 °C sobre placa con rocío vegetal, 8-10 min por lado, hasta dorar.', 'Herví {papa} de papa 20 min y pisala[ con {oliva} de aceite de oliva].', 'Serví con {vegetales} de ensalada.'] },
   ],
   pre: [
     { title: 'Yogur con banana y galletas de arroz', parts: [P('yogur', { min: 150 }), C('banana'), X('galletas-arroz', 18)], steps: ['Serví {yogur} de yogur con {banana} de banana en rodajas.', 'Acompañá con {galletas-arroz} de galletas de arroz. Con mate.'] },
@@ -289,6 +300,7 @@ const STD: Record<SlotKind, R[]> = {
     { title: 'Omelette de huevos y claras con queso y verduras + pan integral', parts: [P('claras', { min: 66 }), C('pan'), X('huevo', 120), X('queso-light', 30), X('vegetales', 150)], steps: ['Batí {huevo} con {claras}.', 'Cociná el omelette con {vegetales} de verduras salteadas y {queso-light} de queso light.', 'Acompañá con {pan} de pan integral.'] },
     { title: 'Merluza al horno con papas rústicas', parts: [P('merluza'), C('papa'), F('oliva'), X('vegetales', 150)], steps: ['Hacé {merluza} de merluza al horno con limón, 15 min.', 'Asá {papa} de papa en gajos con {oliva} de aceite de oliva.', 'Sumá {vegetales} de ensalada.'] },
     { title: 'Wok de lomo con arroz y verduras', parts: [P('lomo'), C('arroz'), F('oliva'), X('vegetales', 200)], steps: ['Saltá {lomo} de lomo en tiras con {oliva} de aceite a fuego fuerte.', 'Sumá {vegetales} de verduras y salsa de soja.', 'Serví con {arroz} de arroz.'] },
+    { title: 'Milanesa de merluza al horno con arroz y ensalada', parts: [P('merluza'), C('arroz'), F('oliva', { max: 10 }), COAT(), X('vegetales', 150)], steps: ['Humedecé {merluza} de merluza con limón y mostaza y pasala por {pan-rallado} de pan rallado.', 'Horneala a 200 °C sobre placa con rocío vegetal, 8-10 min por lado.', 'Herví el arroz 15-18 min y serví {arroz} cocido.', 'Ensalada de {vegetales} de verduras[ con {oliva} de aceite de oliva].'] },
   ],
   // Postre saludable: va dentro de la cena (nunca una comida suelta a la noche); sólo se suma en volumen alto.
   dessert: [
@@ -325,7 +337,7 @@ const STACC: Record<SlotKind, R[]> = {
     { title: 'Peceto al horno con papas al natural', parts: [P('nalga'), C('papa'), F('oliva'), X('vegetales', 150)], steps: ['Cociná {nalga} de peceto al horno a 200 °C, 25-30 min.', 'Herví {papa} de papa con cáscara.', 'Ensalada de {vegetales} de verduras con {oliva} de aceite de oliva.'] },
     { title: 'Merluza a la plancha con polenta cremosa y ensalada', parts: [P('merluza'), C('polenta'), F('oliva'), X('vegetales', 150)], steps: ['Cociná {merluza} de merluza a la plancha 3-4 min por lado.', 'Prepará {polenta} de polenta cremosa con agua y sal.', 'Ensalada de {vegetales} de verduras con {oliva} de aceite de oliva.'] },
     { title: 'Fideos de arroz sin TACC con bolognesa magra', parts: [P('picada'), C('fideos-sin-tacc'), F('oliva', { max: 10 }), X('tomate', 100)], steps: ['Dorá {picada} de carne picada con cebolla[ y {oliva} de aceite].', 'Sumá {tomate} de salsa de tomate (con sello Sin TACC) y cociná 10 min.', 'Mezclá con {fideos-sin-tacc} de fideos sin TACC, cocidos en una olla y colador propios.'] },
-    { title: 'Milanesas de peceto rebozadas en harina de arroz, al horno, con puré de calabaza', parts: [P('nalga'), C('papa'), X('harina-arroz', 20), X('huevo', 60), X('calabaza', 150)], steps: ['Pasá {nalga} de peceto en finas láminas por {huevo} batido y {harina-arroz} de harina de arroz.', 'Hornealas a 200 °C, 10 min por lado.', 'Pisá {papa} de papa y {calabaza} de calabaza hervidas.'] },
+    { title: 'Milanesas de peceto rebozadas en harina de arroz, al horno, con puré de calabaza', parts: [P('nalga'), C('papa'), COAT('harina-arroz'), X('huevo', 60), X('calabaza', 150)], steps: ['Pasá {nalga} de peceto en finas láminas por {huevo} batido y {harina-arroz} de harina de arroz.', 'Hornealas a 200 °C, 10 min por lado.', 'Pisá {papa} de papa y {calabaza} de calabaza hervidas.'] },
   ],
   pre: [
     { title: 'Banana con galletas de arroz y miel', parts: [C('banana'), X('galletas-arroz', 18), X('miel', 10)], steps: ['Comé {banana} de banana con {galletas-arroz} de galletas de arroz y {miel} de miel 60-90 min antes de entrenar.'] },
@@ -380,7 +392,7 @@ const VEG: Record<SlotKind, R[]> = {
   lunch: [
     { title: 'Guiso de lentejas con arroz y huevo duro + yogur de postre', parts: [P('huevo'), C('lentejas'), F('oliva', { max: 10 }), X('arroz', 80), X('vegetales', 150), X('yogur', 150)], steps: ['Cociná {lentejas} de lentejas con {vegetales} de cebolla, morrón y zanahoria[ y {oliva} de aceite].', 'Serví con {arroz} de arroz y {huevo} de huevo duro.', 'De postre, {yogur} de yogur (suma la proteína que le falta a la legumbre).'] },
     { title: 'Tofu grillado con arroz yamaní y verduras salteadas', parts: [P('tofu'), C('yamani'), F('oliva'), X('vegetales', 200)], steps: ['Grillá {tofu} de tofu firme en cubos con salsa de soja.', 'Saltá {vegetales} de verduras con {oliva} de aceite.', 'Serví con {yamani} de arroz yamaní.'] },
-    { title: 'Milanesas de soja al horno con puré de papa', parts: [P('soja-texturizada'), C('papa'), F('oliva'), X('huevo', 60), X('pan-rallado', 20)], steps: ['Mezclá {soja-texturizada} de soja texturizada hidratada con {huevo} y formá las milanesas.', 'Pasalas por {pan-rallado} de pan rallado y hornealas 10 min por lado.', 'Serví con puré de {papa} de papa y {oliva} de aceite de oliva.'] },
+    { title: 'Milanesas de soja al horno con puré de papa', parts: [P('soja-texturizada'), C('papa'), F('oliva'), X('huevo', 60), COAT()], steps: ['Mezclá {soja-texturizada} de soja texturizada hidratada con {huevo} y formá las milanesas.', 'Pasalas por {pan-rallado} de pan rallado y hornealas 10 min por lado.', 'Serví con puré de {papa} de papa y {oliva} de aceite de oliva.'] },
     { title: 'Ensalada completa de garbanzos, huevo y queso', parts: [P('huevo'), C('garbanzos'), F('oliva'), X('queso-light', 30), X('vegetales', 200)], steps: ['Mezclá {garbanzos} de garbanzos cocidos con {vegetales} de verduras.', 'Sumá {huevo} de huevo duro y {queso-light} de queso light en cubos.', 'Condimentá con {oliva} de aceite de oliva.'] },
     { title: 'Omelette de claras con queso, papas al horno y ensalada', parts: [P('claras', { min: 66 }), C('papa'), F('oliva'), X('huevo', 60), X('queso-light', 30), X('vegetales', 150)], steps: ['Batí {huevo} con {claras} y cociná el omelette con {queso-light} de queso light.', 'Asá {papa} de papa en gajos con {oliva} de aceite.', 'Sumá {vegetales} de ensalada.'] },
     { title: 'Polenta cremosa con salsa de tomate, huevo poché y queso', parts: [P('huevo'), C('polenta'), X('queso-light', 30), X('tomate', 100)], steps: ['Prepará {polenta} de polenta cremosa con agua y sal.', 'Cociná {huevo} poché en la salsa de {tomate} de tomate.', 'Serví con {queso-light} de queso por encima.'] },
@@ -701,6 +713,7 @@ function solve(rec: R, T: Tot, ctx: Ctx): Record<string, number> {
   rec.parts.forEach((p) => (g[p.id] = p.r === 'x' ? Math.min(fixedGrams(p, ctx), portionCap(p.id, ctx).max) : 0));
   const macro = (k: 'p' | 'c' | 'f', skip: string) => rec.parts.reduce((a, p) => (p.id === skip ? a : a + (FOOD_BY_ID[p.id][k] * g[p.id]) / 100), 0);
   for (let it = 0; it < 6; it++) {
+    recoat(rec, g);
     for (const k of ['p', 'c', 'f'] as const) {
       const part = rec.parts.find((p) => p.r === k);
       if (!part) continue;
@@ -714,7 +727,9 @@ function solve(rec: R, T: Tot, ctx: Ctx): Record<string, number> {
       g[part.id] = Math.min(hi, Math.max(lo, v));
     }
   }
+  recoat(rec, g);
   fitVolume(rec, g, ctx);
+  recoat(rec, g);
   return g;
 }
 
@@ -888,7 +903,15 @@ function nudge(w: Work, id: string, kcalWanted: number, ctx: Ctx, opts: { allowN
     delete g[id];
     w.added.delete(id);
   }
-  return (next - cur) * kpg;
+  // Milanesa: el pan rallado acompaña a la proteína.
+  const coat = w.recipes[0].parts.find((p) => p.coat);
+  let dCoat = 0;
+  if (coat && w.recipes[0].parts.some((p) => p.r === 'p' && p.id === id)) {
+    const was = g[coat.id] ?? 0;
+    recoat(w.recipes[0], g);
+    dCoat = ((g[coat.id] ?? 0) - was) * (kcalOf(FOOD_BY_ID[coat.id]) / 100);
+  }
+  return (next - cur) * kpg + dCoat;
 }
 
 function dayMacros(ws: Work[]): Tot {
@@ -1620,14 +1643,15 @@ function buildDay(sel: BankSelection, day: MealDay, tierB: boolean, target: Tot,
       }
       void spare;
       const opts = chosen.map(({ rec, g, mods }, i) => {
+        recoat(rec, g);
         const items = toItems(g);
         const combo: Combo = { ...rec, roles: [w.slot.role] };
         const base = titleFor(rec.title, g);
         const title = base + (i === 0 && rec === w.recipes[0] ? suffix : (mods ?? []).map((id) => moduleTitle(id, w.slot.kind)).join(''));
         const yieldInfo = recipeYield(rec, base);
         const nt = (t: string) => (night ? decaf(t) : t);
-        if (!withDessert) return { title: nt(title), items, steps: comboSteps(combo, items).map(nt), yieldInfo };
-        return { title: nt(`${title} + postre: ${dTitle.charAt(0).toLowerCase()}${dTitle.slice(1)}`), items: [...items, ...dItems.map((it) => ({ ...it, id: uid() }))], steps: [...comboSteps(combo, items), ...dSteps].map(nt), yieldInfo };
+        if (!withDessert) return { title: nt(title), items, steps: withBreadingNote(comboSteps(combo, items), title, items)!.map(nt), yieldInfo };
+        return { title: nt(`${title} + postre: ${dTitle.charAt(0).toLowerCase()}${dTitle.slice(1)}`), items: [...items, ...dItems.map((it) => ({ ...it, id: uid() }))], steps: [...withBreadingNote(comboSteps(combo, items), title, items)!, ...dSteps].map(nt), yieldInfo };
       });
       const [first, ...alts] = opts;
       return {
@@ -1809,9 +1833,10 @@ export function fitRecipeToMeal(base: R, meal: Meal, plan: Pick<AthletePlan, 'an
           break;
         }
       }
+  recoat(rec, g);
   const items = toItems(g);
   const recItems = items.filter((i) => !w.added.has(i.foodId ?? ''));
   const extra = items.filter((i) => w.added.has(i.foodId ?? '')).map((i) => `Sumá ${i.grams} g de ${FOOD_BY_ID[i.foodId!].name.split(' (')[0].toLowerCase()} para completar la comida.`);
   const baseTitle = titleFor(rec.title, g);
-  return { title: baseTitle + [...w.added].map((id) => moduleTitle(id, slot.kind)).join(''), items, steps: [...comboSteps({ ...rec, roles: [meal.role] }, recItems), ...extra], yieldInfo: recipeYield({ ...rec, yieldInfo: rec.yieldInfo ?? base.yieldInfo }, baseTitle) };
+  return { title: baseTitle + [...w.added].map((id) => moduleTitle(id, slot.kind)).join(''), items, steps: withBreadingNote([...comboSteps({ ...rec, roles: [meal.role] }, recItems), ...extra], rec.title, items)!, yieldInfo: recipeYield({ ...rec, yieldInfo: rec.yieldInfo ?? base.yieldInfo }, baseTitle) };
 }

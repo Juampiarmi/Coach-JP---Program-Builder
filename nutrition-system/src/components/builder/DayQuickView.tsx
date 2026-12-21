@@ -1,6 +1,6 @@
 'use client';
 
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { AlertTriangle, ChevronDown, Dumbbell, Minus, Plus, RefreshCcw, Scale, SlidersHorizontal } from 'lucide-react';
 import { trainingOf } from '@/lib/agenda';
 import { allergiesOf, foodIsSafe } from '@/lib/allergens';
@@ -12,6 +12,8 @@ import type { AthletePlan, DayMode, FoodItem, Meal } from '@/lib/types';
 import { usePlanStore } from '@/store/usePlanStore';
 import { cx } from '../hud/primitives';
 import { BankSwapButton, CrossSwapButton } from './OptionTools';
+import { WeekGrid } from './WeekGrid';
+import { breadingInfo } from '@/lib/breading';
 
 const TAG: Record<Moment, string> = {
   desayuno: 'border-white/15 text-ink',
@@ -39,6 +41,16 @@ export function DayQuickView() {
   const hasOn = plan.meals.some((m) => m.day !== 'off');
   const [day, setDay] = useState<DayMode>(hasOn ? 'on' : 'off');
   const [open, setOpen] = useState(true);
+  const [view, setView] = useState<'dia' | 'semana'>('dia');
+  const [focus, setFocus] = useState<string | null>(null);
+  // Desde la grilla semanal: se abre el día y se lleva la vista a esa comida (resaltada un momento).
+  useEffect(() => {
+    if (!focus || view !== 'dia') return;
+    const el = document.querySelector(`[data-qv-meal="${focus}"]`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const t = setTimeout(() => setFocus(null), 2200);
+    return () => clearTimeout(t);
+  }, [focus, view]);
   const tel = computeTelemetry(plan);
   const target = day === 'on' ? { ...tel.gramsOn, kcal: tel.kcalOn } : { ...tel.gramsOff, kcal: tel.kcalOff };
   const got = dayTotals(plan.meals, day);
@@ -60,6 +72,29 @@ export function DayQuickView() {
             <span className="block text-[12.5px] text-steel">Todo el día de un vistazo y los cambios en la misma tarjeta.</span>
           </span>
         </button>
+        <div className="flex rounded-lg border border-line bg-carbon p-0.5" role="group" aria-label="Vista">
+          {(
+            [
+              ['dia', 'Día'],
+              ['semana', 'Semana'],
+            ] as const
+          ).map(([v, l]) => (
+            <button
+              key={v}
+              type="button"
+              data-qv-view={v}
+              aria-pressed={view === v}
+              onClick={() => {
+                setView(v);
+                setOpen(true);
+              }}
+              className={cx('min-h-[40px] rounded-md px-3 text-[12.5px] font-semibold', view === v ? 'bg-fire/15 text-ink' : 'text-mute hover:text-steel')}
+            >
+              {l}
+            </button>
+          ))}
+        </div>
+        {view === 'dia' && (
         <div className="flex rounded-lg border border-line bg-carbon p-0.5" role="group" aria-label="Día">
           {(
             [
@@ -79,8 +114,19 @@ export function DayQuickView() {
             </button>
           ))}
         </div>
+        )}
       </div>
-      {open && (
+      {open && view === 'semana' && (
+        <WeekGrid
+          plan={plan}
+          onPick={(mode, id) => {
+            setDay(mode);
+            setView('dia');
+            setFocus(id);
+          }}
+        />
+      )}
+      {open && view === 'dia' && (
         <>
           <div data-qv-totals className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {(
@@ -108,7 +154,7 @@ export function DayQuickView() {
             {meals.map((m, i) => (
               <Fragment key={m.id}>
                 {i === trainIdx && <TrainingStrip label={`Entreno ${hm(tr.start)}–${hm(tr.end)}`} />}
-                <QuickMealCard meal={m} day={day} plan={plan} />
+                <QuickMealCard meal={m} day={day} plan={plan} focused={focus === m.id} />
               </Fragment>
             ))}
             {trainIdx === meals.length && <TrainingStrip label={`Entreno ${hm(tr.start)}–${hm(tr.end)}`} />}
@@ -127,7 +173,7 @@ function TrainingStrip({ label }: { label: string }) {
   );
 }
 
-function QuickMealCard({ meal, day, plan }: { meal: Meal; day: DayMode; plan: AthletePlan }) {
+function QuickMealCard({ meal, day, plan, focused }: { meal: Meal; day: DayMode; plan: AthletePlan; focused?: boolean }) {
   const moment = mealMoment(meal, plan, day);
   const t = sum(meal.items);
   const kcal = kcalOf(t);
@@ -139,9 +185,10 @@ function QuickMealCard({ meal, day, plan }: { meal: Meal; day: DayMode; plan: At
   const ingr = mainIngredients(meal.items);
   const title = meal.title || ingr.slice(0, 2).map((i) => shortName(i.food)).join(' con ');
   const dessert = hasDessert(meal);
+  const bread = breadingInfo(meal.title, meal.items);
 
   return (
-    <li data-qv-meal={meal.id} data-qv-moment={moment} className="rounded-xl border border-line bg-carbon/60 p-3">
+    <li data-qv-meal={meal.id} data-qv-moment={moment} data-qv-focused={focused ? '1' : undefined} className={cx('rounded-xl border bg-carbon/60 p-3 transition', focused ? 'border-fire ring-2 ring-fire/40' : 'border-line')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-mono text-[13px] font-bold text-cyan-hud">{meal.time}</span>
         <span className="min-w-0 text-[14.5px] font-bold text-ink">{meal.name}</span>
@@ -168,6 +215,11 @@ function QuickMealCard({ meal, day, plan }: { meal: Meal; day: DayMode; plan: At
           );
         })}
       </ul>
+      {bread && (
+        <p data-qv-breading className="mt-2 rounded-md border border-[#E5C378]/30 bg-[#E5C378]/[0.06] px-2 py-1.5 text-[12px] leading-snug text-[#E5C378]">
+          🍞 {bread.note}
+        </p>
+      )}
       {flags.length > 0 && (
         <ul data-qv-flags className="mt-2 space-y-1">
           {flags.map((f) => (

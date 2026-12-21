@@ -71,6 +71,8 @@ const runtime = String.raw`
     extras: store.get('extras:' + today, {}),
     free: store.get('free:' + today, {}),
     opt: store.get('opt:' + today, {}),
+    week: store.get('weekView', false),
+    wk: null,
     dsClosed: store.get('dsClosed', {}),
     rebal: store.get('rebal:' + today, {}),
     outDrinks: [],
@@ -984,6 +986,7 @@ const runtime = String.raw`
   function open(bg, sh, h) { sh.innerHTML = '<div class="grab"></div>' + h; bg.className = 'sheet-bg open'; sh.className = 'sheet open'; }
 
   function renderPanel(bg, sh) {
+    if (S.panel === 'wk') return open(bg, sh, wkPanel());
     if (S.panel === 'install') {
       var steps = S.itab === 'ios'
         ? ['Abrí este link en <b>Safari</b> (en Chrome de iPhone no aparece la opción).', 'Tocá <b>Compartir</b> (cuadrado con flecha hacia arriba ⬆).', 'Deslizá y elegí <b>«Agregar a inicio»</b>.', 'Tocá <b>Agregar</b>: el ícono Nutrition queda en tu pantalla.']
@@ -1974,6 +1977,99 @@ const runtime = String.raw`
   ];
 
   // ---------- Render principal ----------
+  // =================== GRILLA SEMANAL ===================
+  // Lunes a domingo con su tipo de día (según los días de entreno), totales del día y la Opción 1 de cada comida.
+  // La columna de comidas queda fija a la izquierda y los días se deslizan dentro de la grilla (nunca la página).
+  var WK_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  var WK_SHORT = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  var WK_ROWS = [['desayuno', 'Desayuno'], ['colacion-am', 'Colación'], ['almuerzo', 'Almuerzo'], ['colacion-pm', 'Colación de tarde'], ['pre', 'Pre-entreno'], ['merienda', 'Merienda / Post'], ['colacion-noche', 'Colación'], ['cena', 'Cena']];
+  function wkMode(wd) {
+    var on = (D.trainingWeekdays || []).indexOf(wd) >= 0;
+    var hasOn = D.meals.some(function (m) { return m.day !== 'off'; }), hasOff = D.meals.some(function (m) { return m.day !== 'on'; });
+    return on ? (hasOn ? 'on' : 'off') : (hasOff ? 'off' : 'on');
+  }
+  function wkRow(m, mode, lunchAt) {
+    if (m.role === 'breakfast') return 'desayuno';
+    if (m.role === 'lunch') return 'almuerzo';
+    if (m.role === 'dinner') return 'cena';
+    var t = toMin(m.time), st = toMin(D.training.time), en = st + Math.max(15, Number(D.training.minutes) || 60);
+    if (mode === 'on') {
+      if ((m.role === 'peri' || /antes de entrenar|pre-?entreno/i.test(m.name)) && t <= st) return 'pre';
+      if (t < st && st - t <= 120) return 'pre';
+      if (t >= en && t <= en + 120) return 'merienda';
+    }
+    if (/merienda/i.test(m.name)) return 'merienda';
+    if (t < lunchAt) return 'colacion-am';
+    return t >= 19 * 60 + 30 ? 'colacion-noche' : 'colacion-pm';
+  }
+  function wkDish(title, items) {
+    var t = String(title || '').split(' + ')[0].replace(/\s*\(o [^)]*\)/g, '').trim();
+    if (t) return t;
+    return items.slice().sort(function (a, b) { return b.grams - a.grams; }).slice(0, 2).map(function (i) { return String(i.food).split(' (')[0]; }).join(' con ');
+  }
+  function wkData() {
+    var by = { on: {}, off: {} }, tot = { on: { p: 0, c: 0, f: 0, k: 0 }, off: { p: 0, c: 0, f: 0, k: 0 } };
+    ['on', 'off'].forEach(function (mode) {
+      var list = mealsFor(mode, {}, {}, {}, {}).filter(function (x) { return x.m.id !== '__out'; });
+      var lunch = list.filter(function (x) { return x.m.role === 'lunch'; })[0], lunchAt = lunch ? toMin(lunch.m.time) : 13 * 60;
+      list.forEach(function (x) {
+        var eat = x.items.filter(function (i) { return i.foodId !== 'isotonica'; });
+        var t = eat.reduce(function (a, i) { return { p: a.p + i.p, c: a.c + i.c, f: a.f + i.f }; }, { p: 0, c: 0, f: 0 });
+        var k = t.p * 4 + t.c * 4 + t.f * 9;
+        tot[mode] = { p: tot[mode].p + t.p, c: tot[mode].c + t.c, f: tot[mode].f + t.f, k: tot[mode].k + k };
+        var key = wkRow(x.m, mode, lunchAt);
+        if (by[mode][key]) {
+          var keys = WK_ROWS.map(function (r) { return r[0]; }), from = keys.indexOf(key);
+          key = keys.slice(from + 1).filter(function (q) { return /^colacion/.test(q) && !by[mode][q]; })[0];
+          if (!key) return;
+        }
+        by[mode][key] = { m: x.m, kcal: k, dish: wkDish(x.m.title, x.items) };
+      });
+    });
+    return { by: by, tot: tot };
+  }
+  function weekGridHtml() {
+    var d = wkData(), todayWd = new Date(S.date + 'T12:00:00').getDay();
+    var rows = WK_ROWS.filter(function (r) { return d.by.on[r[0]] || d.by.off[r[0]]; });
+    var h = '<section class="wk" data-week-grid><div class="wk-scroll" data-wg-scroll><div class="wk-grid" role="table" aria-label="Plan de la semana">';
+    h += '<div class="wk-corner" role="columnheader">SEMANA</div>';
+    WK_ORDER.forEach(function (wd) {
+      var mode = wkMode(wd), t = d.tot[mode];
+      h += '<div class="wk-day ' + mode + (wd === todayWd ? ' today' : '') + '" role="columnheader" data-wg-day="' + wd + '" data-wg-mode="' + mode + '"><div class="wk-dh"><b>' + WK_SHORT[wd] + '</b><span class="wk-badge ' + mode + '" data-wg-badge>' + (mode === 'on' ? '🏋️ Entreno' : '😴 Descanso') + '</span></div>';
+      h += '<div class="wk-tot" data-wg-total><b>' + n0(t.k) + '</b> kcal<span>HC ' + n0(t.c) + ' · P ' + n0(t.p) + ' · G ' + n0(t.f) + '</span></div></div>';
+    });
+    rows.forEach(function (r) {
+      h += '<div class="wk-rh" role="rowheader" data-wg-row="' + r[0] + '">' + r[1] + '</div>';
+      WK_ORDER.forEach(function (wd) {
+        var mode = wkMode(wd), c = d.by[mode][r[0]];
+        if (!c) { h += '<div class="wk-empty" role="cell"></div>'; return; }
+        h += '<button class="wk-cell ' + mode + '" role="cell" data-wkcell="' + esc(c.m.id) + '|' + mode + '" data-wg-cell="' + wd + '|' + r[0] + '"><span class="wk-t">' + esc(c.m.time) + '</span><span class="wk-n">' + esc(c.dish) + '</span><span class="wk-k">' + n0(c.kcal) + ' kcal</span></button>';
+      });
+    });
+    h += '</div></div><p class="wk-foot">Tocá una comida para ver ingredientes, pasos y sus opciones. Deslizá para ver toda la semana.</p></section>';
+    return h;
+  }
+  function wkPanel() {
+    var w = S.wk || {}, meal = D.meals.filter(function (m) { return m.id === w.meal; })[0];
+    if (!meal) return '<button class="xclose" data-close="1" aria-label="Cerrar">✕</button><p class="muted">Esta comida ya no está en el plan.</p>';
+    var o = {}; o[meal.id] = w.opt || 1;
+    var x = mealsFor(w.mode, {}, {}, o, {}).filter(function (q) { return q.m.id === meal.id; })[0];
+    var alts = mealAlts(meal), title = x.alt ? x.alt.title : meal.title;
+    var steps = ((x.alt || meal).steps || []);
+    var h = '<button class="xclose" data-close="1" aria-label="Cerrar">✕</button><div class="tag">[ ' + (w.mode === 'on' ? 'DÍA DE ENTRENO' : 'DÍA DE DESCANSO') + ' · ' + esc(meal.time) + ' ]</div><h3>' + esc(mealName(meal, w.mode)) + '</h3>';
+    if (alts.length) {
+      h += '<div class="opt-tabs' + (alts.length > 2 ? ' many' : '') + '" data-wk-opts>';
+      for (var on = 1; on <= alts.length + 1; on++) h += '<button data-wkopt="' + on + '" class="' + (x.opt === on ? 'on' : '') + '">Opción ' + on + '</button>';
+      h += '</div>';
+    }
+    if (title) h += '<p class="wk-title"><b>' + esc(title) + '</b></p>';
+    h += '<p class="muted wk-mac">' + n0(x.kcal) + ' kcal · ' + mshort(x.t.p, x.t.c, x.t.f) + '</p>';
+    h += '<div class="dsub">INGREDIENTES</div><ul class="ing">' + x.items.filter(function (it) { return it.grams > 0 && !it.free; }).map(function (it) { var hint = unitHintFor(it.foodId, it.grams); return '<li><b>' + n0(it.grams) + ' g</b> ' + esc(it.food) + (hint ? ' <em>' + hint + '</em>' : '') + '</li>'; }).join('') + '</ul>';
+    if (steps.length) h += '<div class="dsub">PREPARACIÓN</div><ol class="psteps">' + steps.map(function (st) { return '<li>' + esc(st) + '</li>'; }).join('') + '</ol>';
+    if (w.mode === S.mode && x.opt > 1) h += '<button class="cta-sm" data-wkuse="1">Comer la Opción ' + x.opt + ' hoy</button>';
+    return h;
+  }
+
   function render() {
     try {
       renderUnsafe();
@@ -2039,8 +2135,10 @@ const runtime = String.raw`
       h += '<section class="card alert"><div class="tag" style="margin-bottom:6px">[ ' + esc(p.tag) + ' ]</div><div style="font-weight:700;font-size:16px;color:#FFFFFF">' + esc(p.title) + '</div><p class="muted" style="font-size:13px;margin-top:4px">' + esc(p.body) + '</p></section>';
     });
 
-    h += '<div class="sec"><span class="tag">[ COMIDAS DEL DÍA ]</span><span class="prog">Tocá <b>Cambiar</b> para elegir otro alimento ' + helpBtn('swap') + '</span></div>' + helpLine('swap');
-    list.forEach(function (x) {
+    h += '<div class="wk-switch" role="group" aria-label="Vista"><button data-wview="dia" class="' + (S.week ? '' : 'on') + '">Día</button><button data-wview="semana" class="' + (S.week ? 'on' : '') + '">Semana</button></div>';
+    if (S.week) h += '<div class="sec"><span class="tag">[ TU SEMANA ]</span><span class="prog">Lunes a domingo, Opción 1</span></div>' + weekGridHtml();
+    else h += '<div class="sec"><span class="tag">[ COMIDAS DEL DÍA ]</span><span class="prog">Tocá <b>Cambiar</b> para elegir otro alimento ' + helpBtn('swap') + '</span></div>' + helpLine('swap');
+    if (!S.week) list.forEach(function (x) {
       var m = x.m;
       var done = !!S.checks[m.id];
       h += '<section class="card meal' + (done ? ' done' : '') + '" id="meal-' + esc(m.id) + '">';
@@ -2377,7 +2475,7 @@ const runtime = String.raw`
   // ---------- Eventos ----------
   document.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target && e.target.id === 'w-in') { e.preventDefault(); saveWeight(); } });
   document.addEventListener('click', function (e) {
-    var el = e.target.closest('[data-mode],[data-check],[data-swap],[data-pick],[data-itab],[data-panel],[data-cup],[data-water],[data-shopcheck],[data-copyshop],[data-shopreset],[data-photo],[data-aicfg],[data-tl],[data-close],[data-rmextra],[data-day],[data-dir],[data-scantab],[data-portion],[data-scene],[data-imputar],[data-drink],[data-outfood],[data-outfoodrm],[data-outrebal],[data-unfree],[data-washop],[data-shopcouple],[data-fridgeuse],[data-fradd],[data-guidego],[data-frauto],[data-batchcopy],[data-batchwa],[data-batchmode],[data-batchdone],[data-batchreset],[data-storyshare],[data-dessert],[data-storykind],[data-storymetric],[data-storyphoto],[data-scanstory],[data-opt],[data-hy],[data-wsave],[data-ci],[data-cisave],[data-goto],[data-welcome],[data-migrate],[data-help],#sheet-bg,#install,#reset');
+    var el = e.target.closest('[data-mode],[data-check],[data-swap],[data-pick],[data-itab],[data-panel],[data-cup],[data-water],[data-shopcheck],[data-copyshop],[data-shopreset],[data-photo],[data-aicfg],[data-tl],[data-close],[data-rmextra],[data-day],[data-dir],[data-scantab],[data-portion],[data-scene],[data-imputar],[data-drink],[data-outfood],[data-outfoodrm],[data-outrebal],[data-unfree],[data-washop],[data-shopcouple],[data-fridgeuse],[data-fradd],[data-guidego],[data-frauto],[data-batchcopy],[data-batchwa],[data-batchmode],[data-batchdone],[data-batchreset],[data-storyshare],[data-dessert],[data-storykind],[data-storymetric],[data-storyphoto],[data-scanstory],[data-opt],[data-wview],[data-wkcell],[data-wkopt],[data-wkuse],[data-hy],[data-wsave],[data-ci],[data-cisave],[data-goto],[data-welcome],[data-migrate],[data-help],#sheet-bg,#install,#reset');
     if (!el) return;
     var ds = el.dataset;
     if (ds.close) { S.ci = null; return closeSheet(); }
@@ -2419,6 +2517,14 @@ const runtime = String.raw`
       store.set('rebal:' + S.date, S.rebal);
       store.set('free:' + S.date, S.free);
       return render();
+    }
+    if (ds.wview) { S.week = ds.wview === 'semana'; store.set('weekView', S.week); haptic(); return render(); }
+    if (ds.wkcell) { var wc = ds.wkcell.split('|'); S.wk = { meal: wc[0], mode: wc[1], opt: 1 }; S.panel = 'wk'; haptic(); return renderSheet(); }
+    if (ds.wkopt) { if (S.wk) S.wk.opt = +ds.wkopt; haptic(); return renderSheet(); }
+    if (ds.wkuse && S.wk) {
+      S.opt[S.wk.meal] = S.wk.opt; store.set('opt:' + S.date, S.opt);
+      toast('Listo: hoy comés la Opción ' + S.wk.opt);
+      closeSheet(); return render();
     }
     if (ds.opt) {
       var po = ds.opt.split('|');

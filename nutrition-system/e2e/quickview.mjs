@@ -2,7 +2,8 @@
 // asigna el plan sugerido (Rendimiento) y se revisa el día completo en orden cronológico con sus momentos
 // (pre / post entreno, colación, postre), macros e ingredientes, y las acciones en la misma tarjeta: cambiar plato,
 // ingredientes (gramos y reemplazo cruzado), ajustar gramos y regenerar. A 1280, 390 y 360 px sin scroll
-// horizontal y con botones táctiles de 44 px. Uso: npm run test:e2e
+// horizontal y con botones táctiles de 44 px. También la grilla semanal (lunes a domingo, entreno / descanso).
+// Uso: npm run test:e2e
 import { createServer } from 'node:http';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
@@ -135,6 +136,26 @@ for (const w of [390, 360]) {
 if (process.env.SHOTS) {
   await page.setViewportSize({ width: 1280, height: 900 });
   await qv.screenshot({ path: `${process.env.SHOTS}/quickview-1280.png` });
+}
+// 7 · Grilla semanal (Builder): lunes a domingo, Entreno / Descanso, totales, Opción 1 y celda → editor del día.
+for (const w of [1280, 390, 360]) {
+  await page.setViewportSize({ width: w, height: 900 });
+  await qv.locator('[data-qv-view="semana"]').click();
+  await page.waitForSelector('[data-week-grid]');
+  const wdays = await page.locator('[data-week-grid] [data-wg-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-wg-mode')));
+  const wtxt = await page.locator('[data-week-grid] [data-wg-day]').allInnerTexts();
+  check(wdays.length === 7 && wdays.filter((m) => m === 'on').length === 5 && /^LUN/i.test(wtxt[0]) && /^DOM/i.test(wtxt[6]), `Grilla ${w} px: Lun → Dom con ${wdays.filter((m) => m === 'on').length} días de entreno`);
+  check(wtxt.every((t) => /kcal/.test(t) && /HC \d+ · P \d+ · G \d+/.test(t)), `Grilla ${w} px: totales kcal y HC / P / G por día`);
+  const wrows = await page.locator('[data-week-grid] [data-wg-row]').evaluateAll((els) => els.map((e) => e.getAttribute('data-wg-row')));
+  check(wrows[0] === 'desayuno' && wrows[wrows.length - 1] === 'cena', `Grilla ${w} px: filas ${wrows.join(' · ')}`);
+  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  const right = await page.locator('[data-wg-scroll]').evaluate((e) => e.getBoundingClientRect().right);
+  check(over <= 0 && right <= w + 0.5, `Grilla ${w} px: sin scroll horizontal de la página (${over}) y grilla dentro de la pantalla`);
+  if (process.env.SHOTS) await page.locator('[data-week-grid]').screenshot({ path: `${process.env.SHOTS}/week-builder-${w}.png` });
+  await page.locator('[data-wg-cell="6|almuerzo"]').click();
+  await page.waitForSelector('[data-qv-focused="1"]');
+  const fm = await page.locator('[data-qv-focused="1"]').getAttribute('data-qv-moment');
+  check(fm === 'almuerzo' && (await qv.locator('[data-qv-day="off"]').getAttribute('aria-pressed')) === 'true' && (await page.locator('[data-qv-focused="1"] [data-qv-bank]').count()) === 1, `Grilla ${w} px: el almuerzo del sábado abre el día de descanso con Cambiar plato / Ingredientes / Ajustar`);
 }
 check(errs.length === 0, `Sin errores de JS ${errs.join(' | ')}`);
 await browser.close();

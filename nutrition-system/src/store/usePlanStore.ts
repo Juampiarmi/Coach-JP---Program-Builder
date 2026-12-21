@@ -14,6 +14,7 @@ import { swapBase } from '@/lib/baseSwap';
 import { setCoachPhone as setCoachContact } from '@/lib/coachContact';
 import { QUICK_SWAPS, quickSwapItems } from '@/lib/quickSwaps';
 import { CROSS_TARGETS, crossSwapItems } from '@/lib/crossSwaps';
+import { fixBreading } from '@/lib/breading';
 import { mirrorForPartner } from '@/lib/couple';
 import { previewAssign, previewTriple, type AssignPreview, type BankSource } from '@/lib/bankAssign';
 import { useFoodDbStore } from '@/store/useFoodDbStore';
@@ -462,8 +463,11 @@ export const usePlanStore = create<PlanState>()(
           else merged.push({ ...it });
         }
         const items = compensateSwap(merged, itemId, { ...before, f: before.f - extra.f, c: before.c - extra.c }).items;
+        const bc = { sex: s.plan.profile.sex, role: meal.role };
         const next = mapMeal(s.plan, mealId, (m) =>
-          slot === 0 ? fitAltsToMain({ ...m, items }) : { ...m, alts: (m.alts ?? []).map((a, k) => (k === slot - 1 ? { ...a, items, steps: refreshSteps(a, items) } : a)) },
+          slot === 0
+            ? fitAltsToMain(fixBreading({ ...m, items }, bc))
+            : { ...m, alts: (m.alts ?? []).map((a, k) => (k === slot - 1 ? fixBreading({ ...a, items, steps: refreshSteps(a, items) }, bc) : a)) },
         );
         commitWithPartner(set, s, next);
         return true;
@@ -553,10 +557,10 @@ export const usePlanStore = create<PlanState>()(
 
       setItemGrams: (mealId, itemId, grams) =>
         set((s) => ({
-          plan: mapMeal(s.plan, mealId, (m) => ({
-            ...m,
-            items: m.items.map((i) => (i.id === itemId ? rescaleItem(i, Math.max(0, grams)) : i)),
-          })),
+          // Milanesa: si cambian los gramos de la carne, el pan rallado la sigue y la guarnición compensa sus HC.
+          plan: mapMeal(s.plan, mealId, (m) =>
+            fixBreading({ ...m, items: m.items.map((i) => (i.id === itemId ? rescaleItem(i, Math.max(0, grams)) : i)) }, { sex: s.plan.profile.sex, role: m.role }),
+          ),
         })),
 
       // Swap matrix: el alimento nuevo iguala el macro ancla y la comida compensa grasa / carbos para no descuadrarse.
@@ -566,7 +570,7 @@ export const usePlanStore = create<PlanState>()(
             const before = m.items.find((i) => i.id === itemId);
             if (!before) return m;
             const items = m.items.map((i) => (i.id === itemId ? { ...itemFromFood(foodId, swapGrams(i, foodId)), id: i.id } : i));
-            return fitAltsToMain({ ...m, items: compensateSwap(items, itemId, before).items });
+            return fitAltsToMain(fixBreading({ ...m, items: compensateSwap(items, itemId, before).items }, { sex: s.plan.profile.sex, role: m.role }));
           }),
         })),
 
@@ -610,7 +614,7 @@ export const usePlanStore = create<PlanState>()(
                 if (dup) Object.assign(dup, itemFromFood(dup.foodId!, dup.grams + it.grams), { id: dup.id });
                 else merged.push({ ...it });
               }
-              return fitAltsToMain({ ...m, items: merged });
+              return fitAltsToMain(fixBreading({ ...m, items: merged }, { sex: s.plan.profile.sex, role: m.role }));
             }),
           };
         }),
