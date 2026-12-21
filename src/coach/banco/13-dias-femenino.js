@@ -118,16 +118,20 @@
 
   /* ---------- split de 3 días: Pierna A / Torso / Pierna B ---------- */
   S('F_PA', { corto: 'PIERNA A', nombre: 'Pierna A', titulo: 'Pierna A · Glúteos y Cuádriceps', calentamiento: 'glute', chips: ['Pierna A', 'Hip thrust + hack'],
-    foco: 'Pierna A con énfasis en glúteos y cuádriceps: el hip thrust con barra marca la carga del día y el hack squat suma cuádriceps con el torso apoyado. Después, la sentadilla búlgara con el torso inclinado junto al gemelo a una pierna y la extensión de cuádriceps junto a las elevaciones laterales. Anotá los kilos de los dos básicos.',
+    foco: 'Pierna A con énfasis en glúteos y cuádriceps: el hip thrust con barra marca la carga del día y el hack squat suma cuádriceps con el torso apoyado. Después vienen la sentadilla búlgara con el torso inclinado, la extensión de cuádriceps, el gemelo a una pierna y las elevaciones laterales. Anotá los kilos de los dos básicos.',
     bloques: [
       { tipo: 'principal', ej: 'Hip thrust con barra', series: 4, reps: '6-8', rir: 1, descanso: 150, tempo: ['2012'], avanzado: { series: 5 },
         nota: 'Espalda alta apoyada, mentón al pecho, pies bajo las rodillas y pausa de 2 segundos arriba. Anotá los kilos y no regales la pausa.' },
-      { tipo: 'compuesto', ej: 'Hack squat', series: 3, reps: '8-10', rir: 1, descanso: 120, tempo: ['3110'], avanzado: { series: 4 },
+      { tipo: 'compuesto', ej: 'Hack squat', series: 3, reps: '8-10', rir: 1, descanso: 120, tempo: ['3110'], soloIntermedio: true,
         nota: 'Espalda apoyada, pies a media altura y bajada de 3 segundos hasta una flexión profunda.' },
+      { tipo: 'biset', ej: ['Hack squat', 'Elevaciones laterales con mancuernas'], series: 4, reps: ['8-10', '12-15'], rir: [1, '0-1'], descanso: 120, tempo: ['3110', ''], tecnica: 'drop', soloAvanzado: true,
+        nota: 'Hack con la espalda apoyada, pies a media altura y bajada de 3 segundos hasta una flexión profunda; las laterales, de pie al lado de la máquina, sin apurar el descanso antes de volver al hack.' },
       { tipo: 'biset', ej: ['Sentadilla búlgara con torso inclinado', 'Elevación de talones a una pierna'], series: [3, 4], reps: ['8-10', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
-        avanzado: { series: [4, 5], rir: [1, '0-1'] }, nota: 'Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco. En la ronda que sobra hacés solo el gemelo.' },
-      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Elevaciones laterales con mancuernas'], series: [3, 4], reps: ['12-15', '12-15'], rir: 1, descanso: 60,
-        avanzado: { series: 4, rir: '0-1', tecnica: 'drop' }, nota: 'Cuádriceps con 1 segundo apretando arriba y laterales de pie al lado de la máquina. En la ronda que sobra hacés solo las laterales.' },
+        avanzado: { series: 4, rir: [1, '0-1'] }, nota: [['Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco. En la ronda que sobra hacés solo el gemelo.', 'Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco.']] },
+      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Elevaciones laterales con mancuernas'], series: [3, 4], reps: ['12-15', '12-15'], rir: 1, descanso: 60, soloIntermedio: true,
+        nota: 'Cuádriceps con 1 segundo apretando arriba y laterales de pie al lado de la máquina. En la ronda que sobra hacés solo las laterales.' },
+      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Hip thrust a una pierna'], series: 4, reps: ['12-15', '10-12'], rir: ['0-1', 1], descanso: 60, tempo: ['', '2012'], soloAvanzado: true,
+        nota: 'Extensión con 1 segundo apretando arriba; el hip thrust a una pierna, con la espalda en un banco al lado de la máquina y una mancuerna sobre la cadera.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'cinta' }
     ] });
