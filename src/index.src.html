@@ -6946,6 +6946,8 @@ function jpLimpiarNombreEj(s){
 }
 const IMP_RX_REST_SB = /\b(?:rest|descanso|pausa)\b\s*[:=\-–]?\s*(?:(\d{1,2})\s*:\s*(\d{2})|(\d+(?:[.,]\d+)?)\s*(min(?:utos?)?|m|'|seg(?:undos?)?|segs?|sec|s|")?(?![a-záéíóú]))/i;
 function impDosisSB(texto){
+  /* v101: «3x40 seg» / «3x40 s» / «3 x 30 metros» -> «3x40s» / «3x30m» (antes se perdía la unidad y quedaban 40 repeticiones) */
+  texto = String(texto == null ? '' : texto).replace(/(^|[^\w])(\d+)\s*x\s*(\d+(?:\s*-\s*\d+)?)\s+(seg(?:undos?)?|s|m|mts?|metros)\b(?!\s*\/)/gi, (q, p, a, b, u) => p + a + 'x' + b.replace(/\s+/g, '') + (/^m/i.test(u) ? 'm' : 's'));
   /* carga prescripta en kilos ("| 80 kg", "@ 80 kg", "Carga: 80 kg"): se separa antes del parser canónico y viaja en d.carga hasta la línea de dosis */
   let carga = '';
   const mkg = String(texto == null ? '' : texto).match(/(?:@\s*|\|\s*|\bcarga\s*:?\s*)(\d+(?:[.,]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?)\s*kgs?\b/i);
@@ -7011,6 +7013,8 @@ function impPushLineaSports(bloque, t, avisos){
     return;
   }
   const x = impDosisSB(t);
+  /* v101: «15 min | RPE 5-6» (cardio por tiempo, sin series): el renglón queda entero; antes quedaba solo «RPE 5-6» */
+  if(x.soloDosis && !x.d.sets && !/^\s*(?:rest|descanso|pausa|tempo|rir|rpe)\b/i.test(t) && /(?:^|[^\w])\d+(?:[.,]\d+)?\s*(?:min(?:utos?)?|m|km|seg(?:undos?)?|s|cal(?:or[ií]as)?)(?![\wáéíóú])/i.test(t.replace(IMP_RX_REST_SB, ''))){ bloque.items.push(t); bloque._g = null; return; }
   /* texto libre (nombre de un 2.º ejercicio del biset, nota, dosis con aclaraciones): se conserva en su
      lugar y corta el grupo, así el "Rest" que sigue queda DESPUÉS de esa línea y no pegado al ejercicio anterior */
   if(!x.soloDosis && !x.nombre){ bloque.items.push(t); bloque._g = null; return; }
@@ -7211,7 +7215,7 @@ function impNormalizarListaBloques(texto){
       if(k > 0){ const n0 = partes.slice(0, k).join(' / '), dn = desrotular(n0); cambio = true; armar(dn && dn.nombre ? dn.t : n0, partes.slice(k)).forEach(x => out.push(x)); continue; }
     }
     /* «- Back squat» (o «Ejercicio: Back squat») con la dosis en los renglones de abajo, uno por tramo */
-    const dn = desrotular(t), esNom = dn ? dn.nombre : (!esDosis(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && sinVineta(t).length <= 70 && !/[.;:]\s*$/.test(t));
+    const dn = desrotular(t), esNom = dn ? dn.nombre : (!esDosis(t) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && sinVineta(t).length <= 70 && !/[.;:]\s*$/.test(t) && !(() => { try{ return impDosisSB(sinVineta(t)).tieneDosis; }catch(e){ return false; } })());      /* v101: «- Monster walk 2x10 · RPE 6» ya trae su dosis */
     if(esNom){
       const tramos = []; let j = i + 1;
       while(j < ls.length && String(ls[j]).trim() && esDosis(ls[j])){ tramos.push(ls[j]); j++; }
@@ -7223,17 +7227,178 @@ function impNormalizarListaBloques(texto){
   /* sin nada para normalizar, el texto vuelve tal cual (formato de siempre: ni un espacio cambia) */
   return cambio && out.join('\n') !== ls.join('\n') ? out.join('\n') : String(texto == null ? '' : texto);
 }
+/* v101 · FORMATO CON PIPES (texto de otro asistente):
+     META_DIA: Glúteo y cuádriceps                       -> foco del día (nunca un bloque «Sin clasificar»)
+     BLOQUE 2: Fuerza principal | TIPO: Fuerza | DESC: 120s
+     - Sentadilla con barra | 4x6 | RPE 7-8 | bajá en 3 segundos
+   El encabezado pasa a «[BLOQUE 2] [FUERZA] Fuerza principal»; cada ejercicio, a nombre + dosis + descanso (el DESC del bloque si no trae el suyo) y la nota a los tips del bloque.
+   Calentamiento y cardio quedan como lista («- Bici fija x 5 min · RPE 4-5»): «5min» / «5m» sueltos son minutos; «3x30m» es distancia y «3x40s», tiempo por serie.
+   Una superserie escrita en un renglón («A y B en superserie», «A + B») se divide en A1 / A2 solo si las dos partes son ejercicios de la biblioteca; si no, queda igual y se avisa.
+   Solo texto: no se guarda nada. Sin este formato el texto vuelve idéntico. */
+const IMP_RX_META_DIA = /^[\s*_>#-]*(meta[\s_]*d[ií]a|objetivo[\s_]+d[ií]a|foco[\s_]+d[ií]a|nombre[\s_]+d[ií]a|t[ií]tulo[\s_]+d[ií]a)\s*:\s*(.*?)\s*$/i;
+const IMP_RX_BLOQUE_PIPE = /^[\s#*_=>~-]*bloque\s*(\d{1,2})\s*(?:[:.\-–—·]\s*)?([^|]*?)\s*\|\s*(.*)$/i;
+const IMP_TIPO_TAG = [
+  [/calent|activaci|movilidad|warm|entrada\s+en\s+calor/i, 'WARM-UP', 'lista'], [/cardio|zona\s*2|aer[oó]bic/i, 'CARDIO', 'lista'],
+  [/super\s*-?\s*serie|superset|bi\s*-?\s*set|bi\s*-?\s*serie|tri\s*-?\s*set|circuito/i, 'HIPERTROFIA', 'biset'], [/core|zona\s+media|abdom|estabilidad/i, 'CORE', ''],
+  [/fuerza|strength|b[aá]sico/i, 'FUERZA', ''], [/hipertrofia|volumen/i, 'HIPERTROFIA', ''], [/accesori|aislamiento/i, 'ACCESORIO', ''], [/finisher|metcon|wod/i, 'FINISHER', 'lista']
+];
+const IMP_RX_SUPER = /\(?\s*\b(?:en\s+)?(?:super\s*-?\s*serie|superset|bi\s*-?\s*set|bi\s*-?\s*serie)\b\s*\)?\s*:?/i;
+function impEjConocido(nombre){
+  const nz = q => String(q || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z0-9 ]+/g, ' ');
+  const STOP = { con: 1, de: 1, a: 1, en: 1, el: 1, la: 1, los: 1, las: 1, y: 1, una: 1, un: 1, del: 1, al: 1, para: 1 };
+  const tk = q => nz(q).split(/\s+/).filter(t => t && !STOP[t]).map(t => t.length > 3 ? t.replace(/(es|s)$/, '') : t);
+  const a = tk(nombre); if(!a.length) return false;
+  const ex = (typeof S !== 'undefined' && S && S.exercises) ? S.exercises : [];
+  return ex.some(e => { if(!e || !e.es) return false; const b = tk(e.es), inter = a.filter(t => b.indexOf(t) >= 0).length; return inter / Math.max(a.length, b.length) >= 0.5; });
+}
+function impNormalizarPipes(texto){
+  const ls = String(texto == null ? '' : texto).split(/\r?\n/), avisos = [];
+  impNormalizarPipes.avisos = avisos;
+  if(!ls.some(l => IMP_RX_META_DIA.test(l) || IMP_RX_BLOQUE_PIPE.test(l))) return String(texto == null ? '' : texto);
+  const seg = v => { const x = impSegundosDeTexto(v); return x == null ? null : x; };
+  /* «3x40 seg» -> «3x40s» · «5min» / «5 m» sueltos -> «5 min» · «3x30 m» -> «3x30m» */
+  const unidad = q => String(q).trim().replace(/^(\d+\s*x\s*\d+(?:\s*-\s*\d+)?)\s*(?:seg(?:undos?)?|s)\b/i, (m, a) => a.replace(/\s+/g, '') + 's')
+    .replace(/^(\d+\s*x\s*\d+(?:\s*-\s*\d+)?)\s*(?:m|mts?|metros)\b/i, (m, a) => a.replace(/\s+/g, '') + 'm')
+    .replace(/^(\d+(?:[.,]\d+)?(?:\s*-\s*\d+)?)\s*(?:min(?:utos?)?|m)$/i, '$1 min').replace(/^(\d+(?:\s*-\s*\d+)?)\s*(?:seg(?:undos?)?|s)$/i, '$1 s');
+  const tipoCampo = q => {
+    const z = q.trim();
+    if(/^(?:rpe|rir)\s*[:=]?\s*\d/i.test(z)) return 'esf';
+    if(/^tempo\s*[:=]?\s*\d/i.test(z)) return 'esf';
+    if(/^(?:rest|desc(?:anso)?|pausa)\b\s*[:=]?\s*\d/i.test(z)) return 'rest';
+    if(/^\d+\s*x\s*\d/i.test(z) || /^\d+(?:[.,]\d+)?(?:\s*-\s*\d+)?\s*(?:min(?:utos?)?|m|mts?|metros|km|s|seg(?:undos?)?|cal(?:or[ií]as)?|reps?|repeticiones)?(?:\s+por\s+lado)?$/i.test(z)) return 'dosis';
+    if(/^\d+\s*(?:series|rondas|vueltas)\b/i.test(z)) return 'dosis';
+    return 'nota';
+  };
+  const out = []; let blq = null;
+  const cerrarB = () => {
+    if(!blq) return;
+    const b = blq; blq = null;
+    if(b.kind === 'lista'){
+      b.exs.forEach(e => out.push('- ' + e.nom + (e.dosis ? (/^\d+\s*x/i.test(e.dosis) ? ' ' : ' x ') + e.dosis : '') + e.esf.map(x => ' · ' + x).join('') + (e.nota ? ' · ' + e.nota : '')));
+      if(b.rest) out.push('Rest ' + b.rest + 's');
+      return;
+    }
+    /* superserie en un solo renglón: se divide solo si las dos partes son ejercicios reales */
+    const may = q => q.charAt(0).toUpperCase() + q.slice(1);
+    const segs = []; let plano = null;
+    b.exs.forEach(e => {
+      const tieneSuper = IMP_RX_SUPER.test(e.nom), base = e.nom.replace(IMP_RX_SUPER, ' ').replace(/\s+/g, ' ').trim();
+      if(tieneSuper || /\s\+\s/.test(base)){
+        const cortes = []; const rx = /\s+(?:\+|y|e)\s+/g; let m;
+        while((m = rx.exec(base))) cortes.push([m.index, m.index + m[0].length]);
+        const ok = cortes.find(([x, y]) => impEjConocido(base.slice(0, x)) && impEjConocido(base.slice(y)));
+        if(ok){
+          const n1 = may(base.slice(0, ok[0]).trim()), n2 = may(base.slice(ok[1]).trim());
+          plano = null; segs.push({ biset: true, exs: [Object.assign({}, e, { nom: n1, nota: '' }), Object.assign({}, e, { nom: n2, nota: '' })], notas: e.nota ? [n1 + ' + ' + n2 + ': ' + e.nota] : [] });
+          return;
+        }
+        avisos.push('Línea ' + e.linea + ': «' + e.nom.slice(0, 50) + (e.nom.length > 50 ? '…' : '') + '» parece una superserie de dos ejercicios: se dejó en un renglón; revisá y separalos en A1 / A2 para no perder uno');
+      }
+      if(!plano){ plano = { biset: false, exs: [], notas: [] }; segs.push(plano); }
+      plano.exs.push(e); if(e.nota) plano.notas.push(e.nom + ': ' + e.nota);
+    });
+    /* bloque «TIPO: Superserie» con dos o más ejercicios: todo el bloque es el biset */
+    if(b.kind === 'biset' && segs.length === 1 && segs[0].exs.length >= 2) segs[0].biset = true;
+    segs.forEach((sg, si) => {
+      /* la superserie dividida dentro de un bloque con otros ejercicios va en su propio bloque (A1 / A2), el resto sigue en el suyo */
+      if(si > 0) out.push('[BLOQUE ' + b.num + '] [' + (sg.biset ? 'HIPERTROFIA' : (b.tag || 'HIPERTROFIA')) + '] ' + (b.nombre || 'Bloque ' + b.num) + (sg.biset ? ' · Superserie' : ''));
+      sg.exs.forEach((e, k) => {
+        const ult = k === sg.exs.length - 1;
+        out.push(sg.biset ? 'A' + (k + 1) + '. ' + e.nom : e.nom);
+        const dz = [e.dosis].concat(e.esf).filter(Boolean);
+        if(dz.length) out.push(dz.join(' | '));
+        const r = e.rest != null ? e.rest : b.rest;
+        if(r != null && (!sg.biset || ult)) out.push('Rest ' + r + 's');
+      });
+      if(sg.notas.length){ out.push('[COACHING TIPS & ESTRATEGIA]'); sg.notas.forEach(n => out.push(n)); }
+    });
+  };
+  ls.forEach((l, i) => {
+    const t = String(l), tt = t.trim(); let m;
+    if(impMatchDia(tt)){ cerrarB(); out.push(t); return; }
+    if((m = IMP_RX_META_DIA.exec(t))){ cerrarB(); const titulo = /^(?:nombre|t[ií]tulo)/i.test(m[1]); out.push((titulo ? '[NOMBRE DEL DÍA] ' : '[FOCO DEL COACH] ') + m[2]); return; }
+    if((m = IMP_RX_BLOQUE_PIPE.exec(t))){
+      cerrarB();
+      const campos = m[3].split('|').map(x => x.trim()).filter(Boolean), kv = {};
+      campos.forEach(x => { const q = /^([A-Za-zÁÉÍÓÚáéíóúñÑ_ ]{2,20})\s*:\s*(.*)$/.exec(x); if(q) kv[q[1].trim().toLowerCase()] = q[2].trim(); });
+      const tipo = kv.tipo || kv.type || kv.categoria || kv['categoría'] || '', desc = kv.desc || kv.descanso || kv.rest || '';
+      const tt2 = IMP_TIPO_TAG.find(x => x[0].test(tipo)) || (tipo ? null : IMP_TIPO_TAG.find(x => x[0].test(m[2])));
+      const tag = tt2 ? tt2[1] : (tipo ? tipo.toUpperCase() : '');
+      blq = { kind: tt2 ? tt2[2] : '', rest: desc ? seg(desc) : null, exs: [], num: m[1], tag: tag, nombre: (m[2] || '').trim() };
+      out.push('[BLOQUE ' + m[1] + ']' + (tag ? ' [' + tag + ']' : '') + (m[2] ? ' ' + m[2] : ''));
+      return;
+    }
+    /* «- Ejercicio | 4x6 | RPE 7-8 | nota» dentro de un bloque con pipes */
+    if(blq && /\|/.test(tt) && !/^\[/.test(tt)){
+      const fs = tt.replace(/^[-–—•*·]\s+/, '').split('|').map(x => x.trim()), nom = fs.shift();
+      const e = { nom: nom, dosis: '', esf: [], rest: null, nota: '', linea: i + 1 }, notas = [];
+      fs.filter(Boolean).forEach(x => { const k = tipoCampo(x); if(k === 'dosis' && !e.dosis) e.dosis = unidad(x); else if(k === 'esf') e.esf.push(x.replace(/^(rpe|rir|tempo)\s*[:=]?\s*/i, (q, w) => w.toUpperCase() === 'TEMPO' ? 'Tempo ' : w.toUpperCase() + ' ')); else if(k === 'rest') e.rest = seg(x.replace(/^\D+/, '')); else notas.push(x); });
+      e.nota = notas.join(' · ');
+      if(nom && (e.dosis || e.esf.length)){ blq.exs.push(e); return; }
+    }
+    if(blq && tt && !blq.exs.length && !/^\[/.test(tt)){ out.push(t); return; }
+    if(!tt){ if(!blq) out.push(t); return; }      /* un renglón en blanco no corta el bloque (sus ejercicios salen juntos al cerrarlo) */
+    cerrarB(); out.push(t);
+  });
+  cerrarB();
+  return out.join('\n');
+}
+/* v101 · BISETS AL IMPORTAR: estaciones A1 / A2 (B1 / B2…) o la marca [BISET] / [SUPERSERIE]. Igual que «Unir con el bloque siguiente» del Builder:
+   cada estación queda con su dosis y el descanso va UNA vez, al cerrar la ronda (el último «Rest» que escribió el coach). Un «Rest» con segundos distintos entre
+   estaciones no se pierde: pasa a los tips como pausa entre estaciones. Con dos grupos de letras (A y B) en el mismo bloque, cada grupo es su propio bloque.
+   Un bloque sin letras ni marca (serie recta, uno o más ejercicios) no se toca. */
+const IMP_RX_MARCA_BISET = /^(?:bi ?-?sets?|tri ?-?sets?|super ?-?sets?|super ?-?series?|bi ?-?series?|tri ?-?series?|circuitos?)$/;
+function impBisetsSB(b, avisos){
+  if(!b || !Array.isArray(b.items) || b.items.some(l => typeof l !== 'string')) return [b];
+  const RXE = /^\s*([A-F])(\d+)\s*[.)]\s*(\S.*)$/i, esRest = l => /^\s*(?:rest|descanso|pausa)\b/i.test(l);
+  const esNombre = l => !esRest(l) && !/^\s*(?:tempo|rir|rpe|nota|obs|\d)/i.test(l) && /[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(l) && !impDosisSB(l).tieneDosis && !(typeof lineaSoloDosisSB === 'function' && lineaSoloDosisSB(l));
+  let items = b.items.slice();
+  const conLetra = items.filter(l => RXE.test(l)).length;
+  if(conLetra < 2 && !b.bisetMarca) return [b];
+  if(conLetra < 2){
+    const nombres = items.filter(esNombre);
+    if(nombres.length < 2){ if(avisos) avisos.push('El bloque «' + (b.titulo || b.tag || '') + '» dice biset pero trae un solo ejercicio: quedó como serie recta'); return [b]; }
+    let k = 0; items = items.map(l => esNombre(l) ? 'A' + (++k) + '. ' + l : l);
+  }
+  /* grupos por letra; lo que está antes de la primera estación queda con el primer grupo */
+  const grupos = []; let g = null;
+  items.forEach(l => { const m = RXE.exec(l); if(m && (!g || g.L !== m[1].toUpperCase())){ g = { L: m[1].toUpperCase(), ls: [] }; grupos.push(g); } if(!g){ g = { L: '', ls: [] }; grupos.push(g); } g.ls.push(l); });
+  /* lo que va antes de la primera estación: si trae un ejercicio propio (serie recta, con su descanso) queda INTACTO delante; si no (una nota), va con el primer grupo */
+  let previo = [];
+  if(grupos.length > 1 && !grupos[0].L){ const pre = grupos.shift().ls; if(pre.some(l => esNombre(l) || /^\s*\d/.test(l))) previo = pre; else grupos[0].ls = pre.concat(grupos[0].ls); }
+  const segs = l => { const x = impDosisSB(l).d.rest; return x === undefined ? null : x; };
+  const armar = gr => {
+    /* la ronda llega hasta la dosis (y el descanso) de la última estación; lo que sigue (una nota, otra pieza con sus propios descansos) queda igual, después */
+    let ult = -1; gr.ls.forEach((l, k) => { if(RXE.test(l)) ult = k; });
+    let fin0 = ult + 1; while(fin0 < gr.ls.length && (/^\s*(?:\d|tempo\b|rir\b|rpe\b)/i.test(gr.ls[fin0]) || esRest(gr.ls[fin0]))) fin0++;
+    const ronda = gr.ls.slice(0, fin0), cola = gr.ls.slice(fin0);
+    const rests = ronda.filter(esRest), resto = ronda.filter(l => !esRest(l)), fin = rests.length ? rests[rests.length - 1] : null, sF = fin ? segs(fin) : null;
+    const tips = rests.slice(0, -1).map(segs).filter(x => x != null && x > 0 && x !== sF);
+    return { items: resto.concat(fin ? [fin] : [], cola), rest: sF, tips: tips.length ? 'PAUSA ENTRE ESTACIONES: ' + tips[0] + ' s (el descanso de ' + (sF != null ? sF + ' s' : 'la ronda') + ' va al terminar la ronda)' : '' };
+  };
+  return grupos.map((gr, gi) => {
+    const a = armar(gr), nb = gi ? Object.assign({}, b, { cierre: undefined }) : b;
+    nb.items = gi ? a.items : previo.concat(a.items);
+    if(a.rest != null && !(gi === 0 && previo.length)) nb.rest = a.rest; else if(gi && a.rest == null) delete nb.rest;
+    if(a.tips){ nb.cierre = Object.assign({}, nb.cierre || {}); nb.cierre.tips = (nb.cierre.tips ? nb.cierre.tips + '\n' : '') + a.tips; }
+    if(gi){ const ns = gr.ls.map(l => RXE.exec(l)).filter(Boolean).map(m => m[3].replace(/\s*\(.*?\)\s*$/, '').trim()); nb.titulo = 'Biset ' + ns.join(' + '); }
+    nb.bisetMarca = undefined; delete nb.bisetMarca;
+    return nb;
+  });
+}
 function parsearImportacion(texto, sports, soloClasico){
+  let avPipes = [];
+  if(sports){ texto = impNormalizarPipes(texto); avPipes = impNormalizarPipes.avisos || []; }      /* v101 */
   if(sports) texto = impNormalizarListaBloques(texto);      /* v100 */
   /* v83: sesión pegada con encabezados libres («BLOQUE 1: ...», «A:», «WARM UP:») y formatos que no son series x reps; si no aplica, devuelve null y sigue el importador de siempre */
   if(sports && !soloClasico && typeof window.jpImportarLibre === 'function'){
-    try{ const libre = window.jpImportarLibre(texto); if(libre) return libre; }catch(eLb){ console.warn('importar formatos', eLb); }
+    try{ const libre = window.jpImportarLibre(texto); if(libre){ if(avPipes.length) libre.avisos = avPipes.concat(libre.avisos || []); return libre; } }catch(eLb){ console.warn('importar formatos', eLb); }
   }
   /* v86: sesión en formato simple (secciones sueltas, lista numerada, A1 / A2 sin corchetes) */
   if(sports && !soloClasico && typeof window.jpSesionSimple === 'function'){
     try{ const simple = window.jpSesionSimple(texto); if(simple) texto = simple; }catch(eSs){ console.warn('sesión simple', eSs); }
   }
-  const avisos = [], dias = [];
+  const avisos = avPipes.slice(), dias = [];
   /* CrossFit · pegado libre: si el texto no trae delimitadores ([WARM-UP], [WOD / METCON]...), se estandariza antes de parsear */
   if(!sports && typeof window.jpCfNecesita === 'function' && window.jpCfNecesita(texto)){
     try{ const est = window.jpCfEstandarizar(texto); if(est && est.bloques) texto = est.texto; }catch(eEst){ console.warn('estandarizar', eEst); }
@@ -7356,6 +7521,9 @@ function parsearImportacion(texto, sports, soloClasico){
           if(mn){ const fn = impFaseDeTag(mn[1]); if(fn){ faseB = fn; tituloB = mn[2].trim(); if(!/^bloque\s*\d*$/i.test(mn[1].trim())) tagB = mn[1].replace(/\s+/g, ' ').trim(); } }
         }
         if(/^\[/.test(tituloB)) tituloB = tituloB.replace(/^\[\s*|\s*\]$/g, '').trim();
+        /* v101: «[BISET]» / «[SUPERSERIE]» suelto justo debajo de «BLOQUE N»: marca ese bloque como biset (no abre otro) */
+        const marcaBis = sports && IMP_RX_MARCA_BISET.test(impClaveTag(tagB));
+        if(marcaBis && bloque && bloque.numerado && !bloque.items.length && !tituloB){ bloque.bisetMarca = true; return; }
         /* "[BLOQUE 1]" seguido (línea siguiente) de "[ACCESORIO] Entrada en calor": el bloque
            vacío recién abierto se REUTILIZA -- una etiqueta de categoría no genera otro bloque */
         const reutiliza = sports && bloque && !bloque.items.length && !bloque.titulo && !bloque.cierre && /^bloque\s*\d*$/i.test(bloque.tag || '') && !/^bloque\s*\d*$/i.test(tagB);
@@ -7367,6 +7535,7 @@ function parsearImportacion(texto, sports, soloClasico){
           bloque = { fase: faseB, titulo: tituloB, items: [], tag: tagB, lb: (f && !sports) ? f.lb : tagB.toUpperCase() }; dia.bloques.push(bloque); enFoco = false;
         }
         if(numerado) bloque.numerado = true;
+        if(marcaBis){ bloque.bisetMarca = true; bloque.numerado = true; }      /* v101: sus ejercicios quedan juntos y se numeran A1 / A2 */
         bloque.estado = (nivel === 'ok') ? 'ok' : 'warn';      /* semáforo de la vista previa: verde = reconocido al 100% · amarillo = inferido */
         /* "[BLOQUE 1] Press banca 4x8 @ RIR 2 Rest 2:00": nombre y dosis en el mismo renglón */
         if(sports && bloque.titulo && impDosisSB(bloque.titulo).nombre){ const raw = bloque.titulo; bloque.titulo = ''; impPushLineaSports(bloque, raw, avisos); }
@@ -7435,7 +7604,8 @@ function parsearImportacion(texto, sports, soloClasico){
   cerrar();
   /* Sports: purga de bloques espurios generados durante la ingesta (sin ninguna línea) */
   if(sports) dias.forEach(d => { d.bloques = d.bloques.filter(b => b.items.length > 0 || b.titulo); });
-  dias.forEach(d => d.bloques.forEach(b => { delete b.numerado; }));      /* v100: marca de trabajo, nunca sale del parser */
+  if(sports) dias.forEach(d => { d.bloques = d.bloques.reduce((acc, b) => acc.concat(impBisetsSB(b, avisos)), []); });      /* v101 */
+  dias.forEach(d => d.bloques.forEach(b => { delete b.numerado; delete b.bisetMarca; }));      /* v100: marcas de trabajo, nunca salen del parser */
   /* un bloque sin cuerpo es casi seguro un error de tipeo del delimitador */
   dias.forEach(d => d.bloques.forEach(b => { if(!b.items.length) avisos.push((d.num ? 'Día ' + d.num : 'Día') + ': el bloque "' + (b.titulo || b.fase) + '" no tiene prescripción'); }));
   /* causa real de "el Día 1 queda vacío": una línea suelta antes del primer encabezado (título del plan, "SEMANA 1"...)

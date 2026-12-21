@@ -130,6 +130,7 @@
 <script src="cases-v98.js"></script>
 <script src="cases-v99.js"></script>
 <script src="cases-v100.js"></script>
+<script src="cases-v101.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -216,6 +217,7 @@
     v98:          { run: function(i){ return v98Caso(i); }, valor: function(r){ return r; } },
     v99:          { run: function(i){ return v99Caso(i); }, valor: function(r){ return r; } },
     v100:         { run: function(i){ return v100Caso(i); }, valor: function(r){ return r; } },
+    v101:         { run: function(i){ return v101Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3850,6 +3852,73 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
   /* v97 · plantillas de Bodybuilding: RIR de los básicos en avanzado, nombres neutros en Mujer, core obligatorio, glúteo, variedad, duración y encabezado corto */
   /* v98 · estándar de las 12 plantillas de Bodybuilding (formato editable, cardio opcional, volumen real, cues y tips desfasados) */
   /* v99 · «Ondular» sobre las plantillas jp26: alumnos de prueba en memoria (nada se guarda) */
+  /* v101 · importador con pipes, META_DIA, duraciones, superseries y bisets (volcado ficticio de 5 días en cases-v101.js) */
+  function v101Caso(i){
+    var S = getS(), J = JSON.stringify, V = window.JP_V101_VOLCADO, imp = function(t){ return win.parsearImportacion(t, true); }, o = {};
+    var plano = function(r){ return r.dias.map(function(d){ return { t: d.titulo, f: d.foco, b: d.bloques.map(function(b){ return { tag: b.tag || '', tit: b.titulo || '', fase: b.fase, items: b.items, rest: b.rest, c: b.cierre || {} }; }) }; }); };
+    var bl = function(t){ var d = plano(imp(t)); return d.length ? d[0].b : []; };
+    if(i.caso === 'volcado'){
+      var r = imp(V), d = plano(r);
+      o.dias = d.length; o.focos = d.every(function(x){ return x.f && !/META/i.test(x.f); }); o.bloques = d.map(function(x){ return x.b.length; }); o.avisos = r.avisos;
+      o.sinClasificar = []; o.vacios = []; o.encabezados = []; o.pipesCrudos = [];
+      d.forEach(function(x, di){ x.b.forEach(function(b, bi){ var k = 'D' + (di + 1) + ' B' + (bi + 1);
+        if(/sin clasificar/i.test(b.tag + ' ' + b.tit)) o.sinClasificar.push(k); if(!b.items.length) o.vacios.push(k);
+        if(/TIPO\s*:|DESC\s*:|META/i.test(b.tit + ' ' + b.items.join(' '))) o.encabezados.push(k);
+        b.items.forEach(function(l){ if(/\|/.test(l) && !/^\d|^RPE|^RIR|^Tempo/i.test(l)) o.pipesCrudos.push(k + ' ' + l); }); }); });
+    }
+    if(i.caso === 'detalle'){
+      var d = plano(imp(V)), D1 = d[0].b, D3 = d[2].b;
+      o.fuerza = D1[1].items; o.notas = D1[1].c.tips; o.calor = D1[0].items[0]; o.cardio = D1[4].items[0]; o.minutos = D3[0].items[0];
+      o.tiempo = D1[3].items[1]; o.distancia = D3[3].items[1]; o.calorRest = D1[0].rest;
+    }
+    if(i.caso === 'superserie'){
+      var d = plano(imp(V));
+      o.enUnRenglon = d[0].b[2].items;
+      var h = d[1].b; o.mezclado = h[2].items[0] === 'Elevaciones laterales con mancuernas' && !/A1/.test(h[2].items.join()) && h[3].items[0] === 'A1. Curl con mancuernas' && h[3].items[2] === 'A2. Extensión de tríceps en polea' && /Superserie/.test(h[3].tit);
+      var r2 = imp('--- DÍA 1 ---\nBLOQUE 1: Brazos | TIPO: Hipertrofia | DESC: 60s\n- Zarandeo quántico y golpe xilofónico en superserie | 3x10 | RPE 7');
+      o.aviso = r2.avisos.some(function(a){ return /superserie/i.test(a) && /Línea 3/.test(a); }); o.sinDividir = r2.dias[0].bloques.length === 1 && !/A1/.test(r2.dias[0].bloques[0].items.join()) && r2.dias[0].bloques[0].items.join().indexOf('Zarandeo') >= 0;
+    }
+    if(i.caso === 'bisets'){
+      var BIS = ['A1. Peso muerto rumano con barra', '4x8 | RPE 8', 'A2. Empuje de cadera con barra', '4x10 | RPE 8', 'Rest 90s'];
+      var a = bl('--- DÍA 1 ---\n[BLOQUE 2] [BISET] Glúteo\nPeso muerto rumano con barra\n4x8 | RPE 8\nRest 60s\nEmpuje de cadera con barra\n4x10 | RPE 8\nRest 90s');
+      o.marca = a.length === 1 && J(a[0].items) === J(BIS) && a[0].rest === 90;
+      var b = bl('--- DÍA 1 ---\nBLOQUE 2: Glúteo\nA1. Peso muerto rumano con barra\n4x8 | RPE 8\nRest 90s\nA2. Empuje de cadera con barra\n4x10 | RPE 8\nRest 90s');
+      o.letras = b.length === 1 && J(b[0].items) === J(BIS) && !(b[0].c.tips);
+      var cc = bl('--- DÍA 1 ---\nBLOQUE 2\n- A1. Peso muerto rumano con barra / 4x8 / RPE 8 / Rest 90s\n- A2. Empuje de cadera con barra / 4x10 / RPE 8 / Rest 90s');
+      o.lista = cc.length === 1 && J(cc[0].items) === J(BIS);
+      var g = bl('=== DÍA 1: Pierna ===\n[BLOQUE 2] [HIPERTROFIA] Glúteo\nA1. Peso muerto rumano con barra 4x8 RPE 8\nA2. Empuje de cadera con barra 4x10 RPE 8\nRest 90s\nB1. Curl femoral acostado 3x12\nRest 30s\nB2. Abducción en máquina 3x15\nRest 60s');
+      o.grupos = g.length === 2 && J(g[0].items) === J(BIS) && g[1].items[0] === 'B1. Curl femoral acostado' && g[1].items[g[1].items.length - 1] === 'Rest 60s' && g[1].items.filter(function(l){ return /^Rest/.test(l); }).length === 1 && g[1].rest === 60 && /Biset Curl femoral acostado \+ Abducción en máquina/.test(g[1].tit);
+      var e = bl('--- DÍA 1 ---\nBLOQUE 2: Glúteo\n[BISET]\nPeso muerto rumano con barra\n4x8 | RPE 8\nRest 90s\nEmpuje de cadera con barra\n4x10 | RPE 8\nRest 90s');
+      o.marcaSuelta = e.length === 1 && J(e[0].items) === J(BIS) && e[0].tit === 'Glúteo';
+      var pp = plano(imp(V))[3].b[2]; o.pipes = J(pp.items) === J(['A1. Curl martillo', '3x12 | RPE 8', 'A2. Fondos en banco', '3x12 | RPE 8', 'Rest 90s']) && pp.rest === 90;
+      o.transicion = /PAUSA ENTRE ESTACIONES: 30 s/.test(pp.c.tips || '') && /PAUSA ENTRE ESTACIONES: 60 s/.test(a[0].c.tips || '');
+      var rc = bl('--- DÍA 1 ---\nBLOQUE 2: Pierna\nSentadilla con barra\n4x6 | RPE 8\nRest 120s\nPrensa 45°\n3x10 | RPE 8\nRest 90s');
+      o.recta = rc.length === 1 && J(rc[0].items) === J(['Sentadilla con barra', '4x6 | RPE 8', 'Rest 120s', 'Prensa 45°', '3x10 | RPE 8', 'Rest 90s']);
+      var u = imp('--- DÍA 1 ---\n[BLOQUE 1] [BISET] Glúteo\nHip thrust con barra\n4x10 | RPE 8\nRest 90s');
+      o.unoSolo = u.dias[0].bloques.length === 1 && !/A1/.test(u.dias[0].bloques[0].items.join()) && u.avisos.some(function(x){ return /un solo ejercicio/.test(x); });
+      if(!o.grupos) o._g = g; if(!o.marca) o._a = a;
+    }
+    if(i.caso === 'retro'){
+      o.igual = [];
+      [win.eval('IMP_PLACEHOLDER'), window.JP_V100_VOLCADO, '=== DÍA 1: Empuje ===\n[NOMBRE DEL DÍA] Empuje\n[FUERZA] Press de banca\n4x8 | RIR 2 | Descanso: 90s\nRest 120s', '[BLOQUE 1] [FUERZA] Sentadilla | 4x6\n[CORE] Plancha | 3x30s'].forEach(function(t, k){ if(win.impNormalizarPipes(t) !== t) o.igual.push(k); });
+      o.seg = bl('[CORE] Plancha frontal\n3x40 seg | RPE 7\nRest 45s')[0].items[0];
+      o.cardioClasico = bl('[CARDIO] Cinta inclinada\n15 min | RPE 5-6')[0].items[0];
+      var v = plano(imp(window.JP_V100_VOLCADO)); o.v100 = v.length === 3 && J(v.map(function(x){ return x.b.length; })) === J([4, 2, 2]) && v[0].b[1].items[3] === 'Romanian deadlift' && !/A1/.test(J(v));
+    }
+    if(i.caso === 'importa'){
+      var act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, cf0 = win.confirm, ts = win.toast, otros = J(Object.keys(S.plans).filter(function(k){ return k !== 'ath_prueba_v101'; }).map(function(k){ return [k, S.plans[k]]; }));
+      var al = { id: 'ath_prueba_v101', nombre: 'Prueba', apellido: 'Runner', freq: 5, nivel: 'Avanzado', genero: 'F', tags: [], prohibidos: [], createdAt: Date.now() };
+      S.athletes.push(al); S.plans[al.id] = win.newPlan(al); S.activeId = al.id; S.ui.day = 0; S.ui.week = 0; win.confirm = function(){ return true; }; win.toast = function(){};
+      try {
+        o.ok = win.ejecutarImportacion(V, 'semana') === true;
+        var p = S.plans[al.id]; o.focos = p.dias.length === 5 && p.dias.every(function(d){ return d.focusText && !/META/.test(d.focusText); }); o.bloques = p.dias.map(function(d){ return d.bloques.length; });
+        o.bisets = /^A1\./.test(p.dias[0].bloques[2].items[0]) && p.dias[0].bloques[2].items.filter(function(l){ return /^Rest/.test(l); }).length === 1;
+        var h = win.compile(al); o.alumno = h.indexOf('Curl martillo') > 0 && h.indexOf('Abducción en máquina') > 0 && h.indexOf('Cinta inclinada') > 0;
+        o.nadaMas = J(Object.keys(S.plans).filter(function(k){ return k !== al.id; }).map(function(k){ return [k, S.plans[k]]; })) === otros;
+      } finally { win.confirm = cf0; win.toast = ts; delete S.plans[al.id]; S.athletes = S.athletes.filter(function(x){ return x.id !== al.id; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; }
+    }
+    return o;
+  }
   /* v100 · importador con el formato de lista por bloques (volcado ficticio de 3 días en cases-v100.js) */
   function v100Caso(i){
     var S = getS(), J = JSON.stringify, V = window.JP_V100_VOLCADO, imp = function(t){ return win.parsearImportacion(t, true); }, o = {};

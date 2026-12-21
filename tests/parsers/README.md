@@ -238,6 +238,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
 
+## Importador · pipes y bisets (`cases-v101.js`, borrador)
+
+`v101.imp.*` / `v101.bis.01`: «META_DIA:» al foco del día, «BLOQUE N: Nombre | TIPO: … | DESC: Ns», ejercicios con pipes, duraciones (5min / 5m / 3x40s / 3x30m), superseries en un renglón (se dividen solo si las dos partes son ejercicios de la biblioteca; si no, aviso) y bisets A1 / A2, B1 / B2 o [BISET] con un solo descanso al cerrar la ronda. Volcado ficticio de 5 días.
+
 ## Importador · lista por bloques (`cases-v100.js`, borrador)
 
 `v100.imp.*`: «--- DÍA X ---», «[NOMBRE DEL DÍA- …]», «[FOCO DEL COACH- …]», «BLOQUE N», «[OBJETIVO FISIOLÓGICO]» y «[COACHING TIPS & ESTRATEGIA]» con los ejercicios en barras, un tramo por renglón o rotulados. El volcado de 3 días es ficticio (misma estructura que el caso reportado): nombre y foco van al día, 0 bloques vacíos, los ejercicios de un BLOQUE quedan juntos y el formato de siempre no cambia.
