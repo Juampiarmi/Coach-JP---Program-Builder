@@ -24,7 +24,7 @@ var JP_NOMBRES_CORTOS = {
     'Extensión de cuádriceps': 'Extensión cuádriceps',
     'Extensión de cuádriceps a una pierna': 'Cuádriceps 1 pierna',
     'Curl femoral acostado': 'Femoral acostado',
-    'Curl femoral sentado': 'Femoral sentado',
+    'Curl femoral sentado': 'Femoral con asiento',      /* v97: sin «sentado» en el encabezado (lo ven también las alumnas); el nombre completo sigue igual */
     'Curl femoral con deslizadores': 'Femoral deslizado',
     'Curl femoral con pelota suiza': 'Femoral pelota',
     'Hip thrust con barra': 'Hip thrust',
@@ -37,7 +37,7 @@ var JP_NOMBRES_CORTOS = {
     'Abducción sentado en máquina': 'Abducción máquina',
     'Abducción caminando con banda': 'Abducción caminando',
     'Elevación de gemelos de pie': 'Gemelos de pie',
-    'Elevación de talones sentado': 'Gemelos sentado',
+    'Elevación de talones sentado': 'Sóleo en máquina',      /* v97: ídem */
     'Elevación de talones sentado con mancuerna': 'Gemelos mancuerna',
     'Elevación de talones a una pierna': 'Gemelo 1 pierna',
     'Press de banca plano con barra': 'Press plano barra',

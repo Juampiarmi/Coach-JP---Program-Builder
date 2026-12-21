@@ -24293,7 +24293,7 @@ body.man-mode .gs-fab{right:318px}
     }
     r.usos = (r.usos || 0) + 1;
     jpActivarAlumno(ath.id);
-    if((r.std || r.sbSys) && window.CoachBaseJP){ resStd = window.CoachBaseJP.posAsignar(r.niv, ath); }
+    if((r.std || r.sbSys) && window.CoachBaseJP){ resStd = window.CoachBaseJP.posAsignar(r.niv, ath, { tope: !!(r.std && String(r.stdId || '').indexOf('jp26_') === 0) }); }
     return true;
     }, function(){ if(usosAntes === undefined) delete r.usos; else r.usos = usosAntes; });
     if(!ok){ $('#asigLog').innerHTML = '<div class="alert warn" style="padding:10px 12px"><div><b>No se asignó: la memoria del navegador no tiene lugar.</b> El plan de ' + esc(fullName(ath)) + ' sigue como estaba.</div></div>'; renderBanco(); return; }
@@ -46148,8 +46148,11 @@ var jpLectorSB = (function(window){
       return 'RIR ' + (lo === hi ? lo : lo + '-' + hi);
     });
   }
-  function semanaPJ(items, wk, av){
-    var nombre = '';
+  /* v97 · tope de RIR 1 en los básicos de las plantillas de Bodybuilding avanzado (jp26): en S3 los compuestos pesados (rumano, banca, hack, prensa, hip thrust, búlgara, remos, jalones, press)
+     se quedan en RIR 1 y el fallo técnico (RIR 0) queda solo para la última serie de los aislamientos (RIR 0-1). Solo lo pide la asignación de jp26 (o.tope); el resto de las plantillas no cambia. */
+  var RX_BASICO_PJ = /peso muerto|rumano|press de banca|press banca|press (?:plano|inclinado)|press de (?:pecho|hombros)|press militar|press arnold|hack|prensa|sentadilla|hip thrust|b[uú]lgar|bulgarian|split squat|step up|zancada|remo|jal[oó]n|dominadas|fondos/i;
+  function semanaPJ(items, wk, av, o){
+    var nombre = '', tope = !!(o && o.tope && av);
     return items.map(function(l){
       var t = String(l || '');
       if(!/\bRIR\s*\d/i.test(t)){ if(/[A-Za-zÁÉÍÓÚáéíóúñÑ]{3}/.test(t) && !/^\s*(?:rest|descanso|pausa|tempo|nota)\b/i.test(t) && !/^\s*\d+\s*[x×]/i.test(t)) nombre = t; return t; }
@@ -46164,17 +46167,21 @@ var jpLectorSB = (function(window){
         else if(post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo + (lo < 2 ? 1 : 0)); }
         if(wk === 1 && !post){ lo = Math.max(lo, 1); hi = Math.max(hi, lo); }      /* v45 · S2: un escalón antes del pico, sin fallo (RIR 0-1 → 1, RIR 0 → 1) */
         if(wk === 2 && !post && lo === hi && lo >= (av ? 1 : 2)){ lo = lo - 1; }      /* v66 · S3: un RIR menos de margen (intermedio RIR 2 → 1-2, élite RIR 1 → 0-1), como dice su RPE; antes repetía S2 */
+        if(wk === 2 && tope && !post){
+          if(RX_BASICO_PJ.test(nombre)){ lo = Math.max(lo, 1); hi = Math.max(hi, lo); }      /* v97 · básico: RIR 1 en el pico */
+          else if(hi < 1){ hi = 1; }      /* v97 · aislamiento: RIR 0-1 (el 0 es la última serie) */
+        }
         return [lo, hi];
       });
     });
   }
-  function proyectar(p, niv){
+  function proyectar(p, niv, o){
     var n = 0, av = niv === 'avanzado' || niv === 'competitivo' || niv === 'alto';
     (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){
       if(b.tipo !== 'list' || !b.sportsPizarra || !Array.isArray(b.items) || !b.items.length || b.modalidad === 'calentamiento') return;
       var base = b.items.slice();
-      b.weekItems = [null, semanaPJ(base, 1, av), semanaPJ(base, 2, av), base.map(function(l){ return ondularLineaSports(l, 3); })];
-      b.items = semanaPJ(base, 0, av); n++;
+      b.weekItems = [null, semanaPJ(base, 1, av, o), semanaPJ(base, 2, av, o), base.map(function(l){ return ondularLineaSports(l, 3); })];
+      b.items = semanaPJ(base, 0, av, o); n++;
     }); });
     if(Array.isArray(p.meso)){
       /* v45 · progresión gradual del RPE objetivo (hipertrofia y fuerza): S1 base, S2 un escalón, S3 pico y S4 descarga (antes S2 y S3 quedaban iguales) */
@@ -46198,11 +46205,11 @@ var jpLectorSB = (function(window){
     }catch(e){}
     return out;
   }
-  function posAsignar(niv, ath){
+  function posAsignar(niv, ath, o){
     var p = plan(ath.id), res = { cargas: 0, proy: 0, conflictos: conflictosDe(plan(ath.id), ath) };
     jpActivarAlumno(ath.id);
     /* primero se proyectan las 4 semanas y despues se calculan los kilos de CADA una con su propio RIR (la descarga lleva menos kilos, la intensificación más) */
-    try{ res.proy = proyectar(p, niv); }catch(e2){ console.warn('proyeccion plantilla', e2); }
+    try{ res.proy = proyectar(p, niv, o); }catch(e2){ console.warn('proyeccion plantilla', e2); }
     try{
       var bl = []; (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){ bl.push(b); }); });
       if(window.CoachGenSesion && CoachGenSesion.cargasBloques) res.cargas = CoachGenSesion.cargasBloques(bl, ath, [1, 1.025, 1.05, 1]);
@@ -46225,7 +46232,7 @@ var jpLectorSB = (function(window){
     p.dias = regEd ? JSON.parse(JSON.stringify(regEd.dias)) : PB.construirDias(t);      /* si el coach editó la plantilla en el Banco, se asigna su versión */
     p.meta = Object.assign(p.meta || {}, PB.metaDe(t));
     if(typeof defaultWeeks === 'function'){ p.meso = defaultWeeks(); }
-    res = posAsignar(t.niv, ath);
+    res = posAsignar(t.niv, ath, { tope: true });      /* v97: todas las de LISTA son jp26 */
     return true;
     });
     if(!ok) return null;

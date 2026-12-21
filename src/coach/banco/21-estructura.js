@@ -219,7 +219,7 @@
       m.ex.forEach(function(e){
         if(e.ax) ax.push(e.nombre);
         var r = rirMin(e.rir);
-        if(elite && r != null && r >= 2 && m.rol !== 'C') out.push({ k: 'rir', bi: bi, msg: 'RIR ' + e.rir + ' en «' + e.nombre + '»: en el nivel élite toda serie efectiva va a RIR 0-1.' });
+        if(elite && r != null && r >= 2 && m.rol !== 'C' && e.g !== 'Core') out.push({ k: 'rir', bi: bi, msg: 'RIR ' + e.rir + ' en «' + e.nombre + '»: en el nivel élite toda serie efectiva va a RIR 0-1.' });
       });
       /* regla anti-colisión: nunca dos poleas en un mismo biset o triset (se pisan en la torre); la polea va con mancuernas o peso corporal */
       if(typeof jpEsPolea === 'function'){

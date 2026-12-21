@@ -17,6 +17,7 @@ JP_I18N.add('en', {
   'motor.ped.porque.H': '{sets} sets: the main {musculo} volume of the day.',
   'motor.ped.porque.A': '{sets} sets close to failure: they add volume with little overall fatigue.',
   'motor.ped.porque.C': '{sets} clean sets are enough. Add reps or seconds first and difficulty later.',
+  'motor.ped.porque.C.prog': '{sets} clean sets are enough.',
   'motor.ped.porque.O': '{sets} short sets of {reps}, never to failure and with full rest. Add 1 to 2.5 kg if every set is fast; stop if technique gets sloppy.',
   'motor.ped.porque.BT': '{sets} rounds: {sets} sets per exercise in a few minutes.',
   'motor.ped.porque.BT.distintas': '{series} sets, depending on the exercise, in a few minutes.',

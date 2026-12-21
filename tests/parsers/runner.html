@@ -126,6 +126,7 @@
 <script src="cases-etapa-d.js"></script>
 <script src="cases-v95.js"></script>
 <script src="cases-v96.js"></script>
+<script src="cases-v97.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -208,6 +209,7 @@
     etapaD:       { run: function(i){ return etapaDCaso(i); }, valor: function(r){ return r; } },
     v95:          { run: function(i){ return v95Caso(i); }, valor: function(r){ return r; } },
     v96:          { run: function(i){ return v95Caso(Object.assign({ set: 'v96' }, i)); }, valor: function(r){ return r; } },
+    v97:          { run: function(i){ return v97Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -294,8 +296,8 @@
     var cuenta = function(m){ return bl.filter(function(b){ return b.modalidad === m; }).length; };
     if(cuenta('fuerza') < 1) P.push(tag + ': falta el ejercicio principal de fuerza');
     if(cuenta('hipertrofia') < (op.minHiper || 2)) P.push(tag + ': menos de ' + (op.minHiper || 2) + ' bloques de hipertrofia / accesorios');
-    if(cuenta('core') < 1) P.push(tag + ': falta el core');
-    if(cuenta('metcon') < 1) P.push(tag + ': falta el cardio / finisher metabólico');
+    if(!op.semanal && cuenta('core') < 1) P.push(tag + ': falta el core');      /* v97: en Bodybuilding el core y el finisher se cuentan por semana (auditarBancoBB) */
+    if(!op.semanal && cuenta('metcon') < 1) P.push(tag + ': falta el cardio / finisher metabólico');
     if(!bl.some(function(b){ return (b.items || []).some(function(l){ return /^A2\.\s/.test(l); }); })) P.push(tag + ': falta un biset o triset');
     if(String(d.focusText || '').length < 200) P.push(tag + ': el foco del día es muy corto');
     /* 2026-11: las entradas en calor de Bodybuilding pasaron a 4 ejercicios y 7 minutos (movilidad, activación y potenciación); la de carrera sigue con 6 */
@@ -323,7 +325,13 @@
       var dias = PB.construirDias(t), av = t.niv === 'avanzado';
       if(dias.length !== t.f) P.push(t.id + ': tiene ' + dias.length + ' días y debería tener ' + t.f);
       /* piso por sesión: 16 series en intermedio y 24 en élite (las sesiones de refuerzo del plan de 5 días son cortas a propósito: el volumen se controla por semana, ver bank.bb.04) */
-      dias.forEach(function(d){ auditarDia(t.id, d, { minSeries: av ? 24 : 16, minHiper: 2 }).forEach(function(x){ P.push(x); }); });
+      dias.forEach(function(d){ auditarDia(t.id, d, { minSeries: av ? 24 : 16, minHiper: 2, semanal: true }).forEach(function(x){ P.push(x); }); });
+      /* v97: core obligatorio en 2 días de la semana; finisher metabólico en 1 o 2 (avanzado de 3 días: 1) */
+      var dCore = dias.filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'core'; }); }).length;
+      var dMet = dias.filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'metcon' && /cierre metab/i.test(b.titulo || ''); }); }).length;
+      if(dCore !== 2) P.push(t.id + ': core obligatorio en ' + dCore + ' días (deben ser 2)');
+      if(dMet < 1 || dMet > (av && t.f === 3 ? 1 : 2)) P.push(t.id + ': finisher metabólico en ' + dMet + ' días');
+      dias.forEach(function(d, k){ d.bloques.filter(function(b){ return b.modalidad === 'core'; }).forEach(function(b){ if(b.optional) P.push(t.id + ' día ' + (k + 1) + ': el core obligatorio quedó solo para la extendida'); }); });
       logistica(t.id).forEach(function(x){ P.push(x); });
     });
     return P;
@@ -2036,7 +2044,7 @@
     }
     if(c.caso === 'core'){
       dias = eliteDias('jp26_f3_a');
-      dias.forEach(function(x){ var bl = x.bloques.filter(function(y){ return y.modalidad === 'core'; })[0]; if(bl) EST.cambiarEjercicio(x, bl, 0, 'Plancha lateral', 'avanzado'); });
+      dias.forEach(function(x){ var bl = x.bloques.filter(function(y){ return y.modalidad === 'core'; })[0]; if(bl) x.bloques.splice(x.bloques.indexOf(bl), 1); EST.agregarBloque(x, 'Plancha lateral', 'avanzado'); });      /* v97: el core obligatorio va en 2 días; se pone la misma plancha en los 3 */
       return EST.alertasPlan(dias).map(function(a){ return a.k; });
     }
     if(c.caso === 'alternativas'){
@@ -2366,7 +2374,7 @@
       var hxCore = bhx.filter(function(b){ return b.modalidad === 'core'; }), hxMain = bhx.filter(function(b){ return b.modalidad === 'metcon' && /Intervalos|Estaciones|Transporte/.test(b.titulo || ''); });
       return { warmupNo: tabla.warmup === false && tabla.fuerza === false && tabla.hiper === false && tabla.accesorio === false && tabla.nada === false, complementariosSi: tabla.core && tabla.finisher && tabla.cierre,
         intervalosSonPrincipales: tabla.umbral === false,
-        bancoCoreExtendida: por('core').length > 0 && por('core').every(function(b){ return b.optional === true; }),
+        bancoCoreEstandar: por('core').length > 0 && por('core').every(function(b){ return !b.optional; }),      /* v97: el core de las plantillas de Bodybuilding es obligatorio (2 días por semana) y va en la estándar */
         bancoCierreExtendida: por('metcon').length > 0 && por('metcon').every(function(b){ return b.optional === true; }),
         hyroxIntervalosEstandar: hxMain.length > 0 && hxMain.every(function(x){ return !x.optional; }) && hxCore.length > 0 && hxCore.every(function(x){ return x.optional === true; }), bancoPrincipalesEstandar: por('calentamiento').concat(por('fuerza'), por('hipertrofia')).length > 5 && por('calentamiento').concat(por('fuerza'), por('hipertrofia')).every(function(b){ return !b.optional; }) };
     }
@@ -2761,6 +2769,7 @@
         var txt = String(b.titulo || '') + ' ' + (b.items || []).join(' ');
         if(/zona 2/i.test(txt)) return;                                                   /* el día corto de recuperación cierra con cardio suave */
         n++;
+        if(!bl.some(function(x){ return /cierre metab/i.test(String(x.titulo || '')); })){ n--; return; }      /* v97: el finisher va en 1 o 2 días por semana; los demás días no cierran con metabólico */
         if(!/cierre metab/i.test(String(b.titulo || ''))) { P.push(tag + ': el último bloque no es un cierre metabólico'); return; }
         if(!FORMATO.test(txt)) P.push(tag + ': el cierre no tiene formato de competición (EMOM, AMRAP, For Time o intervalos)');
         if(!ESTACION.test(txt)) P.push(tag + ': el cierre no usa estaciones de competición');
@@ -2773,7 +2782,7 @@
         if(pierna && !/skierg|ski erg|sled pull|arrastre/i.test(txt)) P.push(tag + ': día de pierna o glúteo sin tren superior en el cierre (SkiErg o arrastre)');
       });
     });
-    if(n < 30) P.push('esperaba auditar al menos 30 cierres y revisé ' + n);
+    if(n < 20) P.push('esperaba auditar al menos 20 cierres y revisé ' + n);
     return P;
   }
   /* Constructor de Glúteos: sin movimientos avanzados poco aplicables y con la metodología del tren inferior femenino */
@@ -2858,7 +2867,8 @@
         if(mins > 90) P.push(tag + ': dura ' + mins + ' minutos');
         d.bloques.forEach(function(b){ [b.titulo].concat(b.items || []).forEach(function(l){ if(/\)\s*\(/.test(String(l || '').replace(/\s*\(\d+ MIN\)\s*$/, ''))) P.push(tag + ': paréntesis dobles en «' + l + '»'); }); });
         var core = d.bloques.filter(function(b){ return b.modalidad === 'core'; });
-        if(core.length !== 1 || (EST.parsearBloque(core[0]) || { ex: [] }).ex.length !== 1) P.push(tag + ': el core no es un solo ejercicio');
+        if(core.length > 1) P.push(tag + ': más de un bloque de core');      /* v97: core obligatorio en 2 días (un ejercicio con dosis medible o un biset de las familias CO) */
+        core.forEach(function(b){ var n2 = (EST.parsearBloque(b) || { ex: [] }).ex.length; if(n2 !== 1 && !/^Biset · /.test(b.titulo || '')) P.push(tag + ': el core no es un ejercicio ni un biset de las familias CO'); });
       });
       /* los bisets quedan como los escribió la plantilla: ninguno se reemplaza ni se reacomoda por logística */
       logistica(t.id).forEach(function(x){ P.push(x); });
@@ -3752,7 +3762,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         var CERO = /RIR\s*(?:0\b|\d\s*-\s*0\b)|RPE\s*(?:10|9[.,]5|\d+(?:[.,]5)?\s*-\s*(?:10|9[.,]5))/i, a = alta(), bs = TODAS.map(function(q){ var b = pone({ fam: 'HT-TRI-01', nivel: 1 }, a), m = N.armar(q); b.items = m.items; b.tips = m.tips; b.titulo = m.titulo; b.objective = m.objective; return b; });
         var ed = pone(T3, a); ed.items[3] = '5x10 | RPE 9'; ed.items[5] = '4x8-15 | RIR 1-2'; var co = win.newBlock('list'); co.sportsPizarra = true; co.category = 'strength'; co.titulo = 'Remo'; co.items = ['Remo con barra inclinado', '3x8 | RIR 2']; P().dias[0].bloques.push(co); o.bajoCero = [];
         [false, true].forEach(function(est){ win.ondularMesocicloAutomatico({ silencioso: true, estructurado: est }); bs.concat([ed]).forEach(function(b){ [1, 2].forEach(function(k){ b.weekItems[k].forEach(function(l){ if(CERO.test(l)) o.bajoCero.push(b.titulo + ' S' + (k + 1) + ': ' + l); }); }); }); });
-        win.ondularMesocicloAutomatico({ silencioso: true }); var tr = bs[0], x3 = tr.weekItems[2]; o.s3Tri = [x3[1], x3[3], x3[5]]; o.otroBloque = co.weekItems[2][1]; o.sinReescribir = win.jpSemanasAReescribir(P()); o.descarga = /^3x8-10 por lado .*RIR 3-4$/.test(tr.weekItems[3][1]); o.propio = N.pisoRir({ tipo: 'list', titulo: 'Fuerza · Peso muerto', items: ['Peso muerto convencional', '5x5 | RIR 2'], tips: 'Mi pauta', objective: 'Mi objetivo' }); o.delBanco = (S.banco || []).filter(function(r){ return (r.dias || []).some(function(x){ return (x.bloques || []).some(function(b){ return N.pisoRir(b); }); }); }).length;
+        win.ondularMesocicloAutomatico({ silencioso: true }); var tr = bs[0], x3 = tr.weekItems[2]; o.s3Tri = [x3[1], x3[3], x3[5]]; o.otroBloque = co.weekItems[2][1]; o.sinReescribir = win.jpSemanasAReescribir(P()); o.descarga = /^3x8-10 por lado .*RIR 3-4$/.test(tr.weekItems[3][1]); o.propio = N.pisoRir({ tipo: 'list', titulo: 'Fuerza · Peso muerto', items: ['Peso muerto convencional', '5x5 | RIR 2'], tips: 'Mi pauta', objective: 'Mi objetivo' }); o.delBanco = (S.banco || []).filter(function(r){ return (r.dias || []).some(function(x){ return (x.bloques || []).some(function(b){ return N.pisoRir(b) && !(/^bkstd_jp26_/.test(r.id) && b.modalidad === 'core'); }); }); }).length;
         N.cambiar(tr.id, { fam: T3.fam, nivel: 2 }, a); tr = win.findBlock(tr.id); o.cambiaNivel = [1, 2, 3].every(function(k){ return J(tr.weekItems[k]) === J(win.jpOndularBloque(tr.items, k, false, 1)); }) && /^3x/.test(tr.weekItems[2][1]); o.bajoCero = o.bajoCero.slice(0, 6); return o;
       }
       if(i.caso === 'recalculo'){
@@ -3783,7 +3793,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         return { auto: ver('auto'), rpe: ver('rpe').concat(ver('rpepct')), otro: CE.test(win.JPX.filas(P(), 1, { modo: 'auto' })[0].celdas[2].sug) };
       }
       if(i.caso === 'ajeno'){
-        var bn = []; (S.banco || []).forEach(function(r){ (r.dias || []).forEach(function(x){ (x.bloques || []).forEach(function(b){ if(N.reconocer(b)) bn.push(r.id + ': ' + b.titulo); }); }); });
+        var bn = []; (S.banco || []).forEach(function(r){ (r.dias || []).forEach(function(x){ (x.bloques || []).forEach(function(b){ if(N.reconocer(b) && !(/^bkstd_jp26_/.test(r.id) && b.modalidad === 'core')) bn.push(r.id + ': ' + b.titulo); }); }); });
         return { bloque: N.reconocer({ tipo: 'list', titulo: 'Fuerza', items: ['Press de banca', '4x6 | RIR 2'], tips: '' }), parecido: N.reconocer({ tipo: 'list', titulo: 'Piernas', items: ['Peso muerto convencional', '5x5 | RIR 2'], tips: '' }), banco: bn.slice(0, 5) };
       }
       var SEM = [[0, 'Push', ['Press de banca', '4x6 | RIR 2']], [1, 'Pierna', ['Peso muerto rumano', '4x6-8 | RIR 1', 'Rest 120s']], [2, 'Tirón', ['A1. Peso muerto rumano con mancuernas', '3x10 | RIR 1', 'A2. Curl martillo', '3x12 | RIR 1', 'Rest 60s'], 'hipertrofia']];
@@ -3820,6 +3830,104 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       win.save = sv; win.renderBuilder = rb; win.setTimeout = st; var pn = D2.getElementById('jpbnPanel'); if(pn) pn.hidden = true;
       S.athletes = S.athletes.filter(function(x){ return ids.indexOf(x.id) < 0; }); ids.forEach(function(x){ delete S.plans[x]; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; try{ rb(); }catch(e){}
     }
+  }
+  /* v97 · plantillas de Bodybuilding: RIR de los básicos en avanzado, nombres neutros en Mujer, core obligatorio, glúteo, variedad, duración y encabezado corto */
+  function v97Caso(i){
+    var S = getS(), PB = win.__jpPB, L = PB.LISTA, J = JSON.stringify;
+    var RX = /peso muerto|rumano|press de banca|press banca|press (?:plano|inclinado)|press de (?:pecho|hombros)|press militar|press arnold|hack|prensa|sentadilla|hip thrust|b[uú]lgar|bulgarian|split squat|step up|zancada|remo|jal[oó]n|dominadas|fondos/i;
+    var POST = /face\s*pull|p[aá]jaro|pallof|plancha|dead bug|hollow|rueda|toque de hombro|transporte|crunch|elevaci[oó]n de (?:piernas|rodillas)|le[ñn]ador/i;
+    var nom = function(l){ return String(l).replace(/^[A-F]\d+\.\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim(); };
+    var esNombre = function(l){ return !/^\d|^Rest\b|^-/.test(String(l)) && /[a-záéíóú]{3}/i.test(String(l)); };
+    var dias = {}; L.forEach(function(t){ dias[t.id] = PB.construirDias(t); });
+    var trabajo = function(d){ return d.bloques.filter(function(b){ return b.modalidad !== 'calentamiento'; }); };
+    var series = function(d){ return trabajo(d).reduce(function(n, b){ return n + seriesDe(b.items); }, 0); };
+    if(i.caso === 'rir'){
+      /* se asigna cada plantilla avanzada a un alumno de prueba (S1-S3 proyectadas) y se lee S3 */
+      var sv = win.save, rb = win.renderBuilder, ts = win.toast, cf = win.confirm, o = { plantillas: 0, basicosBajoUno: [], aislamientoEnCero: [], intermedioIgual: true };
+      win.save = win.renderBuilder = win.toast = function(){}; win.confirm = function(){ return true; };
+      var usos = {}; (S.banco || []).forEach(function(r){ usos[r.id] = r.usos; });
+      try{
+        L.filter(function(t){ return t.niv === 'avanzado'; }).forEach(function(t){
+          var a = { id: 'ath_v97_' + t.id, nombre: 'V97', apellido: t.id, freq: t.f, nivel: 'Avanzado', genero: t.g === 'm' ? 'M' : 'F', tags: [], prohibidos: [], createdAt: Date.now() };
+          S.athletes.push(a); S.plans[a.id] = win.newPlan(a);
+          try{
+            win.CoachBaseJP.asignar(t.id, a, { sinConfirmar: true }); o.plantillas++;
+            S.plans[a.id].dias.forEach(function(d, k){ d.bloques.forEach(function(b){ var w = (b.weekItems || [])[2]; if(!w) return; var n0 = '';
+              w.forEach(function(l){ if(esNombre(l) && !/RIR/.test(l)){ n0 = nom(l); return; } var m = /RIR\s*([\d.,]+(?:-[\d.,]+)?)/.exec(l); if(!m || !n0 || POST.test(n0)) return;
+                var lo = parseFloat(m[1]); if(RX.test(n0) && lo < 1) o.basicosBajoUno.push(t.id + ' D' + (k + 1) + ' ' + n0 + ': RIR ' + m[1]); if(!RX.test(n0) && m[1] === '0') o.aislamientoEnCero.push(t.id + ' D' + (k + 1) + ' ' + n0); });
+            }); });
+          } finally { delete S.plans[a.id]; S.athletes.splice(S.athletes.indexOf(a), 1); }
+        });
+      } finally { win.save = sv; win.renderBuilder = rb; win.toast = ts; win.confirm = cf; (S.banco || []).forEach(function(r){ if(r.id in usos) r.usos = usos[r.id]; }); }
+      return o;
+    }
+    if(i.caso === 'genero'){
+      var MASC = /\b(sentado|acostado|colgado|tumbado|cansado|listo)\b/i, casos = [];
+      L.filter(function(t){ return t.g === 'f'; }).forEach(function(t){ dias[t.id].forEach(function(d, k){
+        var tag = t.id + ' D' + (k + 1);
+        if(MASC.test(d.focusText || '') || MASC.test(d.title || '')) casos.push(tag + ' foco');
+        d.bloques.forEach(function(b){ (b.items || []).forEach(function(l){ if(esNombre(l) && MASC.test(nom(l))) casos.push(tag + ' ' + nom(l)); }); if(MASC.test(b.titulo || '') || /\b(cansado|sentado|acostado|listo)\b/i.test(b.tips || '')) casos.push(tag + ' ' + String(b.titulo).slice(0, 50)); });
+      }); });
+      return { casos: casos };
+    }
+    if(i.caso === 'core'){
+      var o2 = { dosDias: [], obligatorio: true, ingles: [], isoConTempo: [], maleta: false, plancha: false, crunchRir1: true, tituloSinCore: [] };
+      L.forEach(function(t){
+        var dc = dias[t.id].filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'core'; }); }).length; if(dc !== 2) o2.dosDias.push(t.id + ': ' + dc);
+        dias[t.id].forEach(function(d, k){
+          var hay = d.bloques.some(function(b){ return b.modalidad === 'core'; }); if(!hay && /\bcore\b/i.test(d.title || '')) o2.tituloSinCore.push(t.id + ' D' + (k + 1) + ': ' + d.title);
+          d.bloques.filter(function(b){ return b.modalidad === 'core'; }).forEach(function(b){
+            if(b.optional) o2.obligatorio = false;
+            var its = b.items || [];
+            its.forEach(function(l, j){
+              if(/^A\d\./.test(l) && !/\(/.test(l)){ var lb = PB.exLib(nom(l)); if(!lb || PB.nzz(lb.en || '') !== PB.nzz(lb.es)) o2.ingles.push(t.id + ' ' + l); }      /* «Pallof press» y «Dead bug» se escriben igual en inglés */
+              if(/^\d+x[\d-]+\s?s\b/.test(l) && /Tempo|RIR/.test(l)) o2.isoConTempo.push(t.id + ' ' + l);
+              if(/^3x30 m por lado/.test(l)) o2.maleta = true;
+              if(/^3x30-45\s?s\b/.test(l) && !/Tempo|RIR/.test(l)) o2.plancha = true;
+              if(j > 0 && /Crunch en polea alta/.test(its[j - 1]) && !/RIR 1\b/.test(l)) o2.crunchRir1 = false;
+            });
+          });
+        });
+      });
+      return o2;
+    }
+    if(i.caso === 'gluteo'){
+      var sin = [], ht = '';
+      L.filter(function(t){ return t.g === 'f'; }).forEach(function(t){ if(!dias[t.id].some(function(d){ return d.bloques.some(function(b){ return (b.items || []).some(function(l){ return /Abducción de cadera en máquina/.test(l); }); }); })) sin.push(t.id); });
+      var d3 = dias.jp26_f3_i[2], b = d3.bloques.filter(function(x){ return /Hip thrust/.test(x.titulo || ''); })[0]; if(b) ht = (b.items || []).filter(function(l){ return /^\d/.test(l); })[0] || '';
+      var gl = function(id){ return PB.EST.volumen(dias[id], 'f', /_a$/.test(id) ? 'avanzado' : 'intermedio').filter(function(v){ return v.g === 'Glúteo'; })[0].v; };
+      return { sinAbduccionConCarga: sin, segundoHipThrust: ht.split('|')[0].trim(), gluteoSube: [3, 4, 5].every(function(f){ return gl('jp26_f' + f + '_a') > gl('jp26_f' + f + '_i'); }) };
+    }
+    if(i.caso === 'variedad'){
+      var ej = function(d){ var s = {}; trabajo(d).forEach(function(b){ if(b.modalidad === 'core' || b.modalidad === 'metcon') return; (b.items || []).forEach(function(l){ if(esNombre(l)) s[nom(l)] = 1; }); }); return s; };
+      var m5 = dias.jp26_m5_a.map(ej), rep = Object.keys(m5[3]).filter(function(n){ return [0, 1, 2, 4].some(function(k){ return m5[k][n]; }); });
+      var lat = {}; dias.jp26_m4_a.forEach(function(d){ Object.keys(ej(d)).forEach(function(n){ if(/lateral/i.test(n)) lat[n] = 1; }); });
+      var o3 = { repetidosD4: rep, lateralesVarias: Object.keys(lat).length >= 3, finisherMax2: true, alternativa: true, desafio: 0, densidadTodos: true };
+      L.forEach(function(t){
+        var met = 0; dias[t.id].forEach(function(d, k){
+          d.bloques.forEach(function(b){ if(b.modalidad === 'metcon' && /cierre metab/i.test(b.titulo || '')){ met++; if(!/ALTERNATIVA SIMPLE/.test(b.tips || '')) o3.alternativa = false; } });
+          if(k === 0 && d.bloques.some(function(b){ return /DESAFÍO DE LA SEMANA/.test(b.tips || ''); })) o3.desafio++;
+          if(!d.bloques.some(function(b){ return /DENSIDAD:/.test(b.tips || ''); })) o3.densidadTodos = false;
+        });
+        if(met > 2) o3.finisherMax2 = false;
+      });
+      return o3;
+    }
+    if(i.caso === 'duracion'){
+      var largos = []; L.forEach(function(t){ dias[t.id].forEach(function(d, k){ var m = d.bloques.reduce(function(s0, b){ var x = /\((\d+)\s*MIN\)/i.exec(b.titulo || ''); return s0 + (x ? +x[1] : 0); }, 0); if(m > 90) largos.push(t.id + ' D' + (k + 1) + ': ' + m); }); });
+      return { largos: largos };
+    }
+    if(i.caso === 'balance'){
+      var rango = function(id){ var s = dias[id].map(series); return Math.max.apply(null, s) - Math.min.apply(null, s); };
+      var tot = function(id){ return dias[id].reduce(function(n, d){ return n + series(d); }, 0); };
+      var salto = [3, 4, 5].map(function(f){ return Math.round((tot('jp26_f' + f + '_a') / tot('jp26_f' + f + '_i') - 1) * 100); });
+      return { rangoM4: rango('jp26_m4_i'), rangoF4: rango('jp26_f4_i'), saltoMujer: salto, saltoMinimo: Math.min.apply(null, salto) >= 20, parejos: rango('jp26_m4_i') <= 8 && rango('jp26_f4_i') <= 10 };
+    }
+    if(i.caso === 'cortos'){
+      var w = alumnoWin();
+      return { femoral: w.jpEC.corto('Curl femoral sentado'), soleo: w.jpEC.corto('Elevación de talones sentado'), completo: w.jpEC.corto('Curl femoral sentado (Seated Leg Curl)'), clave: win.jpCl.corto('Curl femoral sentado (Seated Leg Curl)') };
+    }
+    return null;
   }
   /* v93 · entrada en calor corta: textos del generador, plantillas del Banco y lo que se lee en la app del alumno real */
   function v93Caso(i){
@@ -7181,7 +7289,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       });
     }
     if(c.caso === 'lecturaMujer'){
-      return conAlumnoPrueba({}, 'jp26_f3_i', function(ath, p){
+      return conAlumnoPrueba({}, 'jp26_f4_i', function(ath, p){      /* v97: en el plan de 3 días los dos días de pierna ya traen glúteo medio; en el de 4 el día de cuádriceps no */
         /* el día 1 ya trae abducción con banda (antes su nombre con paréntesis no se reconocía y la lectura creía que faltaba glúteo medio): se prueba en el día de pierna que de verdad no lo tiene */
         var di = [0, 1, 2].filter(function(i){ var x = LD.analizar(ath, p, i); return x.esInferior && !x.gluteoMedioDia; })[0]; if(di == null) di = 0;
         var o = { reconoceAbduccion: LD.analizar(ath, p, 0).gluteoMedioDia > 0 }, r = LD.analizar(ath, p, di), d = p.dias[di], prin = LD.principal(d), principalAntes = JSON.stringify(prin.items);

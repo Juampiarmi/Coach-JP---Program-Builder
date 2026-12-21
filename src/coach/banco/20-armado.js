@@ -10,13 +10,13 @@
 
   var NIVELES = [
     { k: 'intermedio', lb: 'Desarrollo-Intermedio',
-      res: 'Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos, con progresión de carga: S1 base, S2 y S3 con más kilos y S4 descarga. Sesiones completas de 60 a 90 minutos: entrada en calor de 7 minutos, básico pesado, bisets de volumen, core y finisher.',
+      res: 'Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos, con progresión de carga: S1 base, S2 y S3 con más kilos y S4 descarga. Sesiones completas de 60 a 90 minutos: entrada en calor de 7 minutos, básico pesado, bisets de volumen y, por semana, core obligatorio en 2 días y finisher en 2.',
       suf: ' Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos: subí la carga solo cuando completes todas las series en el techo del rango de repeticiones.',
       meso: 'Mesociclo de 4 semanas: S1 de adaptación a RIR 2-3 (RPE 7-8), S2 y S3 a RIR 1-2 (nunca al fallo) con sobrecarga progresiva de kilos (S1 base, S2 +2,5%, S3 +5%) y S4 descarga activa (una serie menos, RIR 3-4). Los ejercicios se repiten las 4 semanas: progresan la carga y las repeticiones.' },
     { k: 'avanzado', lb: 'Avanzado / Élite',
-      res: 'Volumen de élite con las series efectivas a RIR 0-1 desde la semana 2 (la semana 1 arranca en RIR 1-2), básicos con descansos largos, trisets de cierre y técnicas de intensidad (drop-set) solo en los aislamientos. Sesiones de 75 a 105 minutos con entrada en calor de 7 minutos.',
-      suf: ' Nivel avanzado / élite: las series efectivas van a RIR 0-1 (las de aproximación no cuentan; la semana 1 arranca en RIR 1-2 y los posturales como el face pull nunca van al fallo), con técnica de intensidad solo en aislamientos y descansos largos en los básicos para sostener la carga.',
-      meso: 'Mesociclo de 4 semanas para atleta avanzado: S1 de adaptación a RIR 1-2 (RPE 8-9), S2 a RIR 0-1 y S3 de pico con fallo técnico en la última serie de los aislamientos, con sobrecarga progresiva de kilos (+2,5 a 5%); los posturales (face pull, rotadores) siempre a RIR 1-2; S4 descarga activa (una serie menos por ejercicio, RIR 3-4).' }
+      res: 'Volumen de élite: la semana 1 arranca en RIR 1-2, la 2 va a RIR 1 y la 3 es el pico, con los básicos siempre en RIR 1 y el fallo técnico (RIR 0) solo en la última serie de los aislamientos. Básicos con descansos largos, trisets de cierre y técnicas de intensidad (drop-set) solo en los aislamientos. Sesiones de 75 a 105 minutos con entrada en calor de 7 minutos.',
+      suf: ' Nivel avanzado / élite: los básicos nunca bajan de RIR 1 y los aislamientos llegan a RIR 0-1, con el 0 solo en la última serie (las de aproximación no cuentan; la semana 1 arranca en RIR 1-2 y los posturales como el face pull nunca van al fallo). Técnica de intensidad solo en aislamientos y descansos largos en los básicos para sostener la carga.',
+      meso: 'Mesociclo de 4 semanas para atleta avanzado: S1 de adaptación a RIR 1-2 (RPE 8-9), S2 a RIR 1 y S3 de pico con más kilos (+2,5 a 5%): los básicos se quedan en RIR 1 y el fallo técnico va solo en la última serie de los aislamientos; los posturales (face pull, rotadores) siempre a RIR 1-2; S4 descarga activa (una serie menos por ejercicio, RIR 3-4).' }
   ];
   var GEN = { m: 'Masculino', f: 'Femenino' };
 
@@ -190,32 +190,146 @@
   }
   PB.agruparHipertrofia = agruparHipertrofia;
 
+  /* ---------- v97 · semana de Bodybuilding (jp26): core real dos veces por semana y finisher como máximo dos ----------
+     · core: dos bloques obligatorios por semana en los dos días más livianos (separados al menos un día cuando se puede), con las familias «Por nivel» de v95 en su
+       propio nivel y sin dos estaciones fijas en el mismo biset (por eso CO-FX y CO-RA van en nivel 2: en nivel 3 juntan la polea con la barra o las paralelas).
+       Avanzado: anti-extensión CO-AE (varón) u oblicuos CO-OB (mujer) y anti-rotación CO-AR, en nivel 3. Intermedio: recto abdominal con polea CO-FX (varón) o CO-RA
+       (mujer) en nivel 2 y un ejercicio medible (transporte de maleta en metros o plancha en segundos, sin tempo ni RIR). Los demás días no llevan core: así el
+       volumen semanal de core queda en el rango del nivel (intermedio 4-11, avanzado 6-15).
+     · finisher metabólico: dos días, de preferencia uno de torso y otro de pierna y sin core ese mismo día; los demás días no lo llevan.
+     · el día 1 lleva un desafío medible en el básico y cada día una nota de densidad en el último biset. */
+  function esJP26(tpl){ return /^jp26_/.test(String((tpl && tpl.id) || '')); }
+  function filasBase(tpl, i){
+    var D0 = D[tpl.dias[i]], av = tpl.niv === 'avanzado', k = tpl.g + tpl.f;
+    return D0.filas.filter(function(r){ return !(r.soloA && !av) && !(r.soloI && av) && !(r.solo && r.solo.indexOf(k) < 0); });
+  }
+  function seriesBase(tpl, i){
+    var av = tpl.niv === 'avanzado';
+    return filasBase(tpl, i).reduce(function(a, r){
+      if(r.fin || r.rol === 'C' || r.ej == null) return a;
+      var d = PB.partesDosis(av ? (r.a || r.i) : r.i), ejs = [].concat(av && r.ea ? r.ea : r.ej);
+      return a + ejs.reduce(function(x, e, k){ return x + (d.setsL[k] != null ? d.setsL[k] : d.sets); }, 0);
+    }, 0);
+  }
+  function mejorPar(pares, pts){ var m = null, mp = -1e9; pares.forEach(function(p){ var v = pts(p); if(v > mp){ mp = v; m = p; } }); return m || []; }
+  function pares(ix){ var a = [], b = []; ix.forEach(function(x, u){ ix.slice(u + 1).forEach(function(y){ (y - x >= 2 ? a : b).push([x, y]); }); }); return a.length ? a : b; }
+  var SEMANA = {};
+  function semanaJP(tpl){
+    if(SEMANA[tpl.id]) return SEMANA[tpl.id];
+    var n = tpl.dias.length, todos = [], s = [], up = [], conM = [];
+    for(var i = 0; i < n; i++){
+      todos.push(i); s.push(seriesBase(tpl, i)); up.push(/^(upper|push|pull)$/.test(D[tpl.dias[i]].wu));
+      if(filasBase(tpl, i).some(function(r){ return r.fin && r.rol === 'M'; })) conM.push(i);
+    }
+    var core = mejorPar(pares(todos), function(p){ return -(s[p[0]] + s[p[1]]) + (p[1] - p[0]); }).slice();
+    if(core.length === 2 && s[core[1]] < s[core[0]]) core.reverse();      /* el primer bloque de core (el más largo en intermedio) va al día más liviano */
+    var todosM = []; conM.forEach(function(x, u){ conM.slice(u + 1).forEach(function(y){ todosM.push([x, y]); }); });
+    var met = conM.length <= 2 ? conM : mejorPar(todosM, function(p){ return (up[p[0]] !== up[p[1]] ? 10 : 0) + (p[1] - p[0]) - 6 * ((core.indexOf(p[0]) >= 0) + (core.indexOf(p[1]) >= 0)); });
+    /* avanzado de 3 días: las sesiones ya rozan los 90 minutos, así que el finisher va solo en el día que no lleva core (uno por semana) */
+    if(tpl.niv === 'avanzado' && n === 3){ var sinCore = met.filter(function(x){ return core.indexOf(x) < 0; }); if(sinCore.length) met = sinCore; }
+    return (SEMANA[tpl.id] = { core: core, met: met, series: s });
+  }
+  /* bloque de core obligatorio número k (0 o 1) de la semana */
+  var CORE_PROG = {
+    maleta: 'Subí el peso de la mancuerna cuando las 3 vueltas salgan sin inclinarte hacia la carga; los metros no cambian.',
+    plancha: 'Sumá 5 s por semana mientras la cadera no se hunda; cuando llegues a 45 s, pasá a la plancha con elevación de pierna.'
+  };
+  function coreFila(tpl, k){
+    var av = tpl.niv === 'avanzado', fam = k === 1 ? 'CO-AR-01' : (av ? (tpl.g === 'f' ? 'CO-OB-01' : 'CO-AE-01') : (tpl.g === 'f' ? 'CO-RA-01' : 'CO-FX-01'));
+    var JB = window.JPBN, hay = function(id){ try{ return !!(JB && JB.familia(id) && JB.armar({ fam: id, nivel: av ? 3 : 2 })); }catch(e){ return false; } };
+    if((k === 0 || av) && hay(fam)) return { rol: 'C', ej: null, co: fam, nivel: av ? 3 : 2 };
+    return tpl.g === 'f'
+      ? PB.R('C', 'Plancha frontal', '3x30-45s||45', null, { ob: 1, prog: CORE_PROG.plancha })
+      : PB.R('C', 'Transporte de maleta', '3x30 m por lado||60', null, { ob: 1, prog: CORE_PROG.maleta, h: 'Una mancuerna pesada a un costado y la otra mano libre. Caminá erguido 30 m sin inclinarte hacia la carga y cambiá de lado.', c: 'Hombros parejos: si el tronco se inclina, bajá el peso.' });
+  }
   /* ---------- texto de una sesión (formato Redacción libre) y bloques reales ---------- */
   function filasDe(tpl, i){
-    var D0 = D[tpl.dias[i]], av = tpl.niv === 'avanzado';
-    return agruparHipertrofia(D0.filas.filter(function(r){ return !(r.soloA && !av) && !(r.soloI && av); }), av, tpl.g);
+    var av = tpl.niv === 'avanzado', base = filasBase(tpl, i);
+    if(esJP26(tpl)){
+      var W = semanaJP(tpl), kc = W.core.indexOf(i), out = [];
+      base.forEach(function(r){
+        if(r.fin && r.rol === 'M' && W.met.indexOf(i) < 0) return;
+        if(r.rol === 'C'){ if(kc >= 0) out.push(coreFila(tpl, kc)); return; }
+        out.push(r);
+      });
+      base = out;
+    }
+    return agruparHipertrofia(base, av, tpl.g);
   }
+  /* v97: el título del día no promete core el día que no lo lleva («…, Gemelos y Core» → «… y Gemelos», «… + Core» → «…») */
+  function tituloDia(tpl, i){
+    var t = D[tpl.dias[i]].title;
+    if(!esJP26(tpl) || semanaJP(tpl).core.indexOf(i) >= 0) return t;
+    var s = t.replace(/\s*\+\s*Core\s*$/i, '').replace(/ y Core(?= ·)/i, '');
+    if(s === t && / y Core\s*$/i.test(t)){ s = t.replace(/ y Core\s*$/i, ''); var u = s.lastIndexOf(', '); if(u > s.indexOf('·')) s = s.slice(0, u) + ' y ' + s.slice(u + 2); }
+    return s;
+  }
+  var OBJ_CO = {
+    'CO-FX-01|2': 'Recto abdominal con carga en la polea y elevación de piernas en banco: una carga que se puede subir.',
+    'CO-RA-01|2': 'Recto abdominal con carga en la polea y crunch inverso: el abdomen entero, con una carga que se sube.'
+  };
+  function minCO(r){ try{ return Math.max(8, Math.round(window.JPBN.totalSeries({ fam: r.co, nivel: r.nivel }) / 2 * 2.5 + 2)); }catch(e){ return 10; } }
   function textoSesion(tpl, i){
-    var D0 = D[tpl.dias[i]], av = tpl.niv === 'avanzado';
-    var T = ['=== DÍA ' + (i + 1) + ': ' + D0.title + ' ===', '[NOMBRE DEL DÍA] ' + D0.title, '[FOCO DEL COACH] ' + D0.foco + tpl.suf];
-    T.push(PB.textoWarmup(1, D0.wu, D0.label));
-    var n = 2, primero = true, sets = 0, mins = (PB.WU_MIN && PB.WU_MIN[D0.wu]) || 10;
-    filasDe(tpl, i).forEach(function(r){
-      var b = PB.textoBloque(n, r, tpl.niv, primero && r.rol === 'F');
+    var D0 = D[tpl.dias[i]], av = tpl.niv === 'avanzado', jp = esJP26(tpl);
+    var foco = jp ? String(D0.foco).replace(/\s*(?:El|La) [^.]*cierra el core\./g, '') : D0.foco;      /* v97: el core ya no va todos los días */
+    var tit = tituloDia(tpl, i), T = ['=== DÍA ' + (i + 1) + ': ' + tit + ' ===', '[NOMBRE DEL DÍA] ' + tit, '[FOCO DEL COACH] ' + foco + tpl.suf];
+    T.push(PB.textoWarmup(1, D0.wu, D0.label, jp && tpl.g === 'f'));
+    var n = 2, primero = true, sets = 0, mins = (PB.WU_MIN && PB.WU_MIN[D0.wu]) || 10, filas = filasDe(tpl, i), ultMulti = -1;
+    filas.forEach(function(r, k){ if((r.rol === 'B' || r.rol === 'T') && !r.fin) ultMulti = k; });
+    filas.forEach(function(r, k){
+      if(r.co){ mins += minCO(r); return; }      /* el bloque «Por nivel» lo inserta construirDias */
+      var x = r;
+      if(jp){
+        x = Object.assign({}, r, { jp26: 1 });
+        if(av) x.tope = 1;      /* v97: tope RIR 1 en los básicos */
+        if(i === 0 && primero && r.rol === 'F') x.desafio = av ? 'av' : 'int';
+        if(k === ultMulti) x.dens = 1;
+      }
+      var b = PB.textoBloque(n, x, tpl.niv, primero && r.rol === 'F');
       if(r.rol === 'F') primero = false;
       T.push(b.txt); n++; sets += b.sets; mins += b.mins;
     });
     return { txt: T.join('\n'), sets: sets, mins: mins };
+  }
+  /* bloque de core de las familias «Por nivel» (v95), con su texto tal cual lo arma JPBN */
+  function bloqueCO(r){
+    var B = null; try{ B = window.JPBN.armar({ fam: r.co, nivel: r.nivel }); }catch(e){}
+    if(!B || typeof newBlock !== 'function') return null;
+    var nb = newBlock('list'), items = B.items.slice(), tips = B.tips, obj = OBJ_CO[r.co + '|' + r.nivel] || B.objective;
+    /* v97 · core obligatorio del Banco: nombre con el inglés (como el resto de la plantilla), crunch en polea a RIR 1 y objetivo de hasta 110 letras */
+    items = items.map(function(l, i){
+      var m = /^([A-F]\d+\.\s*)(.+)$/.exec(l); if(m && !/\(/.test(m[2])) return m[1] + PB.etiquetaEj(m[2].trim());
+      if(i > 0 && /Crunch en polea alta/.test(items[i - 1]) && /\|\s*RIR\s*[\d-]+/.test(l)) return l.replace(/RIR\s*[\d-]+/, 'RIR 1');
+      return l;
+    });
+    if(items.some(function(l, i){ return i > 0 && /Crunch en polea alta/.test(items[i - 1]); })) tips = String(tips).split('\n').map(function(t){ return /^POR QUÉ/.test(t) ? t.replace(/RIR [2-3]\b/, 'RIR 1') : t; }).join('\n');
+    if(obj.length > 110 && obj.indexOf(':') > 0) obj = obj.slice(0, obj.indexOf(':')) + '.';
+    nb.titulo = B.titulo + ' (' + minCO(r) + ' MIN)'; nb.category = 'accessory'; nb.modalidad = 'core'; nb.items = items; nb.tips = tips; nb.objective = obj; nb.sportsPizarra = true; nb.optional = false;
+    return nb;
   }
   function construirDias(tpl){
     var dias = tpl.dias.map(function(id, i){
       var D0 = D[id], s = textoSesion(tpl, i);
       var r = parsearImportacion(s.txt, true), dia = r.dias[0];
       var d = newDay(i);
-      d.id = 'dia' + (i + 1); d.short = 'DÍA ' + (i + 1); d.label = D0.label; d.title = D0.title;
-      d.metaChips = D0.chips.concat(['🎚️ ' + tpl.nivLb, '⏱ ~' + (Math.round(s.mins / 5) * 5) + ' min']);
+      d.id = 'dia' + (i + 1); d.short = 'DÍA ' + (i + 1); d.label = D0.label; d.title = tituloDia(tpl, i);
+      var chips = D0.chips;
+      if(esJP26(tpl) && semanaJP(tpl).met.indexOf(i) < 0) chips = chips.filter(function(c){ return !/cierre metab/i.test(c); });      /* v97: sin finisher ese día */
+      d.metaChips = chips.concat(['🎚️ ' + tpl.nivLb, '⏱ ~' + (Math.round(s.mins / 5) * 5) + ' min']);
       d.focusTitle = 'Foco Técnico del Día'; d.focusText = dia.foco || (D0.foco + tpl.suf);
       d.bloques = dia.bloques.map(function(b){ return crearBloqueImportado(b, false); });
+      if(esJP26(tpl)){
+        /* v97: el core de la semana es obligatorio (también en la versión Estándar) y el bloque «Por nivel» entra donde iba el core del día */
+        d.bloques.forEach(function(b){ if(b && (b.modalidad === 'core' || /^\s*core\b/i.test(b.titulo || ''))) b.optional = false; });
+        var filas = filasDe(tpl, i), sinCO = filas.filter(function(r){ return !r.co; }).length, pos = 1;
+        filas.forEach(function(r){
+          if(!r.co){ pos++; return; }
+          var nb = bloqueCO(r); if(!nb) return;
+          if(d.bloques.length === 1 + sinCO) d.bloques.splice(pos, 0, nb);
+          else { var fx = d.bloques.findIndex(function(b){ return b && b.optional; }); d.bloques.splice(fx < 0 ? d.bloques.length : fx, 0, nb); }
+          pos++; sinCO++;
+        });
+      }
       return d;
     });
     try{ if(typeof jpSanearLogisticaDias === 'function') jpSanearLogisticaDias(dias, { id: tpl.id, sinBisets: true }); }catch(eSn){ console.warn('saneo logística', eSn); }
@@ -232,6 +346,7 @@
       filasDe(tpl, i).forEach(function(r){
         nb++;
         if(r.fin) return;      /* finisher / cardio: sin series de fuerza */
+        if(r.co){ var nco = 0; try{ nco = window.JPBN.totalSeries({ fam: r.co, nivel: r.nivel }); }catch(e){} sets += nco; porGrupo['Abdomen/Core'] = (porGrupo['Abdomen/Core'] || 0) + nco; return; }
         var b = PB.textoBloque(2, r, tpl.niv, false); sets += b.sets;
         b.grupos.forEach(function(g){ var k = g.grupo + (g.grupo === 'Piernas/Glúteos' ? ' · ' + g.patron : ''); porGrupo[k] = (porGrupo[k] || 0) + g.sets; });
         var d = PB.partesDosis(av ? (r.a || r.i) : r.i);
@@ -243,5 +358,5 @@
   }
 
   window.__jpPB.D = D; window.__jpPB.LISTA = LISTA; window.__jpPB.textoSesion = textoSesion; window.__jpPB.construirDias = construirDias;
-  window.__jpPB.metaDe = metaDe; window.__jpPB.auditar = auditar; window.__jpPB.NIVELES = NIVELES; window.__jpPB.GEN = GEN;
+  window.__jpPB.metaDe = metaDe; window.__jpPB.auditar = auditar; window.__jpPB.semanaJP = semanaJP; window.__jpPB.filasDe = filasDe; window.__jpPB.NIVELES = NIVELES; window.__jpPB.GEN = GEN;
 })();

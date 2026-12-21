@@ -127,6 +127,7 @@
     L.push('[OBJETIVO FISIOLÓGICO]'); L.push(porNivel(f.obj, av));
     L.push('[COACHING TIPS & ESTRATEGIA]');
     (f.tips || []).forEach(function(t){ L.push(porNivel(t, av)); });
+    if(fila.jp26 && fila.rol === 'M') L.push('ALTERNATIVA SIMPLE: si falta material o el día viene pesado, hacé ' + v.min + ' minutos de bici o de caminata en cinta inclinada a un ritmo que te deje hablar con frases cortas.');      /* v97 */
     return { txt: L.join('\n'), sets: 0, grupos: [], mins: v.min };
   }
 
@@ -154,6 +155,7 @@
     var L = [], rol = fila.rol, rr = rangoRepsTxt(conLado(ejs[0], d.reps[0])), multi = ejs.length > 1;
     var sube = rol === 'O' ? '' : T('motor.ped.sube.' + (rr.tiempo ? 'tiempo' : (sinPeso(ejs[0]) ? 'pc' : 'reps')), { hi: rr.hi || rr.txt, lado: rr.lado ? T('motor.ped.lado.sufijo') : '' });
     var p = { sets: d.sets, musculo: musculoDe(ejs[0]), reps: d.reps[0] };
+    if(fila.prog && rol === 'C' && !multi){ L.push(T('motor.lbl.porque') + ': ' + T('motor.ped.porque.C.prog', { sets: d.sets }) + ' ' + fila.prog); return L; }      /* v97: core medible con su regla de progresión */
     if(!multi && T('motor.ped.aprox.' + rol) !== 'motor.ped.aprox.' + rol) L.push(T('motor.lbl.aprox') + ': ' + T('motor.ped.aprox.' + rol) + (rr.lado ? T('motor.ped.aprox.lado') : ''));
     if(multi && rol !== 'C') L.push(dosisMultiTip(ejs.map(function(e, k){ return d.setsL[k] != null ? d.setsL[k] : d.sets; })));
     else L.push(T('motor.lbl.porque') + ': ' + T('motor.ped.porque.' + rol, p) + (rr.lado ? T('motor.ped.lado.serie') : '') + (rol === 'C' || !sube ? '' : ' ' + sube));
@@ -194,6 +196,11 @@
     var pc = tec === 'drop' && sinPeso(nombre) && (kbDe(nombre).id === 'flex_tri' ? 'flex' : 'pc');
     return pc ? T('motor.tec.drop.' + pc) : TEC[tec].tip;
   }
+  /* v97 · core medible de Bodybuilding: isometrías por tiempo y transportes por metros van sin tempo ni RIR */
+  function sinTempoRir(fila, reps, rir){
+    if(!fila || !fila.jp26 || fila.rol !== 'C') return false;
+    return String(rir == null ? '' : rir).trim() === '' || /^\d+(?:\s*[-–]\s*\d+)?\s*(?:s|seg|segundos|m|metros)\b/i.test(String(reps || '').trim());
+  }
   function transicionTip(rest){ return 'TRANSICIÓN: ' + T('motor.ped.trans', { rest: rest }); }
   function porEstacionTip(sl){ return 'SERIES POR ESTACIÓN: ' + sl.map(function(s, k){ return 'A' + (k + 1) + ' ' + s; }).join(' · ') + '. ' + T('motor.ped.sobran'); }
 
@@ -211,7 +218,7 @@
     var tecTxt = d.tec && TEC[d.tec] ? ' | ' + TEC[d.tec].lb : '';
     ejs.forEach(function(e, k){
       var reps = conLado(e, d.reps[k] != null ? d.reps[k] : d.reps[d.reps.length - 1]), rir = d.rir[k] != null ? d.rir[k] : d.rir[d.rir.length - 1];
-      var dosis = setsDe(k) + 'x' + reps + ' | Tempo ' + tempoFila(fila, k, e) + ' | RIR ' + rir + (k === ejs.length - 1 ? tecTxt : '');
+      var dosis = sinTempoRir(fila, reps, rir) ? setsDe(k) + 'x' + reps : setsDe(k) + 'x' + reps + ' | Tempo ' + tempoFila(fila, k, e) + ' | RIR ' + rir + (k === ejs.length - 1 ? tecTxt : '');
       L.push((multi ? 'A' + (k + 1) + '. ' : '') + etiquetaEj(e));
       L.push(dosis);
     });
@@ -223,17 +230,21 @@
     lineasPedagogia(fila, d, ejs).forEach(function(x){ L.push(x); });
     ejs.forEach(function(e, k){
       var kb = kbDe(e), id = multi ? 'A' + (k + 1) + ' · ' : '';
-      L.push(id + 'EJECUCIÓN: ' + kb.h); L.push(id + 'CUIDADO: ' + kb.n);
+      L.push(id + 'EJECUCIÓN: ' + (!multi && fila.h ? fila.h : kb.h)); L.push(id + 'CUIDADO: ' + (!multi && fila.c ? fila.c : kb.n));      /* v97: pautas propias de un core medible */
     });
     if(!multi){
-      var tp0 = tempoFila(fila, 0, ejs[0]); L.push('TEMPO: Tempo ' + tp0 + ' (' + tempoTxt(tp0) + ')');
-      if(fila.rol === 'F' && av) L.push('TOP SET + BACK-OFF: La primera serie va pesada, a RIR 1. En las siguientes bajá 5-8% la carga y quedate en RIR 0-1.');
+      var tp0 = tempoFila(fila, 0, ejs[0]);
+      if(!sinTempoRir(fila, conLado(ejs[0], d.reps[0]), d.rir[0])) L.push('TEMPO: Tempo ' + tp0 + ' (' + tempoTxt(tp0) + ')');
+      if(fila.rol === 'F' && av) L.push('TOP SET + BACK-OFF: La primera serie va pesada, a RIR 1. En las siguientes bajá 5-8% la carga y quedate en RIR ' + (fila.tope ? '1' : '0-1') + '.');      /* v97: Bodybuilding avanzado, básicos con tope RIR 1 */
     } else {
       var sl = ejs.map(function(e, k){ return setsDe(k); });
       if(sl.some(function(x){ return x !== sl[0]; })) L.push(porEstacionTip(sl));
       L.push(transicionTip(d.rest));
     }
     if(av && d.tec && TEC[d.tec]) L.push(tecnicaTip(d.tec, ejs[ejs.length - 1]));
+    /* v97 · Bodybuilding (jp26): un desafío medible por semana en el básico del día 1 y densidad en el último biset del día (solo texto: la dosis no cambia) */
+    if(fila.desafio) L.push('DESAFÍO DE LA SEMANA: S2, igualá las repeticiones de S1 con 2,5 kg más. S3, ' + (fila.desafio === 'av' ? 'en el Top Set' : 'en la primera serie') + ', hacé una repetición más que en S2.');
+    if(fila.dens && multi) L.push('DENSIDAD: en S2 y S3 descansá 15 s menos al cerrar cada ronda, con el mismo peso y las mismas repeticiones.');
     var grupos = ejs.map(function(e, k){ var x = exLib(e); return { ej: e, grupo: x ? x.grupo : '', patron: x ? x.patron : '', sets: setsDe(k) }; });
     return { txt: L.join('\n'), sets: ejs.reduce(function(a, e, k){ return a + setsDe(k); }, 0), grupos: grupos, mins: mins };
   }
@@ -262,9 +273,12 @@
     Object.defineProperty(w, 'tips', { enumerable: true, get: function(){ return [T('motor.wu.' + k + '.tip0'), T('motor.wu.' + k + '.tip1')]; } });
     WU[k] = w;
   });
-  function textoWarmup(n, tipo, etiqueta){
+  /* v97 · plantillas de mujer: sin «colgado» en la entrada en calor (la activación escapular va con banda) */
+  var WU_FEM = { 'Retracciones escapulares colgado x 10': 'Apertura de banda x 15' };
+  function textoWarmup(n, tipo, etiqueta, fem){
     var W = WU[tipo], L = ['[BLOQUE ' + n + '] [WARM-UP] Entrada en calor · ' + etiqueta + ' (' + (WU_MIN[tipo] || 10) + ' MIN)'];
-    W.items.forEach(function(x){ var m = /^(.*?)\s+x\s+(.+)$/.exec(x); L.push('- ' + (m ? etiquetaEj(m[1]) + ' x ' + m[2] : x)); });
+    var items = W.items.map(function(x){ return (fem && WU_FEM[x] && W.items.indexOf(WU_FEM[x]) < 0) ? WU_FEM[x] : x; });
+    items.forEach(function(x){ var m = /^(.*?)\s+x\s+(.+)$/.exec(x); L.push('- ' + (m ? etiquetaEj(m[1]) + ' x ' + m[2] : x)); });
     L.push('[OBJETIVO FISIOLÓGICO]'); L.push(W.obj);
     L.push('[COACHING TIPS & ESTRATEGIA]');
     W.tips.forEach(function(x){ L.push(x); });
