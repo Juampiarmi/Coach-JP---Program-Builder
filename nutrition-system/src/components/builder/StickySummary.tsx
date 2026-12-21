@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Rocket, ShieldAlert } from 'lucide-react';
+import { CalendarDays, Rocket, ShieldAlert } from 'lucide-react';
+import { goToPlanView } from './PlanViewSwitch';
 import { computeTelemetry, fmt0 } from '@/lib/bioenergetics';
 import { shownDayTotals } from '@/lib/netCarbView';
 import { cloudConfigured } from '@/lib/cloud/config';
@@ -34,6 +35,8 @@ function Bar({ label, got, goal }: { label: string; got: number; goal: number })
 export function StickySummary() {
   const plan = usePlanStore((s) => s.plan);
   const setDeployTab = usePlanStore((s) => s.setDeployTab);
+  const planView = usePlanStore((s) => s.planView);
+  const setPlanView = usePlanStore((s) => s.setPlanView);
   const publish = useCloudStore((s) => s.publish);
   const busy = useCloudStore((s) => s.busy);
   const user = useCloudStore((s) => s.user);
@@ -75,6 +78,19 @@ export function StickySummary() {
       <div className="flex flex-wrap items-center gap-3">
         {day('on')}
         {day('off')}
+        {plan.meals.length > 0 && (
+          <button
+            type="button"
+            data-sticky-week
+            onClick={() => {
+              setPlanView(planView === 'semana' ? 'dia' : 'semana');
+              goToPlanView();
+            }}
+            className="flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#E5C378]/45 bg-[#E5C378]/10 px-3 text-[12.5px] font-bold text-[#E5C378] transition hover:bg-[#E5C378]/20"
+          >
+            <CalendarDays className="h-4 w-4 flex-none" /> {planView === 'semana' ? 'Ver el día' : 'Ver grilla semanal'}
+          </button>
+        )}
         <button type="button" onClick={() => setDeployTab('export')} title={issues.map((c) => `${c.label}: ${c.detail}`).join('\n') || 'Todo en verde'} className="flex flex-col items-start gap-1 rounded-lg border border-line px-2.5 py-1.5 text-left hover:border-white/20">
           <span className="font-mono text-[9.5px] font-bold tracking-[0.14em] text-mute">SEMÁFORO</span>
           <span className="flex gap-1">

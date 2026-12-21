@@ -41,8 +41,11 @@ export function DayQuickView() {
   const hasOn = plan.meals.some((m) => m.day !== 'off');
   const [day, setDay] = useState<DayMode>(hasOn ? 'on' : 'off');
   const [open, setOpen] = useState(true);
-  const [view, setView] = useState<'dia' | 'semana'>('dia');
+  const view = usePlanStore((s) => s.planView);
+  const setView = usePlanStore((s) => s.setPlanView);
   const [focus, setFocus] = useState<string | null>(null);
+  // Elegida la vista desde arriba (o el atajo del resumen), la Vista rápida se abre.
+  useEffect(() => setOpen(true), [view]);
   // Desde la grilla semanal: se abre el día y se lleva la vista a esa comida (resaltada un momento).
   useEffect(() => {
     if (!focus || view !== 'dia') return;

@@ -580,9 +580,11 @@ select option:checked,select option:hover{background-color:#1e293b;color:#38bdf8
 .qs-row b i{font-style:normal;font-weight:500;color:var(--muted);font-size:11px}
 .qs-row em{font-style:normal;color:var(--cyan);font-weight:700}
 /* Grilla semanal: lunes a domingo, columna de comidas fija y días deslizables dentro de la grilla (sin scroll de página). */
-.wk-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:4px 0 10px;padding:3px;border:1px solid var(--line);border-radius:10px;background:#0A0D12}
-.wk-switch button{min-height:44px;border-radius:8px;font-family:"Chakra Petch",Inter,sans-serif;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--micro)}
-.wk-switch button.on{color:#fff;background:rgba(249,115,22,.14);box-shadow:inset 0 0 0 1px #F97316}
+.wk-switch{position:sticky;top:calc(env(safe-area-inset-top) + 6px);z-index:8;display:grid;grid-template-columns:1fr 1.25fr;gap:5px;margin:2px 0 14px;padding:4px;border:1px solid rgba(249,115,22,.45);border-radius:13px;background:rgba(10,13,18,.94);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);box-shadow:0 10px 24px -14px rgba(0,0,0,.95),0 0 0 1px rgba(229,195,120,.08)}
+.wk-switch button{min-height:48px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:9px;font-family:"Chakra Petch",Inter,sans-serif;font-size:14px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#CBD5E1;transition:background .2s,color .2s}
+.wk-switch button svg{flex:none;color:#E5C378}
+.wk-switch button.on{color:#0A0D12;background:#F97316;box-shadow:0 0 18px -4px rgba(249,115,22,.75)}
+.wk-switch button.on svg{color:#0A0D12}
 .wk{margin:0 0 14px;border:1px solid rgba(255,255,255,.07);border-radius:14px;background:#0A0D12;overflow:hidden;max-width:100%}
 .wk-scroll{overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .wk-grid{display:grid;grid-template-columns:86px repeat(7,112px);width:max-content}

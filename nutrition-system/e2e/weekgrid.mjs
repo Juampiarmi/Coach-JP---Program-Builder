@@ -30,8 +30,28 @@ for (const w of [1280, 390, 360]) {
   await page.waitForTimeout(400);
   const welcome = page.getByText('Entendido, arrancar');
   if (await welcome.count()) await welcome.click();
+  // Selector Día / Grilla semanal: arriba, antes de las métricas y de la primera comida, con la vista activa clara.
+  const vs = page.locator('[data-view-switch]');
+  const vsTop = await vs.evaluate((e) => e.getBoundingClientRect().top);
+  const firstCard = await page.locator('section.card').first().evaluate((e) => e.getBoundingClientRect().top);
+  const labels = (await vs.locator('button').allInnerTexts()).map((t) => t.trim());
+  check(vsTop < firstCard && vsTop < 860 && labels.join('|').toLowerCase() === 'día|grilla semanal', `App ${w} px: [ Día ] [ Grilla semanal ] a la vista antes de las tarjetas (y ${Math.round(vsTop)} px)`);
+  const vb = await vs.locator('button').evaluateAll((els) => els.map((e) => ({ h: e.getBoundingClientRect().height, bg: getComputedStyle(e).backgroundColor, on: e.classList.contains('on') })));
+  check(vb.every((b) => b.h >= 44) && vb[0].on && vb[0].bg === 'rgb(249, 115, 22)' && vb[1].bg !== vb[0].bg, `App ${w} px: botones ≥ 44 px y la vista activa en naranja sólido`);
+  // Fija al hacer scroll: sigue a mano mientras se baja por el día.
+  await page.evaluate(() => window.scrollTo(0, 1400));
+  await page.waitForTimeout(150);
+  const stuck = await vs.evaluate((e) => e.getBoundingClientRect().top);
+  check(stuck >= 0 && stuck <= 24, `App ${w} px: el selector queda fijo arriba al hacer scroll (y ${Math.round(stuck)} px)`);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/app-scroll-${w}.png` });
   await page.locator('[data-wview="semana"]').click();
   await page.waitForSelector('[data-week-grid]');
+  const gTop = await page.locator('[data-week-grid]').evaluate((e) => e.getBoundingClientRect().top);
+  check(gTop >= 0 && gTop < 700, `App ${w} px: la grilla aparece a la vista, debajo del selector (y ${Math.round(gTop)} px)`);
+  if (process.env.SHOTS) {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${process.env.SHOTS}/app-top-${w}.png` });
+  }
   const days = await page.locator('[data-wg-day]').evaluateAll((els) => els.map((e) => `${e.querySelector('b').textContent}:${e.getAttribute('data-wg-mode')}`));
   check(days.join(' ') === 'Lun:on Mar:on Mié:on Jue:on Vie:on Sáb:off Dom:off', `App ${w} px: 7 días con su tipo (${days.join(' ')})`);
   const badges = await page.locator('[data-wg-badge]').allInnerTexts();

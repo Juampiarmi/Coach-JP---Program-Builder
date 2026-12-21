@@ -138,9 +138,25 @@ if (process.env.SHOTS) {
   await qv.screenshot({ path: `${process.env.SHOTS}/quickview-1280.png` });
 }
 // 7 · Grilla semanal (Builder): lunes a domingo, Entreno / Descanso, totales, Opción 1 y celda → editor del día.
+// El selector «Vista del plan» está arriba de todo en Comidas, grande y con la vista activa marcada.
+await page.evaluate(() => window.scrollTo(0, 0));
+const pvs = page.locator('[data-plan-view-switch]');
+const pvTop = await pvs.evaluate((e) => e.getBoundingClientRect().top);
+const sumTop = await page.locator('[data-sticky-summary]').evaluate((e) => e.getBoundingClientRect().top);
+const qvTop = await qv.evaluate((e) => e.getBoundingClientRect().top);
+check(pvTop < sumTop && pvTop < qvTop && pvTop + 60 < 900, `Vista del plan: arriba de todo en Comidas (y ${Math.round(pvTop)} px, antes del resumen y la Vista rápida)`);
+const pvBtn = await page.locator('[data-plan-view]').evaluateAll((els) => els.map((e) => ({ h: e.getBoundingClientRect().height, t: e.innerText.replace(/\s+/g, ' '), on: e.getAttribute('aria-pressed') })));
+check(pvBtn.length === 2 && pvBtn.every((b) => b.h >= 44) && /Día/i.test(pvBtn[0].t) && /Semana/i.test(pvBtn[1].t) && pvBtn[0].on === 'true', `Vista del plan: [ Día ] [ Semana ] ≥ 44 px, Día activo (${pvBtn.map((b) => `${b.t} ${Math.round(b.h)} px`).join(' | ')})`);
+await page.locator('[data-sticky-week]').click();
+await page.waitForSelector('[data-week-grid]');
+check((await page.locator('[data-plan-view="semana"]').getAttribute('aria-pressed')) === 'true', 'Resumen del día: «Ver grilla semanal» abre la grilla y marca Semana arriba');
+await page.locator('[data-plan-view="dia"]').click();
+check((await page.locator('[data-week-grid]').count()) === 0, 'Vista del plan: «Día» vuelve a la Vista rápida');
 for (const w of [1280, 390, 360]) {
   await page.setViewportSize({ width: w, height: 900 });
-  await qv.locator('[data-qv-view="semana"]').click();
+  await page.locator('[data-plan-view="semana"]').click();
+  const sb = await page.locator('[data-plan-view]').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 44 || e.getBoundingClientRect().right > window.innerWidth + 0.5).length);
+  check(sb === 0, `Vista del plan ${w} px: botones ≥ 44 px y dentro de la pantalla`);
   await page.waitForSelector('[data-week-grid]');
   const wdays = await page.locator('[data-week-grid] [data-wg-day]').evaluateAll((els) => els.map((e) => e.getAttribute('data-wg-mode')));
   const wtxt = await page.locator('[data-week-grid] [data-wg-day]').allInnerTexts();
@@ -151,7 +167,11 @@ for (const w of [1280, 390, 360]) {
   const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   const right = await page.locator('[data-wg-scroll]').evaluate((e) => e.getBoundingClientRect().right);
   check(over <= 0 && right <= w + 0.5, `Grilla ${w} px: sin scroll horizontal de la página (${over}) y grilla dentro de la pantalla`);
-  if (process.env.SHOTS) await page.locator('[data-week-grid]').screenshot({ path: `${process.env.SHOTS}/week-builder-${w}.png` });
+  if (process.env.SHOTS) {
+    await page.locator('[data-week-grid]').screenshot({ path: `${process.env.SHOTS}/week-builder-${w}.png` });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: `${process.env.SHOTS}/comidas-top-${w}.png` });
+  }
   await page.locator('[data-wg-cell="6|almuerzo"]').click();
   await page.waitForSelector('[data-qv-focused="1"]');
   const fm = await page.locator('[data-qv-focused="1"]').getAttribute('data-qv-moment');

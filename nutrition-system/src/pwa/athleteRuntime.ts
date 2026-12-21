@@ -2028,6 +2028,11 @@ const runtime = String.raw`
     });
     return { by: by, tot: tot };
   }
+  var CAL_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="16" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M7.5 13.5h2M11 13.5h2M14.5 13.5h2M7.5 17h2M11 17h2"/></svg>';
+  var DAY_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg>';
+  function viewSwitchHtml() {
+    return '<nav class="wk-switch" data-view-switch role="group" aria-label="Vista del plan"><button data-wview="dia" aria-pressed="' + (S.week ? 'false' : 'true') + '" class="' + (S.week ? '' : 'on') + '">' + DAY_SVG + '<span>Día</span></button><button data-wview="semana" aria-pressed="' + (S.week ? 'true' : 'false') + '" class="' + (S.week ? 'on' : '') + '">' + CAL_SVG + '<span>Grilla semanal</span></button></nav>';
+  }
   function weekGridHtml() {
     var d = wkData(), todayWd = new Date(S.date + 'T12:00:00').getDay();
     var rows = WK_ROWS.filter(function (r) { return d.by.on[r[0]] || d.by.off[r[0]]; });
@@ -2112,6 +2117,9 @@ const runtime = String.raw`
 
     h += '<div class="switch ' + mode + '"><span class="knob"></span><button data-mode="on" class="' + (mode === 'on' ? 'on' : '') + '">🏋️ DÍA DE ENTRENO</button><button data-mode="off" class="' + (mode === 'off' ? 'on' : '') + '">😴 DÍA DE DESCANSO</button></div>';
     h += '<div class="mode-line"><span>' + (mode === 'on' ? 'Hoy entrenás: más carbohidratos para rendir y recuperarte.' : 'Hoy descansás: menos carbohidratos y la misma proteína.') + '</span>' + helpBtn('mode') + '</div>' + helpLine('mode');
+    // Vista del plan: Día / Grilla semanal, fija arriba (antes de métricas y comidas) para encontrarla siempre.
+    h += viewSwitchHtml();
+    if (S.week) h += '<div class="sec"><span class="tag">[ TU SEMANA ]</span><span class="prog">Lunes a domingo · Opción 1</span></div>' + weekGridHtml();
 
     if (D.migrateTo && !D.cloud && !D.preview) h += '<section class="migrate-card"><div class="mg-k">📲 Tu plan se mudó a un link fijo</div><p>Desde ahora tu plan vive en un link nuevo que tu coach actualiza solo. Pasá tu historial (comidas, agua y peso) con un toque:</p><button data-migrate="1">Pasar mi historial a mi link nuevo</button></section>';
     h += nextCard(list, mode);
@@ -2135,9 +2143,7 @@ const runtime = String.raw`
       h += '<section class="card alert"><div class="tag" style="margin-bottom:6px">[ ' + esc(p.tag) + ' ]</div><div style="font-weight:700;font-size:16px;color:#FFFFFF">' + esc(p.title) + '</div><p class="muted" style="font-size:13px;margin-top:4px">' + esc(p.body) + '</p></section>';
     });
 
-    h += '<div class="wk-switch" role="group" aria-label="Vista"><button data-wview="dia" class="' + (S.week ? '' : 'on') + '">Día</button><button data-wview="semana" class="' + (S.week ? 'on' : '') + '">Semana</button></div>';
-    if (S.week) h += '<div class="sec"><span class="tag">[ TU SEMANA ]</span><span class="prog">Lunes a domingo, Opción 1</span></div>' + weekGridHtml();
-    else h += '<div class="sec"><span class="tag">[ COMIDAS DEL DÍA ]</span><span class="prog">Tocá <b>Cambiar</b> para elegir otro alimento ' + helpBtn('swap') + '</span></div>' + helpLine('swap');
+    if (!S.week) h += '<div class="sec"><span class="tag">[ COMIDAS DEL DÍA ]</span><span class="prog">Tocá <b>Cambiar</b> para elegir otro alimento ' + helpBtn('swap') + '</span></div>' + helpLine('swap');
     if (!S.week) list.forEach(function (x) {
       var m = x.m;
       var done = !!S.checks[m.id];
@@ -2518,7 +2524,17 @@ const runtime = String.raw`
       store.set('free:' + S.date, S.free);
       return render();
     }
-    if (ds.wview) { S.week = ds.wview === 'semana'; store.set('weekView', S.week); haptic(); return render(); }
+    if (ds.wview) {
+      S.week = ds.wview === 'semana'; store.set('weekView', S.week); haptic(); render();
+      // Lo elegido queda a la vista justo debajo del selector fijo (la grilla o las comidas del día).
+      var vs = document.querySelector('[data-view-switch]');
+      var tgt = document.querySelector(S.week ? '[data-week-grid]' : 'section.card.meal');
+      if (vs && tgt) {
+        var gap = tgt.getBoundingClientRect().top - vs.getBoundingClientRect().bottom - 12;
+        if (S.week ? gap < 0 || gap > window.innerHeight * 0.6 : gap < 0) window.scrollTo(0, Math.max(0, window.scrollY + gap - 30));
+      }
+      return;
+    }
     if (ds.wkcell) { var wc = ds.wkcell.split('|'); S.wk = { meal: wc[0], mode: wc[1], opt: 1 }; S.panel = 'wk'; haptic(); return renderSheet(); }
     if (ds.wkopt) { if (S.wk) S.wk.opt = +ds.wkopt; haptic(); return renderSheet(); }
     if (ds.wkuse && S.wk) {

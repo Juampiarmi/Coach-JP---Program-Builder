@@ -81,6 +81,9 @@ interface PlanState {
   removeCustomFood: (id: string) => void;
 
   setBuilderTab: (t: BuilderTab) => void;
+  /** Vista del plan en Comidas: el día (Vista rápida) o la grilla semanal. */
+  planView: 'dia' | 'semana';
+  setPlanView: (v: 'dia' | 'semana') => void;
   setDeployTab: (t: DeployTab) => void;
   setPreviewMode: (m: DayMode) => void;
   setIntakeNotes: (s: string) => void;
@@ -278,6 +281,7 @@ export const usePlanStore = create<PlanState>()(
       },
       ai: { provider: 'claude', model: 'claude-opus-5', apiKey: '' },
       builderTab: 'profile',
+      planView: 'dia',
       deployTab: 'preview',
       previewMode: 'on',
       intakeNotes: '',
@@ -301,6 +305,7 @@ export const usePlanStore = create<PlanState>()(
       },
 
       // Anamnesis y Macros viven ahora dentro de la vista única del alumno.
+      setPlanView: (planView) => set({ planView }),
       setBuilderTab: (builderTab) => set({ builderTab: builderTab === 'anamnesis' || builderTab === 'periodization' ? 'profile' : builderTab }),
       setDeployTab: (deployTab) => set({ deployTab }),
       setPreviewMode: (previewMode) => set({ previewMode }),
