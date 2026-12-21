@@ -127,7 +127,6 @@
     L.push('[OBJETIVO FISIOLÓGICO]'); L.push(porNivel(f.obj, av));
     L.push('[COACHING TIPS & ESTRATEGIA]');
     (f.tips || []).forEach(function(t){ L.push(porNivel(t, av)); });
-    if(fila.jp26 && fila.rol === 'M') L.push('ALTERNATIVA SIMPLE: si falta material o el día viene pesado, hacé ' + v.min + ' minutos de bici o de caminata en cinta inclinada a un ritmo que te deje hablar con frases cortas.');      /* v97 */
     return { txt: L.join('\n'), sets: 0, grupos: [], mins: v.min };
   }
 
@@ -288,6 +287,59 @@
   /* registros que llenan los archivos de días (src/coach/banco/1x-*.js) y arma 20-armado.js */
   var D = {}, ESTR = [];
 
+  /* ---------- v98 · formato editable de las plantillas de Bodybuilding (12-dias-masculino.js y 13-dias-femenino.js) ----------
+     Cada sesión se escribe como un objeto legible y PB.sesion la traduce a las filas del motor (R). El generador, las claves de cargas y la progresión por semana no cambian.
+       PB.sesion('M_PUSH', {
+         corto: 'PUSH', nombre: 'Push', titulo: 'Push · Pecho, Hombros y Tríceps', calentamiento: 'push', chips: ['Empuje', 'Pecho + hombro + tríceps'],
+         foco: 'Qué se busca en el día, en un párrafo.',
+         bloques: [
+           { tipo: 'principal', ej: 'Press de banca plano con barra', series: 4, reps: '5-7', rir: 1, descanso: 180, nota: 'Texto para el alumno.', avanzado: { series: 5 } },
+           { tipo: 'biset', ej: ['Press inclinado con mancuernas', 'Elevaciones laterales con mancuernas'], series: 3, reps: ['8-10', '12-15'], rir: 1, descanso: 90,
+             tempo: ['3110', ''], avanzado: { series: 4, rir: [1, '0-1'], tecnica: 'drop' } },
+           { tipo: 'core' },                      el core de la semana: el armado lo pone en 2 días (los demás días este renglón no aparece)
+           { tipo: 'cardio', cardio: 'bici' }     cardio OPCIONAL y tradicional (11-finishers.js: bici, biciZ2, cinta o remo); el armado lo deja en 2 días como máximo
+         ] });
+     tipo: principal (el básico del día, series rectas) · compuesto · aislamiento · biset · triset · core · cardio.
+     series / reps / rir: un valor para todo el bloque o una lista por estación ([4, 3] = 4 series de A1 y 3 de A2). descanso en segundos.
+     avanzado: solo lo que cambia en el nivel avanzado (series, reps, rir, descanso, tecnica: 'drop', ej); lo que no se escribe queda igual que en intermedio.
+     soloAvanzado / soloIntermedio: el bloque existe solo en ese nivel · solo: ['f4'] = solo en esa plantilla (género + días).
+     ejecucion / cuidado: reemplazan las pautas de la biblioteca (solo en bloques de un ejercicio).
+     recto: true = ese compuesto o aislamiento va en series rectas (el armado no lo junta en un biset). */
+  var ROL_BB = { principal: 'F', compuesto: 'H', aislamiento: 'A', biset: 'B', triset: 'T', core: 'C', cardio: 'M' };
+  function listaBB(x){ return Array.isArray(x) ? x : [x]; }
+  function dosisBB(b){
+    return listaBB(b.series).join('/') + 'x' + listaBB(b.reps).join('/') + '|' + listaBB(b.rir == null ? 1 : b.rir).join('/') + '|' + (b.descanso || 90) + (b.tecnica ? '|' + b.tecnica : '');
+  }
+  function sesion(id, s){
+    var filas = (s.bloques || []).map(function(b, k){
+      var rol = ROL_BB[b.tipo];
+      if(!rol) throw new Error('Plantilla ' + id + ', bloque ' + (k + 1) + ': tipo desconocido «' + b.tipo + '»');
+      if(rol === 'C') return R('C', 'Core de la semana', '2x10|1|45');
+      if(rol === 'M'){
+        var F = window.__jpPB && window.__jpPB.FIN && window.__jpPB.FIN[b.cardio];
+        if(!F) throw new Error('Plantilla ' + id + ': cardio desconocido «' + b.cardio + '»');
+        return R('M', null, null, null, { fin: F, cardio: b.cardio });
+      }
+      var av = {}; Object.keys(b).forEach(function(x){ av[x] = b[x]; }); Object.keys(b.avanzado || {}).forEach(function(x){ av[x] = b.avanzado[x]; });
+      var o = {};
+      if(b.nota) o.n = b.nota;
+      if(b.tempo) o.tp = listaBB(b.tempo);
+      if(b.avanzado && b.avanzado.ej) o.ea = b.avanzado.ej;
+      if(b.soloAvanzado) o.soloA = 1;
+      if(b.soloIntermedio) o.soloI = 1;
+      if(b.solo) o.solo = b.solo;
+      if(b.ejecucion) o.h = b.ejecucion;
+      if(b.cuidado) o.c = b.cuidado;
+      if(b.recto) o.recto = 1;
+      return R(rol, b.ej, dosisBB(b), dosisBB(av), o);
+    });
+    D[id] = { short: s.corto, label: s.nombre, title: s.titulo, wu: s.calentamiento, chips: s.chips || [], foco: s.foco || '', filas: filas, v98: 1 };
+    return D[id];
+  }
+  /* matriz género x frecuencia: qué sesiones lleva cada plantilla (las mismas en intermedio y avanzado: el salto de nivel está en la dosis de cada bloque) */
+  function plantillaBB(o){ ESTR.push({ g: o.genero, f: o.dias.length, est: o.estructura, dias: o.dias, res: o.resumen, v98: 1 }); }
+
   window.__jpPB = { transicionTip: transicionTip, porEstacionTip: porEstacionTip, dosisMultiTip: dosisMultiTip, objetivoCorto: objetivoCorto, notaCorta: notaCorta, tempoTxt: tempoTxt, KB: KB, kbDe: kbDe, R: R, textoBloque: textoBloque, textoWarmup: textoWarmup, exLib: exLib, etiquetaEj: etiquetaEj, partesDosis: partesDosis, TEC: TEC, nzz: nzz, D: D, ESTR: ESTR, WU: WU,
+    sesion: sesion, plantillaBB: plantillaBB, dosisBB: dosisBB,
     minBloque: minBloque, WU_MIN: WU_MIN, nombreCorto: nombreCorto, PREF: PREF, TAG: TAG, tempoFila: tempoFila, esUnilateral: esUnilateral, conLado: conLado };
 })();

@@ -23,7 +23,7 @@ var JP_NOMBRES_CORTOS = {
     'Zancadas caminando': 'Zancadas',
     'Extensión de cuádriceps': 'Extensión cuádriceps',
     'Extensión de cuádriceps a una pierna': 'Cuádriceps 1 pierna',
-    'Curl femoral acostado': 'Femoral acostado',
+    'Curl femoral acostado': 'Femoral boca abajo',   /* v98: sin «acostado» en el encabezado (también lo ven las alumnas); el nombre completo sigue igual */
     'Curl femoral sentado': 'Femoral con asiento',      /* v97: sin «sentado» en el encabezado (lo ven también las alumnas); el nombre completo sigue igual */
     'Curl femoral con deslizadores': 'Femoral deslizado',
     'Curl femoral con pelota suiza': 'Femoral pelota',

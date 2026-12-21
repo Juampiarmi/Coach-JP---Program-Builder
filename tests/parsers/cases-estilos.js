@@ -45,7 +45,7 @@ window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     nota: 'El objetivo fisiológico va una vez, arriba de las pautas como «Objetivo del bloque» (v39; antes colgaba del primer ejercicio) y el tempo (cadencia) de cada ejercicio explicado con el de su propia ficha; desde v27 los dos se leen dentro de «Pautas técnicas & tips del bloque», no al pie de la tarjeta' },
   /* ---- banco femenino: Constructor de Glúteos ---- */
   { id: 'bank.glu.01', area: 'Banco · Bodybuilding femenino', fn: 'bancoGluteos', input: '', expect: [],
-    nota: 'Las 6 plantillas femeninas de bodybuilding: sin dominadas lastradas ni core avanzado ni sentadilla con barra; con hip thrust pesado con pausa de 2 s, peso muerto rumano con déficit, búlgara con el torso inclinado, patada en polea cruzada y trabajo unilateral de cadera' },
+    nota: 'Las 6 plantillas femeninas de bodybuilding: sin dominadas lastradas ni core avanzado ni sentadilla con barra; con hip thrust pesado con pausa de 2 s, peso muerto rumano, abducción en máquina con carga, búlgara con el torso inclinado, trabajo unilateral de cadera y patada en polea cruzada (4 y 5 días); ningún bloque de trabajo depende de una banda (v98)' },
   { id: 'est.stu.01', area: 'App del alumno · estilos', fn: 'alumnoEstilo', input: { caso: 'aplicar', valores: [1, 2, 3, 4, 9, 0, 'x'] }, expect: ['1:1', '2:2', '4:4', '4:4', '4:4', '4:4', '4:4'],
     nota: 'jpEstiloTarjeta acepta 1, 2 y 4; cualquier otro valor (incluido el 3 descartado) cae en el estilo 4, el de fábrica' },
   { id: 'est.stu.02', area: 'App del alumno · estilos', fn: 'alumnoEstilo', input: { caso: 'config' }, expect: { valido: true, coincide: true }, modo: 'subset',

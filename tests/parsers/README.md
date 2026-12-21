@@ -238,6 +238,10 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
 
+## Estándar de Bodybuilding (`cases-v98.js`, borrador)
+
+`v98.*`: las 12 plantillas salen del formato editable (`PB.sesion` en `src/coach/banco/12-dias-masculino.js` y `13-dias-femenino.js`: ejercicios, series, reps, RIR, descanso, técnica, notas y bloques opcionales; el avanzado lleva solo lo que cambia). Cardio siempre opcional y tradicional (bici, cinta o remo), nada de HYROX ni bandas en el trabajo, entrada en calor sin cardio, ningún biset partido, 90 minutos como máximo, volumen del resumen igual al de `EST.volumen` y en rango, cues sin implementos ajenos ni género contrario, y `JPTD` (`23-tips-desfasados.js`) marca los tips desfasados y conserva la NOTA DEL COACH al regenerar con IA. `bank.bb.01`, `bank.bb.03`, `bank.glu.01`, `met.banco.01`, `elite.bb.0*`, `elite.ed.01`/`06`, `bis.04`, `lectura.03`, `cp.dup.04` y `v97.core.01`/`v97.gen.01` se actualizaron al contenido v98.
+
 ## Plantillas de Bodybuilding (`cases-v97.js`, borrador)
 
 `v97.*`: las 12 plantillas de Bodybuilding después de la revisión v97. En avanzado, los básicos quedan en RIR 1 en S3 y el RIR 0 solo en la última serie de los aislamientos; Mujer sin nombres en masculino; core obligatorio en 2 días por semana con dosis medible (isométricos por tiempo, maleta 3x30 m por lado, crunch en polea a RIR 1); abducción con carga semanal en Mujer y segundo hip thrust a 10-12; variedad, a lo sumo 2 finishers con alternativa simple, desafío semanal y densidad; ninguna sesión de más de 90 minutos; días parejos en 4 días intermedio y salto de al menos 20 % de intermedio a avanzado en Mujer; encabezado corto sin «sentado», sin tocar la clave de las cargas. `bank.bb.01`, `bank.bb.04`, `met.banco.01`, `version.04`, `elite.ed.07`, `lectura.01` y `v94.cam.04`/`v94.ond.01` cuentan el core y el finisher por semana.

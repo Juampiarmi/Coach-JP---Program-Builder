@@ -45934,6 +45934,7 @@ var jpLectorSB = (function(window){
 </script>
 <script>
 @@include coach/banco/22-box-femenino.js@@
+@@include coach/banco/23-tips-desfasados.js@@
 @@include coach/banco/30-bloques-nivel.js@@
 @@include coach/banco/31-bloques-nivel-estetica.js@@
 @@include coach/banco/32-bloques-nivel-torso.js@@
@@ -46150,7 +46151,7 @@ var jpLectorSB = (function(window){
   }
   /* v97 · tope de RIR 1 en los básicos de las plantillas de Bodybuilding avanzado (jp26): en S3 los compuestos pesados (rumano, banca, hack, prensa, hip thrust, búlgara, remos, jalones, press)
      se quedan en RIR 1 y el fallo técnico (RIR 0) queda solo para la última serie de los aislamientos (RIR 0-1). Solo lo pide la asignación de jp26 (o.tope); el resto de las plantillas no cambia. */
-  var RX_BASICO_PJ = /peso muerto|rumano|press de banca|press banca|press (?:plano|inclinado)|press de (?:pecho|hombros)|press militar|press arnold|hack|prensa|sentadilla|hip thrust|b[uú]lgar|bulgarian|split squat|step up|zancada|remo|jal[oó]n|dominadas|fondos/i;
+  var RX_BASICO_PJ = /peso muerto|rumano|press de banca|press banca|press (?:plano|inclinado)|press de (?:pecho|hombros)|press militar|press arnold|hack|prensa|sentadilla|hip thrust|b[uú]lgar|bulgarian|split squat|step up|zancada|remo|jal[oó]n|dominadas|fondos|hiperextensi/i;      /* v98: las hiperextensiones con carga también (seguridad lumbar: nunca a RIR 0) */
   function semanaPJ(items, wk, av, o){
     var nombre = '', tope = !!(o && o.tope && av);
     return items.map(function(l){
@@ -46508,7 +46509,16 @@ var jpLectorSB = (function(window){
     f.innerHTML = '<button class="btn ghost" data-pvx="1">← Volver al listado</button><div class="spacer"></div>' + rest +
       (editando
         ? '<button class="btn ghost" id="pvCancel">Cancelar</button><button class="btn gold" id="pvSave">💾 Guardar cambios</button>'
-        : '<button class="btn ghost" id="pvEdit">✏️ Editar plantilla</button><button class="btn ghost" id="pvIA">✨ Regenerar tips con IA</button><button class="btn gold" id="pvAsig">⚡ Clonar / asignar</button>');
+        : '<button class="btn ghost" id="pvEdit">✏️ Editar plantilla</button>' + botonDesfasados() + '<button class="btn ghost" id="pvIA">✨ Regenerar tips con IA</button><button class="btn gold" id="pvAsig">⚡ Clonar / asignar</button>');
+  }
+  /* v98 · tips desfasados (JPTD, 23-tips-desfasados.js): cuántos bloques tienen tips que ya no coinciden con su ejercicio o su dosis */
+  function desfasadosDe(r){ try{ return window.JPTD ? window.JPTD.revisarPlantilla(r) : []; }catch(e){ return []; } }
+  function botonDesfasados(){
+    if(!window.JPTD || !actual) return '';
+    var L = desfasadosDe(actual);
+    if(!L.length) return '<button class="btn ghost" id="pvIADesf" disabled title="Ningún bloque tiene tips que contradigan su ejercicio o su dosis">Tips al día</button>';
+    var det = L.slice(0, 6).map(function(x){ return 'Día ' + (x.di + 1) + ' · ' + String(x.titulo).replace(/\s*\(\d+\s*MIN\)\s*$/i, '') + ': ' + x.motivos.join('; '); }).join('\n') + (L.length > 6 ? '\n…' : '');
+    return '<button class="btn ghost" id="pvIADesf" title="' + E(det) + '">Actualizar tips desfasados (' + L.length + ')</button>';
   }
   /* duplicar una plantilla del sistema como copia propia (se sigue usando desde "Duplicar" y desde la IA sobre una original que se quiere conservar) */
   function copiaPropia(r){
@@ -46673,6 +46683,9 @@ var jpLectorSB = (function(window){
       '\nEJERCICIOS Y DOSIS:\n' + items + (tempos.length ? '\n\nTEMPOS ACTUALES (mantenelos, solo en la línea TEMPO):\n' + tempos.join('\n') : '') + '\n\nEscribí ahora el objetivo fisiológico y los coaching tips de este bloque.';
     var TI = window.CoachAuto && window.CoachAuto.tipsIA, est = TI ? TI.estacionesDe(b.items || [], b.titulo) : [], dem = TI ? TI.demanda({ tipo: 'list', items: b.items || [], titulo: b.titulo }) : '';
     if(dem) user = user.replace(/\n\nEscribí ahora/, '\n\nDEMANDA REAL DEL BLOQUE (usá estos números en los tips):\n' + dem + '\n\nEscribí ahora');
+    /* v98: equipo real, RIR de la dosis y género, para que no aparezcan cues que contradigan el bloque (la salida se vuelve a revisar con JPTD) */
+    var ctxTD = window.JPTD ? window.JPTD.contexto(b, { genero: r.genero }) : '';
+    if(ctxTD) user = user.replace(/\n\nEscribí ahora/, '\n\n' + ctxTD + '\n\nEscribí ahora');
     if(reintento && TI) user += '\n\n' + TI.CORRECCION;
     return window.CoachAI.generarTexto(user, SIS_TIPS + (TI ? '\n' + TI.REGLAS : ''), { maxTokens: reintento ? 5200 : 3400, plain: true, sinEspera: true, signal: iaCtrl ? iaCtrl.signal : undefined, onProgreso: avanceBanco }).then(function(out){
       if(iaCtrl && iaCtrl.signal.aborted){ var eC = new Error('Generación cancelada'); eC.cancelado = true; throw eC; }
@@ -46686,7 +46699,9 @@ var jpLectorSB = (function(window){
       lines = proc.texto.split('\n').filter(Boolean);
       tempos.forEach(function(l){ if(!lines.some(function(x){ return /^TEMPO\s*:/i.test(x); })) lines.push(l); });
       var cl = (typeof window.jpAclararTexto === 'function'), cp = (typeof window.jpAclararPautas === 'function');
-      return { objective: obj ? (cl ? window.jpAclararTexto(obj) : obj) : '', tips: lines.length ? (cp ? window.jpAclararPautas(lines.join('\n')) : lines.join('\n')) : '' };
+      var tipsN = lines.length ? (cp ? window.jpAclararPautas(lines.join('\n')) : lines.join('\n')) : '';
+      if(tipsN && window.JPTD) tipsN = window.JPTD.fusionar(tipsN, b.tips);      /* v98: NOTA DEL COACH / NOTA DEL DÍA quedan como estaban */
+      return { objective: obj ? (cl ? window.jpAclararTexto(obj) : obj) : '', tips: tipsN };
     });
   }
   function errIA(err){
@@ -46722,17 +46737,25 @@ var jpLectorSB = (function(window){
     });
   }
   /* toda la plantilla: bloque por bloque, con progreso y cancelación; guarda a medida que avanza */
-  async function iaPlantilla(btn){
+  async function iaPlantilla(btn, soloDesf){
     var r = actual; if(!r) return;
     if(!hayIA() || !window.CoachAI.hayClave()){ toast('Configurá una clave de IA para regenerar los tips', 'warn'); try{ window.CoachAI && window.CoachAI.config && window.CoachAI.config(); }catch(e){} return; }
     if(iaBusy){ iaStop = true; if(iaCtrl) iaCtrl.abort(); btn.innerHTML = '⏹ Deteniendo…'; return; }      /* corta también la petición en curso, no espera a que termine el bloque */
-    if(esSist(r)){
+    var ctxG = { genero: r.genero }, desf = soloDesf ? desfasadosDe(r) : null;
+    if(soloDesf){
+      if(!desf.length){ toast('Ningún bloque tiene tips desfasados', 'info'); return; }
+      var res = desf.slice(0, 8).map(function(x){ return '· Día ' + (x.di + 1) + ', ' + String(x.titulo).replace(/\s*\(\d+\s*MIN\)\s*$/i, '') + ': ' + x.motivos.join('; '); }).join('\n') + (desf.length > 8 ? '\n· …' : '');
+      if(!confirm('Se regeneran con IA solo los ' + desf.length + ' bloques con tips desfasados:\n\n' + res + '\n\nLos demás bloques, los ejercicios, las dosis y las líneas «NOTA DEL COACH» no cambian. Si la IA vuelve a dejar un bloque desfasado, ese bloque queda como estaba.' + (esSist(r) ? ' La plantilla queda marcada como editada («↩ Restaurar original» vuelve a la del sistema).' : '') + '\n\n¿Continuar?')) return;
+      if(esSist(r)){ r.editada = 1; r.editadaEl = new Date().toLocaleDateString('es-AR'); }
+    } else if(esSist(r)){
       if(!confirm('Se reescriben el objetivo y los coaching tips de todos los bloques de esta plantilla del sistema con IA (puede tardar unos minutos). Los ejercicios y dosis no cambian. Queda marcada como editada y «↩ Restaurar original» vuelve a la del sistema.\n\n¿Continuar?')) return;
       r.editada = 1; r.editadaEl = new Date().toLocaleDateString('es-AR');
     } else if(!confirm('Se reescriben el objetivo y los coaching tips de todos los bloques de «' + r.nombre + '» con IA (puede tardar unos minutos). Los ejercicios y dosis no cambian. ¿Continuar?')) return;
-    var lista = []; (r.dias || []).forEach(function(d, di){ (d.bloques || []).forEach(function(b, bi){ if(b && b.tipo === 'list' && b.modalidad !== 'calentamiento' && b.category !== 'warmup' && (b.items || []).some(function(l){ return String(l).trim(); })) lista.push([di, bi]); }); });
+    var lista = [];
+    if(desf) lista = desf.map(function(x){ return [x.di, x.bi]; });
+    else (r.dias || []).forEach(function(d, di){ (d.bloques || []).forEach(function(b, bi){ if(b && b.tipo === 'list' && b.modalidad !== 'calentamiento' && b.category !== 'warmup' && (b.items || []).some(function(l){ return String(l).trim(); })) lista.push([di, bi]); }); });
     if(!lista.length){ toast('Esta plantilla no tiene bloques de trabajo para regenerar', 'info'); return; }
-    iaBusy = true; iaStop = false; var orig = btn.innerHTML, hechos = 0, falla = false;
+    iaBusy = true; iaStop = false; var orig = btn.innerHTML, hechos = 0, falla = false, quedan = 0;
     for(var i = 0; i < lista.length && !iaStop; i++){
       btn.innerHTML = '⏹ Detener · ' + (i + 1) + '/' + lista.length;
       var b = r.dias[lista[i][0]].bloques[lista[i][1]];
@@ -46741,6 +46764,10 @@ var jpLectorSB = (function(window){
         avanceBanco = avanceEn(btn, '⏹ Detener · ' + (i + 1) + '/' + lista.length, '');
         var o = await pedirTips(r, b);
         if(iaStop) break;
+        /* v98: la respuesta se revisa antes de escribirla; si sigue desfasada se pide una vez más y, si no mejora, el bloque queda como estaba */
+        var prueba = function(x){ return window.JPTD ? window.JPTD.revisar(Object.assign({}, b, { tips: x.tips || b.tips, objective: x.objective || b.objective }), ctxG) : { ok: true }; };
+        if(window.JPTD && !prueba(o).ok){ o = await pedirTipsUna(r, b, true); if(iaStop) break; }
+        if(window.JPTD && soloDesf && !prueba(o).ok){ quedan++; continue; }
         if(o.objective) b.objective = o.objective; if(o.tips) b.tips = o.tips;
         hechos++; try{ save(); }catch(e){}
       }catch(err){ if(esCancelado(err) || iaStop) break; errIA(err); falla = true; break; }
@@ -46748,7 +46775,7 @@ var jpLectorSB = (function(window){
     iaBusy = false; iaStop = false; iaCtrl = null; avanceBanco = null; btn.innerHTML = orig;
     try{ if(window.CoachAuditoria && window.CoachAuditoria.tempoANotas) window.CoachAuditoria.tempoANotas(r); save(); }catch(e){}
     abrir(r.id);
-    toast('✨ ' + hechos + ' de ' + lista.length + ' bloques con tips nuevos' + (falla ? ' (se detuvo por un error)' : ''));
+    toast('✨ ' + hechos + ' de ' + lista.length + ' bloques con tips nuevos' + (quedan ? '; ' + quedan + ' quedaron como estaban porque la IA no los dejó coherentes' : '') + (falla ? ' (se detuvo por un error)' : ''));
     try{ if(typeof renderBanco === 'function') renderBanco(); }catch(e){}
   }
 
@@ -46785,6 +46812,7 @@ var jpLectorSB = (function(window){
         var act = e.target.closest('[data-pvact]'); if(act){ accionEstructura(act); return; }
         if(e.target.closest('#pvSave')){ guardarEdicion(); return; }
         if(e.target.closest('#pvIA')){ iaPlantilla(e.target.closest('#pvIA')); return; }
+        if(e.target.closest('#pvIADesf')){ iaPlantilla(e.target.closest('#pvIADesf'), true); return; }
         var ia1 = e.target.closest('[data-pvia]');
         if(ia1){ var pp = ia1.getAttribute('data-pvia').split(':'); iaUnBloque(parseInt(pp[0], 10), parseInt(pp[1], 10), ia1); }
       });
