@@ -10,11 +10,11 @@
 
   var NIVELES = [
     { k: 'intermedio', lb: 'Desarrollo-Intermedio',
-      res: 'Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos, con progresión de carga: S1 base, S2 y S3 con más kilos y S4 descarga. Sesiones completas de 60 a 90 minutos: entrada en calor de 7 minutos, básico pesado, bisets de volumen en una sola estación y, por semana, core obligatorio en 2 días y cardio opcional (bicicleta, cinta o remo) en 2 como máximo.',
+      res: 'Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos, con progresión de carga: S1 base, S2 y S3 con más kilos y S4 descarga. Sesiones de hasta 60 minutos en la versión estándar y hasta 90 con el cardio: entrada en calor de 7 minutos, básico pesado con descanso completo, bisets en una sola estación y, por semana, core obligatorio de 2 a 3 días con un método distinto cada día y cardio opcional (bicicleta, cinta o remo) en 2 como máximo.',
       suf: ' Trabajás a RIR 1-2 en los básicos y RIR 1 en los aislamientos: subí la carga solo cuando completes todas las series en el techo del rango de repeticiones.',
       meso: 'Mesociclo de 4 semanas: S1 de adaptación a RIR 2-3 (RPE 7-8), S2 y S3 a RIR 1-2 (nunca al fallo) con sobrecarga progresiva de kilos (S1 base, S2 +2,5%, S3 +5%) y S4 descarga activa (una serie menos, RIR 3-4). Los ejercicios se repiten las 4 semanas: progresan la carga y las repeticiones.' },
     { k: 'avanzado', lb: 'Avanzado / Élite',
-      res: 'Volumen de élite: la semana 1 arranca en RIR 1-2, la 2 va a RIR 1 y la 3 es el pico, con los básicos siempre en RIR 1 y el fallo técnico (RIR 0) solo en la última serie de los aislamientos. Las mismas sesiones que el intermedio con más series, bloques extra y técnicas de intensidad (drop-set) solo en los aislamientos; básicos con descansos largos. Sesiones de 70 a 90 minutos con entrada en calor de 7 minutos, core obligatorio en 2 días y cardio opcional (bicicleta, cinta o remo) en 2 como máximo.',
+      res: 'Volumen de élite: la semana 1 arranca en RIR 1-2, la 2 va a RIR 1 y la 3 es el pico, con los básicos siempre en RIR 1 y el fallo técnico (RIR 0) solo en la última serie de los aislamientos. Las mismas sesiones que el intermedio con una serie más en los básicos y en los cierres, variantes de más carga o palanca (peso muerto convencional o sumo, dominadas con carga, zancada con déficit) y drop-set solo en la última serie de los aislamientos; básicos con descansos largos. Sesiones de 58 a 66 minutos en la versión estándar y hasta 90 con el cardio, entrada en calor de 7 minutos, core obligatorio de 2 a 3 días con un método distinto cada día y cardio opcional (bicicleta, cinta o remo) en 2 como máximo.',
       suf: ' Nivel avanzado / élite: los básicos nunca bajan de RIR 1 y los aislamientos llegan a RIR 0-1, con el 0 solo en la última serie (las de aproximación no cuentan; la semana 1 arranca en RIR 1-2 y los posturales como el face pull nunca van al fallo). Técnica de intensidad solo en aislamientos y descansos largos en los básicos para sostener la carga.',
       meso: 'Mesociclo de 4 semanas para atleta avanzado: S1 de adaptación a RIR 1-2 (RPE 8-9), S2 a RIR 1 y S3 de pico con más kilos (+2,5 a 5%): los básicos se quedan en RIR 1 y el fallo técnico va solo en la última serie de los aislamientos; los posturales (face pull, rotadores) siempre a RIR 1-2; S4 descarga activa (una serie menos por ejercicio, RIR 3-4).' }
   ];
@@ -29,6 +29,7 @@
         var t = { id: 'jp26_' + e.g + e.f + '_' + (n.k === 'avanzado' ? 'a' : 'i'), g: e.g, gen: GEN[e.g], f: e.f, niv: n.k, nivLb: n.lb, est: est,
           nombre: 'Bodybuilding · ' + GEN[e.g] + ' · ' + e.f + ' días · ' + n.lb, meso: n.meso, suf: n.suf, dias: av ? e.diasA : e.dias };
         if(e.v98) t.v98 = 1;      /* v98: plantilla del formato editable (PB.plantillaBB) */
+        if(e.core) t.core = e.core;      /* v103: método de core de cada día */
         var logica = ' Lógica de cada sesión: el básico de fuerza va en series rectas con descanso completo y la hipertrofia y los accesorios en bisets de una sola estación (una máquina, una polea o un banco con las mancuernas al lado), sin cruzar la sala.';
         if(e.v98){
           /* v98: el volumen semanal del resumen se calcula de los días armados (EST.volumen), así nunca queda desfasado de las series reales al editar una sesión */
@@ -244,15 +245,19 @@
       ax.push(filasBase(tpl, i).some(function(r){ return r.rol === 'F' && [].concat(r.ej || []).some(function(e){ return CATx[e] && CATx[e].ax; }); }) ? 1 : 0);
       if(filasBase(tpl, i).some(function(r){ return r.fin && r.rol === 'M'; })) conM.push(i);
     }
-    var core = mejorPar(pares(todos), function(p){ return -(s[p[0]] + s[p[1]]) + (p[1] - p[0]) - (tpl.niv === 'avanzado' ? 6 : 3) * (ax[p[0]] + ax[p[1]]); }).slice();
-    if(core.length === 2 && s[core[1]] < s[core[0]]) core.reverse();      /* el primer bloque de core (el más largo en intermedio) va al día más liviano */
+    var core;
+    if(tpl.core){ core = []; tpl.core.forEach(function(c, i){ if(c && i < n) core.push(i); }); }      /* v103: la plantilla dice qué días llevan core y con qué método */
+    else {
+      core = mejorPar(pares(todos), function(p){ return -(s[p[0]] + s[p[1]]) + (p[1] - p[0]) - (tpl.niv === 'avanzado' ? 6 : 3) * (ax[p[0]] + ax[p[1]]); }).slice();
+      if(core.length === 2 && s[core[1]] < s[core[0]]) core.reverse();      /* el primer bloque de core (el más largo en intermedio) va al día más liviano */
+    }
     var todosM = []; conM.forEach(function(x, u){ conM.slice(u + 1).forEach(function(y){ todosM.push([x, y]); }); });
     /* v98: en avanzado el cardio opcional evita los días con core (core + cardio en el mismo día pasaba los 90 minutos) */
     var pCore = tpl.niv === 'avanzado' ? 12 : 6;
     var met = conM.length <= 2 ? conM : mejorPar(todosM, function(p){ return (up[p[0]] !== up[p[1]] ? 10 : 0) + (p[1] - p[0]) - pCore * ((core.indexOf(p[0]) >= 0) + (core.indexOf(p[1]) >= 0)); });
     /* avanzado de 3 días: las sesiones ya rozan los 90 minutos, así que el finisher va solo en el día que no lleva core (uno por semana) */
     if(tpl.niv === 'avanzado' && n === 3){ var sinCore = met.filter(function(x){ return core.indexOf(x) < 0; }); if(sinCore.length) met = sinCore; }
-    return (SEMANA[tpl.id] = { core: core, met: met, series: s });
+    return (SEMANA[tpl.id] = { core: core, coreM: tpl.core || null, met: met, series: s });
   }
   /* bloque de core obligatorio número k (0 o 1) de la semana */
   var CORE_PROG = {
@@ -262,7 +267,36 @@
   /* v102 · core de la semana: anti-extensión (CO-AE) en el primer bloque de los avanzados y de todas las mujeres (antes las mujeres hacían oblicuos o crunch y ninguna
      trabajaba anti-extensión) y, en el segundo, el Pallof en la polea junto al transporte de maleta (variante «maleta» de CO-AR: antes ninguna plantilla tenía carries).
      Mujeres: rueda de rodillas + dead bug (CO-AE L2) en los dos niveles; la rueda completa sigue restringida (ELITE.NO_FEM). Varón intermedio: CO-FX L2; varón avanzado: CO-AE L3. */
+  /* v103 · un método de core distinto por día (lo elige la plantilla): C1/HC1 anti-rotación (Pallof + maleta), C2/HC2 anti-extensión con la rueda + crunch en polea,
+     C3/HC3 densidad en EMOM, C4 crunch en máquina + Copenhagen (mujer). El intermedio hace 2 rondas y el EMOM de 6 minutos; el avanzado, 3 rondas y 9 minutos.
+     Varón avanzado: rueda completa (CO-AE nivel 3); mujeres e intermedio: rueda de rodillas (nivel 2). */
+  var EMOM = {
+    f: [['Leñador en polea baja a alta', '8 por lado'], ['Crunch inverso', '10-12 con 1 segundo arriba'], ['Plancha lateral con elevación de cadera', '10 por lado']],
+    m: [['Woodchopper en polea', '8 por lado'], ['Elevación de rodillas en paralelas', '10-12 con 3 segundos de bajada'], ['Transporte de bolsa en abrazo', '30 metros']]
+  };
+  function emomCore(tpl){
+    var L = EMOM[tpl.g] || EMOM.m, lin = function(v){ return ['EMOM de ' + (v * 3) + ' minutos: ' + v + ' vueltas a estos 3 minutos.'].concat(L.map(function(x, k){ return 'Minuto ' + (k + 1) + ' · ' + PB.etiquetaEj(x[0]) + ': ' + x[1]; })); };
+    var fem = tpl.g === 'f';
+    return { tag: 'CORE', t: 'Core · Densidad en EMOM', i: { min: 6, l: lin(2) }, a: { min: 9, l: lin(3) },
+      obj: 'Densidad con técnica: el reloj marca el trabajo y lo que sobra de cada minuto es tu descanso.',
+      tips: ['POR QUÉ ESTA CANTIDAD DE SERIES: ' + (tpl.niv === 'avanzado' ? '3 vueltas (9 minutos)' : '2 vueltas (6 minutos)') + ' alcanzan para trabajar el core con densidad y llegar con técnica limpia al último minuto.',
+        'EJECUCIÓN: arrancá cada ejercicio en el segundo 0 del minuto y descansá lo que sobre hasta el siguiente.',
+        'CUIDADO: la técnica va primero. Si una vuelta se ensucia, bajá la placa o acortá la palanca, nunca el ritmo de la ejecución.',
+        'PROGRESIÓN SEMANAL: Subí el peso del ' + (fem ? 'leñador' : 'woodchopper') + ' en S2 (o alargá la palanca) con las mismas repeticiones; en S3 sumá 1 segundo a la bajada de cada repetición. S4 es la descarga.'] };
+  }
+  function coreMetodo(tpl, cod){
+    var av = tpl.niv === 'avanzado', fem = tpl.g === 'f', o = null;
+    if(cod === 'C1' || cod === 'HC1') o = { co: 'CO-AR-01', nivel: av ? 3 : 2, variante: 'maleta' };
+    else if(cod === 'C2' || cod === 'HC2') o = { co: 'CO-AE-01', nivel: av && !fem ? 3 : 2, variante: 'crunch' };
+    else if(cod === 'C4') o = { co: 'CO-RA-01', nivel: 2, variante: av ? 'copen' : 'copenCorta' };
+    else if(cod === 'C3' || cod === 'HC3') return PB.R('C', null, null, null, { fin: emomCore(tpl), emom: 1 });
+    if(!o) return null;
+    var r = { rol: 'C', ej: null, co: o.co, nivel: o.nivel, variante: o.variante };
+    if(!av) r.rondas = 2;
+    return r;
+  }
   function coreFila(tpl, k){
+    if(typeof k === 'string'){ var cm = coreMetodo(tpl, k); if(cm) return cm; k = 0; }
     var av = tpl.niv === 'avanzado', fem = tpl.g === 'f', fam = k === 1 ? 'CO-AR-01' : (av || fem ? 'CO-AE-01' : 'CO-FX-01');
     var nivel = av && !(fem && fam === 'CO-AE-01') ? 3 : 2, variante = k === 1 ? 'maleta' : '';      /* la rueda completa (CO-AE L3) no va en mujeres */
     var JB = window.JPBN, hay = function(id){ try{ return !!(JB && JB.familia(id) && JB.armar({ fam: id, nivel: nivel, variante: variante })); }catch(e){ return false; } };
@@ -279,7 +313,7 @@
       var W = semanaJP(tpl), kc = W.core.indexOf(i), out = [];
       base.forEach(function(r){
         if(r.fin && r.rol === 'M' && W.met.indexOf(i) < 0) return;
-        if(r.rol === 'C'){ if(kc >= 0) out.push(coreFila(tpl, kc)); return; }
+        if(r.rol === 'C'){ if(kc >= 0){ var cf = coreFila(tpl, W.coreM ? W.coreM[i] : kc); if(cf) out.push(cf); } return; }
         out.push(r);
       });
       base = out;
@@ -332,7 +366,7 @@
   function bloqueCO(r){
     var B = null; try{ B = window.JPBN.armar({ fam: r.co, nivel: r.nivel, variante: r.variante || '' }); }catch(e){}
     if(!B || typeof newBlock !== 'function') return null;
-    var nb = newBlock('list'), items = B.items.slice(), tips = B.tips, obj = OBJ_CO[r.co + '|' + r.nivel] || B.objective;
+    var nb = newBlock('list'), items = B.items.slice(), tips = B.tips, obj = (!r.variante && OBJ_CO[r.co + '|' + r.nivel]) || B.objective;      /* v103: las variantes traen su propio objetivo */
     /* v97 · core obligatorio del Banco: nombre con el inglés (como el resto de la plantilla), crunch en polea a RIR 1 y objetivo de hasta 110 letras */
     items = items.map(function(l, i){
       var m = /^([A-F]\d+\.\s*)(.+)$/.exec(l); if(m && !/\(/.test(m[2])) return m[1] + PB.etiquetaEj(m[2].trim());

@@ -64,7 +64,7 @@
         R('F', 'Peso muerto con trap bar', '4x5|2|180', '5x4|1|210', { p: '5x3-4|1|240', n: 'Empujá el piso con las piernas antes de mover la barra, pecho alto y barra pegada al cuerpo. Es el ejercicio que más fuerza total te da para el trineo y los transportes.' }),
         R('H', 'Press militar de pie', '3x6-8|2|120', '4x6-8|1|150', { p: '4x5-7|1|150', n: 'La fuerza de empuje vertical es la que más usás en los wall balls. Glúteos y abdomen apretados, sin arquear la espalda baja.' }),
         R('H', 'Remo con barra inclinado', '4x6-8|2|150', '4x6-8|1|150'),
-        R('H', 'Jalón al pecho con agarre ancho', '3x8-10|1|90', '4x6-8|1|120', { ea: 'Dominadas lastradas' }),
+        R('H', 'Jalón al pecho con agarre ancho', '3x8-10|1|90', '4x6-8|1|120', { ea: 'Dominadas con carga' }),
         R('A', 'Elevaciones laterales con mancuernas', '3x12-15|1|60', '4x15|0|45|drop'),
         (c.f ? R('A', 'Puente de glúteo a una pierna', '3x10 por lado|1|60', '4x12 por lado|0|60', { n: 'Glúteo a una pierna y con la pelvis cuadrada: sostiene el peso muerto y el transporte sin sumar fatiga axial en un día de torso.' }) : null),
         R('B', ['Flexiones de brazos', 'Remo invertido / Australian Pull-up'], '3x12-15/10-12|2|60', '4x15-20/12-15|1|60', { n: 'Resistencia de fuerza de torso: empuje y tracción sin pausa entre las dos. Son los patrones del ski erg, el remo y las estaciones de empuje.' }),
@@ -126,7 +126,7 @@
       filas: [
         R('F', 'Press de banca plano con barra', '4x5-6|2|180', '5x4-6|1|210', { p: '5x3-5|1|210', n: 'Fuerza de empuje para el trineo y los wall balls. Pesado y controlado: la sesión sigue después con carrera suave, así que no se llega al límite.' }),
         R('H', 'Press inclinado con mancuernas', '3x8-10|1|120', '4x8-10|0-1|120'),
-        R('H', 'Jalón al pecho con agarre estrecho', '3x8-12|1|90', '4x6-8|1|120', { ea: 'Dominadas lastradas' }),
+        R('H', 'Jalón al pecho con agarre estrecho', '3x8-12|1|90', '4x6-8|1|120', { ea: 'Dominadas con carga' }),
         R('A', 'Elevaciones laterales en polea baja', '3x12-15|1|45', '4x15-20|0|45|drop'),
         R('B', ['Curl martillo', 'Patada de tríceps con mancuerna'], '3x10-12/12-15|1|60', '3x10-12/12-15|0|60|drop'),
         R('C', ['Elevación de piernas colgado', 'Plancha lateral'], '3x8/30s|1|45', '3x10/40s|0|45'),

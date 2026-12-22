@@ -334,12 +334,13 @@
     (PB.LISTA || []).forEach(function(t){
       var dias = PB.construirDias(t), av = t.niv === 'avanzado';
       if(dias.length !== t.f) P.push(t.id + ': tiene ' + dias.length + ' días y debería tener ' + t.f);
-      /* piso por sesión: 16 series en intermedio y 24 en élite (las sesiones de refuerzo del plan de 5 días son cortas a propósito: el volumen se controla por semana, ver bank.bb.04) */
-      dias.forEach(function(d){ auditarDia(t.id, d, { minSeries: av ? 24 : 16, minHiper: 2, semanal: true }).forEach(function(x){ P.push(x); }); });
+      /* piso por sesión: v103 (rediseño aprobado) 12 series en intermedio y 14 en élite: la sesión se controla por duración (58-66 min en avanzado, hasta 60 en intermedio) y el volumen por semana (bank.bb.04), sin series de relleno */
+      dias.forEach(function(d){ auditarDia(t.id, d, { minSeries: av ? 14 : 12, minHiper: 2, semanal: true }).forEach(function(x){ P.push(x); }); });
       /* v97: core obligatorio en 2 días de la semana. v98: el cardio es siempre opcional y tradicional (bici, cinta o remo) en 1 o 2 días (avanzado de 3 días: 1) y nunca obligatorio */
       var dCore = dias.filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'core'; }); }).length;
       var dMet = dias.filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'metcon' && /^Cardio opcional/i.test(b.titulo || ''); }); }).length;
-      if(dCore !== 2) P.push(t.id + ': core obligatorio en ' + dCore + ' días (deben ser 2)');
+      var nCore = t.core ? t.core.filter(Boolean).length : 2;      /* v103: core de 2 a 3 días, los que dice la plantilla */
+      if(dCore !== nCore || dCore < 2 || dCore > 3) P.push(t.id + ': core obligatorio en ' + dCore + ' días (deben ser ' + nCore + ', entre 2 y 3)');
       if(dMet < 1 || dMet > (av && t.f === 3 ? 1 : 2)) P.push(t.id + ': cardio opcional en ' + dMet + ' días');
       dias.forEach(function(d, k){ d.bloques.filter(function(b){ return b.modalidad === 'metcon'; }).forEach(function(b){
         if(!b.optional) P.push(t.id + ' día ' + (k + 1) + ': el cardio «' + b.titulo + '» es obligatorio');
@@ -1157,14 +1158,14 @@
       if(c.caso === 'vetados'){
         /* el destino tiene prohibida la sentadilla búlgara con el torso inclinado (v98: el rumano con déficit ya no está en la plantilla): con "reemplazar" se cambia por una variante segura (bloque de pizarra regenerado); sin eso solo se avisa; el origen no cambia */
         pO.dias = plantilla('jp26_f4_a'); pO.freqBase = 4; pO.meta.mesoDisc = 'hiper'; pD.dias = dias(4); pD.freqBase = 4; aD.freq = 4;
-        aD.prohibidos = ['Sentadilla búlgara con torso inclinado'];
+        aD.prohibidos = ['Zancada inversa con déficit'];      /* v103: la búlgara con torso inclinado ya no está en Mujer 4 avanzado */
         var txt = function(p){ return JSON.stringify(p.dias.map(function(d){ return d.bloques.map(function(b){ return [b.titulo, b.items]; }); })); };
         var origen = txt(pO);
         var log3 = duplicar(ids[0], ids[1], { fix: true }), p5 = win.plan(ids[1]), conFix = txt(p5);
         var bl0 = pO.dias.reduce(function(s, d){ return s + d.bloques.length; }, 0), bl1 = p5.dias.reduce(function(s, d){ return s + d.bloques.length; }, 0);
         var log4 = duplicar(ids[0], ids[1], { fix: false }), p6 = win.plan(ids[1]);
-        return { reemplazo: /→/.test(log3), sinVetado: conFix.indexOf('Sentadilla búlgara con torso inclinado') < 0, mismosBloques: bl0 === bl1, origenIntacto: txt(pO) === origen && origen.indexOf('Sentadilla búlgara con torso inclinado') >= 0,
-          soloAviso: /queda marcado como vetado/.test(log4) && txt(p6).indexOf('Sentadilla búlgara con torso inclinado') >= 0, problemas: win.jpValidarEstructuraPlan(p5) };
+        return { reemplazo: /→/.test(log3), sinVetado: conFix.indexOf('Zancada inversa con déficit') < 0, mismosBloques: bl0 === bl1, origenIntacto: txt(pO) === origen && origen.indexOf('Zancada inversa con déficit') >= 0,
+          soloAviso: /queda marcado como vetado/.test(log4) && txt(p6).indexOf('Zancada inversa con déficit') >= 0, problemas: win.jpValidarEstructuraPlan(p5) };
       }
       if(c.caso === 'personal'){
         /* plan con lo personal del origen (kilos de SUS 1RM y la línea «TU FICHA» de SU perfil) más un Body Maintenance en el cool-down: se copia completo y limpio */
@@ -1226,6 +1227,7 @@
           if(!multi && !/Sub[íi] el peso|Sum[áa] /.test(tips)) P.push(tag + ': no dice cuándo progresar');
           if(multi && apro) P.push(tag + ': un biset no lleva series de aproximación');
           var pq = /POR QUÉ ESTA CANTIDAD DE SERIES: ([^\n]*)/.exec(tips);
+          if(isNaN(sets) && /EMOM/.test(b.titulo || '')) sets = parseInt((/(\d+) vueltas/.exec(items) || [])[1], 10);      /* v103: el EMOM de core se dosifica en vueltas */
           if(pq && pq[1].indexOf(String(sets)) !== 0) P.push(tag + ': el porqué de las series no arranca con la cantidad real (' + sets + ')');
           if((b.items || []).some(function(l){ return /SERIES DE APROXIMACI|OBJETIVO DE CARGA|POR QU[ÉE] ESTA CANTIDAD/.test(l); })) P.push(tag + ': una pauta quedó dentro de los ejercicios');
         });
@@ -1238,21 +1240,23 @@
     } else if(c.caso === 'mujeres'){
       reg.filter(function(r){ return r.genero === 'f'; }).forEach(function(r){
         var txt = JSON.stringify(r.dias || []);
-        if(/curl femoral sentado|seated leg curl/i.test(txt)) P.push(r.id + ': tiene curl femoral sentado (no hay máquina en todos los gimnasios)');
+        /* v103: el curl femoral sentado vuelve a las alumnas (estira el femoral; el rediseño aprobado lo usa) */
         var conPL = (r.dias || []).filter(function(d){ return /plancha lateral/i.test(JSON.stringify(d.bloques || [])); }).length;
         if(conPL > 1) P.push(r.id + ': la plancha lateral está en ' + conPL + ' días (máximo 1)');
         var nucleos = {}; (r.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){ if(b.modalidad === 'core') nucleos[b.titulo] = (nucleos[b.titulo] || 0) + 1; }); });
         Object.keys(nucleos).forEach(function(k){ if(nucleos[k] > 1) P.push(r.id + ': el mismo bloque de core «' + k + '» se repite ' + nucleos[k] + ' veces'); });
-        if(!/Curl de bíceps en banco inclinado/.test(txt) || !/Extensión tríceps tras nuca/.test(txt)) P.push(r.id + ': los brazos no trabajan estirados (curl inclinado y extensión sobre la cabeza)');
+        if(!/Curl de bíceps en banco inclinado/.test(txt) || !/Extensión tríceps tras nuca|Press francés neutro inclinado/.test(txt)) P.push(r.id + ': los brazos no trabajan estirados (curl inclinado y extensión sobre la cabeza)');
       });
-      var alt = win.__jpPB.EST.alternativas('Curl femoral acostado', 'f'), altM = win.__jpPB.EST.alternativas('Curl femoral acostado', 'm');
-      if(alt.indexOf('Curl femoral sentado') >= 0) P.push('el swap ofrece el curl femoral sentado a las alumnas');
-      if(altM.indexOf('Curl femoral sentado') < 0) P.push('el swap no ofrece el curl femoral sentado a los alumnos');
+      /* v103: el filtro por género se prueba con las dominadas con carga (el curl femoral sentado ya se ofrece a las dos) */
+      var alt = win.__jpPB.EST.alternativas('Jalón al pecho agarre neutro', 'f'), altM = win.__jpPB.EST.alternativas('Jalón al pecho agarre neutro', 'm');
+      if(alt.indexOf('Dominadas con carga') >= 0) P.push('el swap ofrece las dominadas con carga a las alumnas');
+      if(altM.indexOf('Dominadas con carga') < 0) P.push('el swap no ofrece las dominadas con carga a los alumnos');
+      if(win.__jpPB.EST.alternativas('Curl femoral acostado', 'f').indexOf('Curl femoral sentado') < 0) P.push('el swap no ofrece el curl femoral sentado a las alumnas');
     } else if(c.caso === 'hombres'){
       reg.filter(function(r){ return r.genero === 'm'; }).forEach(function(r){
         var txt = JSON.stringify(r.dias || []);
-        if(!/Curl de bíceps en banco inclinado/.test(txt) || !/Extensión tríceps tras nuca/.test(txt)) P.push(r.id + ': los brazos no trabajan estirados');
-        if(!/Remo Pecho Apoyado/.test(txt)) P.push(r.id + ': sin remo con el pecho apoyado');
+        if(!/Curl de bíceps en banco inclinado/.test(txt) || !/Extensión tríceps tras nuca|Press francés neutro inclinado/.test(txt)) P.push(r.id + ': los brazos no trabajan estirados');
+        if(!/Remo Pecho Apoyado|Remo en barra T\b/.test(txt)) P.push(r.id + ': sin remo con el pecho apoyado');
         if(/Remo con barra inclinado|Remo Pendlay/.test(txt)) P.push(r.id + ': usa un remo libre con barra como ejercicio de la plantilla');
         var lat = (r.dias || []).filter(function(d){ return /Elevaciones laterales|Elevación lateral/.test(JSON.stringify(d.bloques || [])); }).length;
         if(lat < 2) P.push(r.id + ': deltoide lateral en ' + lat + ' día(s) (mínimo 2)');
@@ -1966,7 +1970,7 @@
         /* brazos esculpidos con trabajo en elongación */
         var txt = JSON.stringify(dias.map(function(d){ return d.bloques.map(function(b){ return b.items; }); }));
         if(!/curl de bíceps en banco inclinado/i.test(txt)) P.push(id + ': sin curl inclinado (bíceps elongado)');
-        if(!/extensión tríceps tras nuca/i.test(txt)) P.push(id + ': sin extensión de tríceps sobre la cabeza (tríceps elongado)');
+        if(!/extensión tríceps tras nuca|press francés neutro inclinado/i.test(txt)) P.push(id + ': sin extensión de tríceps sobre la cabeza (tríceps elongado)');      /* v103: el press francés en banco inclinado también estira la cabeza larga */
       });
       /* v98: las sesiones base se comparten entre frecuencias (se editan una vez), pero el plan de 5 días suma al menos 2 sesiones propias y ningún plan repite una sesión */
       var d4 = eliteTpl('jp26_f4_a').dias, d5 = eliteTpl('jp26_f5_a').dias;
@@ -1980,12 +1984,13 @@
         var dl = dias.filter(function(d){ return ejerciciosDia(d).some(function(e){ return e.g === 'Hombro lateral'; }); }).length;
         var dp = dias.filter(function(d){ return ejerciciosDia(d).some(function(e){ return e.g === 'Hombro posterior'; }); }).length;
         if(dl < rep[id]) P.push(id + ': deltoide lateral en ' + dl + ' días (mínimo ' + rep[id] + ')');
-        if(dp < 2) P.push(id + ': deltoide posterior en ' + dp + ' días (mínimo 2)');
+        var minP = /_m3_/.test(id) ? 1 : 2;      /* v103: en 3 días el posterior va en el Pull (4 rondas de pájaro) */
+        if(dp < minP) P.push(id + ': deltoide posterior en ' + dp + ' días (mínimo ' + minP + ')');
         var txt = JSON.stringify(dias.map(function(d){ return d.bloques.map(function(b){ return b.items; }); }));
         if(!/curl de bíceps en banco inclinado/i.test(txt)) P.push(id + ': sin curl inclinado (bíceps elongado)');
-        if(!/extensión tríceps tras nuca/i.test(txt)) P.push(id + ': sin extensión de tríceps sobre la cabeza (tríceps elongado)');
+        if(!/extensión tríceps tras nuca|press francés neutro inclinado/i.test(txt)) P.push(id + ': sin extensión de tríceps sobre la cabeza (tríceps elongado)');
         if(/remo con barra inclinado|remo pendlay/i.test(txt)) P.push(id + ': ancla de remo con barra libre (poca estabilidad externa)');
-        if(!/remo pecho apoyado/i.test(txt)) P.push(id + ': sin remo con el pecho apoyado');
+        if(!/remo pecho apoyado|remo en barra t\b/i.test(txt)) P.push(id + ': sin remo con el pecho apoyado');      /* v103: el remo en T apoya el pecho en la máquina o se ancla en la barra */
       });
     } else if(c.caso === 'intermedio'){
       /* v98: las 12 plantillas salen del formato editable (PB.sesion): intermedio y avanzado usan las mismas sesiones base y el nivel solo cambia la dosis */
@@ -2001,13 +2006,13 @@
     var PB = win.__jpPB, EST = PB.EST, dias, d, b, m, r;
     function bloqueCon(dia, txt){ return dia.bloques.filter(function(x){ return (x.titulo || '').indexOf(txt) >= 0; })[0]; }
     if(c.caso === 'swap'){
-      dias = eliteDias('jp26_m4_a'); d = dias[3]; b = bloqueCon(d, 'Peso muerto rumano'); var id0 = b.id, obj0 = b.objective;
+      dias = eliteDias('jp26_m3_a'); d = dias[2]; b = bloqueCon(d, 'Peso muerto rumano');      /* v103: el rumano pesado es el básico del Pull de 3 días */ var id0 = b.id, obj0 = b.objective;
       EST.cambiarEjercicio(d, b, 0, 'Peso muerto rumano con déficit', 'avanzado');
       m = EST.parsearBloque(b);
       return { id: b.id === id0, titulo: /Peso muerto rumano con déficit/.test(b.titulo), nombre: m.ex[0].nombre, hibrido: /\(.+\)$/.test(m.ex[0].etiqueta), serie: m.ex[0].sets + 'x' + m.ex[0].reps, rir: m.ex[0].rir, objetivoNuevo: b.objective !== obj0 && !!b.objective, ramp: /SERIES DE APROXIMACIÓN/.test(b.tips), minutos: /\(\d+ MIN\)$/.test(b.titulo) };
     }
     if(c.caso === 'dosis'){
-      dias = eliteDias('jp26_m4_a'); d = dias[0]; b = bloqueCon(d, 'Press de banca plano con barra'); var tips0 = b.tips, obj1 = b.objective;
+      dias = eliteDias('jp26_m4_a'); d = dias[2]; b = bloqueCon(d, 'Press de banca plano con barra'); var tips0 = b.tips, obj1 = b.objective;
       m = EST.parsearBloque(b); m.ex[0].sets = 5; m.ex[0].reps = '4-6'; m.ex[0].rir = '0'; m.rest = 210; EST.aplicarModelo(m);
       var n = EST.parsearBloque(b);
       return { items: b.items.slice(1), rest: b.restSeconds, titulo: /\(23 MIN\)$/.test(b.titulo), pautasIntactas: b.tips === tips0 && b.objective === obj1, nombre: n.ex[0].nombre };
@@ -2026,25 +2031,25 @@
       return { antes: antesSeries, despues: EST.volumen(dias, 'm', 'avanzado').filter(function(x){ return x.g === 'Bíceps'; })[0].v, ejercicio: m2.ex[0].nombre, dosis: m2.ex[0].sets + 'x' + m2.ex[0].reps + '/' + m2.ex[0].rir, antesDelCore: sig && (sig.modalidad === 'core' || sig.modalidad === 'metcon') };
     }
     if(c.caso === 'alertas'){
-      dias = eliteDias('jp26_m3_a'); d = dias[1];
+      dias = eliteDias('jp26_m3_a'); d = dias[2];      /* v103: Pull con rumano */
       var tipos = function(){ return EST.alertasDia(d, { niv: 'avanzado', genero: 'm' }).map(function(a){ return a.k; }).sort().join(','); };
       var base = tipos();
       /* dos poleas seguidas en el mismo biset */
-      b = bloqueCon(d, 'Biset Face Pull'); EST.cambiarEjercicio(d, b, 0, 'Cruce de cables deltoides posterior', 'avanzado'); EST.cambiarEjercicio(d, b, 1, 'Encogimientos en polea baja', 'avanzado');
+      b = bloqueCon(d, 'Biset Elevación lateral inclinada'); EST.cambiarEjercicio(d, b, 1, 'Encogimientos en polea baja', 'avanzado');
       var conPoleas = tipos();
       /* dos patrones axiales */
       var f = bloqueCon(d, 'Remo Pecho Apoyado'); EST.cambiarEjercicio(d, f, 0, 'Remo con barra inclinado', 'avanzado');
-      var h = bloqueCon(d, 'Jalón'); EST.cambiarEjercicio(d, h, 0, 'Remo Pendlay', 'avanzado');
+      var h = bloqueCon(d, 'Dominadas con carga'); EST.cambiarEjercicio(d, h, 0, 'Remo Pendlay', 'avanzado');
       var conAxial = tipos();
       /* RIR 2 */
-      var mr = EST.parsearBloque(bloqueCon(d, 'Pull-over')); mr.ex[0].rir = '2'; EST.aplicarModelo(mr);
+      var mr = EST.parsearBloque(bloqueCon(d, 'Biset Elevación lateral inclinada')); mr.ex[0].rir = '2'; EST.aplicarModelo(mr);
       var conRir = tipos();
       /* RIR 2 en un nivel intermedio no es un problema */
       var rirInter = EST.alertasDia(d, { niv: 'intermedio', genero: 'm' }).filter(function(a){ return a.k === 'rir'; }).length;
       return { base: base, conPoleas: conPoleas, conAxial: conAxial, conRir: conRir, rirInter: rirInter };
     }
     if(c.caso === 'estacion'){
-      dias = eliteDias('jp26_m3_a'); d = dias[1]; b = bloqueCon(d, 'Pull-over');      /* v98: Pull-over en polea alta + Curl martillo */
+      dias = eliteDias('jp26_m5_a'); d = dias[1]; b = bloqueCon(d, 'Pull-over');      /* v103: Pull de 5 días, Pull-over en polea alta + Curl inclinado */
       var tiposDe = function(){ return EST.alertasDia(d, { niv: 'avanzado', genero: 'm' }).map(function(a){ return a.k; }).sort().join(','); };
       var base = tiposDe();
       /* polea + mancuernas: combinación permitida (material portátil junto a la polea) */
@@ -2086,15 +2091,15 @@
         ids.forEach(function(id){ var a = { id: id, nombre: 'El' + id, apellido: 'Test', freq: 4, nivel: 'Avanzado', genero: 'M' }; S.athletes.push(a); A.push(a); S.plans[id] = win.newPlan(a); });
         var otro = JSON.stringify(S.plans[ids[1]].dias);
         reg.dias = JSON.parse(JSON.stringify(PB.construirDias(eliteTpl('jp26_m4_a'))));
-        var bb = bloqueCon(reg.dias[0], 'Press de banca plano con barra'); EST.cambiarEjercicio(reg.dias[0], bb, 0, 'Press plano con mancuernas', 'avanzado');
+        var bb = bloqueCon(reg.dias[2], 'Press de banca plano con barra'); EST.cambiarEjercicio(reg.dias[2], bb, 0, 'Press plano con mancuernas', 'avanzado');      /* v103: Torso B */
         reg.editada = 1;
         var res = win.CoachBaseJP.asignar('jp26_m4_a', A[0], { sinConfirmar: true });
-        var p = win.plan(ids[0]), blq = bloqueCon(p.dias[0], 'Press plano con mancuernas');
+        var p = win.plan(ids[0]), blq = bloqueCon(p.dias[2], 'Press plano con mancuernas');
         /* barra de control del Builder: volumen y alertas del plan del alumno activo */
         S.activeId = ids[0]; if(!S.ui) S.ui = {}; S.ui.day = 0; EST.pintarBuilder();
         var barra = win.document.getElementById('estCtlBar'), bTxt = barra ? barra.innerText : '', filas = barra ? barra.querySelectorAll('.est-v').length : 0;
         if(barra) barra.remove();
-        return { barra: !!barra && /Control del plan/i.test(bTxt), filas: filas, asignada: !!res, dias: p.dias.length, conCambio: !!blq, sinOriginal: !bloqueCon(p.dias[0], 'Press de banca plano con barra'), semanas: !!(blq && blq.weekItems && blq.weekItems.length === 4), otroIntacto: JSON.stringify(S.plans[ids[1]].dias) === otro };
+        return { barra: !!barra && /Control del plan/i.test(bTxt), filas: filas, asignada: !!res, dias: p.dias.length, conCambio: !!blq, sinOriginal: !bloqueCon(p.dias[2], 'Press de banca plano con barra'), semanas: !!(blq && blq.weekItems && blq.weekItems.length === 4), otroIntacto: JSON.stringify(S.plans[ids[1]].dias) === otro };
       } finally {
         reg.dias = orig.dias; if(orig.ed === undefined) delete reg.editada; else reg.editada = orig.ed;
         ids.forEach(function(id){ delete S.plans[id]; }); A.forEach(function(a){ var ix = S.athletes.indexOf(a); if(ix >= 0) S.athletes.splice(ix, 1); });
@@ -2249,7 +2254,7 @@
       res.brazosEnRango = lista.filter(function(r){ return /f[34]_/.test(r.id); }).every(function(r){ var o = vol(r); return g(o, 'Bíceps') >= o['Bíceps'].lo && g(o, 'Tríceps') >= o['Tríceps'].lo; });
       res.pechoEnRango = lista.every(function(r){ var o = vol(r); return g(o, 'Pecho') <= o['Pecho'].hi; });
       /* el texto de cada plantilla dice los mismos números que el panel (glúteo, cuádriceps y gemelo) */
-      res.textoCoincide = lista.every(function(r){ var o = vol(r), t = String(r.notas || ''), m = /glúteo (\d+)[^.]*?cuádriceps (\d+)[^.]*?gemelo (\d+)/.exec(t); return !!m && +m[1] === g(o, 'Glúteo') && +m[2] === g(o, 'Cuádriceps') && +m[3] === g(o, 'Gemelos'); });
+      res.textoCoincide = lista.every(function(r){ var o = vol(r), t = String(r.notas || ''), m = /glúteo (\d+)[^.]*?cuádriceps (\d+)/.exec(t), mg = /gemelo (\d+)/.exec(t); return !!m && +m[1] === g(o, 'Glúteo') && +m[2] === g(o, 'Cuádriceps') && (mg ? +mg[1] : 0) === g(o, 'Gemelos'); });      /* v103: sin gemelo el texto no lo nombra */
       return res;
     }
     if(c.caso === 'fullbody'){
@@ -2263,7 +2268,7 @@
       r2.espaldaEnRango = fb.every(function(r){ var o = vol(r); return g(o, 'Espalda') <= o['Espalda'].hi; });
       r2.textoDiceGluteo = fb.every(function(r){ return /glúteo/i.test(r.notas) && /enfoque es femenino/i.test(r.notas); });
       r2.textoCoincide = (function(){ var a = fb.filter(function(r){ return r.id === 'fb3_f_av'; })[0], b = fb.filter(function(r){ return r.id === 'fb4_f_av'; })[0], e = fb.filter(function(r){ return r.id === 'fb4_f_el'; })[0];
-        return !!a && !!b && !!e && /20 series directas/.test(a.notas) && g(vol(a), 'Glúteo') === 20 && /de 23 \(avanzado\) a 25 \(élite\)/.test(b.notas) && g(vol(b), 'Glúteo') === 23 && g(vol(e), 'Glúteo') === 25; })();
+        return !!a && !!b && !!e && /23 series directas por semana en avanzado y 24 en élite/.test(a.notas) && g(vol(a), 'Glúteo') === 23 && /de 23 \(avanzado\) a 25 \(élite\)/.test(b.notas) && g(vol(b), 'Glúteo') === 23 && g(vol(e), 'Glúteo') === 25; })();
       return r2;
     }
     if(c.caso === 'deportes'){
@@ -2345,7 +2350,8 @@
         if(rect === 2 && pesados === 2) rect = 1;
         /* v102: el Bodybuilding (jp26) deja en series rectas, con el descanso completo, lo que no tiene pareja del mismo foco (búlgara, hiperextensiones, abducción, rumano con mancuernas):
            lo controla v102.ses.01 (sin mezclar pierna con tren superior, sin dos básicos de pierna juntos y el intermedio en 60 min). Acá solo se exige que cada sesión jp26 tenga al menos un biset. */
-        if(/^bkstd_jp26_/.test(r.id)){ jp++; if((d.bloques || []).some(function(b){ var m = EST.parsearBloque(b); return m && m.ex.length > 1 && !/^(calentamiento|core|metcon)$/.test(b.modalidad || ''); })) jpOk++; return; }
+        if(/^bkstd_jp26_/.test(r.id)){ jp++; if(/^Glúteo Pesado\b/.test(d.title || '') || (d.bloques || []).some(function(b){      /* v103: Glúteo Pesado va en series rectas con descanso completo (diseño aprobado) */
+           var m = EST.parsearBloque(b); return m && m.ex.length > 1 && !/^(calentamiento|core|metcon)$/.test(b.modalidad || ''); })) jpOk++; return; }
         tot++; if(rect <= 1) ok++; else fuera[(r.id || '').replace(/\d+/g, '#')] = 1;
       }); });
       return { cobertura: ok / tot >= 0.88, coberturaJP: jpOk / jp >= 0.95, sesiones: tot > 200, detalle: Math.round(ok / tot * 100) + '% (' + ok + '/' + tot + ') · fuera: ' + Object.keys(fuera).join(', ') };
@@ -2814,14 +2820,15 @@
       var txt = JSON.stringify(r.dias || []);
       if(/weighted pull|dominadas lastradas/i.test(txt)) P.push(r.id + ': tiene dominadas lastradas');
       if(/rueda abdominal(?! de rodillas)|(?<!kneeling )ab wheel(?! rollout)|piernas colgado|hanging leg|toes to bar/i.test(txt)) P.push(r.id + ': tiene ejercicios de core avanzados (rueda completa o colgado)');      /* v102: la rueda de rodillas es la anti-extensión de las alumnas */
-      if(/back squat|sentadilla con barra/i.test(txt)) P.push(r.id + ': todavía usa la sentadilla con barra (fatiga axial)');
+      /* v103: la sentadilla con barra vuelve en Cuádriceps y Aductor (4 y 5 días), única carga axial del día; en 3 días el cuádriceps va con hack y búlgara */
+      if(/_f3_/.test(r.id) && /back squat|sentadilla con barra/i.test(txt)) P.push(r.id + ': la sentadilla con barra no va en el plan de 3 días');
       if(!/hip thrust|barbell hip thrust/i.test(txt)) P.push(r.id + ': no tiene hip thrust');
       if(!/Tempo 2012/.test(txt)) P.push(r.id + ': el hip thrust no lleva pausa de 2 segundos arriba (Tempo 2012)');
       if(!/peso muerto rumano|romanian deadlift/i.test(txt)) P.push(r.id + ': no tiene peso muerto rumano');
       if(!/Abducción de cadera en máquina/.test(txt)) P.push(r.id + ': no tiene abducción en máquina con carga');
       (r.dias || []).forEach(function(d, k){ (d.bloques || []).forEach(function(b){ if(b.category !== 'warmup' && b.modalidad !== 'calentamiento' && /\bbanda\b|mini ?band|resistance band/i.test((b.items || []).join(' '))) P.push(r.id + ' día ' + (k + 1) + ': el trabajo depende de una banda («' + b.titulo + '»)'); }); });
       if(!/torso inclinado|forward-lean/i.test(txt)) P.push(r.id + ': no tiene sentadilla búlgara con el torso inclinado');
-      if(!/_f3_/.test(r.id) && !/cruzada|cross-body/i.test(txt)) P.push(r.id + ': no tiene patada de glúteo en polea cruzada');      /* v98: en 3 días el glúteo va con básicos y abducción con carga; la patada en polea queda para 4 y 5 días */
+      if(/_f5_/.test(r.id) && !/cruzada|cross-body/i.test(txt)) P.push(r.id + ': no tiene patada de glúteo en polea cruzada');      /* v103: la patada en polea queda en el plan de 5 días (Glúteo y Femoral); en 3 y 4 el glúteo va con básicos, hip thrust en máquina y abducción con carga */
       if(!/a una pierna|single-leg/i.test(txt)) P.push(r.id + ': no tiene trabajo unilateral de cadera (puente o hip thrust a una pierna)');
     });
     if(n < 6) P.push('esperaba 6 plantillas de bodybuilding femenino y hay ' + n);
@@ -2890,7 +2897,7 @@
         d.bloques.forEach(function(b){ [b.titulo].concat(b.items || []).forEach(function(l){ if(/\)\s*\(/.test(String(l || '').replace(/\s*\(\d+ MIN\)\s*$/, ''))) P.push(tag + ': paréntesis dobles en «' + l + '»'); }); });
         var core = d.bloques.filter(function(b){ return b.modalidad === 'core'; });
         if(core.length > 1) P.push(tag + ': más de un bloque de core');      /* v97: core obligatorio en 2 días (un ejercicio con dosis medible o un biset de las familias CO) */
-        core.forEach(function(b){ var n2 = (EST.parsearBloque(b) || { ex: [] }).ex.length; if(n2 !== 1 && !/^Biset · /.test(b.titulo || '')) P.push(tag + ': el core no es un ejercicio ni un biset de las familias CO'); });
+        core.forEach(function(b){ var n2 = (EST.parsearBloque(b) || { ex: [] }).ex.length; if(n2 !== 1 && !/^Biset · /.test(b.titulo || '') && !/^Core · Densidad en EMOM/.test(b.titulo || '')) P.push(tag + ': el core no es un ejercicio ni un biset de las familias CO');      /* v103: o el EMOM de densidad */ });
       });
       /* los bisets quedan como los escribió la plantilla: ninguno se reemplaza ni se reacomoda por logística */
       logistica(t.id).forEach(function(x){ P.push(x); });
@@ -2909,8 +2916,8 @@
   }
   function auditarSplit3(){
     var P = [], S = getS(), ESP = {
-      m: [/^Push\b/, /^Pull\b/, /^Pierna Completa\b/],
-      f: [/^Pierna A\b/, /^Torso\b/, /^Pierna B\b/]      /* v98: el día 2 de la mujer es Torso (empuje, tracción y brazos en estiramiento) */
+      m: [/^Push\b/, /^Pierna\b/, /^Pull y Bisagra\b/],      /* v103: Push / Pierna / Pull con el peso muerto rumano */
+      f: [/^Glúteo y Cuádriceps\b/, /^Torso\b/, /^Glúteo y Femoral\b/]      /* v103: glúteo y pierna los días 1 y 3; el día 2 sigue siendo Torso */
     };
     ['m', 'f'].forEach(function(g){ ['i', 'a'].forEach(function(n){
       var id = 'bkstd_jp26_' + g + '3_' + n, r = (S.banco || []).filter(function(x){ return x.id === id; })[0];
@@ -3869,7 +3876,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         if(cs.some(function(b){ return /Transporte de maleta/.test(txt(b)); })) o.conMaleta++;
         if(cs.some(function(b){ return /Transporte de maleta/.test(txt(b)) && /Pallof press/.test(txt(b)); })) o.maletaConPallof++;
         if(t.g !== 'f') return;
-        if(!cs.some(function(b){ return /Anti-extensión/.test(b.titulo || '') && /Rueda abdominal de rodillas/.test(txt(b)) && /Dead bug/.test(txt(b)); })) o.antiExtFem.push(t.id);
+        if(!cs.some(function(b){ return /Anti-extensión/.test(b.titulo || '') && /Rueda abdominal de rodillas/.test(txt(b)) && /Crunch en polea alta/.test(txt(b)); })) o.antiExtFem.push(t.id);      /* v103: método C2, la rueda de rodillas con el crunch en polea */
         cs.forEach(function(b){ if(/Rueda abdominal(?! de rodillas)/.test(txt(b))) o.ruedaCompletaFem.push(t.id + ' ' + b.titulo); });
       });
       return o;
@@ -3892,6 +3899,8 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           if(rest(w[2]) !== Math.max(30, rest(b.items) - 15) || rest(w[1]) !== rest(b.items)) o2.s3Densidad = false;
           (b.items || []).forEach(function(l, q){
             var d1 = dosis(l); if(!d1) return;
+            var tm = /^(\d+)x(\d+)(?:-(\d+))?\s*s$/.exec(d1);      /* v103: la Copenhagen (isométrico por tiempo) suma 10 s por semana, como todo isométrico del core */
+            if(tm){ var mas = function(k){ return tm[1] + 'x' + (+tm[2] + 10 * k) + (tm[3] ? '-' + (+tm[3] + 10 * k) : '') + ' s'; }; if(dosis(w[1][q]) !== mas(1) || dosis(w[2][q]) !== mas(2)) o2.dosisFija = false; return; }
             if(dosis(w[1][q]) !== d1 || dosis(w[2][q]) !== d1) o2.dosisFija = false;
             if(/ m\b/.test(d1)){ if(dosis(w[1][q]) !== d1 || dosis(w[2][q]) !== d1) o2.metros = false; return; }
             if(rir(l) != null && (rir(w[1][q]) !== Math.max(1, rir(l) - 1) || rir(w[2][q]) !== rir(w[1][q]))) o2.s2Rir = false;
@@ -3904,7 +3913,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     }
     if(i.caso === 'sesiones'){
       var calor = function(id, k){ return txt(dias[id][k].bloques[0]); };
-      var z = null; dias.jp26_f4_i[3].bloques.forEach(function(b){ if(!z && /Zancada/.test(txt(b))) z = b; });
+      var z = null; dias.jp26_f4_i[0].bloques.forEach(function(b){ if(!z && /Zancada/.test(txt(b))) z = b; });
       var inf = PB.EST.infoEj(z.items[0]);
       var INF = /Cuádriceps|Isquios|Glúteo|Gemelos/, SUP = /Pecho|Espalda|Hombro|Bíceps|Tríceps/, BAS = win.eval('JP_RX_BASICO_BB');
       var min = function(d, todo){ return d.bloques.reduce(function(n, b){ var m = /\((\d+)\s*MIN\)/i.exec(b.titulo || ''); return n + (m && (todo || !win.jpEsBloqueComplementario(b)) ? +m[1] : 0); }, 0); };
@@ -4070,7 +4079,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         o = { plantillas: AV.length, basicos: [], alcanza: true, hiper: false, aislamientos: true, descarga: [], s1: [] };
         AV.forEach(function(t){ [false, true].forEach(function(est){
           var p = jp(t.id), s1 = J(p.dias.map(function(d){ return d.bloques.map(function(b){ return b.items; }); })), n = 0, cero = 0; ond(est ? { estructurado: true } : {});
-          [1, 2].forEach(function(k){ rens(p, k, function(nom, r, l){ if(BAS.test(nom)){ n++; if(/hiperextensi/i.test(nom)) o.hiper = true; if(r[0] < 1) o.basicos.push(t.id + ' S' + (k + 1) + ' ' + nom + ' · ' + l); } else if(k === 2 && AIS.test(nom) && r[0] === 0) cero++; }); });
+          [1, 2].forEach(function(k){ rens(p, k, function(nom, r, l){ if(BAS.test(nom)){ n++; if(/hiperextensi|rumano a una pierna/i.test(nom)) o.hiper = true; if(r[0] < 1) o.basicos.push(t.id + ' S' + (k + 1) + ' ' + nom + ' · ' + l); } else if(k === 2 && AIS.test(nom) && r[0] === 0) cero++; }); });
           rens(p, 3, function(nom, r, l){ if(r[0] !== 3 || r[1] !== 4) o.descarga.push(t.id + ' ' + nom + ' · ' + l); });
           if(n < 12) o.alcanza = false; if(!cero) o.aislamientos = false;
           if(J(p.dias.map(function(d){ return d.bloques.map(function(b){ return b.items; }); })) !== s1) o.s1.push(t.id);
@@ -4081,15 +4090,16 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         AV.forEach(function(t){ var p = jp(t.id), foto = function(){ var f = []; [1, 2, 3].forEach(function(k){ rens(p, k, function(nom, r, l, b, di){ if(win.eval('JP_RX_POSTURAL').test(nom)) return; f.push('S' + (k + 1) + ' D' + (di + 1) + ' ' + nom + ' ' + r.join('-') + ' ' + (/^(\d+x\S+)/.exec(l) || [])[1]); }); }); return f; }, a1 = foto(); ond(); foto().forEach(function(x, q){ if(x !== a1[q]) o.distintas.push(t.id + ' ' + a1[q] + ' → ' + x); }); });
       }
       if(i.caso === 'etapaD'){
-        var p1 = jp('jp26_f3_a'); ond(); var b1 = p1.dias[0].bloques.filter(function(b){ return /Extensión de cuádriceps \+ Hip thrust/.test(b.titulo); })[0], j1 = b1.items.findIndex(function(l){ return /^4x10-12/.test(l); });      /* v102: el hack del avanzado va en series rectas (sin las laterales): el básico con su aislamiento es ahora el hip thrust a una pierna con la extensión */
-        var otro = p1.dias[2].bloques.filter(function(b){ return /Hiperextensiones/.test(b.titulo); })[0]; otro.weekItems[2] = otro.weekItems[2].map(function(l){ return l.replace(/RIR 1\b(?!-)/, 'RIR 0'); }); var mia = J(otro.weekItems[2]);
-        b1.items[j1] = b1.items[j1].replace(/^4x10-12/, '4x6-8'); otro.items[1] = otro.items[1].replace(/^4x/, '3x'); win.save();
-        o.recalcula = /^4x6-8/.test(b1.weekItems[2][j1]) && /^4x6-8/.test(b1.weekItems[1][j1]);
+        /* v103: el básico con su aislamiento es la zancada inversa con déficit junto al curl femoral (día 3); la semana editada a mano es la del hack (día 1) */
+        var p1 = jp('jp26_f3_a'); ond(); var b1 = p1.dias[2].bloques.filter(function(b){ return /Curl femoral sentado \+ Zancada inversa/.test(b.titulo); })[0], j1 = b1.items.findIndex(function(l){ return /^3x8-10/.test(l); });      /* v102: el hack del avanzado va en series rectas (sin las laterales): el básico con su aislamiento es ahora el hip thrust a una pierna con la extensión */
+        var otro = p1.dias[0].bloques.filter(function(b){ return /Hack squat/.test(b.titulo); })[0]; otro.weekItems[2] = otro.weekItems[2].map(function(l){ return l.replace(/RIR 1\b(?!-)/, 'RIR 0'); }); var mia = J(otro.weekItems[2]);
+        b1.items[j1] = b1.items[j1].replace(/^3x8-10/, '3x6-8'); otro.items[1] = otro.items[1].replace(/^4x/, '3x'); win.save();
+        o.recalcula = /^3x6-8/.test(b1.weekItems[2][j1]) && /^3x6-8/.test(b1.weekItems[1][j1]);
         o.tope = [1, 2].every(function(k){ return rir(b1.weekItems[k][j1])[0] === 1; }) && b1.weekItems[2].some(function(l){ var r = rir(l); return r && r[0] === 0; });
         o.propia = J(otro.weekItems[2]) === mia; o.plantillaPropia = /^3x/.test(otro.weekItems[1][1]) && rir(otro.weekItems[1][1])[0] === 1;
         /* exportar otro alumno que no está activo también usa el tope */
-        var idE = S.activeId, aE = S.athletes.filter(function(x){ return x.id === idE; })[0]; b1.items[j1] = b1.items[j1].replace(/^4x6-8/, '4x7-9'); alta(); win.buildProgramConfig(aE);
-        o.exporta = /^4x7-9/.test(b1.weekItems[2][j1]) && rir(b1.weekItems[2][j1])[0] === 1;
+        var idE = S.activeId, aE = S.athletes.filter(function(x){ return x.id === idE; })[0]; b1.items[j1] = b1.items[j1].replace(/^3x6-8/, '3x7-9'); alta(); win.buildProgramConfig(aE);
+        o.exporta = /^3x7-9/.test(b1.weekItems[2][j1]) && rir(b1.weekItems[2][j1])[0] === 1;
       }
       if(i.caso === 'reconoce'){
         var peor = function(p, ds){ var m = 9; rens(p, 2, function(nom, r, l, b, di){ if((!ds || ds.indexOf(di) >= 0) && BAS.test(nom)) m = Math.min(m, r[0]); }); return m; };
@@ -4159,7 +4169,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         o.pegado = /RIR 1$/.test(l3(['A1. Hiperextensiones en banco a 45°: 4x10 | RIR 2-1'], 0)) && /RIR 1-0$/.test(l3(['A2. Elevaciones laterales con mancuernas: 4x12 | RIR 2-1'], 0));
         var mz = OB(['Hack squat', '4x8 | RIR 2-1', 'Extensión de cuádriceps 4x12 | RIR 2-1'], 2, false, B); o.mezcla = /RIR 1$/.test(mz[1]) && /RIR 1-0$/.test(mz[2]);
         o.serie = /RIR 1$/.test(l3(['Peso muerto rumano', '4 Series: 8 reps | RIR 2-1'], 1));
-        var p6 = jp('jp26_f3_a'), F = win.JPX.filas(p6, 2, { modo: 'auto' }), fh = F.filter(function(f){ return /hiperextensi/i.test(f.nombre); })[0], fa = F.filter(function(f){ return /abducci/i.test(f.nombre); })[0];
+        var p6 = jp('jp26_f3_a'), F = win.JPX.filas(p6, 2, { modo: 'auto' }), fh = F.filter(function(f){ return /zancada inversa/i.test(f.nombre); })[0], fa = F.filter(function(f){ return /abducci/i.test(f.nombre); })[0];
         o.panel = !!fh && !!fa && rir(fh.celdas[2].sug)[0] === 1 && rir(fa.celdas[2].sug)[0] === 0;
       }
     } finally { win.save = sv; win.renderBuilder = rb; win.toast = ts; win.confirm = cf0; ids.forEach(function(id){ delete S.plans[id]; }); S.athletes = S.athletes.filter(function(a){ return ids.indexOf(a.id) < 0; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; }
@@ -4280,13 +4290,13 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     if(i.caso === 'core'){
       var o2 = { dosDias: [], obligatorio: true, ingles: [], isoConTempo: [], soloIsometricos: [], crunchRir1: true, tituloSinCore: [] };      /* v98: sin maleta ni plancha por tiempo como relleno: cada bloque de core tiene al menos una estación con repeticiones y RIR (carga que progresa) */
       L.forEach(function(t){
-        var dc = dias[t.id].filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'core'; }); }).length; if(dc !== 2) o2.dosDias.push(t.id + ': ' + dc);
+        var dc = dias[t.id].filter(function(d){ return d.bloques.some(function(b){ return b.modalidad === 'core'; }); }).length, nc = t.core ? t.core.filter(Boolean).length : 2; if(dc !== nc || dc < 2 || dc > 3) o2.dosDias.push(t.id + ': ' + dc);      /* v103: de 2 a 3 días, los que dice la plantilla */
         dias[t.id].forEach(function(d, k){
           var hay = d.bloques.some(function(b){ return b.modalidad === 'core'; }); if(!hay && /\bcore\b/i.test(d.title || '')) o2.tituloSinCore.push(t.id + ' D' + (k + 1) + ': ' + d.title);
           d.bloques.filter(function(b){ return b.modalidad === 'core'; }).forEach(function(b){
             if(b.optional) o2.obligatorio = false;
             var its = b.items || [];
-            if(!its.some(function(l){ return /^\d+x[\d-]+(?:\s*por lado)?\b(?!\s?s\b)/.test(l) && /RIR/.test(l); })) o2.soloIsometricos.push(t.id + ' D' + (k + 1) + ': ' + b.titulo);
+            if(!/^Core · Densidad en EMOM/.test(b.titulo || '') && !its.some(function(l){ return /^\d+x[\d-]+(?:\s*por lado)?\b(?!\s?s\b)/.test(l) && /RIR/.test(l); })) o2.soloIsometricos.push(t.id + ' D' + (k + 1) + ': ' + b.titulo);
             its.forEach(function(l, j){
               if(/^A\d\./.test(l) && !/\(/.test(l)){ var lb = PB.exLib(nom(l)); if(!lb || PB.nzz(lb.en || '') !== PB.nzz(lb.es)) o2.ingles.push(t.id + ' ' + l); }      /* «Pallof press» y «Dead bug» se escriben igual en inglés */
               if(/^\d+x[\d-]+\s?s\b/.test(l) && /Tempo|RIR/.test(l)) o2.isoConTempo.push(t.id + ' ' + l);
@@ -4313,7 +4323,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         var met = 0; dias[t.id].forEach(function(d, k){
           d.bloques.forEach(function(b){ if(b.modalidad === 'metcon' && /cierre metab/i.test(b.titulo || '')){ met++; if(!/ALTERNATIVA SIMPLE/.test(b.tips || '')) o3.alternativa = false; } });
           if(k === 0 && d.bloques.some(function(b){ return /DESAFÍO DE LA SEMANA/.test(b.tips || ''); })) o3.desafio++;
-          if(!d.bloques.some(function(b){ return /DENSIDAD:/.test(b.tips || ''); })) o3.densidadTodos = false;
+          if(!/^Glúteo Pesado\b/.test(d.title || '') && !d.bloques.some(function(b){ return /DENSIDAD:/.test(b.tips || ''); })) o3.densidadTodos = false;      /* v103: Glúteo Pesado va en series rectas */
         });
         if(met > 2) o3.finisherMax2 = false;
       });
@@ -4327,7 +4337,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       var rango = function(id){ var s = dias[id].map(series); return Math.max.apply(null, s) - Math.min.apply(null, s); };
       var tot = function(id){ return dias[id].reduce(function(n, d){ return n + series(d); }, 0); };
       var salto = [3, 4, 5].map(function(f){ return Math.round((tot('jp26_f' + f + '_a') / tot('jp26_f' + f + '_i') - 1) * 100); });
-      return { rangoM4: rango('jp26_m4_i'), rangoF4: rango('jp26_f4_i'), saltoMujer: salto, saltoMinimo: Math.min.apply(null, salto) >= 20, parejos: rango('jp26_m4_i') <= 8 && rango('jp26_f4_i') <= 10 };
+      return { rangoM4: rango('jp26_m4_i'), rangoF4: rango('jp26_f4_i'), saltoMujer: salto, saltoMinimo: Math.min.apply(null, salto) >= 20, parejos: rango('jp26_m4_i') <= 8 && rango('jp26_f4_i') <= 12 };      /* v103: Mujer 4 lleva core en 3 de los 4 días */
     }
     if(i.caso === 'cortos'){
       var w = alumnoWin();
@@ -7135,7 +7145,9 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     var F = Q.alternativasPlan(plan, { genero: 'F', sede: '' }), M = Q.alternativasPlan(plan, { genero: 'M', sede: '' });
     o.porEjercicioDelPlan = Object.keys(F).sort().join('|') === 'Curl femoral acostado|Hip thrust con barra|Peso muerto rumano' && F['Hip thrust con barra'].length <= 4 &&
       F['Hip thrust con barra'].every(function(x){ return Object.keys(x).sort().join(',') === 'en,es,v' && x.es !== 'Hip thrust con barra'; });
-    o.porGenero = nm(F['Curl femoral acostado']).indexOf('Curl femoral sentado') < 0 && nm(M['Curl femoral acostado']).indexOf('Curl femoral sentado') >= 0;
+    /* v103: el curl femoral sentado se ofrece a las dos; el filtro por género (NO_FEM) se prueba con la rueda abdominal completa */
+    var pj = { dias: [ { bloques: [ L('Hipertrofia – Rueda abdominal de rodillas', ['Rueda abdominal de rodillas (Kneeling Ab Wheel Rollout)', '3x8-10 | RIR 2']) ] } ] }, FJ = Q.alternativasPlan(pj, { genero: 'F', sede: '' }), MJ = Q.alternativasPlan(pj, { genero: 'M', sede: '' }), kj = Object.keys(MJ)[0];
+    o.porGenero = !!kj && nm(FJ[kj]).indexOf('Rueda abdominal') < 0 && nm(MJ[kj]).indexOf('Rueda abdominal') >= 0;
     var G = w2.CoachGestion, sedeMan = G && (G.sedesAll() || []).filter(function(s){ return s.id === 'mancuernas'; })[0];
     var conSede = sedeMan ? Q.alternativasPlan(plan, { genero: 'F', sede: 'mancuernas' }) : null;
     o.porSede = !!conSede && nm(F['Hip thrust con barra']).indexOf('Hip thrust en multipower') >= 0 && nm(conSede['Hip thrust con barra']).indexOf('Hip thrust en multipower') < 0;
@@ -7177,7 +7189,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       { optional: true, bloques: [ L('Extra', ['Sentadilla con barra', '5x5']) ] } ] };
     var rF = V.calcular(planF, { genero: 'F', nivel: 'Intermedio' }), g = function(r, x){ return r.filas.filter(function(f){ return f.g === x; })[0] || {}; };
     var glu = g(rF, 'Glúteo'), isq = g(rF, 'Isquios'), cua = g(rF, 'Cuádriceps');
-    o.rangosPorGeneroYNivel = rF.genero === 'F' && !rF.avanzado && glu.lo === 14 && glu.hi === 25 && glu.v === 4 && glu.est === 'lo' && isq.v === 6 && isq.est === 'ok';
+    o.rangosPorGeneroYNivel = rF.genero === 'F' && !rF.avanzado && glu.lo === 11 && glu.hi === 27 &&      /* v103: plan de 3 días, rango de 3 días con la zancada contada como glúteo */ glu.v === 4 && glu.est === 'lo' && isq.v === 6 && isq.est === 'ok';
     o.diaRealYOpcional = rF.dias === 2 && cua.v === 4 && JSON.stringify(cua.dias) === '{"2":4}' && rF.contadas === 14;
     o.listaLoQueNoReconoce = rF.sinGrupo.join('|') === 'Ejercicio inventado raro';
     var rM = V.calcular({ dias: [0, 1, 2, 3].map(function(){ return { bloques: [ L('Press', ['Press de banca plano con barra', '4x6-8']) ] }; }) }, { genero: 'M', nivel: 'Avanzado' });
@@ -7221,7 +7233,8 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     var corrido = 'Nota: técnica\n' + txt;
     o.sigueLaLinea = Q.reemplazarTexto(corrido, 2, NORD, VIEJA) === corrido.replace(VIEJA, NUEVA) && Q.reemplazarTexto(txt, 2, NORD, 'A2. Otro ejercicio') === null;
     var aF = nm(Q.alternativas('Curl femoral acostado', L, 'F')), aM = nm(Q.alternativas('Curl femoral acostado', L, 'M'));
-    o.familiaYGenero = aF.indexOf('Curl femoral de pie en polea') >= 0 && aF.indexOf('Curl femoral acostado') < 0 && aF.indexOf('Curl femoral sentado') < 0 && aM.indexOf('Curl femoral sentado') >= 0;
+    var jF = nm(Q.alternativas('Dominadas', L, 'F')), jM = nm(Q.alternativas('Dominadas', L, 'M'));      /* v103: el filtro por género, con las dominadas con carga (el curl femoral sentado ya se ofrece a las dos) */
+    o.familiaYGenero = aF.indexOf('Curl femoral de pie en polea') >= 0 && aF.indexOf('Curl femoral acostado') < 0 && jF.indexOf('Dominadas con carga') < 0 && jM.indexOf('Dominadas con carga') >= 0;
     var hip = nm(Q.alternativas('Hip thrust con barra', L, 'F'));
     o.noSeSugiereASiMismo = hip.length > 0 && hip.indexOf('Hip thrust con barra') < 0;
     var ap = nm(Q.alternativas('Aperturas con mancuernas en banco plano', L, 'M'));

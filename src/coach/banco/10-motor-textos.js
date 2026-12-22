@@ -339,7 +339,7 @@
     return D[id];
   }
   /* matriz género x frecuencia: qué sesiones lleva cada plantilla (las mismas en intermedio y avanzado: el salto de nivel está en la dosis de cada bloque) */
-  function plantillaBB(o){ ESTR.push({ g: o.genero, f: o.dias.length, est: o.estructura, dias: o.dias, res: o.resumen, v98: 1 }); }
+  function plantillaBB(o){ ESTR.push({ g: o.genero, f: o.dias.length, est: o.estructura, dias: o.dias, res: o.resumen, core: o.core || null, v98: 1 }); }      /* v103: core = método de core de cada día (C1…C4, HC1…HC3) o null */
 
   window.__jpPB = { transicionTip: transicionTip, porEstacionTip: porEstacionTip, dosisMultiTip: dosisMultiTip, objetivoCorto: objetivoCorto, notaCorta: notaCorta, tempoTxt: tempoTxt, KB: KB, kbDe: kbDe, R: R, textoBloque: textoBloque, textoWarmup: textoWarmup, exLib: exLib, etiquetaEj: etiquetaEj, partesDosis: partesDosis, TEC: TEC, nzz: nzz, D: D, ESTR: ESTR, WU: WU,
     sesion: sesion, plantillaBB: plantillaBB, dosisBB: dosisBB,

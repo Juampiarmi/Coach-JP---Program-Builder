@@ -81,7 +81,7 @@
       } },
 
     { id: 'PE-FO-01', v: 1, piso: 1, fmt: 2, perfil: 'varon', grupo: 'Pecho', modalidad: 'hipertrofia', rest: 90, formato: 'Biset', titulo: 'Biset · Pecho inferior y tríceps',
-      objetivo: 'Fondos con tu peso o lastrados y press declinado guiado: pecho inferior y tríceps con carga alta.',
+      objetivo: 'Fondos con tu peso o con carga y press declinado guiado: pecho inferior y tríceps con carga alta.',
       dosis: '{s} rondas. Cuando los fondos pasen las {rmax} reps con RIR {rir}, sumá 5 kg con cinturón de lastre.',
       slots: {
         A1: { ej: 'Fondos en paralelas', s: 3, r: '6-10', t: '3010', rir: [1, 2], pausa: 45, hace: 'Torso inclinado adelante y codos un poco abiertos. Bajá en 3 segundos hasta que el hombro quede a la altura del codo.', cuidado: 'Si el hombro molesta abajo, cortá el recorrido antes.' },
@@ -119,12 +119,12 @@
       objetivo: 'El básico de tracción vertical: dorsal ancho con tu peso y lastre progresivo.',
       aprox: '2 series cortas sin lastre: 5 y 3 reps.',
       dosis: 'Doble progresión: cuando las {s} series lleguen a {rmax} reps con RIR {rir}, sumá 2,5 kg de lastre.',
-      slots: { A: { ej: 'Dominadas lastradas', s: 4, r: '5-8', t: '2011', rir: [1, 2], pausa: 150,
+      slots: { A: { ej: 'Dominadas con carga', s: 4, r: '5-8', t: '2011', rir: [1, 2], pausa: 150,
         hace: 'Agarre un poco más ancho que los hombros. Subí hasta pasar el mentón de la barra y bajá en 3 segundos hasta estirar los brazos.', cuidado: 'Sin balanceo ni patadas: si no sale limpia, sacá lastre.',
         ultima: 'en la última serie, sin lastre, reps hasta quedar a 1 del fallo.' } },
       niveles: {
         2: { titulo: 'Fuerza · Dominadas estrictas', objetivo: 'Dominadas con tu peso y recorrido completo.', aprox: '',
-          dosis: '{s} series con RIR {rir}. Cuando todas lleguen a {rmax} reps, pasá a las lastradas.', slots: { A: { ej: 'Dominadas estrictas prono', s: 3, r: '6-10', rir: [2, 2], pausa: 120, ultima: '' } } },
+          dosis: '{s} series con RIR {rir}. Cuando todas lleguen a {rmax} reps, pasá a las dominadas con carga.', slots: { A: { ej: 'Dominadas estrictas prono', s: 3, r: '6-10', rir: [2, 2], pausa: 120, ultima: '' } } },
         1: { titulo: 'Fuerza · Dominadas asistidas', objetivo: 'Aprender la dominada con asistencia antes de subir con tu peso.', aprox: '',
           dosis: '{s} series con {rir} reps guardadas. Bajá la asistencia 5 kg cuando salgan las {rmax}.', slots: { A: { ej: 'Dominadas asistidas en máquina', s: 3, r: '8-10', rir: [3, 3], pausa: 90, ultima: '' } } } },
       variantes: {

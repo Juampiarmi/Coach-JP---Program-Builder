@@ -37,7 +37,7 @@
   /* piernas */
   c('Cuádriceps', 'M', ['Hack squat', 'Prensa 45°', 'Sentadilla en multipower', 'Prensa horizontal', 'Extensión de cuádriceps', 'Extensión de cuádriceps a una pierna'], 0, 'H');
   c('Cuádriceps', 'L', ['Sentadilla con barra'], 1, 'H');
-  c('Cuádriceps', 'L', ['Bulgarian split squat', 'Zancadas caminando', 'Step up al cajón', 'Zancada inversa', 'Zancada lateral', 'Split squat estático', 'Sentadilla sissy'], 0, 'H');
+  c('Cuádriceps', 'L', ['Bulgarian split squat', 'Zancadas caminando', 'Step up al cajón', 'Zancada lateral', 'Split squat estático', 'Sentadilla sissy'], 0, 'H');
   c('Isquios', 'L', ['Peso muerto rumano', 'Peso muerto rumano con déficit'], 1, 'H');
   c('Isquios', 'L', ['Peso muerto rumano con mancuernas', 'Curl nórdico'], 0, 'H');
   c('Isquios', 'M', ['Curl femoral sentado', 'Curl femoral acostado', 'Curl femoral a una pierna acostado']);
@@ -58,10 +58,11 @@
   c('Isquios', 'P', ['Curl femoral de pie en polea']);
   c('Isquios', 'L', ['Curl femoral con pelota suiza']);
   c('Cuádriceps', 'M', ['Sentadilla péndulo', 'Sentadilla con cinturón'], 0, 'H');
-  c('Cuádriceps', 'L', ['Sentadilla frontal con mancuernas', 'Zancada inversa con déficit'], 0, 'H');
+  c('Cuádriceps', 'L', ['Sentadilla frontal con mancuernas'], 0, 'H');
   c('Gemelos', 'M', ['Elevación de talones en multipower', 'Elevación de talones en burro']);
   c('Gemelos', 'L', ['Elevación de talones sentado con mancuerna', 'Elevación de puntas de pie para tibial']);
   c('Core', 'L', ['Crunch inverso', 'Rueda abdominal de rodillas', 'Plancha con elevación de pierna', 'Hollow rock', 'Plancha lateral con elevación de cadera']);
+  c('Core', 'L', ['Copenhagen plank']);      /* v103: método C4 */
   c('Core', 'M', ['Crunch en máquina']);
   c('Core', 'P', ['Pallof press de rodillas', 'Leñador en polea baja a alta']);
   c('Core', 'L', ['Transporte de maleta', 'Elevación de rodillas en paralelas', 'Plancha con toque de hombro']);      /* v97: core medible de Bodybuilding */
@@ -78,6 +79,19 @@
   c('Espalda', 'M', ['Pullover en máquina']);
   c('Pecho', 'M', ['Press de pecho inclinado en máquina', 'Press de pecho declinado en máquina', 'Press inclinado en multipower'], 0, 'H');
   c('Pecho', 'L', ['Flexiones con pausa']);
+  /* v103: ejercicios del rediseño de Bodybuilding */
+  c('Isquios', 'L', ['Peso muerto convencional', 'Peso muerto con trap bar'], 1, 'H');
+  c('Glúteo', 'L', ['Peso muerto Sumo'], 1, 'H');
+  c('Isquios', 'L', ['Peso muerto rumano a una pierna'], 0, 'H');
+  c('Espalda', 'L', ['Remo en barra T'], 1, 'H');
+  c('Espalda', 'L', ['Dominadas con carga'], 0, 'H');
+  c('Espalda', 'P', ['Jalón a una mano en polea alta'], 0, 'H');
+  c('Hombro posterior', 'P', ['Face Pull sentado']);
+  c('Hombro lateral', 'L', ['Elevación lateral a una mano apoyado']);
+  c('Tríceps', 'L', ['Press francés neutro inclinado']);
+  /* v103 (opción B aprobada): la zancada inversa de paso largo y la sentadilla sumo con mancuerna se cuentan como glúteo en el panel de volumen (solo el conteo: planes, claves y cargas no cambian) */
+  c('Glúteo', 'L', ['Zancada inversa', 'Zancada inversa con déficit', 'Sentadilla sumo con mancuerna'], 0, 'H');
+  c('Glúteo', 'M', ['Aducción en máquina']);
 
   /* ---------- familias de swaps: cualquier miembro puede reemplazar a otro de su familia ---------- */
   var FAM = [
@@ -114,6 +128,15 @@
     ['Pájaro / Elevaciones posteriores inclinado', 'Contractor de pecho / Pec Deck inverso', 'Cruce de cables deltoides posterior', 'Face Pull con cuerda'],
     ['Remo Pecho Apoyado en banco inclinado', 'Remo en máquina con barra T', 'Remo horizontal en máquina', 'Remo unilateral a una mano', 'Remo Pendlay'],
     ['Jalón al pecho con agarre ancho', 'Jalón al pecho con agarre estrecho', 'Jalón al pecho agarre supinado', 'Dominadas lastradas', 'Dominadas asistidas en máquina'],
+    /* v103 */
+    ['Dominadas con carga', 'Jalón al pecho agarre neutro', 'Jalón a una mano en polea alta', 'Dominadas asistidas en máquina'],
+    ['Peso muerto convencional', 'Peso muerto con trap bar', 'Peso muerto Sumo', 'Peso muerto rumano'],
+    ['Peso muerto rumano a una pierna', 'Peso muerto rumano con mancuernas', 'Hiperextensiones en banco a 45°'],
+    ['Face Pull sentado', 'Face Pull con cuerda', 'Cruce de cables deltoides posterior', 'Pájaro con pecho apoyado en banco inclinado'],
+    ['Elevación lateral a una mano apoyado', 'Elevaciones laterales con mancuernas', 'Elevación lateral inclinada polea baja'],
+    ['Press francés neutro inclinado', 'Extensión tríceps tras nuca a 2 manos', 'Press francés con mancuernas plano'],
+    ['Sentadilla sumo con mancuerna', 'Aducción en máquina'],
+    ['Remo en barra T', 'Remo en máquina con barra T', 'Remo Pecho Apoyado en banco inclinado'],
     ['Remo en polea baja agarre en V', 'Remo sentado con agarre estrecho', 'Remo unilateral a una mano', 'Remo horizontal en máquina'],
     ['Pull-over en polea alta brazos extendidos', 'Pull-over con mancuerna'],
     ['Encogimientos de hombros con mancuernas', 'Encogimientos sentados con mancuernas', 'Encogimientos en polea baja'],
@@ -133,17 +156,20 @@
   ];
 
   /* rangos orientativos de series efectivas por semana y grupo muscular (avanzado / élite) */
+  /* v103 (rediseño aprobado, diciembre de 2026): sesiones de 58-66 min en avanzado y hasta 60 en intermedio, sin series de relleno; los rangos siguen al volumen real
+     del diseño (zancada inversa y sentadilla sumo cuentan como glúteo). Hombre: espalda 10, lateral 9, bíceps y tríceps 4 de piso. Mujer: sin gemelo, core hasta 18 (3 días), glúteo hasta 38 (el box intermedio cuenta su zancada como glúteo). */
   var RANGOS = {
-    M: { 'Pecho': [10, 16], 'Espalda': [14, 22], 'Hombro lateral': [10, 20], 'Hombro posterior': [6, 14], 'Hombro anterior': [0, 8], 'Bíceps': [8, 14], 'Tríceps': [8, 14], 'Cuádriceps': [10, 20], 'Isquios': [8, 14], 'Glúteo': [0, 9], 'Gemelos': [6, 14], 'Core': [6, 15] },
-    F: { 'Pecho': [3, 9], 'Espalda': [10, 16], 'Hombro lateral': [8, 14], 'Hombro posterior': [4, 12], 'Hombro anterior': [0, 8], 'Bíceps': [6, 12], 'Tríceps': [6, 12], 'Cuádriceps': [8, 14], 'Isquios': [8, 14], 'Glúteo': [20, 36], 'Gemelos': [6, 12], 'Core': [6, 15] }
+    M: { 'Pecho': [10, 16], 'Espalda': [10, 22], 'Hombro lateral': [9, 20], 'Hombro posterior': [6, 14], 'Hombro anterior': [0, 8], 'Bíceps': [4, 14], 'Tríceps': [4, 14], 'Cuádriceps': [10, 20], 'Isquios': [8, 14], 'Glúteo': [0, 9], 'Gemelos': [6, 14], 'Core': [6, 15] },
+    F: { 'Pecho': [3, 9], 'Espalda': [7, 16], 'Hombro lateral': [6, 14], 'Hombro posterior': [4, 12], 'Hombro anterior': [0, 8], 'Bíceps': [3, 12], 'Tríceps': [3, 12], 'Cuádriceps': [8, 16], 'Isquios': [7, 17], 'Glúteo': [18, 38], 'Gemelos': [0, 12], 'Core': [6, 18] }
   };
-  /* movimientos que no se ofrecen a la base de alumnas como opción por defecto (poco aplicables o que no hay en todos los gimnasios, como el curl femoral sentado): se siguen pudiendo elegir a mano */
+  /* movimientos que no se ofrecen a la base de alumnas como opción por defecto: se siguen pudiendo elegir a mano */
   /* planes de 3 días: con una sola exposición semanal por grupo y 3 sesiones largas, el piso de los grupos secundarios baja un poco para que cada sesión siga siendo recuperable */
   var RANGOS3 = {
-    M: { 'Hombro lateral': [8, 20], 'Bíceps': [6, 14], 'Tríceps': [6, 14], 'Isquios': [6, 14], 'Gemelos': [5, 14], 'Cuádriceps': [9, 20] },
-    F: { 'Hombro lateral': [5, 14], 'Bíceps': [5, 12], 'Tríceps': [5, 12], 'Gemelos': [5, 12] }      /* v102: dos días de pierna y uno de torso, sin tren superior en los días de pierna */
+    M: { 'Pecho': [7, 16], 'Espalda': [7, 22], 'Hombro lateral': [6, 20], 'Hombro posterior': [4, 14], 'Bíceps': [3, 14], 'Tríceps': [3, 14], 'Isquios': [6, 14], 'Gemelos': [3, 14], 'Cuádriceps': [9, 20] },      /* v103: Push / Pierna / Pull con rumano */
+    F: { 'Espalda': [6, 16], 'Hombro lateral': [4, 14], 'Bíceps': [4, 12], 'Tríceps': [4, 12], 'Glúteo': [16, 38], 'Gemelos': [0, 12] }      /* v102: dos días de pierna y uno de torso, sin tren superior en los días de pierna */
   };
-  var NO_FEM = ['Dominadas lastradas', 'Rueda abdominal', 'Elevación de piernas colgado', 'Curl femoral sentado'];
+  /* v103: el curl femoral sentado sale de la lista (es el curl que estira el femoral y el rediseño de mujer lo usa); las dominadas con carga se suman */
+  var NO_FEM = ['Dominadas lastradas', 'Dominadas con carga', 'Rueda abdominal', 'Elevación de piernas colgado'];
 
   /* tempo propio de las variantes de hip thrust (pausa de 2 segundos arriba): se conserva al cambiar de variante */
   var TP = { 'Hip thrust con barra': '2012', 'Hip thrust en máquina': '2012', 'Hip thrust a una pierna': '2012' };
