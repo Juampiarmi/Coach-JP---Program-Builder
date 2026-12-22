@@ -7933,7 +7933,15 @@ function esLineaProsaEj(l){
   const t = String(l || '').trim();
   /* el parentesis con el nombre tecnico en ingles es parte del nombre ("Press de hombros sentado (Seated Dumbbell Shoulder Press)"): no cuenta para el largo */
   const sinParen = t.replace(/\s*\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
-  return sinParen.length > MAX_NOMBRE_EJ && !/[\d:|@+]/.test(t);
+  if(!(sinParen.length > MAX_NOMBRE_EJ && !/[\d:|@+]/.test(t))) return false;
+  /* v104: un nombre largo que está tal cual en la biblioteca (es, en o alias) es un ejercicio, no prosa: «Curl de bíceps en banco inclinado con mancuernas» (48) perdía su video en el alumno y en el Banco */
+  return !jpNombreLargoDeBiblioteca(t);
+}
+/* v104: el nombre (sin el «A1.» ni lo que va después de «|») está tal cual en la biblioteca por es, en o alias */
+function jpNombreLargoDeBiblioteca(t){
+  if(typeof window.jpExPorIndice !== 'function') return false;
+  const sinEst = String(t || '').replace(/^\s*[A-Za-z]\d+\s*[.:)\-–—·]\s*/, '').split('|')[0].trim(), sinPar = sinEst.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  try{ return [sinPar, sinEst].some(function(x){ const cr = x && limpiarNombreMatchSB(x); return !!(cr && window.jpExPorIndice(cr)); }); }catch(e){ return false; }
 }
 /* match exacto por nombre normalizado primero; si no hay, cae a
    matchNombre() (mismo criterio de substring/palabras en común que ya
@@ -8992,7 +9000,7 @@ function detectarEjerciciosSports(texto, opts){
        alias "(Scapular Pull-ups)" -- a diferencia de CrossFit, acá nunca
        se descarta). */
     const nombreLimpio = nombreEjercicioSB(linea);
-    if(!nombreLimpio || nombreLimpio.length < 3 || nombreLimpio.replace(/\s*\([^)]*\)/g, '').trim().length > MAX_NOMBRE_EJ) return;
+    if(!nombreLimpio || nombreLimpio.length < 3 || (nombreLimpio.replace(/\s*\([^)]*\)/g, '').trim().length > MAX_NOMBRE_EJ && !jpNombreLargoDeBiblioteca(nombreLimpio))) return;      /* v104: salvo que esté tal cual en la biblioteca */
     const k = normSports(nombreLimpio);
     if(vistos[k] || esReservadaSB(nombreLimpio)) return;
     vistos[k] = 1;
@@ -93258,7 +93266,10 @@ JP_I18N.add('en', {
       { tipo: 'biset', ej: ['Press de pecho declinado en máquina', 'Elevaciones laterales con mancuernas'], series: 3, reps: ['8-10', '12-15'], rir: [2, 1], descanso: 90, tempo: ['3010', '2011'],
         avanzado: { ej: ['Fondos de tríceps con peso', 'Elevaciones laterales con mancuernas'], rir: [1, '0-1'] },
         nota: [['Press declinado en la máquina para el pecho bajo y, al lado, las laterales de pie hasta la altura del hombro.', 'Fondos en paralelas con lastre y el torso inclinado adelante para cargar el pecho bajo; al lado, las laterales de pie hasta la altura del hombro.']] },
-      { tipo: 'biset', ej: ['Cruce de cables en polea alta', 'Extensión tríceps tras nuca a 2 manos'], series: 2, reps: ['12-15', '10-12'], rir: 1, descanso: 45, tempo: ['2011', '3010'],
+      /* v104: en 3 días el tríceps del intermedio va en 3 rondas (es su único bloque de tríceps); en 5 días sigue en 2 porque el cruce suma al pecho, que ya está en el techo */
+      { tipo: 'biset', ej: ['Cruce de cables en polea alta', 'Extensión tríceps tras nuca a 2 manos'], solo: ['m3'], series: 3, reps: ['12-15', '10-12'], rir: 1, descanso: 45, tempo: ['2011', '3010'],
+        avanzado: { rir: ['0-1', 1] }, nota: 'Cruce desde arriba hasta juntar las manos con 1 segundo apretando, y extensión con una mancuerna sentado al lado de la torre, el codo arriba de la cabeza.' },
+      { tipo: 'biset', ej: ['Cruce de cables en polea alta', 'Extensión tríceps tras nuca a 2 manos'], solo: ['m5'], series: 2, reps: ['12-15', '10-12'], rir: 1, descanso: 45, tempo: ['2011', '3010'],
         avanzado: { series: 3, rir: ['0-1', 1] }, nota: 'Cruce desde arriba hasta juntar las manos con 1 segundo apretando, y extensión con una mancuerna sentado al lado de la torre, el codo arriba de la cabeza.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'remo' }
@@ -96805,6 +96816,26 @@ JP_I18N.add('en', {
 .pv-d.kg{color:#E5C378;border-color:rgba(229,195,120,.5)}
 .pv-d.tec{color:#FF8A8A;border-color:rgba(255,138,138,.4)}
 .pv-d.rest,.pv-d.tp{color:#7CC5E8;border-color:rgba(124,197,232,.4)}
+/* v104 · lectura del Banco al estilo de la app del alumno: miniatura 76×54, biset enlazado en naranja, EMOM por minuto y duración de la sesión */
+#mVid{z-index:240}
+.pv-exv{display:flex;align-items:flex-start;gap:12px}
+.pv-exb{min-width:0;flex:1}
+.pv-vid{position:relative;flex:0 0 76px;width:76px;height:54px;min-height:44px;padding:0;border-radius:9px;overflow:hidden;border:1px solid var(--line-2);background:#0B0F14;cursor:pointer}
+.pv-vid img{width:100%;height:100%;object-fit:cover;display:block}
+.pv-vid .pv-play{position:absolute;left:50%;top:50%;width:0;height:0;margin:-7px 0 0 -4px;border-style:solid;border-width:7px 0 7px 11px;border-color:transparent transparent transparent rgba(255,255,255,.92);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.pv-vid:hover,.pv-vid:focus-visible{border-color:#7CC5E8;outline:none}
+.pv-vid.nv{display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--muted);background:rgba(255,255,255,.03);border-style:dashed}
+span.pv-vid.nv{cursor:default}
+.pv-blq.b{--bc:#EE5A12}
+.pv-blq.b .pv-tag{color:#EE5A12}
+.pv-blq.b .pv-exv{position:relative;padding-left:12px}
+.pv-blq.b .pv-exv::before{content:"";position:absolute;left:0;top:10px;bottom:-8px;width:2px;background:#EE5A12;border-radius:2px}
+.pv-blq.b .pv-exv:last-of-type::before{bottom:10px}
+.pv-blq.b .pv-en .st{color:#EE5A12}
+.pv-blq.em .pv-tag{color:#7CC5E8}
+.pv-emom{margin:0 0 6px;font-size:12px;font-weight:700;color:var(--txt-2)}
+.pv-dur{margin-left:auto;padding:3px 10px;border-radius:999px;border:1px solid rgba(124,197,232,.35);font-family:ui-monospace,Menlo,monospace;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#7CC5E8}
+@media(max-width:620px){ .pv-vid{flex-basis:64px;width:64px;height:46px} .pv-dur{margin-left:0} }
 .pv-wu{margin:0;padding-left:18px;display:grid;gap:3px;font-size:12.5px;color:var(--txt-2)}
 .pv-obj{margin:9px 0 0;font-size:12px;line-height:1.55;color:var(--muted)}
 .pv-obj b{color:#E5C378;font-weight:800;letter-spacing:.06em;font-size:10px;text-transform:uppercase}
@@ -96843,13 +96874,34 @@ JP_I18N.add('en', {
     p.forEach(function(x, i){
       var m;
       if(i === 0 && (m = /^(\d+)\s*x\s*(.+)$/i.exec(x))) h += '<span class="pv-d vol">' + E(m[1]) + ' × ' + E(m[2]) + '</span>';
-      else if(/^Tempo\s*[0-9Xx]{4}$/i.test(x)) { /* el tempo vive en las pautas */ }
+      else if(/^Tempo\s*[0-9Xx]{4}$/i.test(x)) h += '<span class="pv-d tp">' + E(x) + '</span>';      /* v104: el tempo a la vista, como en la app del alumno */
       else if(/^RIR/i.test(x)) h += '<span class="pv-d rir">' + E(x) + '</span>';
       else if(/kg$/i.test(x)) h += '<span class="pv-d kg">' + E(x) + '</span>';
       else if(/drop|myo|rest-?pause/i.test(x)) h += '<span class="pv-d tec">' + E(x) + '</span>';
       else h += '<span class="pv-d">' + E(x) + '</span>';
     });
     return h;
+  }
+  /* v104 · videos del bloque con el MISMO lector que arma los videos del alumno (resolverVideosBloqueSports). Se le pasa una copia: el lector re-ancla
+     los vínculos manuales y la vista no debe tocar la plantilla guardada. Clave: el nombre sin «A1.», sin «Minuto N ·» y sin el «(English)». */
+  function kVid(s){ return String(s || '').replace(/^\s*[A-Za-z]\d+\.\s*/, '').replace(/^\s*Minuto\s+\d+\s*·\s*/i, '').split(':')[0].replace(/\s*\([^)]*\)\s*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function videosDe(b){
+    var m = {};
+    try{ if(typeof resolverVideosBloqueSports === 'function') resolverVideosBloqueSports(JSON.parse(JSON.stringify(b)), 0).forEach(function(v){ if(v && v.ex) m[kVid(v.nombre)] = v.ex; }); }catch(e){}
+    return m;
+  }
+  /* miniatura 76×54 como en la app del alumno; sin video: el recuadro lo dice y, si el ejercicio está en la biblioteca, abre la ficha para cargar el link */
+  function miniHtml(ex, nombre){
+    var nm = E(String(nombre || '').replace(/\s*\([^)]*\)\s*$/, ''));
+    if(ex && ex.videoId) return '<button type="button" class="pv-vid" data-pvvid="' + E(ex.id) + '" aria-label="Ver el video de ' + nm + '"><img loading="lazy" src="' + (typeof ytThumb === 'function' ? ytThumb(ex.videoId) : '') + '" alt=""><span class="pv-play" aria-hidden="true"></span></button>';
+    if(ex && ex.id) return '<button type="button" class="pv-vid nv" data-pvvid="' + E(ex.id) + '" title="Este ejercicio no tiene video: tocá para buscarlo o cargar el link en la Biblioteca" aria-label="Sin video: cargar el link de ' + nm + '">SIN VIDEO</button>';
+    return '<span class="pv-vid nv" title="No está en la biblioteca: no hay video para mostrar">SIN VIDEO</span>';
+  }
+  /* minutos del día: la estándar lleva los bloques principales; la extendida suma core, cardio y finisher (misma regla que la app: jpEsBloqueComplementario) */
+  function minutosDia(d){
+    var o = { std: 0, ext: 0 };
+    (d.bloques || []).forEach(function(b){ var m = b && /\((\d+)\s*MIN\)/i.exec(b.titulo || ''); if(!m) return; o.ext += +m[1]; if(!(typeof jpEsBloqueComplementario === 'function' && jpEsBloqueComplementario(b))) o.std += +m[1]; });
+    return o;
   }
   function seriesDe(items){ var n = 0; (items || []).forEach(function(l){ var m = /^(\d+)\s*x\s*\d/i.exec(String(l)); if(m) n += parseInt(m[1], 10); }); return n; }
 
@@ -96875,10 +96927,23 @@ JP_I18N.add('en', {
         '<label class="pv-edl">Pautas y coaching tips (el tempo va acá)<textarea class="pv-ea" data-pvf="tips" rows="6">' + E(b.tips || '') + '</textarea></label>' +
         (b.modalidad === 'calentamiento' ? '' : '<div class="pv-edb"><button type="button" class="btn xs ghost" data-pvia="' + di + ':' + bi + '">✨ Regenerar tips con IA</button></div>') + '</div>';
     }
-    var tempo = (/TEMPO:\s*Tempo\s*(\d{4})/i.exec(b.tips || '') || [])[1];
-    h += '<div class="pv-blq ' + mod[1] + '"><div class="pv-bh"><span class="pv-tag">' + mod[0] + '</span>' + (min ? '<span class="pv-min">' + E(min) + ' MIN</span>' : '') + '</div>';
-    if(b.modalidad === 'calentamiento' || !items.some(function(l){ return /^\d+\s*x\s*\d/i.test(l); })){
-      h += '<ul class="pv-wu">' + items.map(function(l){ return '<li>' + E(String(l).replace(/^-\s*/, '')) + '</li>'; }).join('') + '</ul>';
+    var vids = b.modalidad === 'calentamiento' ? {} : videosDe(b), tag = mod[0], cls = mod[1], cuerpo = '';
+    /* v104: el tempo del Banco vive en las pautas («TEMPO: nombre · Tempo 3010» por ejercicio, o uno solo para el bloque): se muestra en la dosis como en la app */
+    var tempos = { '': '' }; String(b.tips || '').split(/\n+/).forEach(function(l){ var mt = /^\s*TEMPO:\s*(?:(.+?)\s*·\s*)?Tempo\s*([0-9Xx]{4})/i.exec(l); if(mt) tempos[mt[1] ? kVid(mt[1]) : ''] = mt[2]; });
+    var tempoDe = function(nm, dose){ if(/pv-d tp/.test(dose)) return ''; var t = tempos[kVid(nm)] || tempos['']; return t ? '<span class="pv-d tp">Tempo ' + E(t) + '</span>' : ''; };
+    var emom = /EMOM/i.test(titulo) && items.some(function(l){ return /^\s*Minuto\s+\d+\s*·/i.test(l); });
+    if(emom){
+      /* v104: el EMOM de core se lee por minuto (antes salía como lista de calentamiento) */
+      tag = 'CORE · EMOM'; cls += ' em';
+      items.forEach(function(l){
+        var s0 = String(l).trim(), m = /^Minuto\s+(\d+)\s*·\s*([^:]+?)(?::\s*(.+))?$/i.exec(s0);
+        if(!m){ if(s0) cuerpo += '<p class="pv-emom">' + E(s0) + '</p>'; return; }
+        var pm = /^(.*?)\s*\((.+)\)\s*$/.exec(m[2].trim());
+        cuerpo += '<div class="pv-ex pv-exv">' + miniHtml(vids[kVid(m[2])], m[2]) + '<div class="pv-exb"><div class="pv-en"><span class="st">MIN ' + E(m[1]) + '</span>' + E(pm ? pm[1] : m[2]) + (pm ? ' <small>' + E(pm[2]) + '</small>' : '') + '</div>' +
+          (m[3] ? '<div class="pv-dose"><span class="pv-d vol">' + E(m[3]) + '</span></div>' : '') + '</div></div>';
+      });
+    } else if(b.modalidad === 'calentamiento' || !items.some(function(l){ return /^\d+\s*x\s*\d/i.test(l); })){
+      cuerpo += '<ul class="pv-wu">' + items.map(function(l){ return '<li>' + E(String(l).replace(/^-\s*/, '')) + '</li>'; }).join('') + '</ul>';
     } else {
       var ex = null, bloques = [];
       /* bloque de un solo ejercicio: el nombre vive en el título y las líneas son solo dosis y descanso (antes se perdía y el bloque se veía vacío) */
@@ -96892,14 +96957,16 @@ JP_I18N.add('en', {
         else { ex = { st: '', n: s, dose: '', rest: '' }; bloques.push(ex); }
       });
       var multi = bloques.length > 1 && bloques[0].st;
+      if(multi){ tag = (b.modalidad === 'core' ? 'CORE' : mod[0]) + ' · ' + (bloques.length === 2 ? 'BISET' : bloques.length === 3 ? 'TRISET' : 'CIRCUITO'); cls += ' b'; }      /* v104: el biset se nombra y se dibuja enlazado, como en la app */
       bloques.forEach(function(x, i){
         var nm = String(x.n), pm = /^(.*?)\s*\((.+)\)\s*$/.exec(nm);
-        h += '<div class="pv-ex"><div class="pv-en">' + (x.st ? '<span class="st">' + x.st + '</span>' : '') + E(pm ? pm[1] : nm) + (pm ? ' <small>' + E(pm[2]) + '</small>' : '') + (x.sin ? ' <small>· falta asignar el ejercicio</small>' : '') + '</div>';
+        cuerpo += '<div class="pv-ex pv-exv">' + (x.sin ? '<span class="pv-vid nv">SIN VIDEO</span>' : miniHtml(vids[kVid(nm)], nm)) + '<div class="pv-exb"><div class="pv-en">' + (x.st ? '<span class="st">' + x.st + '</span>' : '') + E(pm ? pm[1] : nm) + (pm ? ' <small>' + E(pm[2]) + '</small>' : '') + (x.sin ? ' <small>· falta asignar el ejercicio</small>' : '') + '</div>';
         var last = i === bloques.length - 1, restTxt = x.rest || (last ? (bloques.filter(function(y){ return y.rest; })[0] || {}).rest : '');
-        h += '<div class="pv-dose">' + x.dose + '' + ((multi ? last : true) && restTxt ? '<span class="pv-d rest">⏱ ' + (multi ? 'al cerrar la ronda: ' : 'descanso ') + E(restTxt) + 's</span>' : '') + '</div></div>';
+        cuerpo += '<div class="pv-dose">' + x.dose + (x.dose ? tempoDe(nm, x.dose) : '') + ((multi ? last : true) && restTxt ? '<span class="pv-d rest">' + (multi ? 'Descanso al cerrar la ronda: ' : 'Descanso ') + E(restTxt) + ' s</span>' : '') + '</div></div></div>';
       });
     }
-    if(!items.some(function(l){ return String(l).trim(); })) h += '<div class="pv-legacy">⚠ Este bloque no tiene ejercicios cargados. Abrí «🔎 AUDITAR BANCO» y tocá «Reparar mis plantillas» para completarlo.</div>';
+    h += '<div class="pv-blq ' + cls + '"><div class="pv-bh"><span class="pv-tag">' + E(tag) + '</span>' + (min ? '<span class="pv-min">' + E(min) + ' MIN</span>' : '') + '</div>' + cuerpo;
+    if(!items.some(function(l){ return String(l).trim(); })) h += '<div class="pv-legacy">Atención: este bloque no tiene ejercicios cargados. Abrí «🔎 AUDITAR BANCO» y tocá «Reparar mis plantillas» para completarlo.</div>';
     var aclarar = function(t){ return (typeof window.jpAclararTexto === 'function') ? window.jpAclararTexto(t) : t; };
     if(b.objective) h += '<p class="pv-obj"><b>Objetivo fisiológico</b><br>' + E(aclarar(b.objective)) + '</p>';
     var tips = String(b.tips || '').split(/\n+/).map(function(x){ return aclarar(x.trim()); }).filter(Boolean);
@@ -97224,6 +97291,7 @@ JP_I18N.add('en', {
         if(e.target.closest('#pvEdit')){ entrarEdicion(); return; }
         if(e.target.closest('#pvCancel')){ cancelarEdicion(); return; }
         if(e.target.closest('#pvRestaurar')){ restaurarOriginal(); return; }
+        var vv = e.target.closest('[data-pvvid]'); if(vv){ if(typeof openVideo === 'function') openVideo(vv.getAttribute('data-pvvid')); return; }      /* v104: el mismo reproductor de la Biblioteca */
         var act = e.target.closest('[data-pvact]'); if(act){ accionEstructura(act); return; }
         if(e.target.closest('#pvSave')){ guardarEdicion(); return; }
         if(e.target.closest('#pvIA')){ iaPlantilla(e.target.closest('#pvIA')); return; }
@@ -97264,8 +97332,9 @@ JP_I18N.add('en', {
           '<button type="button" class="btn xs gold" data-pvact="badd" data-pvarg="' + i + '">➕ Agregar bloque</button></div></section>';
         return;
       }
-      body += '<section class="pv-day" id="pvDia' + i + '"><div class="pv-dh"><span class="n">' + E(d.short || ('DÍA ' + (i + 1))) + '</span><h4>' + E(d.title || d.label || '') + '</h4></div>' +
-        ((d.metaChips || []).length ? '<div class="pv-meta">' + d.metaChips.map(function(c){ return '<span class="pv-pill">' + E(c) + '</span>'; }).join('') + '</div>' : '') +
+      var md = minutosDia(d), durs = md.ext ? '<span class="pv-dur">' + (md.std && md.std !== md.ext ? 'Estándar ' + md.std + ' min · Extendida ' + md.ext + ' min' : md.ext + ' min') + '</span>' : '';      /* v104: versión 60/90 de la sesión */
+      body += '<section class="pv-day" id="pvDia' + i + '"><div class="pv-dh"><span class="n">' + E(d.short || ('DÍA ' + (i + 1))) + '</span><h4>' + E(d.title || d.label || '') + '</h4>' + durs + '</div>' +
+        ((d.metaChips || []).length ? '<div class="pv-meta">' + d.metaChips.filter(function(c){ return !(durs && /^\s*~?\s*\d+\s*MIN\s*$/i.test(String(c).replace(/[^\w~ ]/g, ' ').trim())); }).map(function(c){ return '<span class="pv-pill">' + E(c) + '</span>'; }).join('') + '</div>' : '') +      /* v104: la duración ya va en el encabezado */
         (d.focusText ? '<p class="pv-foco">' + E(d.focusText) + '</p>' : '') + (estOk ? PB.EST.htmlAlertasDia(d, i, estCtx) : '') + (d.bloques || []).map(function(b, bi){ return bloqueHtml(b, i, bi); }).join('') + '</section>';
     });
     if(editando) body += '<div class="pv-add"><button type="button" class="btn sm gold" data-pvact="dadd" data-pvarg="0">➕ Agregar día</button></div>';

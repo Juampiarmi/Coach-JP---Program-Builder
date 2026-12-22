@@ -132,6 +132,7 @@
 <script src="cases-v100.js"></script>
 <script src="cases-v101.js"></script>
 <script src="cases-v102.js"></script>
+<script src="cases-v104.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -220,6 +221,7 @@
     v100:         { run: function(i){ return v100Caso(i); }, valor: function(r){ return r; } },
     v101:         { run: function(i){ return v101Caso(i); }, valor: function(r){ return r; } },
     v102:         { run: function(i){ return v102Caso(i); }, valor: function(r){ return r; } },
+    v104:         { run: function(i){ return v104Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3932,6 +3934,61 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         });
       }); });
       return o3;
+    }
+    throw new Error('caso desconocido: ' + i.caso);
+  }
+  /* v104 · vista del Banco como la del alumno, videos con el lector compartido y tríceps de Hombre 3 intermedio */
+  function v104Caso(i){
+    var PB = win.__jpPB, S = getS(), D = win.document;
+    if(i.caso === 'lector'){
+      var L = (S.exercises || []).filter(function(e){ return String(e.es || '').replace(/\s*\([^)]*\)/g, ' ').trim().length > 45; }), sin = [];
+      L.forEach(function(e){
+        var a = win.detectarEjerciciosSports('A2. ' + e.es + (e.en ? ' (' + e.en + ')' : '') + '\n3x10 | RIR 1', {}), b = win.detectarEjerciciosSports(e.es + '\n3x10', {});
+        if(!(a.length && a[0].ex && b.length && b[0].ex)) sin.push(e.es);
+      });
+      var prosa = win.detectarEjerciciosSports('Mantené los codos pegados al cuerpo durante toda la bajada y respirá hondo', {}).length;
+      var t = PB.LISTA.filter(function(x){ return x.id === 'jp26_m4_a'; })[0], curl = false;
+      PB.construirDias(t).forEach(function(d){ d.bloques.forEach(function(b){
+        if(!(b.items || []).some(function(l){ return /^A2\. Curl de bíceps en banco inclinado con mancuernas/.test(l); })) return;
+        win.resolverVideosBloqueSports(JSON.parse(JSON.stringify(b)), 0).forEach(function(v){ if(/^Curl de bíceps en banco inclinado con mancuernas/.test(v.nombre) && v.ex && v.ex.videoId) curl = true; });
+      }); });
+      return { largosSinDetectar: sin, prosaDetectada: prosa, curlDelBiset: curl, largos: L.length };
+    }
+    if(i.caso === 'vista' || i.caso === 'video'){
+      var id = 'bkstd_jp26_m4_a', reg = (S.banco || []).filter(function(x){ return x.id === id; })[0];
+      win.CoachBaseJP.previsualizar(id);      /* la primera apertura arma los días de la plantilla del sistema; la comparación va desde ahí */
+      var antes = JSON.stringify(reg);
+      win.CoachBaseJP.previsualizar(id);
+      var m = D.getElementById('mBankView'), q = function(s){ return [].slice.call(m.querySelectorAll(s)); };
+      try{
+        if(i.caso === 'video'){
+          var th = q('.pv-vid[data-pvvid]:not(.nv)')[0]; if(th) th.click();
+          var v = D.getElementById('mVid'), z = function(e){ return parseInt(win.getComputedStyle(e).zIndex, 10) || 0; };
+          var o = { abre: !!th && v.classList.contains('on'), iframe: !!v.querySelector('iframe'), encima: z(v) > z(m) };
+          win.closeModal('mVid'); return o;
+        }
+        var bis = q('.pv-blq.b'), em = q('.pv-blq.em');
+        var txt = q('.pv-bh, .pv-en, .pv-dose, .pv-dh').map(function(e){ return e.textContent; }).join(' ');
+        return {
+          miniaturas: q('.pv-vid img').length > 0,
+          sinVideoConCartel: q('.pv-vid.nv').length > 0 && q('.pv-vid.nv').every(function(e){ return /SIN VIDEO/.test(e.textContent); }),
+          bisetsConUnDescanso: bis.length > 0 && bis.every(function(b){ var r = b.querySelectorAll('.pv-d.rest'); return r.length === 1 && /al cerrar la ronda/.test(r[0].textContent); }),
+          rotuloBiset: bis.length > 0 && bis.every(function(b){ return /· (BISET|TRISET|CIRCUITO)$/.test(b.querySelector('.pv-tag').textContent); }),
+          emom: em.length === 1 && em[0].querySelector('.pv-tag').textContent === 'CORE · EMOM' && em[0].querySelectorAll('.pv-exv').length === 3,
+          tempo: q('.pv-d.tp').length > 0,
+          duracion: q('.pv-dur').length === 4 && q('.pv-dur').every(function(e){ return /^Estándar \d+ min · Extendida \d+ min$/.test(e.textContent); }),
+          sinEmojis: !/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\u{23F0}-\u{23FF}]/u.test(txt),
+          plantillaIntacta: JSON.stringify(reg) === antes,
+          detalle: { bisets: bis.length, sinRest: bis.filter(function(b){ return b.querySelectorAll('.pv-d.rest').length !== 1; }).map(function(b){ return b.querySelector('.pv-tag').textContent; }), dur: q('.pv-dur').map(function(e){ return e.textContent; }) }
+        };
+      } finally { win.closeModal('mBankView'); }
+    }
+    if(i.caso === 'triceps'){
+      var dd = function(id){ return PB.construirDias(PB.LISTA.filter(function(x){ return x.id === id; })[0]); };
+      var vol = function(id, g){ return PB.EST.volumen(dd(id), 'm', 'intermedio').filter(function(v){ return v.g === g; })[0] || {}; };
+      var rondas = function(id){ var b = dd(id)[0].bloques.filter(function(x){ return /Cruce de cables en polea alta \+ Extensión tríceps tras nuca/.test(x.titulo || ''); })[0]; return b ? parseInt((/^(\d+)x/.exec((b.items || []).filter(function(l){ return /^\d+x/.test(l); })[0] || '') || [])[1], 10) : 0; };
+      var p5 = vol('jp26_m5_i', 'Pecho');
+      return { tricepsH3: vol('jp26_m3_i', 'Tríceps').v, rondasH3: rondas('jp26_m3_i'), rondasH5: rondas('jp26_m5_i'), pechoH5EnRango: p5.est === 'ok' };
     }
     throw new Error('caso desconocido: ' + i.caso);
   }

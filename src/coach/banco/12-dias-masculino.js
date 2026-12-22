@@ -30,7 +30,10 @@
       { tipo: 'biset', ej: ['Press de pecho declinado en máquina', 'Elevaciones laterales con mancuernas'], series: 3, reps: ['8-10', '12-15'], rir: [2, 1], descanso: 90, tempo: ['3010', '2011'],
         avanzado: { ej: ['Fondos de tríceps con peso', 'Elevaciones laterales con mancuernas'], rir: [1, '0-1'] },
         nota: [['Press declinado en la máquina para el pecho bajo y, al lado, las laterales de pie hasta la altura del hombro.', 'Fondos en paralelas con lastre y el torso inclinado adelante para cargar el pecho bajo; al lado, las laterales de pie hasta la altura del hombro.']] },
-      { tipo: 'biset', ej: ['Cruce de cables en polea alta', 'Extensión tríceps tras nuca a 2 manos'], series: 2, reps: ['12-15', '10-12'], rir: 1, descanso: 45, tempo: ['2011', '3010'],
+      /* v104: en 3 días el tríceps del intermedio va en 3 rondas (es su único bloque de tríceps); en 5 días sigue en 2 porque el cruce suma al pecho, que ya está en el techo */
+      { tipo: 'biset', ej: ['Cruce de cables en polea alta', 'Extensión tríceps tras nuca a 2 manos'], solo: ['m3'], series: 3, reps: ['12-15', '10-12'], rir: 1, descanso: 45, tempo: ['2011', '3010'],
+        avanzado: { rir: ['0-1', 1] }, nota: 'Cruce desde arriba hasta juntar las manos con 1 segundo apretando, y extensión con una mancuerna sentado al lado de la torre, el codo arriba de la cabeza.' },
+      { tipo: 'biset', ej: ['Cruce de cables en polea alta', 'Extensión tríceps tras nuca a 2 manos'], solo: ['m5'], series: 2, reps: ['12-15', '10-12'], rir: 1, descanso: 45, tempo: ['2011', '3010'],
         avanzado: { series: 3, rir: ['0-1', 1] }, nota: 'Cruce desde arriba hasta juntar las manos con 1 segundo apretando, y extensión con una mancuerna sentado al lado de la torre, el codo arriba de la cabeza.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'remo' }
