@@ -324,6 +324,11 @@
         2: { slots: { A1: { rir: [2, 2] } } },
         1: { objetivo: 'Aprender a frenar la rotación con poca carga.', dosis: '{s} rondas con {rir} reps guardadas.', slots: { A1: { ej: 'Pallof press de rodillas', r: '8-10', rir: [3, 3], hace: 'De rodillas, de costado a la polea. Extendé los brazos y volvé sin girar.', cuidado: 'Glúteo apretado y tronco quieto.' }, A2: { r: '12-16', rir: [3, 3] } } } },
       variantes: {
+        /* v102: el Pallof (anti-rotación en la polea) sigue en A1 y el transporte de maleta (anti-inclinación) reemplaza a la plancha con toque de hombro. La maleta es una mancuerna
+           que se lleva 10 m y se vuelve por el pasillo al lado de la torre: no necesita pista (jpEstacion la cuenta como mancuernas) */
+        maleta: { lb: 'Con transporte de maleta', zonas: [], todos: true, objetivo: 'Anti-rotación en la polea y anti-inclinación caminando con carga: dos frenos del tronco con un peso que se sube.',
+          dosis: '{s} rondas. Subí la polea cuando las {s} salgan con la pausa completa y la maleta 2 kg cuando las vueltas salgan sin inclinarte.',
+          slots: { A2: { ej: 'Transporte de maleta', r: '20 m', lado: 1, t: '', rir: null, hace: 'Una mancuerna pesada a un costado y la otra mano libre. Caminá erguido 20 m sin inclinarte hacia la carga y cambiá de lado.', cuidado: 'Hombros parejos: si el tronco se inclina, bajá el peso.' } } },
         hombro: { lb: 'Cuidado hombro', objetivo: 'Anti-rotación sin apoyo sobre las manos.', slots: { A2: { ej: 'Bird dog', r: '8-10', lado: 1, t: '2020', hace: 'En cuatro apoyos. Estirá brazo y pierna contrarios, sostené 2 segundos y volvé.', cuidado: 'La espalda no se arquea ni gira.' } } },
         sinmaq: { lb: SM + ' · Peso corporal', equipo: 1, slots: { A1: { ej: 'Plancha lateral con elevación de cadera', r: '8-12', lado: 1, t: '2011', hace: 'Apoyo en el antebrazo y pies apilados. Bajá la cadera cerca del piso y subila hasta alinear el cuerpo.', cuidado: 'El hombro de apoyo queda bajo el codo.' } } }
       } },

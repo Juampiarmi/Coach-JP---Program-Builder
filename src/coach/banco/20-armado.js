@@ -259,11 +259,15 @@
     maleta: 'Subí el peso de la mancuerna cuando las 3 vueltas salgan sin inclinarte hacia la carga; los metros no cambian.',
     plancha: 'Sumá 5 s por semana mientras la cadera no se hunda; cuando llegues a 45 s, pasá a la plancha con elevación de pierna.'
   };
+  /* v102 · core de la semana: anti-extensión (CO-AE) en el primer bloque de los avanzados y de todas las mujeres (antes las mujeres hacían oblicuos o crunch y ninguna
+     trabajaba anti-extensión) y, en el segundo, el Pallof en la polea junto al transporte de maleta (variante «maleta» de CO-AR: antes ninguna plantilla tenía carries).
+     Mujeres: rueda de rodillas + dead bug (CO-AE L2) en los dos niveles; la rueda completa sigue restringida (ELITE.NO_FEM). Varón intermedio: CO-FX L2; varón avanzado: CO-AE L3. */
   function coreFila(tpl, k){
-    var av = tpl.niv === 'avanzado', fam = k === 1 ? 'CO-AR-01' : (av ? (tpl.g === 'f' ? 'CO-OB-01' : 'CO-AE-01') : (tpl.g === 'f' ? 'CO-RA-01' : 'CO-FX-01'));
-    var JB = window.JPBN, hay = function(id){ try{ return !!(JB && JB.familia(id) && JB.armar({ fam: id, nivel: av ? 3 : 2 })); }catch(e){ return false; } };
+    var av = tpl.niv === 'avanzado', fem = tpl.g === 'f', fam = k === 1 ? 'CO-AR-01' : (av || fem ? 'CO-AE-01' : 'CO-FX-01');
+    var nivel = av && !(fem && fam === 'CO-AE-01') ? 3 : 2, variante = k === 1 ? 'maleta' : '';      /* la rueda completa (CO-AE L3) no va en mujeres */
+    var JB = window.JPBN, hay = function(id){ try{ return !!(JB && JB.familia(id) && JB.armar({ fam: id, nivel: nivel, variante: variante })); }catch(e){ return false; } };
     /* v98: el segundo día del intermedio también va con carga (anti-rotación en polea), no con una plancha por tiempo; en 2 rondas para que el core semanal quede en el rango del nivel */
-    if(hay(fam)) return (!av && k === 1) ? { rol: 'C', ej: null, co: fam, nivel: 2, rondas: 2 } : { rol: 'C', ej: null, co: fam, nivel: av ? 3 : 2 };
+    if(hay(fam)) return (!av && k === 1) ? { rol: 'C', ej: null, co: fam, nivel: 2, rondas: 2, variante: variante } : { rol: 'C', ej: null, co: fam, nivel: nivel, variante: variante };
     return tpl.g === 'f'
       ? PB.R('C', 'Plancha frontal', '3x30-45s||45', null, { ob: 1, prog: CORE_PROG.plancha })
       : PB.R('C', 'Transporte de maleta', '3x30 m por lado||60', null, { ob: 1, prog: CORE_PROG.maleta, h: 'Una mancuerna pesada a un costado y la otra mano libre. Caminá erguido 30 m sin inclinarte hacia la carga y cambiá de lado.', c: 'Hombros parejos: si el tronco se inclina, bajá el peso.' });
@@ -297,8 +301,8 @@
   /* series reales de un bloque de core «Por nivel» (v98: con r.rondas, cada estación hace esa cantidad de rondas) */
   function seriesCO(r){
     try{
-      if(r.rondas) return r.rondas * window.JPBN.ejercicios({ fam: r.co, nivel: r.nivel }).length;
-      return window.JPBN.totalSeries({ fam: r.co, nivel: r.nivel });
+      if(r.rondas) return r.rondas * window.JPBN.ejercicios({ fam: r.co, nivel: r.nivel, variante: r.variante || '' }).length;
+      return window.JPBN.totalSeries({ fam: r.co, nivel: r.nivel, variante: r.variante || '' });
     }catch(e){ return 0; }
   }
   function minCO(r){ var n = seriesCO(r); return n ? Math.max(6, Math.round(n / 2 * 2.5 + 2)) : 10; }
@@ -326,7 +330,7 @@
   }
   /* bloque de core de las familias «Por nivel» (v95), con su texto tal cual lo arma JPBN */
   function bloqueCO(r){
-    var B = null; try{ B = window.JPBN.armar({ fam: r.co, nivel: r.nivel }); }catch(e){}
+    var B = null; try{ B = window.JPBN.armar({ fam: r.co, nivel: r.nivel, variante: r.variante || '' }); }catch(e){}
     if(!B || typeof newBlock !== 'function') return null;
     var nb = newBlock('list'), items = B.items.slice(), tips = B.tips, obj = OBJ_CO[r.co + '|' + r.nivel] || B.objective;
     /* v97 · core obligatorio del Banco: nombre con el inglés (como el resto de la plantilla), crunch en polea a RIR 1 y objetivo de hasta 110 letras */
@@ -339,8 +343,16 @@
     if(obj.length > 110 && obj.indexOf(':') > 0) obj = obj.slice(0, obj.indexOf(':')) + '.';
     if(r.rondas){      /* v98: menos rondas en el segundo core del intermedio (la dosis y el «por qué» dicen lo mismo) */
       items = items.map(function(l){ return /^\d+x/.test(l) ? l.replace(/^\d+x/, r.rondas + 'x') : l; });
-      tips = String(tips).split('\n').map(function(t){ return /^POR QUÉ ESTA CANTIDAD/.test(t) ? t.replace(/\b\d+ rondas\b/, r.rondas + ' rondas').replace(/las \d+ (salgan|lleguen)/, 'las ' + r.rondas + ' $1') : t; }).join('\n');
+      tips = String(tips).split('\n').map(function(t){ return /^POR QUÉ ESTA CANTIDAD/.test(t) ? t.replace(/\b\d+ rondas\b/, r.rondas + ' rondas').replace(/las \d+ (salgan|lleguen)/g, 'las ' + r.rondas + ' $1') : t; }).join('\n');
     }
+    var sube = [], todo = items.join(' ');      /* la pauta nombra solo lo que el bloque usa (JPTD marca un implemento que el bloque no tiene) */
+    if(/Pallof|Crunch en polea|Leñador/.test(todo)) sube.push('una placa más en la polea');
+    if(/Crunch en máquina/.test(todo)) sube.push('una placa más en la máquina');
+    if(/Rueda abdominal/.test(todo)) sube.push('más recorrido en la rueda');
+    if(/Transporte de maleta/.test(todo)) sube.push('2 kg más en la maleta');
+    if(/Elevación de piernas|Crunch inverso|Dead bug/.test(todo)) sube.push('las piernas más estiradas');
+    var lista = sube.length > 1 ? sube.slice(0, -1).join(', ') + ' o ' + sube[sube.length - 1] : (sube[0] || 'más carga o una palanca más larga');
+    tips = String(tips) + '\nPROGRESIÓN SEMANAL: la dosis no cambia. S2 sube la carga o la palanca (' + lista + ') hasta quedar con 1 repetición menos en reserva; S3 suma 1 segundo a la bajada y recorta 15 s el descanso de la ronda. S4 es la descarga.';      /* v102: la escribe CoachBaseJP al asignar */
     nb.titulo = B.titulo + ' (' + minCO(r) + ' MIN)'; nb.category = 'accessory'; nb.modalidad = 'core'; nb.items = items; nb.tips = tips; nb.objective = obj; nb.sportsPizarra = true; nb.optional = false;
     return nb;
   }

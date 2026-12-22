@@ -3878,6 +3878,8 @@ function jpEsPolea(k){ return JP_POLEAS.indexOf(k) >= 0; }
 function jpEstacion(ex){
   if(!ex) return '';
   const n = norm((ex.es || '') + ' ' + (ex.en || '')), eq = String(ex.equipo || '');
+  /* v102: el transporte de maleta es una mancuerna llevada 10 m y de vuelta por el pasillo, al lado de la torre o del banco: no ocupa pista (el farmer y el sled sí) */
+  if(/transporte de maleta|suitcase carry/.test(n)) return 'mancuernas';
   if(/(^|\s)(sled|trineo|farmer|carry|zancadas caminando|walking lunge|wall ball|slam|box jump|burpee|sandbag|bolsa de arena|broad jump|salto largo|lateral bound|drop landing)/.test(n)) return 'pista';
   if(eq === 'Cardio') return 'cardio:' + (n.split(' ')[0] || 'x');
   if(eq === 'Peso corporal' && /colgad|dominada|barra fija|pull-?up|toes to bar|muscle|anillas|paralelas|fondos/.test(n)) return 'barra_fija';
@@ -92913,7 +92915,9 @@ JP_I18N.add('en', {
   function etiquetaEj(nombre){
     var e = exLib(nombre);
     if(!e) return nombre;
-    return e.es + ((e.en && nzz(e.en) !== nzz(e.es)) ? ' (' + e.en + ')' : '');
+    /* v102: un paréntesis dentro del inglés («Long-Stride Lunge (glute bias)») rompía el nombre al leerlo de vuelta (sin biblioteca, sin video y con otro grupo muscular) */
+    var en = String(e.en || '').replace(/\s*\([^)]*\)/g, '').trim();
+    return e.es + ((en && nzz(en) !== nzz(e.es)) ? ' (' + en + ')' : '');
   }
 
   /* ---------- una fila de sesión: rol, ejercicio(s), dosis intermedio / avanzado ---------- */
@@ -93228,6 +93232,7 @@ JP_I18N.add('en', {
    Criterios (los controla el caso v98 de tests/parsers):
      · un básico pesado por día en series rectas (barra o máquina) y una sola carga axial pesada por día;
      · bisets en UNA estación: una máquina, una polea o un banco con material portátil al lado (mancuernas de pie o peso corporal); nunca máquina + polea ni máquina + banco;
+     · v102: ningún biset junta pierna con tren superior ni dos básicos cargados de pierna (prensa + rumano); el deltoide puede cerrar el día de pierna en un bloque propio;
      · el mismo ejercicio no se repite más de 2 veces por semana; core obligatorio en 2 días y cardio opcional en 2 como máximo (lo decide 20-armado.js).
    ========================================================= */
 (function(){
@@ -93236,7 +93241,7 @@ JP_I18N.add('en', {
   var S = PB.sesion;
 
   S('M_PUSH', { corto: 'PUSH', nombre: 'Push', titulo: 'Push · Pecho, Hombros y Tríceps', calentamiento: 'push', chips: ['Empuje', 'Pecho + hombro + tríceps'],
-    foco: 'Día de empuje con el press de banca como ancla: carga alta, técnica estricta y descanso completo. Después vienen el press inclinado con mancuernas junto a las elevaciones laterales, el press de hombros sentado junto a la extensión de tríceps sobre la cabeza y un cierre de cruce en polea baja con flexiones diamante. Cada biset se hace en un solo lugar: el banco con las mancuernas al lado o la polea con el piso al lado.',
+    foco: 'Día de empuje con el press de banca como ancla: carga alta, técnica estricta y descanso completo. Después vienen el press inclinado con mancuernas junto a las elevaciones laterales, el press de hombros sentado junto a la extensión de tríceps sobre la cabeza y un cierre de cruce en polea baja junto al press francés con mancuernas. Cada biset se hace en un solo lugar: el banco con las mancuernas al lado o la polea con el banco al lado.',
     bloques: [
       { tipo: 'principal', ej: 'Press de banca plano con barra', series: 4, reps: '5-7', rir: 1, descanso: 180, avanzado: { series: 5 },
         nota: 'Barra al pecho una fracción de segundo, sin rebote y con las escápulas fijas en el banco. Es tu marcador de fuerza de empuje: anotá los kilos.' },
@@ -93244,8 +93249,8 @@ JP_I18N.add('en', {
         avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Banco a 30° y las mancuernas de las laterales al lado del banco: bajá las mancuernas del press hasta sentir el pecho estirado.' },
       { tipo: 'biset', ej: ['Press de hombros sentado', 'Extensión tríceps tras nuca a 2 manos'], series: 3, reps: ['8-10', '10-12'], rir: 1, descanso: 90,
         avanzado: { series: [3, 4], rir: [1, '0-1'] }, nota: 'En el mismo banco con respaldo: press con la espalda apoyada y extensión con el codo arriba de la cabeza.' },
-      { tipo: 'biset', ej: ['Cruce de cables en polea baja', 'Flexiones diamante'], series: 2, reps: ['12-15', '8-12'], rir: 1, descanso: 60, tempo: ['3011', ''],
-        avanzado: { series: 3, rir: '0-1', tecnica: 'drop' }, nota: 'Cruce desde abajo con el pecho estirado al abrir y flexiones diamante en el piso, al lado de la polea. Si no salen, apoyá las rodillas.' },
+      { tipo: 'biset', ej: ['Cruce de cables en polea baja', 'Press francés con mancuernas plano'], series: 2, reps: ['12-15', '10-12'], rir: 1, descanso: 60, tempo: ['3011', '3011'],
+        avanzado: { series: 3, rir: '0-1', tecnica: 'drop' }, nota: 'Cruce desde abajo con el pecho estirado al abrir; el press francés, acostado en un banco plano al lado de la polea, con las mancuernas bajando por detrás de la cabeza para estirar la cabeza larga del tríceps.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'remo' }
     ] });
@@ -93268,16 +93273,16 @@ JP_I18N.add('en', {
     ] });
 
   S('M_LEG3', { corto: 'PIERNA', nombre: 'Pierna Completa', titulo: 'Pierna Completa · Cuádriceps, Femorales y Gemelos', calentamiento: 'legs', chips: ['Pierna', 'Sentadilla + cadena posterior'],
-    foco: 'Día de pierna completa: la sentadilla con barra marca la carga de la semana y es la única carga axial pesada del día. Después vienen la prensa junto al peso muerto rumano con mancuernas, el curl femoral acostado junto al gemelo a una pierna y un cierre de extensión de cuádriceps con pájaro. Respetá la profundidad: la serie que no la alcanza no cuenta como efectiva.',
+    foco: 'Día de pierna completa: la sentadilla con barra marca la carga de la semana y es la única carga axial pesada del día. Después vienen la prensa junto al gemelo sentado, el peso muerto rumano con mancuernas junto al curl femoral (el isquio estirado con carga y después en acortamiento) y un cierre de deltoide posterior en un bloque propio. Respetá la profundidad: la serie que no la alcanza no cuenta como efectiva.',
     bloques: [
       { tipo: 'principal', ej: 'Sentadilla con barra', series: 4, reps: '5-7', rir: 1, descanso: 180, avanzado: { series: 5 },
         nota: 'Profundidad pareja en todas las series y los talones clavados: si el talón se levanta, el rango se acortó.' },
-      { tipo: 'biset', ej: ['Prensa 45°', 'Peso muerto rumano con mancuernas'], series: 3, reps: ['10-12', '8-10'], rir: 1, descanso: 120, tempo: ['3110', '3011'],
-        avanzado: { series: 4 }, nota: 'Cuádriceps en la prensa y bisagra con mancuernas al lado de la máquina: carga los isquios sin volver a cargar la columna.' },
-      { tipo: 'biset', ej: ['Curl femoral acostado', 'Elevación de talones a una pierna'], series: [3, 4], reps: ['10-12', '12-15'], rir: 1, descanso: 75, tempo: ['3110', '2211'],
-        avanzado: { series: [4, 5], rir: '0-1', tecnica: 'drop' }, nota: 'Isquios en la máquina y gemelo a una pierna sobre un disco al lado, con pausa abajo. En la ronda que sobra hacés solo el gemelo.' },
-      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Pájaro / Elevaciones posteriores inclinado'], series: [3, 4], reps: ['12-15', '15'], rir: 1, descanso: 60,
-        avanzado: { series: [3, 4], rir: '0-1' }, nota: 'Cuádriceps con tensión constante y 1 segundo apretando arriba; pájaro liviano de pie al lado de la máquina para la segunda dosis semanal de deltoide posterior. En la ronda que sobra hacés solo el pájaro.' },
+      { tipo: 'biset', ej: ['Prensa 45°', 'Elevación de talones sentado con mancuerna'], series: [3, 4], reps: ['10-12', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
+        avanzado: { series: [4, 5], rir: [1, '0-1'] }, nota: 'Prensa con los pies a media altura y bajada de 3 segundos; el gemelo, sentado en un banco al lado de la máquina con la mancuerna sobre la rodilla. En la ronda que sobra hacés solo el gemelo.' },
+      { tipo: 'biset', ej: ['Peso muerto rumano con mancuernas', 'Curl femoral acostado'], series: 3, reps: ['8-10', '10-12'], rir: 1, descanso: 90, tempo: ['3011', '3110'],
+        avanzado: { series: 4, rir: [1, '0-1'], tecnica: 'drop' }, nota: 'El mismo músculo en dos posiciones: el rumano con mancuernas, al lado de la máquina, estira el isquio con carga y el curl lo termina en acortamiento, con bajada de 3 segundos.' },
+      { tipo: 'aislamiento', ej: 'Pájaro / Elevaciones posteriores inclinado', series: 4, reps: '15', rir: 1, descanso: 45, avanzado: { rir: '0-1' },
+        nota: 'Cierre de deltoide posterior en un bloque propio, con las piernas ya terminadas: de pie con el torso inclinado y mancuernas livianas, 1 segundo arriba. Las laterales del split van en Push y Pull.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'biciZ2' }
     ] });
@@ -93287,8 +93292,8 @@ JP_I18N.add('en', {
     bloques: [
       { tipo: 'principal', ej: 'Press de banca plano con barra', series: 4, reps: '5-7', rir: 1, descanso: 180, avanzado: { series: 5 },
         nota: 'Barra al pecho una fracción de segundo, sin rebote y con las escápulas fijas en el banco. Anotá los kilos: es tu marcador de fuerza de empuje.' },
-      { tipo: 'biset', ej: ['Remo Pecho Apoyado en banco inclinado', 'Curl de bíceps en banco inclinado con mancuernas'], series: 4, reps: ['6-8', '10-12'], rir: 1, descanso: 120, tempo: ['', '3011'],
-        avanzado: { rir: [1, '0-1'] }, nota: 'Pecho apoyado y torso fijo: la espalda baja descansa. El curl va sentado en el mismo banco, con el brazo detrás del torso para estirar el bíceps.' },
+      { tipo: 'biset', ej: ['Remo Pecho Apoyado en banco inclinado', 'Curl de bíceps en banco inclinado con mancuernas'], series: 3, reps: ['6-8', '10-12'], rir: 1, descanso: 120, tempo: ['', '3011'],
+        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Pecho apoyado y torso fijo: la espalda baja descansa. El curl va sentado en el mismo banco, con el brazo detrás del torso para estirar el bíceps.' },
       { tipo: 'biset', ej: ['Jalón al pecho con agarre ancho', 'Elevaciones laterales con mancuernas'], series: 3, reps: ['8-10', '12-15'], rir: 1, descanso: 90,
         avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Pecho hacia la barra y escápulas abajo antes de tirar; las laterales, de pie al lado de la máquina.' },
       { tipo: 'biset', ej: ['Press de hombros sentado', 'Extensión tríceps tras nuca a 2 manos'], series: 3, reps: ['8-10', '10-12'], rir: 1, descanso: 90,
@@ -93298,16 +93303,16 @@ JP_I18N.add('en', {
     ] });
 
   S('M_LA', { corto: 'PIERNA A', nombre: 'Pierna A', titulo: 'Pierna A · Sentadilla y Cuádriceps', calentamiento: 'legs', chips: ['Pierna', 'Sentadilla + cuádriceps'],
-    foco: 'Sesión de pierna con la sentadilla con barra como único patrón axial pesado. Después vienen la prensa junto al peso muerto rumano con mancuernas, la sentadilla búlgara junto al gemelo a una pierna y un cierre de hombro con la elevación lateral en polea junto al pájaro. La sentadilla va con tempo controlado y sin rebote abajo.',
+    foco: 'Sesión de pierna con la sentadilla con barra como único patrón axial pesado. Después vienen la prensa en series rectas, la sentadilla búlgara junto al gemelo sentado y un cierre de deltoides en un bloque propio: la elevación lateral en polea junto al pájaro. La sentadilla va con tempo controlado y sin rebote abajo.',
     bloques: [
       { tipo: 'principal', ej: 'Sentadilla con barra', series: 4, reps: '5-7', rir: 1, descanso: 180, avanzado: { series: 5 },
         nota: 'Único ejercicio axial pesado del día: profundidad pareja en todas las series y los talones clavados.' },
-      { tipo: 'biset', ej: ['Prensa 45°', 'Peso muerto rumano con mancuernas'], series: 3, reps: ['10-12', '8-10'], rir: 1, descanso: 120, tempo: ['3110', '3011'],
-        avanzado: { series: 4, descanso: 90 }, nota: 'Cuádriceps en la prensa y bisagra con mancuernas al lado de la máquina, sin volver a cargar la columna.' },
-      { tipo: 'biset', ej: ['Bulgarian split squat', 'Elevación de talones a una pierna'], series: 3, reps: ['8-10', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
-        avanzado: { series: [3, 4], rir: [1, '0-1'], descanso: 75 }, nota: 'Búlgara con mancuernas y el pie de atrás en el banco, la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco. En la ronda que sobra hacés solo el gemelo.' },
-      { tipo: 'biset', ej: ['Elevaciones laterales en polea baja', 'Pájaro / Elevaciones posteriores inclinado'], series: 3, reps: ['12-15', '15'], rir: 1, descanso: 60,
-        avanzado: { series: 4, rir: '0-1' }, nota: 'Lateral en polea de a un brazo (la cifra es por lado) y pájaro de pie con mancuernas livianas al lado de la torre: hombro con las piernas ya descansando.' },
+      { tipo: 'compuesto', ej: 'Prensa 45°', series: 3, reps: '10-12', rir: 1, descanso: 90, tempo: ['3110'], avanzado: { series: 4 },
+        nota: 'Pies a media altura y bajada de 3 segundos hasta donde la pelvis no se despegue. Series rectas con el descanso completo: el isquio se carga pesado en Pierna B, acá no va el rumano.' },
+      { tipo: 'biset', ej: ['Bulgarian split squat', 'Elevación de talones sentado con mancuerna'], series: 3, reps: ['8-10', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
+        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Búlgara con mancuernas y el pie de atrás en el banco, la pierna débil primero (la cifra es por lado); el gemelo, sentado en el mismo banco con la mancuerna sobre la rodilla.' },
+      { tipo: 'biset', ej: ['Elevaciones laterales en polea baja', 'Pájaro / Elevaciones posteriores inclinado'], series: [3, 4], reps: ['12-15', '15'], rir: 1, descanso: 45,
+        avanzado: { series: 4, rir: '0-1' }, nota: [['Cierre de deltoides en un bloque propio, con las piernas ya terminadas: lateral en polea de a un brazo (la cifra es por lado) y pájaro de pie con mancuernas livianas al lado de la torre. En la ronda que sobra hacés solo el pájaro.', 'Cierre de deltoides en un bloque propio, con las piernas ya terminadas: lateral en polea de a un brazo (la cifra es por lado) y pájaro de pie con mancuernas livianas al lado de la torre. El hombro 3D pide tres dosis por semana.']] },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'biciZ2' }
     ] });
@@ -93319,8 +93324,8 @@ JP_I18N.add('en', {
         nota: 'Banco a 30°, la barra baja a la parte alta del pecho y sube en línea recta. Bajá en 3 segundos.' },
       { tipo: 'biset', ej: ['Jalón al pecho con agarre estrecho', 'Curl de bíceps con mancuernas'], series: 3, reps: ['10-12', '10-12'], rir: 1, descanso: 90,
         avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Jalón con los codos hacia las costillas y curl de pie con las mancuernas al lado de la máquina.' },
-      { tipo: 'biset', ej: ['Remo unilateral a una mano', 'Pájaro / Elevaciones posteriores inclinado'], series: [3, 4], reps: ['10-12', '15'], rir: 1, descanso: 75,
-        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Remo con la mano y la rodilla en el banco, y pájaro de pie con el torso inclinado al lado. En la ronda que sobra hacés solo el pájaro.' },
+      { tipo: 'biset', ej: ['Remo unilateral a una mano', 'Pájaro / Elevaciones posteriores inclinado'], series: 3, reps: ['10-12', '15'], rir: 1, descanso: 75,
+        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Remo con la mano y la rodilla en el banco, y pájaro de pie con el torso inclinado al lado.' },
       { tipo: 'biset', ej: ['Elevaciones laterales en polea baja', 'Patada de tríceps con mancuerna'], series: 3, reps: ['12-15', '12-15'], rir: 1, descanso: 60,
         avanzado: { series: 4, rir: '0-1', tecnica: 'drop' }, nota: 'Lateral en polea de a un brazo (la cifra es por lado) y patada con el codo fijo, de pie al lado de la polea.' },
       { tipo: 'core' },
@@ -93338,14 +93343,12 @@ JP_I18N.add('en', {
         nota: 'Espalda apoyada y bajada de 3 segundos hasta una flexión profunda: volumen de cuádriceps sin carga en la columna.' },
       { tipo: 'biset', ej: ['Curl femoral sentado', 'Elevación de talones a una pierna'], series: 3, reps: ['10-12', '12-15'], rir: 1, descanso: 75, tempo: ['3110', '2211'],
         avanzado: { series: 4, rir: '0-1', tecnica: 'drop' }, nota: 'Curl con la cadera bien apoyada y bajada de 3 segundos; el gemelo a una pierna, sobre un disco al lado de la máquina, con pausa abajo.' },
-      { tipo: 'biset', soloAvanzado: true, ej: ['Extensión de cuádriceps', 'Encogimientos de hombros con mancuernas'], series: [3, 2], reps: ['12-15', '10-12'], rir: '0-1', descanso: 60,
-        nota: 'Cierre del avanzado: cuádriceps con 1 segundo apretando arriba y encogimientos de pie al lado de la máquina, con pausa arriba. En la ronda que sobra hacés solo la extensión.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'biciZ2' }
     ] });
 
   S('M_HB', { corto: 'HOMBROS Y BRAZOS', nombre: 'Hombros y Brazos', titulo: 'Hombros y Brazos · Estética', calentamiento: 'upper', chips: ['Torso', 'Hombros + brazos'],
-    foco: 'Día de hombros y brazos con ejercicios que no se repiten en la semana: el press militar sentado es el ancla, con carga real. Después vienen el pec deck inverso junto a la patada de tríceps (deltoide posterior en máquina) y la elevación lateral en polea con el torso inclinado junto al curl con mancuernas. Cada biset ocupa una sola estación con las mancuernas al lado.',
+    foco: 'Día de hombros y brazos con ejercicios que no se repiten en la semana: el press militar sentado es el ancla, con carga real. Después vienen el pec deck inverso junto a la patada de tríceps (deltoide posterior en máquina) y la elevación lateral en polea con el torso inclinado junto al curl con mancuernas, y un cierre de deltoide posterior en polea junto a los fondos de tríceps con peso. Cada biset ocupa una sola estación con las mancuernas al lado.',
     bloques: [
       { tipo: 'principal', ej: 'Press militar sentado', series: 3, reps: '6-8', rir: 1, descanso: 150, avanzado: { series: 4 },
         nota: 'Sentado con la espalda apoyada y la barra frente a la cara: subí en línea recta sin arquear la espalda baja.' },
@@ -93353,6 +93356,8 @@ JP_I18N.add('en', {
         avanzado: { series: 4, rir: '0-1' }, nota: 'Pec deck mirando al respaldo, brazos casi rectos y 1 segundo atrás; la patada de tríceps, de pie al lado de la máquina con el codo fijo.' },
       { tipo: 'biset', ej: ['Elevación lateral inclinada polea baja', 'Curl de bíceps con mancuernas'], series: 3, reps: ['12-15', '8-10'], rir: 1, descanso: 75, tempo: ['', '3011'],
         avanzado: { series: 4, rir: ['0-1', 1], tecnica: 'drop' }, nota: 'Lateral en polea de a un brazo con el torso inclinado hacia afuera (la cifra es por lado); el curl, de pie al lado de la torre con bajada de 3 segundos.' },
+      { tipo: 'biset', ej: ['Cruce de cables deltoides posterior', 'Fondos de tríceps con peso'], series: [3, 2], reps: ['15', '8-10'], rir: 1, descanso: 75, tempo: ['', '3011'],
+        avanzado: { rir: ['0-1', 1] }, nota: 'Cruce desde arriba con los brazos casi rectos y 1 segundo atrás; los fondos, en las paralelas o entre dos bancos al lado de la torre, con el torso erguido para cargar el tríceps. En la ronda que sobra hacés solo el cruce.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'remo' }
     ] });
@@ -93375,6 +93380,7 @@ JP_I18N.add('en', {
      · el glúteo es el grupo con más volumen y se carga con básicos y máquinas que progresan en kilos: hip thrust con barra, peso muerto rumano, hack, prensa,
        hip thrust en máquina, hiperextensiones con carga y abducción en máquina (al menos una vez por semana, en 12-15 reps con carga real);
      · cada variante de glúteo aparece una sola vez por semana (nada de repetir idéntico) y no hay bandas ni pelota suiza en los bloques de trabajo (solo en la entrada en calor);
+     · v102: ningún biset junta glúteo o pierna con tren superior; en 3 y 4 días el tren superior va en Torso (y en el bloque de hombros de Glúteo y Hombros);
      · bisets en UNA estación (máquina, polea o banco con material portátil al lado), core obligatorio en 2 días y cardio opcional en 2 como máximo.
    ========================================================= */
 (function(){
@@ -93383,7 +93389,7 @@ JP_I18N.add('en', {
   var S = PB.sesion;
 
   S('F_GLA', { corto: 'GLÚTEO A', nombre: 'Glúteo Pesado', titulo: 'Glúteo Pesado · Hip Thrust y Peso Muerto Rumano', calentamiento: 'glute', chips: ['Glúteo', 'Hip thrust pesado + rumano'],
-    foco: 'Día de carga del glúteo: el hip thrust con barra es el ejercicio que marca tu progreso de la semana y el peso muerto rumano con barra lleva glúteo e isquios a su posición más estirada. Después, la sentadilla búlgara con el torso inclinado junto al gemelo a una pierna y la abducción en máquina con carga real junto a las elevaciones laterales. Anotá los kilos de los dos básicos: tienen que subir a lo largo del mes.',
+    foco: 'Día de carga del glúteo: el hip thrust con barra es el ejercicio que marca tu progreso de la semana y el peso muerto rumano con barra lleva glúteo e isquios a su posición más estirada. Después, la sentadilla búlgara con el torso inclinado junto al gemelo a una pierna y la abducción en máquina con carga real, en series rectas. Anotá los kilos de los dos básicos: tienen que subir a lo largo del mes.',
     bloques: [
       { tipo: 'principal', ej: 'Hip thrust con barra', series: 4, reps: '6-8', rir: 1, descanso: 150, tempo: ['2012'], avanzado: { series: 5 },
         nota: 'Espalda alta apoyada en el banco, mentón al pecho, pies bajo las rodillas y pausa de 2 segundos arriba con las costillas abajo. Anotá los kilos y no regales la pausa.' },
@@ -93391,19 +93397,19 @@ JP_I18N.add('en', {
         nota: 'Con barra: cadera atrás, rodillas apenas flexionadas y la barra pegada a las piernas. Pausa de 2 segundos abajo y subí sin perder la espalda neutra.' },
       { tipo: 'biset', ej: ['Sentadilla búlgara con torso inclinado', 'Elevación de talones a una pierna'], series: 3, reps: ['8-10', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
         avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco.' },
-      { tipo: 'biset', ej: ['Abducción de cadera en máquina', 'Elevaciones laterales con mancuernas'], series: 3, reps: ['12-15', '12-15'], rir: 1, descanso: 60,
-        avanzado: { series: 4, rir: '0-1', tecnica: 'drop' }, nota: 'Abducción con carga real: si llegás a 15 con facilidad, subí la placa. Las laterales, de pie al lado de la máquina.' },
+      { tipo: 'aislamiento', ej: 'Abducción de cadera en máquina', series: 3, reps: '12-15', rir: 1, descanso: 60, avanzado: { series: 4, rir: '0-1', tecnica: 'drop' },
+        nota: 'Abducción con carga real: si llegás a 15 con facilidad, subí la placa. Pausa de 1 segundo afuera y vuelta lenta, en series rectas.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'cinta' }
     ] });
 
   S('F_QUAD', { corto: 'PIERNA', nombre: 'Cuádriceps', titulo: 'Cuádriceps · Hack, Prensa e Isquios', calentamiento: 'legs', chips: ['Pierna', 'Hack + prensa + femoral'],
-    foco: 'Día de rodilla dominante con máxima estabilidad: el hack squat es el ancla (torso apoyado, cero fatiga lumbar). Después vienen la prensa junto al peso muerto rumano con mancuernas, el curl femoral en máquina junto al gemelo a una pierna y la extensión de cuádriceps junto al hip thrust a una pierna (la tercera dosis de glúteo de la semana). Llegá con hidratos comidos: es una sesión exigente.',
+    foco: 'Día de rodilla dominante con máxima estabilidad: el hack squat es el ancla (torso apoyado, cero fatiga lumbar). Después vienen la prensa en series rectas, el curl femoral en máquina junto al gemelo a una pierna y la extensión de cuádriceps junto al hip thrust a una pierna (la tercera dosis de glúteo de la semana). Llegá con hidratos comidos: es una sesión exigente.',
     bloques: [
       { tipo: 'principal', ej: 'Hack squat', series: 4, reps: '6-8', rir: 1, descanso: 150, tempo: ['3110'], avanzado: { series: 5 },
         nota: 'Espalda apoyada, pies a media altura y bajada de 3 segundos hasta una flexión profunda. La máquina te deja cargar fuerte sin pagar con la espalda baja.' },
-      { tipo: 'biset', ej: ['Prensa 45°', 'Peso muerto rumano con mancuernas'], series: 3, reps: ['10-12', '10-12'], rir: 1, descanso: 120, tempo: ['3110', '3011'],
-        avanzado: { series: 4 }, nota: 'Pies altos en la prensa y bajá hasta donde la pelvis no se despegue del respaldo; el rumano con mancuernas, al lado de la máquina.' },
+      { tipo: 'compuesto', ej: 'Prensa 45°', series: 3, reps: '10-12', rir: 1, descanso: 120, tempo: ['3110'], avanzado: { series: 4 },
+        nota: 'Pies altos y bajá hasta donde la pelvis no se despegue del respaldo. Series rectas con el descanso completo: la prensa sale con la pierna entera, no cansada por un rumano.' },
       { tipo: 'biset', ej: ['Curl femoral acostado', 'Elevación de talones a una pierna'], series: [3, 4], reps: ['10-12', '12-15'], rir: 1, descanso: 75, tempo: ['3110', '2211'],
         avanzado: { series: [4, 5], rir: '0-1' }, nota: 'Curl con bajada de 3 segundos y gemelo a una pierna sobre un disco al lado de la máquina, con pausa abajo. En la ronda que sobra hacés solo el gemelo.' },
       { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Hip thrust a una pierna'], series: 3, reps: ['12-15', '10-12'], rir: 1, descanso: 60, tempo: ['', '2012'],
@@ -93413,31 +93419,33 @@ JP_I18N.add('en', {
     ] });
 
   S('F_TORSO', { corto: 'TORSO', nombre: 'Torso', titulo: 'Torso · Espalda, Hombros y Brazos', calentamiento: 'upper', chips: ['Torso', 'Espalda + hombro + brazos'],
-    foco: 'Sesión de torso integral: el jalón al pecho es el ancla, con carga real. Después vienen el press inclinado junto al remo apoyado en el mismo banco, el press de hombros junto a las elevaciones laterales, el remo en polea baja junto al curl martillo y un cierre de brazos en el banco: extensión de tríceps sobre la cabeza y curl inclinado. Priorizá la espalda: es lo que más cambia la postura y la silueta.',
+    foco: 'Sesión de torso integral: el jalón al pecho es el ancla, con carga real. Después vienen el press inclinado junto al remo apoyado en el mismo banco, las elevaciones laterales junto al pájaro y un cierre de brazos en el banco: extensión de tríceps sobre la cabeza y curl inclinado, los dos en estiramiento. Priorizá la espalda y el hombro lateral: es lo que más cambia la postura y la silueta.',
     bloques: [
       { tipo: 'principal', ej: 'Jalón al pecho con agarre ancho', series: 4, reps: '8-10', rir: 1, descanso: 120, avanzado: { series: 5 },
         nota: 'Pecho hacia la barra y escápulas abajo antes de tirar; los codos van a las costillas. Es el ejercicio principal del día: cargalo en serio.' },
       { tipo: 'biset', ej: ['Press inclinado con mancuernas', 'Remo Pecho Apoyado en banco inclinado'], series: 3, reps: ['8-12', '10-12'], rir: 1, descanso: 90, tempo: ['3110', ''],
         avanzado: { series: 4 }, nota: 'Empuje y tracción en el mismo banco inclinado y con las mismas mancuernas o un par al lado: press boca arriba y, dando vuelta el cuerpo, remo con el pecho apoyado.' },
-      { tipo: 'biset', ej: ['Press de hombros agarre neutro con mancuernas', 'Elevaciones laterales con mancuernas'], series: 3, reps: ['10-12', '12-15'], rir: 1, descanso: 75,
-        avanzado: { series: [3, 4], rir: [1, '0-1'] }, nota: 'Press sentada con la espalda apoyada y laterales de pie al lado del banco.' },
-      { tipo: 'biset', ej: ['Remo en polea baja agarre en V', 'Curl martillo'], series: 3, reps: ['10-12', '10-12'], rir: 1, descanso: 75,
-        avanzado: { rir: [1, '0-1'] }, nota: 'Remo con los codos a la cadera y martillo de pie con las mancuernas al lado del asiento.' },
-      { tipo: 'biset', ej: ['Extensión tríceps tras nuca a 2 manos', 'Curl de bíceps en banco inclinado con mancuernas'], series: 3, reps: ['10-12', '10-12'], rir: 1, descanso: 60, tempo: ['3011', '3011'],
-        avanzado: { rir: '0-1' }, nota: 'Los dos en el mismo banco con respaldo y una mancuerna: extensión sentada con el codo arriba de la cabeza y curl con el respaldo inclinado y el brazo detrás del torso. Brazos trabajados en estiramiento.' },
+      { tipo: 'biset', ej: ['Elevaciones laterales con mancuernas', 'Pájaro / Elevaciones posteriores inclinado'], series: [4, 3], reps: ['12-15', '15'], rir: 1, descanso: 60,
+        avanzado: { series: [5, 4], rir: '0-1' }, nota: 'Las dos de pie con mancuernas livianas: laterales hasta la altura del hombro y pájaro con el torso inclinado. El hombro redondo sale del deltoide lateral y del posterior, no del press. En la ronda que sobra hacés solo las laterales.' },
+      { tipo: 'biset', ej: ['Extensión tríceps tras nuca a 2 manos', 'Curl de bíceps en banco inclinado con mancuernas'], series: 4, reps: ['10-12', '10-12'], rir: 1, descanso: 60, tempo: ['3011', '3011'],
+        avanzado: { series: 5, rir: '0-1' }, nota: 'Los dos en el mismo banco con respaldo y una mancuerna: extensión sentada con el codo arriba de la cabeza y curl con el respaldo inclinado y el brazo detrás del torso. Brazos trabajados en estiramiento.' },
+      { tipo: 'biset', soloAvanzado: true, ej: ['Remo en polea baja agarre en V', 'Curl martillo'], series: 3, reps: ['10-12', '10-12'], rir: [1, '0-1'], descanso: 75,
+        nota: 'Remo con los codos a la cadera y martillo de pie con las mancuernas al lado del asiento.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'remo' }
     ] });
 
-  S('F_GLB', { corto: 'GLÚTEO B', nombre: 'Glúteo y Hombros', titulo: 'Glúteo y Hombros · Volumen y Estética', calentamiento: 'glute', chips: ['Glúteo', 'Hip thrust en máquina + hombros'],
-    foco: 'Segunda sesión de glúteo de la semana, con otras variantes que el día pesado: hip thrust en máquina como ancla, hiperextensiones con carga junto al pájaro, y la patada en polea cruzada junto a la patada de tríceps. La abducción con carga ya está en el día pesado: acá el volumen va con tensión limpia y la conexión con el glúteo en cada repetición.',
+  S('F_GLB', { corto: 'GLÚTEO B', nombre: 'Glúteo y Hombros', titulo: 'Glúteo y Hombros · Volumen y Estética', calentamiento: 'glute', chips: ['Glúteo', 'Zancada + hombro'],
+    foco: 'Segunda sesión de glúteo de la semana, con otras variantes que el día pesado: la zancada con paso largo abre el día con el glúteo en su posición más estirada y una pierna a la vez. Después, las hiperextensiones con carga y la patada en polea cruzada, en series rectas, y recién al final el bloque de hombro: la elevación lateral en polea junto a la extensión de tríceps sobre la cabeza. La abducción con carga ya está en el día pesado: acá el volumen va con tensión limpia y la conexión con el glúteo en cada repetición.',
     bloques: [
-      { tipo: 'principal', ej: 'Hip thrust en máquina', series: 4, reps: '8-12', rir: 1, descanso: 120, tempo: ['2012'], avanzado: { series: 5 },
-        nota: 'Pausa de 2 segundos arriba con las costillas abajo. Si no hay máquina, hacelo en el multipower con el mismo rango.' },
-      { tipo: 'biset', ej: ['Hiperextensiones en banco a 45°', 'Pájaro / Elevaciones posteriores inclinado'], series: 3, reps: ['10-12', '15'], rir: 1, descanso: 75, tempo: ['3110', ''],
-        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Hiperextensión con un disco abrazado al pecho y la espalda neutra: bajá hasta sentir el glúteo estirado. El pájaro, de pie con mancuernas livianas al lado del aparato.' },
-      { tipo: 'biset', ej: ['Patada de glúteo en polea cruzada', 'Patada de tríceps con mancuerna'], series: 3, reps: ['12-15', '12-15'], rir: 1, descanso: 60, tempo: ['3011', ''],
-        avanzado: { series: 4, rir: '0-1' }, nota: 'La patada de glúteo cruza el cuerpo y aprieta 1 segundo arriba; la de tríceps, de pie al lado de la torre con el codo fijo.' },
+      { tipo: 'principal', ej: 'Zancada con paso largo para glúteo', series: 4, reps: '8-10', rir: 1, descanso: 120, tempo: ['3110'], avanzado: { series: 5 },
+        nota: 'Mancuernas a los costados y un paso largo atrás: bajá en 3 segundos con el torso apenas inclinado hasta sentir el glúteo estirado y subí empujando con el talón de adelante. La pierna débil primero; la cifra es por lado.' },
+      { tipo: 'compuesto', ej: 'Hiperextensiones en banco a 45°', series: 3, reps: '10-12', rir: 1, descanso: 75, tempo: ['3110'], avanzado: { series: 4 },
+        nota: 'Con un disco abrazado al pecho y la espalda neutra: bajá hasta sentir el glúteo estirado y subí apretándolo, sin arquear la espalda baja arriba.' },
+      { tipo: 'aislamiento', ej: 'Patada de glúteo en polea cruzada', series: 3, reps: '12-15', rir: 1, descanso: 45, tempo: ['3011'], avanzado: { series: 4, rir: '0-1' },
+        nota: 'La patada cruza el cuerpo y aprieta 1 segundo arriba, la pierna débil primero; la cifra es por lado y el descanso corto va entre piernas.' },
+      { tipo: 'biset', ej: ['Elevaciones laterales en polea baja', 'Extensión tríceps tras nuca a 2 manos'], series: 3, reps: ['12-15', '10-12'], rir: 1, descanso: 60, tempo: ['', '3011'],
+        avanzado: { series: 4, rir: '0-1' }, nota: 'Lateral en polea de a un brazo (la cifra es por lado) y extensión con una mancuerna, de pie al lado de la torre y con el codo arriba de la cabeza: el hombro y el tríceps de la semana, en un bloque propio al final.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'cinta' }
     ] });
@@ -93472,13 +93480,15 @@ JP_I18N.add('en', {
       { tipo: 'cardio', cardio: 'bici' }
     ] });
 
-  S('F_GLC', { corto: 'GLÚTEO B', nombre: 'Glúteo y Armonía', titulo: 'Glúteo y Armonía · Máquina y Polea', calentamiento: 'glute', chips: ['Glúteo', 'Hip thrust en máquina + polea'],
-    foco: 'Segunda sesión de glúteo de la semana con variantes distintas del día pesado: hip thrust en máquina como ancla, hiperextensiones con carga junto a la patada de tríceps y la patada de glúteo en polea cruzada junto al puente a una pierna con carga. Volumen con carga que progresa, sin bandas.',
+  S('F_GLC', { corto: 'GLÚTEO B', nombre: 'Glúteo y Armonía', titulo: 'Glúteo y Armonía · Zancada, Banco y Polea', calentamiento: 'legs', chips: ['Glúteo', 'Zancada + polea'],
+    foco: 'Segunda sesión de glúteo de la semana con variantes distintas del día pesado: la zancada con paso largo abre el día con el glúteo estirado y una pierna a la vez, el rumano con mancuernas y las hiperextensiones con carga van en series rectas y la patada de glúteo en polea cruzada junto al puente a una pierna con carga cierra el día. Volumen con carga que progresa, sin bandas ni tren superior.',
     bloques: [
-      { tipo: 'principal', ej: 'Hip thrust en máquina', series: 4, reps: '8-12', rir: 1, descanso: 120, tempo: ['2012'], avanzado: { series: 5 },
-        nota: 'Pausa de 2 segundos arriba con las costillas abajo. Si no hay máquina, hacelo en el multipower con el mismo rango.' },
-      { tipo: 'biset', ej: ['Hiperextensiones en banco a 45°', 'Patada de tríceps con mancuerna'], series: 3, reps: ['10-12', '12-15'], rir: 1, descanso: 75, tempo: ['3110', ''],
-        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Hiperextensión con un disco abrazado al pecho y la espalda neutra; la patada de tríceps, de pie con el codo fijo al lado del aparato.' },
+      { tipo: 'principal', ej: 'Zancada con paso largo para glúteo', series: 4, reps: '8-10', rir: 1, descanso: 120, tempo: ['3110'], avanzado: { series: 5 },
+        nota: 'Mancuernas a los costados y un paso largo atrás: bajá en 3 segundos con el torso apenas inclinado hasta sentir el glúteo estirado y subí empujando con el talón de adelante. La pierna débil primero; la cifra es por lado.' },
+      { tipo: 'compuesto', ej: 'Peso muerto rumano con mancuernas', recto: true, series: 3, reps: '10-12', rir: 1, descanso: 90, tempo: ['3011'], avanzado: { series: 4 },
+        nota: 'Mancuernas pegadas a los muslos, cadera atrás y bajada de 3 segundos hasta sentir el isquio y el glúteo estirados. Es la segunda bisagra de la semana, más liviana que el rumano con barra.' },
+      { tipo: 'compuesto', ej: 'Hiperextensiones en banco a 45°', recto: true, series: 3, reps: '10-12', rir: 1, descanso: 75, tempo: ['3110'], avanzado: { series: 4 },
+        nota: 'Con un disco abrazado al pecho y la espalda neutra: bajá hasta sentir el glúteo estirado y subí apretándolo, sin arquear la espalda baja arriba.' },
       { tipo: 'biset', ej: ['Patada de glúteo en polea cruzada', 'Puente de glúteo a una pierna'], series: [3, 2], reps: ['12-15', '10-12'], rir: 1, descanso: 60, tempo: ['3011', '2012'],
         avanzado: { series: [4, 3], rir: '0-1' }, nota: 'La patada cruza el cuerpo y aprieta 1 segundo arriba; el puente, en la colchoneta al lado de la torre con un disco sobre la cadera. Las cifras son por lado. En la ronda que sobra hacés solo la patada.' },
       { tipo: 'core' },
@@ -93486,36 +93496,32 @@ JP_I18N.add('en', {
     ] });
 
   /* ---------- split de 3 días: Pierna A / Torso / Pierna B ---------- */
-  S('F_PA', { corto: 'PIERNA A', nombre: 'Pierna A', titulo: 'Pierna A · Glúteos y Cuádriceps', calentamiento: 'glute', chips: ['Pierna A', 'Hip thrust + hack'],
-    foco: 'Pierna A con énfasis en glúteos y cuádriceps: el hip thrust con barra marca la carga del día y el hack squat suma cuádriceps con el torso apoyado. Después vienen la sentadilla búlgara con el torso inclinado, la extensión de cuádriceps, el gemelo a una pierna y las elevaciones laterales. Anotá los kilos de los dos básicos.',
+  S('F_PA', { corto: 'PIERNA A', nombre: 'Pierna A', titulo: 'Pierna A · Glúteos y Cuádriceps', calentamiento: 'legs', chips: ['Pierna A', 'Hip thrust + hack'],
+    foco: 'Pierna A con énfasis en glúteos y cuádriceps: el hip thrust con barra marca la carga del día y el hack squat suma cuádriceps con el torso apoyado. Después vienen la sentadilla búlgara con el torso inclinado junto al gemelo con la rodilla flexionada y la extensión de cuádriceps junto al hip thrust a una pierna. Anotá los kilos de los dos básicos: el tren superior de la semana va entero en Torso.',
     bloques: [
       { tipo: 'principal', ej: 'Hip thrust con barra', series: 4, reps: '6-8', rir: 1, descanso: 150, tempo: ['2012'], avanzado: { series: 5 },
         nota: 'Espalda alta apoyada, mentón al pecho, pies bajo las rodillas y pausa de 2 segundos arriba. Anotá los kilos y no regales la pausa.' },
-      { tipo: 'compuesto', ej: 'Hack squat', series: 3, reps: '8-10', rir: 1, descanso: 120, tempo: ['3110'], soloIntermedio: true,
+      { tipo: 'compuesto', ej: 'Hack squat', series: 3, reps: '8-10', rir: 1, descanso: 120, tempo: ['3110'], avanzado: { series: 4 },
         nota: 'Espalda apoyada, pies a media altura y bajada de 3 segundos hasta una flexión profunda.' },
-      { tipo: 'biset', ej: ['Hack squat', 'Elevaciones laterales con mancuernas'], series: 4, reps: ['8-10', '12-15'], rir: [1, '0-1'], descanso: 120, tempo: ['3110', ''], tecnica: 'drop', soloAvanzado: true,
-        nota: 'Hack con la espalda apoyada, pies a media altura y bajada de 3 segundos hasta una flexión profunda; las laterales, de pie al lado de la máquina, sin apurar el descanso antes de volver al hack.' },
-      { tipo: 'biset', ej: ['Sentadilla búlgara con torso inclinado', 'Elevación de talones a una pierna'], series: [3, 4], reps: ['8-10', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
-        avanzado: { series: 4, rir: [1, '0-1'] }, nota: [['Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco. En la ronda que sobra hacés solo el gemelo.', 'Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo a una pierna, sobre un disco al lado del banco.']] },
-      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Elevaciones laterales con mancuernas'], series: [3, 4], reps: ['12-15', '12-15'], rir: 1, descanso: 60, soloIntermedio: true,
-        nota: 'Cuádriceps con 1 segundo apretando arriba y laterales de pie al lado de la máquina. En la ronda que sobra hacés solo las laterales.' },
-      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Hip thrust a una pierna'], series: 4, reps: ['12-15', '10-12'], rir: ['0-1', 1], descanso: 60, tempo: ['', '2012'], soloAvanzado: true,
-        nota: 'Extensión con 1 segundo apretando arriba; el hip thrust a una pierna, con la espalda en un banco al lado de la máquina y una mancuerna sobre la cadera.' },
+      { tipo: 'biset', ej: ['Sentadilla búlgara con torso inclinado', 'Elevación de talones sentado con mancuerna'], series: 3, reps: ['8-10', '12-15'], rir: 1, descanso: 90, tempo: ['3110', '2211'],
+        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Búlgara con mancuernas, el torso inclinado unos 30° y la pierna débil primero; el gemelo, sentada en el mismo banco con la mancuerna sobre la rodilla.' },
+      { tipo: 'biset', ej: ['Extensión de cuádriceps', 'Hip thrust a una pierna'], series: 3, reps: ['12-15', '10-12'], rir: 1, descanso: 60, tempo: ['', '2012'],
+        avanzado: { series: 4, rir: ['0-1', 1], tecnica: 'drop' }, nota: 'Extensión con 1 segundo apretando arriba; el hip thrust a una pierna, con la espalda en un banco al lado de la máquina y una mancuerna sobre la cadera. La cifra del hip thrust es por lado.' },
       { tipo: 'core' },
       { tipo: 'cardio', cardio: 'cinta' }
     ] });
 
   S('F_PB', { corto: 'PIERNA B', nombre: 'Pierna B', titulo: 'Pierna B · Glúteos e Isquiotibiales', calentamiento: 'glute', chips: ['Pierna B', 'Rumano + hip thrust en máquina'],
-    foco: 'Pierna B con énfasis en glúteos e isquiotibiales: el peso muerto rumano con barra abre el día con la cadena posterior en su máximo estiramiento y el hip thrust en máquina es la segunda variante de la semana, en 10-12 repeticiones. Después, las hiperextensiones con carga junto al pájaro, la abducción en máquina con carga real junto a la patada de tríceps y el curl femoral en máquina junto al gemelo a una pierna. Cuidá la espalda neutra en cada repetición del rumano.',
+    foco: 'Pierna B con énfasis en glúteos e isquiotibiales: el peso muerto rumano con barra abre el día con la cadena posterior en su máximo estiramiento y el hip thrust en máquina es la segunda variante de la semana, en 10-12 repeticiones. Después, las hiperextensiones con carga y la abducción en máquina con carga real, en series rectas, y el curl femoral en máquina junto al gemelo a una pierna. Cuidá la espalda neutra en cada repetición del rumano.',
     bloques: [
       { tipo: 'principal', ej: 'Peso muerto rumano', series: 4, reps: '6-8', rir: 1, descanso: 150, tempo: ['3210'], avanzado: { series: 5 },
         nota: 'Con barra: cadera atrás, rodillas apenas flexionadas y la barra pegada a las piernas. Pausa de 2 segundos abajo y subí sin perder la espalda neutra.' },
       { tipo: 'compuesto', ej: 'Hip thrust en máquina', series: 4, reps: '10-12', rir: 1, descanso: 90, tempo: ['2012'],
         nota: 'Segundo hip thrust de la semana, otra variante y otro rango: 10 a 12 repeticiones con pausa de 2 segundos arriba. Sin máquina, en el multipower.' },
-      { tipo: 'biset', ej: ['Hiperextensiones en banco a 45°', 'Pájaro / Elevaciones posteriores inclinado'], series: 3, reps: ['10-12', '15'], rir: 1, descanso: 75, tempo: ['3110', ''],
-        avanzado: { series: 4, rir: [1, '0-1'] }, nota: 'Hiperextensión con un disco abrazado al pecho y la espalda neutra: bajá hasta sentir el glúteo estirado. El pájaro, de pie con mancuernas livianas al lado del aparato.' },
-      { tipo: 'biset', ej: ['Abducción de cadera en máquina', 'Patada de tríceps con mancuerna'], series: 3, reps: ['12-15', '12-15'], rir: 1, descanso: 60,
-        avanzado: { series: 4, rir: '0-1', tecnica: 'drop' }, nota: 'Abducción con carga real (subí la placa cuando llegues a 15) y patada de tríceps de pie al lado de la máquina.' },
+      { tipo: 'compuesto', ej: 'Hiperextensiones en banco a 45°', series: 3, reps: '10-12', rir: 1, descanso: 75, tempo: ['3110'], avanzado: { series: 4 },
+        nota: 'Con un disco abrazado al pecho y la espalda neutra: bajá hasta sentir el glúteo estirado y subí apretándolo, sin arquear la espalda baja arriba.' },
+      { tipo: 'aislamiento', ej: 'Abducción de cadera en máquina', series: 3, reps: '12-15', rir: 1, descanso: 60, avanzado: { series: 4, rir: '0-1', tecnica: 'drop' },
+        nota: 'Abducción con carga real: subí la placa cuando llegues a 15. Pausa de 1 segundo afuera y vuelta lenta, en series rectas.' },
       { tipo: 'biset', ej: ['Curl femoral acostado', 'Elevación de talones a una pierna'], series: [3, 2], reps: ['10-12', '12-15'], rir: 1, descanso: 60, tempo: ['3110', '2211'],
         avanzado: { series: [4, 3], rir: '0-1' }, nota: 'Curl con la cadera pegada al banco y bajada de 3 segundos; el gemelo a una pierna, sobre un disco al lado de la máquina, con pausa abajo. En la ronda que sobra hacés solo el curl.' },
       { tipo: 'core' },
@@ -93526,9 +93532,9 @@ JP_I18N.add('en', {
   PB.plantillaBB({ genero: 'f', dias: ['F_PA', 'F_TORSO', 'F_PB'], estructura: 'Pierna A · Torso · Pierna B',
     resumen: 'Split de tres días con prioridad en el tren inferior: Pierna A (hip thrust con barra y hack squat), Torso (espalda, hombros y brazos) y Pierna B (peso muerto rumano, hip thrust en máquina e hiperextensiones). Glúteo dos veces por semana con variantes distintas y la sesión de torso en el medio para recuperar.' });
   PB.plantillaBB({ genero: 'f', dias: ['F_GLA', 'F_TORSO', 'F_QUAD', 'F_GLB'], estructura: 'Glúteo · Torso · Cuádriceps · Glúteo y Hombros',
-    resumen: 'Glúteo en frecuencia 2 (un día pesado con hip thrust con barra y rumano, otro de volumen con hip thrust en máquina, hiperextensiones y polea), torso integral y un día de cuádriceps con hack y prensa.' });
+    resumen: 'Glúteo en frecuencia 2 (un día pesado con hip thrust con barra y rumano, otro de volumen con zancada, hiperextensiones, polea y un bloque de hombros), torso integral y un día de cuádriceps con hack y prensa.' });
   PB.plantillaBB({ genero: 'f', dias: ['F_GLA', 'F_PUSH', 'F_QUAD', 'F_PULL', 'F_GLC'], estructura: 'Glúteo · Push · Cuádriceps · Pull · Glúteo y Armonía',
-    resumen: 'Glúteo y pierna en frecuencia 3 con empuje y tracción dedicados: glúteo pesado, push con el hombro como prioridad, cuádriceps, pull y un segundo día de glúteo con máquina, hiperextensiones y polea.' });
+    resumen: 'Glúteo y pierna en frecuencia 3 con empuje y tracción dedicados: glúteo pesado, push con el hombro como prioridad, cuádriceps, pull y un segundo día de glúteo con zancada, rumano con mancuernas, hiperextensiones y polea.' });
 })();
 </script>
 <script>
@@ -93890,7 +93896,7 @@ JP_I18N.add('en', {
   /* planes de 3 días: con una sola exposición semanal por grupo y 3 sesiones largas, el piso de los grupos secundarios baja un poco para que cada sesión siga siendo recuperable */
   var RANGOS3 = {
     M: { 'Hombro lateral': [8, 20], 'Bíceps': [6, 14], 'Tríceps': [6, 14], 'Isquios': [6, 14], 'Gemelos': [5, 14], 'Cuádriceps': [9, 20] },
-    F: { 'Bíceps': [5, 12], 'Tríceps': [5, 12], 'Gemelos': [5, 12] }
+    F: { 'Hombro lateral': [5, 14], 'Bíceps': [5, 12], 'Tríceps': [5, 12], 'Gemelos': [5, 12] }      /* v102: dos días de pierna y uno de torso, sin tren superior en los días de pierna */
   };
   var NO_FEM = ['Dominadas lastradas', 'Rueda abdominal', 'Elevación de piernas colgado', 'Curl femoral sentado'];
 
@@ -94290,11 +94296,15 @@ JP_I18N.add('en', {
     maleta: 'Subí el peso de la mancuerna cuando las 3 vueltas salgan sin inclinarte hacia la carga; los metros no cambian.',
     plancha: 'Sumá 5 s por semana mientras la cadera no se hunda; cuando llegues a 45 s, pasá a la plancha con elevación de pierna.'
   };
+  /* v102 · core de la semana: anti-extensión (CO-AE) en el primer bloque de los avanzados y de todas las mujeres (antes las mujeres hacían oblicuos o crunch y ninguna
+     trabajaba anti-extensión) y, en el segundo, el Pallof en la polea junto al transporte de maleta (variante «maleta» de CO-AR: antes ninguna plantilla tenía carries).
+     Mujeres: rueda de rodillas + dead bug (CO-AE L2) en los dos niveles; la rueda completa sigue restringida (ELITE.NO_FEM). Varón intermedio: CO-FX L2; varón avanzado: CO-AE L3. */
   function coreFila(tpl, k){
-    var av = tpl.niv === 'avanzado', fam = k === 1 ? 'CO-AR-01' : (av ? (tpl.g === 'f' ? 'CO-OB-01' : 'CO-AE-01') : (tpl.g === 'f' ? 'CO-RA-01' : 'CO-FX-01'));
-    var JB = window.JPBN, hay = function(id){ try{ return !!(JB && JB.familia(id) && JB.armar({ fam: id, nivel: av ? 3 : 2 })); }catch(e){ return false; } };
+    var av = tpl.niv === 'avanzado', fem = tpl.g === 'f', fam = k === 1 ? 'CO-AR-01' : (av || fem ? 'CO-AE-01' : 'CO-FX-01');
+    var nivel = av && !(fem && fam === 'CO-AE-01') ? 3 : 2, variante = k === 1 ? 'maleta' : '';      /* la rueda completa (CO-AE L3) no va en mujeres */
+    var JB = window.JPBN, hay = function(id){ try{ return !!(JB && JB.familia(id) && JB.armar({ fam: id, nivel: nivel, variante: variante })); }catch(e){ return false; } };
     /* v98: el segundo día del intermedio también va con carga (anti-rotación en polea), no con una plancha por tiempo; en 2 rondas para que el core semanal quede en el rango del nivel */
-    if(hay(fam)) return (!av && k === 1) ? { rol: 'C', ej: null, co: fam, nivel: 2, rondas: 2 } : { rol: 'C', ej: null, co: fam, nivel: av ? 3 : 2 };
+    if(hay(fam)) return (!av && k === 1) ? { rol: 'C', ej: null, co: fam, nivel: 2, rondas: 2, variante: variante } : { rol: 'C', ej: null, co: fam, nivel: nivel, variante: variante };
     return tpl.g === 'f'
       ? PB.R('C', 'Plancha frontal', '3x30-45s||45', null, { ob: 1, prog: CORE_PROG.plancha })
       : PB.R('C', 'Transporte de maleta', '3x30 m por lado||60', null, { ob: 1, prog: CORE_PROG.maleta, h: 'Una mancuerna pesada a un costado y la otra mano libre. Caminá erguido 30 m sin inclinarte hacia la carga y cambiá de lado.', c: 'Hombros parejos: si el tronco se inclina, bajá el peso.' });
@@ -94328,8 +94338,8 @@ JP_I18N.add('en', {
   /* series reales de un bloque de core «Por nivel» (v98: con r.rondas, cada estación hace esa cantidad de rondas) */
   function seriesCO(r){
     try{
-      if(r.rondas) return r.rondas * window.JPBN.ejercicios({ fam: r.co, nivel: r.nivel }).length;
-      return window.JPBN.totalSeries({ fam: r.co, nivel: r.nivel });
+      if(r.rondas) return r.rondas * window.JPBN.ejercicios({ fam: r.co, nivel: r.nivel, variante: r.variante || '' }).length;
+      return window.JPBN.totalSeries({ fam: r.co, nivel: r.nivel, variante: r.variante || '' });
     }catch(e){ return 0; }
   }
   function minCO(r){ var n = seriesCO(r); return n ? Math.max(6, Math.round(n / 2 * 2.5 + 2)) : 10; }
@@ -94357,7 +94367,7 @@ JP_I18N.add('en', {
   }
   /* bloque de core de las familias «Por nivel» (v95), con su texto tal cual lo arma JPBN */
   function bloqueCO(r){
-    var B = null; try{ B = window.JPBN.armar({ fam: r.co, nivel: r.nivel }); }catch(e){}
+    var B = null; try{ B = window.JPBN.armar({ fam: r.co, nivel: r.nivel, variante: r.variante || '' }); }catch(e){}
     if(!B || typeof newBlock !== 'function') return null;
     var nb = newBlock('list'), items = B.items.slice(), tips = B.tips, obj = OBJ_CO[r.co + '|' + r.nivel] || B.objective;
     /* v97 · core obligatorio del Banco: nombre con el inglés (como el resto de la plantilla), crunch en polea a RIR 1 y objetivo de hasta 110 letras */
@@ -94370,8 +94380,16 @@ JP_I18N.add('en', {
     if(obj.length > 110 && obj.indexOf(':') > 0) obj = obj.slice(0, obj.indexOf(':')) + '.';
     if(r.rondas){      /* v98: menos rondas en el segundo core del intermedio (la dosis y el «por qué» dicen lo mismo) */
       items = items.map(function(l){ return /^\d+x/.test(l) ? l.replace(/^\d+x/, r.rondas + 'x') : l; });
-      tips = String(tips).split('\n').map(function(t){ return /^POR QUÉ ESTA CANTIDAD/.test(t) ? t.replace(/\b\d+ rondas\b/, r.rondas + ' rondas').replace(/las \d+ (salgan|lleguen)/, 'las ' + r.rondas + ' $1') : t; }).join('\n');
+      tips = String(tips).split('\n').map(function(t){ return /^POR QUÉ ESTA CANTIDAD/.test(t) ? t.replace(/\b\d+ rondas\b/, r.rondas + ' rondas').replace(/las \d+ (salgan|lleguen)/g, 'las ' + r.rondas + ' $1') : t; }).join('\n');
     }
+    var sube = [], todo = items.join(' ');      /* la pauta nombra solo lo que el bloque usa (JPTD marca un implemento que el bloque no tiene) */
+    if(/Pallof|Crunch en polea|Leñador/.test(todo)) sube.push('una placa más en la polea');
+    if(/Crunch en máquina/.test(todo)) sube.push('una placa más en la máquina');
+    if(/Rueda abdominal/.test(todo)) sube.push('más recorrido en la rueda');
+    if(/Transporte de maleta/.test(todo)) sube.push('2 kg más en la maleta');
+    if(/Elevación de piernas|Crunch inverso|Dead bug/.test(todo)) sube.push('las piernas más estiradas');
+    var lista = sube.length > 1 ? sube.slice(0, -1).join(', ') + ' o ' + sube[sube.length - 1] : (sube[0] || 'más carga o una palanca más larga');
+    tips = String(tips) + '\nPROGRESIÓN SEMANAL: la dosis no cambia. S2 sube la carga o la palanca (' + lista + ') hasta quedar con 1 repetición menos en reserva; S3 suma 1 segundo a la bajada y recorta 15 s el descanso de la ronda. S4 es la descarga.';      /* v102: la escribe CoachBaseJP al asignar */
     nb.titulo = B.titulo + ' (' + minCO(r) + ' MIN)'; nb.category = 'accessory'; nb.modalidad = 'core'; nb.items = items; nb.tips = tips; nb.objective = obj; nb.sportsPizarra = true; nb.optional = false;
     return nb;
   }
@@ -95894,6 +95912,11 @@ JP_I18N.add('en', {
         2: { slots: { A1: { rir: [2, 2] } } },
         1: { objetivo: 'Aprender a frenar la rotación con poca carga.', dosis: '{s} rondas con {rir} reps guardadas.', slots: { A1: { ej: 'Pallof press de rodillas', r: '8-10', rir: [3, 3], hace: 'De rodillas, de costado a la polea. Extendé los brazos y volvé sin girar.', cuidado: 'Glúteo apretado y tronco quieto.' }, A2: { r: '12-16', rir: [3, 3] } } } },
       variantes: {
+        /* v102: el Pallof (anti-rotación en la polea) sigue en A1 y el transporte de maleta (anti-inclinación) reemplaza a la plancha con toque de hombro. La maleta es una mancuerna
+           que se lleva 10 m y se vuelve por el pasillo al lado de la torre: no necesita pista (jpEstacion la cuenta como mancuernas) */
+        maleta: { lb: 'Con transporte de maleta', zonas: [], todos: true, objetivo: 'Anti-rotación en la polea y anti-inclinación caminando con carga: dos frenos del tronco con un peso que se sube.',
+          dosis: '{s} rondas. Subí la polea cuando las {s} salgan con la pausa completa y la maleta 2 kg cuando las vueltas salgan sin inclinarte.',
+          slots: { A2: { ej: 'Transporte de maleta', r: '20 m', lado: 1, t: '', rir: null, hace: 'Una mancuerna pesada a un costado y la otra mano libre. Caminá erguido 20 m sin inclinarte hacia la carga y cambiá de lado.', cuidado: 'Hombros parejos: si el tronco se inclina, bajá el peso.' } } },
         hombro: { lb: 'Cuidado hombro', objetivo: 'Anti-rotación sin apoyo sobre las manos.', slots: { A2: { ej: 'Bird dog', r: '8-10', lado: 1, t: '2020', hace: 'En cuatro apoyos. Estirá brazo y pierna contrarios, sostené 2 segundos y volvé.', cuidado: 'La espalda no se arquea ni gira.' } } },
         sinmaq: { lb: SM + ' · Peso corporal', equipo: 1, slots: { A1: { ej: 'Plancha lateral con elevación de cadera', r: '8-12', lado: 1, t: '2011', hace: 'Apoyo en el antebrazo y pies apilados. Bajá la cadera cerca del piso y subila hasta alinear el cuerpo.', cuidado: 'El hombro de apoyo queda bajo el codo.' } } }
       } },
@@ -96423,6 +96446,23 @@ JP_I18N.add('en', {
       });
     });
   }
+  /* v102 · progresión del core de S1 a S3 con la misma dosis (no se suman repeticiones de relleno):
+     S2 = CARGA o PALANCA: las mismas repeticiones con 1 de RIR menos (piso RIR 1), o sea más peso en la polea, más recorrido en la rueda o más kilos en la maleta;
+     S3 = TIEMPO BAJO TENSIÓN y DENSIDAD: además, 1 segundo más de bajada en el tempo y 15 s menos de descanso al cerrar la ronda (piso 30 s).
+     Lo que va por tiempo (plancha, solo en las variantes por lesión) suma 10 s por semana y lo que va por metros no cambia: sube el peso. S4 sigue siendo la descarga. */
+  function progCore(ls, wk){
+    var L = (ls || []).map(function(l){ return String(l == null ? '' : l); }), ult = -1;
+    L.forEach(function(t, i){ if(/^Rest\s+\d+\s*s\s*$/i.test(t)) ult = i; });
+    return L.map(function(t, i){
+      if(i === ult) return wk >= 2 ? t.replace(/(\d+)(\s*s)/i, function(_, n, u){ return Math.max(30, +n - 15) + u; }) : t;
+      var m = /^(\d+)\s*x\s*(\d+)(?:\s*-\s*(\d+))?\s*(s|seg)\b/i.exec(t);
+      if(m){ var dd = 10 * wk; return m[1] + 'x' + (+m[2] + dd) + (m[3] ? '-' + (+m[3] + dd) : '') + ' s' + t.slice(m[0].length); }
+      if(!/^\d+\s*x/i.test(t)) return t;
+      t = t.replace(/RIR\s*(\d+)(?:\s*-\s*(\d+))?/i, function(_, a, b){ var x = Math.max(1, +a - 1), y = b != null ? Math.max(1, +b - 1) : x; return 'RIR ' + (y !== x ? x + '-' + y : x); });
+      if(wk >= 2) t = t.replace(/Tempo\s*(\d)(\d{3})/i, function(_, e, r){ return 'Tempo ' + Math.min(5, +e + 1) + r; });
+      return t;
+    });
+  }
   function proyectar(p, niv, o){
     var n = 0, av = niv === 'avanzado' || niv === 'competitivo' || niv === 'alto';
     (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){
@@ -96430,6 +96470,7 @@ JP_I18N.add('en', {
       var base = b.items.slice();
       b.weekItems = [null, semanaPJ(base, 1, av, o), semanaPJ(base, 2, av, o), base.map(function(l){ return ondularLineaSports(l, 3); })];
       b.items = semanaPJ(base, 0, av, o); n++;
+      if(b.modalidad === 'core'){ b.weekItems[1] = progCore(b.items, 1); b.weekItems[2] = progCore(b.items, 2); }
     }); });
     if(Array.isArray(p.meso)){
       /* v45 · progresión gradual del RPE objetivo (hipertrofia y fuerza): S1 base, S2 un escalón, S3 pico y S4 descarga (antes S2 y S3 quedaban iguales) */

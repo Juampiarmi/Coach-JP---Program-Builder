@@ -3878,6 +3878,8 @@ function jpEsPolea(k){ return JP_POLEAS.indexOf(k) >= 0; }
 function jpEstacion(ex){
   if(!ex) return '';
   const n = norm((ex.es || '') + ' ' + (ex.en || '')), eq = String(ex.equipo || '');
+  /* v102: el transporte de maleta es una mancuerna llevada 10 m y de vuelta por el pasillo, al lado de la torre o del banco: no ocupa pista (el farmer y el sled sí) */
+  if(/transporte de maleta|suitcase carry/.test(n)) return 'mancuernas';
   if(/(^|\s)(sled|trineo|farmer|carry|zancadas caminando|walking lunge|wall ball|slam|box jump|burpee|sandbag|bolsa de arena|broad jump|salto largo|lateral bound|drop landing)/.test(n)) return 'pista';
   if(eq === 'Cardio') return 'cardio:' + (n.split(' ')[0] || 'x');
   if(eq === 'Peso corporal' && /colgad|dominada|barra fija|pull-?up|toes to bar|muscle|anillas|paralelas|fondos/.test(n)) return 'barra_fija';
@@ -46484,6 +46486,23 @@ var jpLectorSB = (function(window){
       });
     });
   }
+  /* v102 · progresión del core de S1 a S3 con la misma dosis (no se suman repeticiones de relleno):
+     S2 = CARGA o PALANCA: las mismas repeticiones con 1 de RIR menos (piso RIR 1), o sea más peso en la polea, más recorrido en la rueda o más kilos en la maleta;
+     S3 = TIEMPO BAJO TENSIÓN y DENSIDAD: además, 1 segundo más de bajada en el tempo y 15 s menos de descanso al cerrar la ronda (piso 30 s).
+     Lo que va por tiempo (plancha, solo en las variantes por lesión) suma 10 s por semana y lo que va por metros no cambia: sube el peso. S4 sigue siendo la descarga. */
+  function progCore(ls, wk){
+    var L = (ls || []).map(function(l){ return String(l == null ? '' : l); }), ult = -1;
+    L.forEach(function(t, i){ if(/^Rest\s+\d+\s*s\s*$/i.test(t)) ult = i; });
+    return L.map(function(t, i){
+      if(i === ult) return wk >= 2 ? t.replace(/(\d+)(\s*s)/i, function(_, n, u){ return Math.max(30, +n - 15) + u; }) : t;
+      var m = /^(\d+)\s*x\s*(\d+)(?:\s*-\s*(\d+))?\s*(s|seg)\b/i.exec(t);
+      if(m){ var dd = 10 * wk; return m[1] + 'x' + (+m[2] + dd) + (m[3] ? '-' + (+m[3] + dd) : '') + ' s' + t.slice(m[0].length); }
+      if(!/^\d+\s*x/i.test(t)) return t;
+      t = t.replace(/RIR\s*(\d+)(?:\s*-\s*(\d+))?/i, function(_, a, b){ var x = Math.max(1, +a - 1), y = b != null ? Math.max(1, +b - 1) : x; return 'RIR ' + (y !== x ? x + '-' + y : x); });
+      if(wk >= 2) t = t.replace(/Tempo\s*(\d)(\d{3})/i, function(_, e, r){ return 'Tempo ' + Math.min(5, +e + 1) + r; });
+      return t;
+    });
+  }
   function proyectar(p, niv, o){
     var n = 0, av = niv === 'avanzado' || niv === 'competitivo' || niv === 'alto';
     (p.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){
@@ -46491,6 +46510,7 @@ var jpLectorSB = (function(window){
       var base = b.items.slice();
       b.weekItems = [null, semanaPJ(base, 1, av, o), semanaPJ(base, 2, av, o), base.map(function(l){ return ondularLineaSports(l, 3); })];
       b.items = semanaPJ(base, 0, av, o); n++;
+      if(b.modalidad === 'core'){ b.weekItems[1] = progCore(b.items, 1); b.weekItems[2] = progCore(b.items, 2); }
     }); });
     if(Array.isArray(p.meso)){
       /* v45 · progresión gradual del RPE objetivo (hipertrofia y fuerza): S1 base, S2 un escalón, S3 pico y S4 descarga (antes S2 y S3 quedaban iguales) */

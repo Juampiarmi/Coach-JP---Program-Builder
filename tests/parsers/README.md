@@ -238,6 +238,12 @@ Pasada `medirV82` en el Builder del sandbox (`window.JPL`, `src/coach/builder-pl
 
 `v95.*`: 24 familias nuevas (6 por grupo), filtros, «Sin máquinas» con lumbar y su alternativa real, tope de RIR 1 al ondular y al recalcular, Sustituir con Deshacer y cargas, panel y nombres cortos.
 
+## Banco de Bodybuilding después de la auditoría (`cases-v102.js`, borrador)
+
+`v102.*`: las 6 plantillas de mujer hacen anti-extensión con la rueda de rodillas y el dead bug (la rueda completa sigue restringida) y las 12 llevan el Pallof en la polea junto al transporte de maleta (una mancuerna al lado de la torre: `jpEstacion` la cuenta como mancuernas); al asignar, el core mantiene la dosis y progresa en carga (S2: 1 de RIR menos), tempo y densidad (S3: 1 s más de bajada y 15 s menos de descanso por ronda), con los metros fijos y S4 de descarga. En las sesiones, ningún biset junta pierna o glúteo con tren superior ni dos básicos de pierna (prensa + rumano), el intermedio no pasa de 60 min en la estándar y nada pasa de 90 en la extendida. Glúteo B abre con la «Zancada con paso largo para glúteo» y Pierna A calienta con rodilla dominante.
+
+Tests heredados ajustados: `v95.fam.02` cuenta 390 combinaciones (variante «Con transporte de maleta» de CO-AR); `v99.ond.07` y `v99.ond.01` usan la lista de básicos de la app (`JP_RX_BASICO_BB`) en vez de una copia; `v99.ond.03` prueba el tope con el hip thrust a una pierna y la extensión (el hack del avanzado ya no va en biset); `lib.04` y `bank.glu.01` siguen dejando afuera la rueda completa y el colgado, pero aceptan la rueda de rodillas.
+
 ## Importador · pipes y bisets (`cases-v101.js`, borrador)
 
 `v101.imp.*` / `v101.bis.01`: «META_DIA:» al foco del día, «BLOQUE N: Nombre | TIPO: … | DESC: Ns», ejercicios con pipes, duraciones (5min / 5m / 3x40s / 3x30m), superseries en un renglón (se dividen solo si las dos partes son ejercicios de la biblioteca; si no, aviso) y bisets A1 / A2, B1 / B2 o [BISET] con un solo descanso al cerrar la ronda. Volcado ficticio de 5 días.

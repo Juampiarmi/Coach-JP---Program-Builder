@@ -131,6 +131,7 @@
 <script src="cases-v99.js"></script>
 <script src="cases-v100.js"></script>
 <script src="cases-v101.js"></script>
+<script src="cases-v102.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -218,6 +219,7 @@
     v99:          { run: function(i){ return v99Caso(i); }, valor: function(r){ return r; } },
     v100:         { run: function(i){ return v100Caso(i); }, valor: function(r){ return r; } },
     v101:         { run: function(i){ return v101Caso(i); }, valor: function(r){ return r; } },
+    v102:         { run: function(i){ return v102Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -1886,7 +1888,7 @@
       var E2 = PB.ELITE;
       reg.filter(function(r){ return r.genero === 'f'; }).forEach(function(r){
         var txt = tx(r);
-        E2.NO_FEM.forEach(function(n){ if(txt.indexOf(n) >= 0) P.push(r.id + ': incluye «' + n + '» (restringido para alumnas)'); });
+        E2.NO_FEM.forEach(function(n){ if(new RegExp(n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?! de rodillas)').test(txt)) P.push(r.id + ': incluye «' + n + '» (restringido para alumnas)'); });      /* v102: el nombre entero (la rueda de rodillas sí va) */
         var conPL = (r.dias || []).filter(function(d){ return /plancha lateral/i.test(JSON.stringify(d.bloques || [])); }).length;
         if(conPL > 1) P.push(r.id + ': plancha lateral en ' + conPL + ' días');
       });
@@ -2341,8 +2343,10 @@
         });
         /* v98: un segundo básico pesado sin pareja compatible (hack, rumano o hip thrust en máquina después del básico del día) también va recto, como dice la nota del caso */
         if(rect === 2 && pesados === 2) rect = 1;
+        /* v102: el Bodybuilding (jp26) deja en series rectas, con el descanso completo, lo que no tiene pareja del mismo foco (búlgara, hiperextensiones, abducción, rumano con mancuernas):
+           lo controla v102.ses.01 (sin mezclar pierna con tren superior, sin dos básicos de pierna juntos y el intermedio en 60 min). Acá solo se exige que cada sesión jp26 tenga al menos un biset. */
+        if(/^bkstd_jp26_/.test(r.id)){ jp++; if((d.bloques || []).some(function(b){ var m = EST.parsearBloque(b); return m && m.ex.length > 1 && !/^(calentamiento|core|metcon)$/.test(b.modalidad || ''); })) jpOk++; return; }
         tot++; if(rect <= 1) ok++; else fuera[(r.id || '').replace(/\d+/g, '#')] = 1;
-        if(/^bkstd_jp26_/.test(r.id)){ jp++; if(rect <= 1) jpOk++; }
       }); });
       return { cobertura: ok / tot >= 0.88, coberturaJP: jpOk / jp >= 0.95, sesiones: tot > 200, detalle: Math.round(ok / tot * 100) + '% (' + ok + '/' + tot + ') · fuera: ' + Object.keys(fuera).join(', ') };
     }
@@ -2809,7 +2813,7 @@
       n++;
       var txt = JSON.stringify(r.dias || []);
       if(/weighted pull|dominadas lastradas/i.test(txt)) P.push(r.id + ': tiene dominadas lastradas');
-      if(/rueda abdominal|ab wheel|piernas colgado|hanging leg|toes to bar/i.test(txt)) P.push(r.id + ': tiene ejercicios de core avanzados (rueda o colgado)');
+      if(/rueda abdominal(?! de rodillas)|(?<!kneeling )ab wheel(?! rollout)|piernas colgado|hanging leg|toes to bar/i.test(txt)) P.push(r.id + ': tiene ejercicios de core avanzados (rueda completa o colgado)');      /* v102: la rueda de rodillas es la anti-extensión de las alumnas */
       if(/back squat|sentadilla con barra/i.test(txt)) P.push(r.id + ': todavía usa la sentadilla con barra (fatiga axial)');
       if(!/hip thrust|barbell hip thrust/i.test(txt)) P.push(r.id + ': no tiene hip thrust');
       if(!/Tempo 2012/.test(txt)) P.push(r.id + ': el hip thrust no lleva pausa de 2 segundos arriba (Tempo 2012)');
@@ -3852,6 +3856,76 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
   /* v97 · plantillas de Bodybuilding: RIR de los básicos en avanzado, nombres neutros en Mujer, core obligatorio, glúteo, variedad, duración y encabezado corto */
   /* v98 · estándar de las 12 plantillas de Bodybuilding (formato editable, cardio opcional, volumen real, cues y tips desfasados) */
   /* v99 · «Ondular» sobre las plantillas jp26: alumnos de prueba en memoria (nada se guarda) */
+  /* v102 · Banco de Bodybuilding después de la auditoría (core, maleta, progresión del core, Glúteo B, Pierna A y sesiones cortas) */
+  function v102Caso(i){
+    var PB = win.__jpPB, L = PB.LISTA.filter(function(t){ return /^jp26_/.test(t.id); }), S = getS();
+    var dias = {}; L.forEach(function(t){ dias[t.id] = PB.construirDias(t); });
+    var core = function(d){ return d.bloques.filter(function(b){ return b.modalidad === 'core'; }); };
+    var txt = function(b){ return (b.items || []).join(' ¦ '); };
+    if(i.caso === 'core'){
+      var o = { antiExtFem: [], ruedaCompletaFem: [], conMaleta: 0, maletaConPallof: 0, estacionMaleta: win.jpEstacion((S.exercises || []).filter(function(e){ return e.es === 'Transporte de maleta'; })[0]) };
+      L.forEach(function(t){
+        var cs = []; dias[t.id].forEach(function(d){ cs = cs.concat(core(d)); });
+        if(cs.some(function(b){ return /Transporte de maleta/.test(txt(b)); })) o.conMaleta++;
+        if(cs.some(function(b){ return /Transporte de maleta/.test(txt(b)) && /Pallof press/.test(txt(b)); })) o.maletaConPallof++;
+        if(t.g !== 'f') return;
+        if(!cs.some(function(b){ return /Anti-extensión/.test(b.titulo || '') && /Rueda abdominal de rodillas/.test(txt(b)) && /Dead bug/.test(txt(b)); })) o.antiExtFem.push(t.id);
+        cs.forEach(function(b){ if(/Rueda abdominal(?! de rodillas)/.test(txt(b))) o.ruedaCompletaFem.push(t.id + ' ' + b.titulo); });
+      });
+      return o;
+    }
+    if(i.caso === 'progresion'){
+      var sv = win.save, rb = win.renderBuilder, ts = win.toast, cf = win.confirm, o2 = { bloques: 0, dosisFija: true, s2Rir: true, s3Tempo: true, s3Densidad: true, metros: true, descarga: true };
+      win.save = win.renderBuilder = win.toast = function(){}; win.confirm = function(){ return true; };
+      var usos = {}; (S.banco || []).forEach(function(r){ usos[r.id] = r.usos; });
+      var a = { id: 'ath_v102_prog', nombre: 'V102', apellido: 'Prueba', freq: 4, nivel: 'Intermedio', genero: 'F', tags: [], prohibidos: [], createdAt: Date.now() };
+      S.athletes.push(a); S.plans[a.id] = win.newPlan(a);
+      var dosis = function(l){ var m = /^(\d+x[\d-]+(?:\s*(?:s|m)\b)?)/.exec(String(l)); return m ? m[1] : null; };
+      var rir = function(l){ var m = /RIR\s*(\d+)/.exec(String(l)); return m ? +m[1] : null; };
+      var tempo = function(l){ var m = /Tempo\s*(\d)/.exec(String(l)); return m ? +m[1] : null; };
+      var rest = function(ls){ var r = (ls || []).filter(function(l){ return /^Rest\s+\d+s$/.test(l); }).pop(); return r ? +/\d+/.exec(r)[0] : null; };
+      try{
+        win.CoachBaseJP.asignar('jp26_f4_i', a, { sinConfirmar: true });
+        S.plans[a.id].dias.forEach(function(d){ core(d).forEach(function(b){
+          o2.bloques++;
+          var w = b.weekItems;
+          if(rest(w[2]) !== Math.max(30, rest(b.items) - 15) || rest(w[1]) !== rest(b.items)) o2.s3Densidad = false;
+          (b.items || []).forEach(function(l, q){
+            var d1 = dosis(l); if(!d1) return;
+            if(dosis(w[1][q]) !== d1 || dosis(w[2][q]) !== d1) o2.dosisFija = false;
+            if(/ m\b/.test(d1)){ if(dosis(w[1][q]) !== d1 || dosis(w[2][q]) !== d1) o2.metros = false; return; }
+            if(rir(l) != null && (rir(w[1][q]) !== Math.max(1, rir(l) - 1) || rir(w[2][q]) !== rir(w[1][q]))) o2.s2Rir = false;
+            if(tempo(l) != null && (tempo(w[1][q]) !== tempo(l) || tempo(w[2][q]) !== tempo(l) + 1)) o2.s3Tempo = false;
+            var d4 = dosis(w[3][q]); if(!d4 || +d4.split('x')[0] >= +d1.split('x')[0]) o2.descarga = false;
+          });
+        }); });
+      } finally { delete S.plans[a.id]; S.athletes.splice(S.athletes.indexOf(a), 1); win.save = sv; win.renderBuilder = rb; win.toast = ts; win.confirm = cf; (S.banco || []).forEach(function(r){ if(r.id in usos) r.usos = usos[r.id]; }); }
+      return o2;
+    }
+    if(i.caso === 'sesiones'){
+      var calor = function(id, k){ return txt(dias[id][k].bloques[0]); };
+      var z = null; dias.jp26_f4_i[3].bloques.forEach(function(b){ if(!z && /Zancada/.test(txt(b))) z = b; });
+      var inf = PB.EST.infoEj(z.items[0]);
+      var INF = /Cuádriceps|Isquios|Glúteo|Gemelos/, SUP = /Pecho|Espalda|Hombro|Bíceps|Tríceps/, BAS = win.eval('JP_RX_BASICO_BB');
+      var min = function(d, todo){ return d.bloques.reduce(function(n, b){ var m = /\((\d+)\s*MIN\)/i.exec(b.titulo || ''); return n + (m && (todo || !win.jpEsBloqueComplementario(b)) ? +m[1] : 0); }, 0); };
+      var o3 = { calentamientoA: calor('jp26_f3_i', 0) !== calor('jp26_f3_i', 2) && /Sentadilla goblet/.test(calor('jp26_f3_i', 0)) && /Peso muerto rumano a una pierna/.test(calor('jp26_f3_i', 2)),
+        zancadaGluteo: inf.g === 'Glúteo', zancadaBiblioteca: !!inf.lib, gluteoB: inf.lib ? inf.lib.es : '', mezcla: [], dosBasicos: [], intermedio60: [], extendida90: [] };
+      L.forEach(function(t){ dias[t.id].forEach(function(d, k){
+        var tag = t.id + ' D' + (k + 1);
+        if(/_i$/.test(t.id) && min(d) > 60) o3.intermedio60.push(tag + ' ' + min(d));
+        if(min(d, true) > 90) o3.extendida90.push(tag + ' ' + min(d, true));
+        d.bloques.forEach(function(b){
+          if(b.modalidad === 'core' || b.modalidad === 'calentamiento' || b.modalidad === 'metcon') return;
+          var m = PB.EST.parsearBloque(b); if(!m || m.ex.length < 2) return;
+          var gs = m.ex.map(function(e){ return e.g || ''; });
+          if(gs.some(function(g){ return INF.test(g); }) && gs.some(function(g){ return SUP.test(g); })) o3.mezcla.push(tag + ' ' + b.titulo);
+          if(m.ex.filter(function(e){ return INF.test(e.g || '') && BAS.test(e.nombre) && !/talones/i.test(e.nombre); }).length >= 2) o3.dosBasicos.push(tag + ' ' + b.titulo);
+        });
+      }); });
+      return o3;
+    }
+    throw new Error('caso desconocido: ' + i.caso);
+  }
   /* v101 · importador con pipes, META_DIA, duraciones, superseries y bisets (volcado ficticio de 5 días en cases-v101.js) */
   function v101Caso(i){
     var S = getS(), J = JSON.stringify, V = window.JP_V101_VOLCADO, imp = function(t){ return win.parsearImportacion(t, true); }, o = {};
@@ -3982,7 +4056,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
   }
   function v99Caso(i){
     var S = getS(), J = JSON.stringify, PB = win.__jpPB, CB = win.CoachBaseJP, P = win.JPProg, o = {}, act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, sv = win.save, rb = win.renderBuilder, ts = win.toast, cf0 = win.confirm, ids = [];
-    var BAS = /peso muerto|rumano|press|hack|prensa|sentadilla|hip thrust|b[uú]lgar|remo|jal[oó]n|hiperextensi/i, AIS = /extensi[oó]n de cu[aá]driceps|curl|elevaciones? lateral|abducci[oó]n|patada|cruce|extensi[oó]n tr[ií]ceps|extensi[oó]n de tr[ií]ceps|aperturas/i;
+    var BAS = win.eval('JP_RX_BASICO_BB'), AIS = /extensi[oó]n de cu[aá]driceps|curl|elevaciones? lateral|abducci[oó]n|patada|cruce|extensi[oó]n tr[ií]ceps|extensi[oó]n de tr[ií]ceps|aperturas/i;      /* v102: BAS es la misma lista de básicos que usa la app (la copia del test se desfasaba: zancada, fondos, press francés) */
     var alta = function(mas){ var a = Object.assign({ id: 'ath_prueba_v99_' + ids.length, nombre: 'Prueba', apellido: 'Runner', freq: 4, nivel: 'Avanzado', genero: 'M', tags: [], prohibidos: [], createdAt: Date.now() }, mas || {}); ids.push(a.id); S.athletes.push(a); S.plans[a.id] = win.newPlan(a); S.activeId = a.id; S.ui.day = 0; S.ui.week = 0; return a; };
     var jp = function(id){ var t = PB.LISTA.filter(function(x){ return x.id === id; })[0], a = alta({ freq: t.f, genero: t.g === 'f' ? 'F' : 'M', nivel: t.niv === 'avanzado' ? 'Avanzado' : 'Intermedio' }); CB.asignar(id, a, { sinConfirmar: true }); S.activeId = a.id; return S.plans[a.id]; };
     var ond = function(op){ return win.ondularMesocicloAutomatico(op || {}); };
@@ -4007,9 +4081,9 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         AV.forEach(function(t){ var p = jp(t.id), foto = function(){ var f = []; [1, 2, 3].forEach(function(k){ rens(p, k, function(nom, r, l, b, di){ if(win.eval('JP_RX_POSTURAL').test(nom)) return; f.push('S' + (k + 1) + ' D' + (di + 1) + ' ' + nom + ' ' + r.join('-') + ' ' + (/^(\d+x\S+)/.exec(l) || [])[1]); }); }); return f; }, a1 = foto(); ond(); foto().forEach(function(x, q){ if(x !== a1[q]) o.distintas.push(t.id + ' ' + a1[q] + ' → ' + x); }); });
       }
       if(i.caso === 'etapaD'){
-        var p1 = jp('jp26_f3_a'); ond(); var b1 = p1.dias[0].bloques.filter(function(b){ return /Hack squat \+/.test(b.titulo); })[0], j1 = b1.items.findIndex(function(l){ return /^4x8-10/.test(l); });
+        var p1 = jp('jp26_f3_a'); ond(); var b1 = p1.dias[0].bloques.filter(function(b){ return /Extensión de cuádriceps \+ Hip thrust/.test(b.titulo); })[0], j1 = b1.items.findIndex(function(l){ return /^4x10-12/.test(l); });      /* v102: el hack del avanzado va en series rectas (sin las laterales): el básico con su aislamiento es ahora el hip thrust a una pierna con la extensión */
         var otro = p1.dias[2].bloques.filter(function(b){ return /Hiperextensiones/.test(b.titulo); })[0]; otro.weekItems[2] = otro.weekItems[2].map(function(l){ return l.replace(/RIR 1\b(?!-)/, 'RIR 0'); }); var mia = J(otro.weekItems[2]);
-        b1.items[j1] = b1.items[j1].replace(/^4x8-10/, '4x6-8'); otro.items[1] = otro.items[1].replace(/^4x/, '3x'); win.save();
+        b1.items[j1] = b1.items[j1].replace(/^4x10-12/, '4x6-8'); otro.items[1] = otro.items[1].replace(/^4x/, '3x'); win.save();
         o.recalcula = /^4x6-8/.test(b1.weekItems[2][j1]) && /^4x6-8/.test(b1.weekItems[1][j1]);
         o.tope = [1, 2].every(function(k){ return rir(b1.weekItems[k][j1])[0] === 1; }) && b1.weekItems[2].some(function(l){ var r = rir(l); return r && r[0] === 0; });
         o.propia = J(otro.weekItems[2]) === mia; o.plantillaPropia = /^3x/.test(otro.weekItems[1][1]) && rir(otro.weekItems[1][1])[0] === 1;

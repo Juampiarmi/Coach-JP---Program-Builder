@@ -141,7 +141,7 @@
   /* planes de 3 días: con una sola exposición semanal por grupo y 3 sesiones largas, el piso de los grupos secundarios baja un poco para que cada sesión siga siendo recuperable */
   var RANGOS3 = {
     M: { 'Hombro lateral': [8, 20], 'Bíceps': [6, 14], 'Tríceps': [6, 14], 'Isquios': [6, 14], 'Gemelos': [5, 14], 'Cuádriceps': [9, 20] },
-    F: { 'Bíceps': [5, 12], 'Tríceps': [5, 12], 'Gemelos': [5, 12] }
+    F: { 'Hombro lateral': [5, 14], 'Bíceps': [5, 12], 'Tríceps': [5, 12], 'Gemelos': [5, 12] }      /* v102: dos días de pierna y uno de torso, sin tren superior en los días de pierna */
   };
   var NO_FEM = ['Dominadas lastradas', 'Rueda abdominal', 'Elevación de piernas colgado', 'Curl femoral sentado'];
 

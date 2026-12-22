@@ -98,7 +98,9 @@
   function etiquetaEj(nombre){
     var e = exLib(nombre);
     if(!e) return nombre;
-    return e.es + ((e.en && nzz(e.en) !== nzz(e.es)) ? ' (' + e.en + ')' : '');
+    /* v102: un paréntesis dentro del inglés («Long-Stride Lunge (glute bias)») rompía el nombre al leerlo de vuelta (sin biblioteca, sin video y con otro grupo muscular) */
+    var en = String(e.en || '').replace(/\s*\([^)]*\)/g, '').trim();
+    return e.es + ((en && nzz(en) !== nzz(e.es)) ? ' (' + en + ')' : '');
   }
 
   /* ---------- una fila de sesión: rol, ejercicio(s), dosis intermedio / avanzado ---------- */
