@@ -134,6 +134,7 @@
 <script src="cases-v102.js"></script>
 <script src="cases-v104.js"></script>
 <script src="cases-v105.js"></script>
+<script src="cases-v106.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -224,6 +225,7 @@
     v102:         { run: function(i){ return v102Caso(i); }, valor: function(r){ return r; } },
     v104:         { run: function(i){ return v104Caso(i); }, valor: function(r){ return r; } },
     v105:         { run: function(i){ return v105Caso(i); }, valor: function(r){ return r; } },
+    v106:         { run: function(i){ return v106Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3939,6 +3941,48 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     }
     throw new Error('caso desconocido: ' + i.caso);
   }
+  /* v106 · tarjeta y vista con el mismo lector; caché del aviso; alias juntos */
+  function v106Caso(i){
+    var S = getS(), D = win.document, H = win.CoachBancoHUD, J = function(x){ return JSON.parse(JSON.stringify(x)); };
+    var limpiar = function(n){ return String(n).replace(/ \((no está en la biblioteca|pendiente de video)\)$/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/^Minuto\s+\d+\s*·\s*/i, '').trim().toLowerCase(); };
+    if(i.caso === 'tarjetaVsVista'){
+      var pats = [/^bkstd_jp26_m4_a$/, /^bkstd_jp26_f5_a$/, /^bk_box_f5_i$/], nom = [/^MTB · Fuerza y Resiliencia · Avanzado · Hombre/, /weightlifting and bodybuilding woman advanced/i];
+      var regs = (S.banco || []).filter(function(r){ return pats.some(function(p){ return p.test(r.id); }) || nom.some(function(p){ return p.test(r.nombre || ''); }); });
+      var difs = [], compartidas = typeof win.jpFilasVideoBanco === 'function';
+      regs.forEach(function(r){
+        win.CoachBaseJP.previsualizar(r.id); win.CoachBaseJP.previsualizar(r.id);
+        var m = D.getElementById('mBankView');
+        var vista = {}; [].slice.call(m.querySelectorAll('.pv-exv')).forEach(function(x){ if(!x.querySelector('.pv-vid.nv')) return; var c = x.querySelector('.pv-en').cloneNode(true); [].slice.call(c.querySelectorAll('.st,small')).forEach(function(z){ z.remove(); }); vista[c.textContent.trim().toLowerCase()] = 1; });
+        var tarjeta = {}; H.auditar(r).nombres.forEach(function(n){ tarjeta[limpiar(n)] = 1; });
+        var sv = Object.keys(vista).filter(function(k){ return !tarjeta[k]; }), st = Object.keys(tarjeta).filter(function(k){ return !vista[k]; });
+        if(sv.length || st.length) difs.push(r.nombre + ' · solo vista: ' + sv.join(', ') + ' · solo tarjeta: ' + st.join(', '));
+      });
+      try{ win.closeModal('mBankView'); }catch(e){}
+      return { diferencias: difs, revisadas: regs.length, filasCompartidas: compartidas };
+    }
+    if(i.caso === 'cache'){
+      var r = (S.banco || []).filter(function(x){ return x.id === 'bkstd_jp26_m4_a'; })[0]; win.CoachBaseJP.previsualizar(r.id); try{ win.closeModal('mBankView'); }catch(e){}
+      var a0 = H.auditar(r), nombre = (a0.nombres.filter(function(n){ return /pendiente de video/.test(n); })[0] || '').replace(/ \(pendiente de video\)$/, '');
+      var base = limpiar(nombre), ex = (S.exercises || []).filter(function(e){ return String(e.es || '').toLowerCase() === base || String(e.en || '').toLowerCase() === base; })[0];
+      if(!ex) return { antes: false, nombre: nombre };
+      var idx = S.exercises.indexOf(ex), g = { v: ex.video, id: ex.videoId }, o;
+      try{
+        ex.videoId = 'dQw4w9WgXcQ'; ex.video = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+        H.olvidar(); var a1 = H.auditar(r);
+        ex.videoId = g.id; ex.video = g.v;
+        H.olvidar(); var a2 = H.auditar(r);
+        o = { antes: a0.n > 0 && idx > 0 && idx < S.exercises.length - 1, bajaUno: a1.n === a0.n - 1, vuelve: a2.n === a0.n };
+      } finally { ex.videoId = g.id; ex.video = g.v; }
+      return o;
+    }
+    if(i.caso === 'alias'){
+      var e = { id: 'ex_prueba_v106', es: 'Ejercicio de prueba v106', en: 'Test move', aliases: ['monster walk', 'Monster Walk'], alias: ['nombre anterior', 'monster walk'] }, copia = J(e);
+      var j = win.jpAliasesDe(e);
+      return { juntos: j, sinRepetir: j.length === 2, buscador: win.exMatchQ(e, 'nombre anterior') && win.exMatchQ(e, 'monster'), guardadoIntacto: JSON.stringify(e) === JSON.stringify(copia) };
+    }
+    return { error: 'caso desconocido' };
+  }
+
   /* v105 · biblioteca base v12 (videos, firma y migración) y tarjetas del Banco sin emojis */
   var V105_DIEZ = ['Press de pecho declinado en máquina', 'Transporte de maleta', 'Elevación de talones sentado con mancuerna', 'Jalón al pecho agarre neutro', 'Rueda abdominal de rodillas', 'Elevaciones laterales en máquina', 'Zancada inversa con déficit', 'Crunch en máquina', 'Curl martillo en banco inclinado', 'Patada de glúteo en polea cruzada'];
   function v105Caso(i){
