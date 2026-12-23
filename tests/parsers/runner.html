@@ -137,6 +137,7 @@
 <script src="cases-v106.js"></script>
 <script src="cases-v107.js"></script>
 <script src="cases-v108.js"></script>
+<script src="cases-v109.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -230,6 +231,7 @@
     v106:         { run: function(i){ return v106Caso(i); }, valor: function(r){ return r; } },
     v107:         { run: function(i){ return v107Caso(i); }, valor: function(r){ return r; } },
     v108:         { run: function(i){ return v108Caso(i); }, valor: function(r){ return r; } },
+    v109:         { run: function(i){ return v109Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -4646,6 +4648,90 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     }
   }
   /* v92 · encabezado corto: se dibuja el bloque en la app del alumno real, se mide y se saca */
+  /* v109 (borrador): vista FICHA del alumno, sobre el día activo del alumno de prueba compilado */
+  function v109Caso(i){
+    var w = alumnoWin(), d = w.document, F = w.jpFicha; if(!F) throw new Error('la app del alumno no expone jpFicha');
+    var $ = function(s, r){ return [].slice.call((r || d).querySelectorAll(s)); }, tx = function(e){ return String(e ? e.textContent : '').replace(/\s+/g, ' ').trim(); }, ve = function(e){ return !!e && e.getClientRects().length > 0; };
+    /* un día de prueba armado con el mismo tablero de la app (jpPizarraSports): un ejercicio con pausa y un biset; el día real queda intacto y vuelve al final */
+    var real = d.querySelector('.day-view.active'), dv = d.createElement('div');
+    dv.className = 'day-view active'; dv.style.cssText = 'width:380px';
+    dv.innerHTML = '<h2 class="day-title">Torso de prueba</h2><div class="blocks-stack"></div>';
+    var BL = [{ id: 'tv109a', title: 'Fuerza principal', category: 'strength', modalidad: 'fuerza', objective: '', tips: '', items: ['Press de banca con barra', '4x6-8 | Tempo 3110 | RIR 2 | Rest 150s'] },
+      { id: 'tv109b', title: 'Biset', category: 'strength', modalidad: 'hipertrofia', objective: '', tips: 'A1 · EJECUCIÓN: Torso firme y el codo <b>pegado</b>.', items: ['A1. Remo con mancuerna', '3x10-12 | RIR 1', 'A2. Elevaciones laterales con mancuernas', '3x12-15 | RIR 1', 'Rest 75s'] }];
+    if(real) real.classList.remove('active');
+    (d.getElementById('mainContent') || d.body).appendChild(dv);
+    BL.forEach(function(bl){
+      var b = d.createElement('div'); b.className = 'block cat-strength'; b.innerHTML = '<div class="block-header"><span class="block-header-text">' + bl.title + '</span></div><div class="block-body"></div>';
+      dv.querySelector('.blocks-stack').appendChild(b); w.jpPizarraSports(b, bl, 0, 'dia1');
+    });
+    var foto = function(){ var o = {}; for(var k = 0; k < w.localStorage.length; k++){ var n = w.localStorage.key(k); o[n] = w.localStorage.getItem(n); } return JSON.stringify(o); };
+    var antes = foto(), out;
+    try{
+      if(i.caso === 'barra'){
+        F.poner('tarjetas'); var bar = dv.querySelector('.jp-fx-bar'), b0 = bar ? $('button', bar) : [];
+        F.poner('ficha'); var bar1 = dv.querySelector('.jp-fx-bar'), b1 = bar1 ? $('button', bar1) : [], fx = dv.querySelector('.jp-fx');
+        out = { hayBarra: !!bar && b0.length === 3, textos: b1.map(function(b){ return tx(b) || b.getAttribute('aria-label'); }).join('|'), sinJerga: !/ficha|directiva/i.test(tx(bar1)), botones44: b1.length === 3 && b1.every(function(b){ return b.getBoundingClientRect().height >= 44; }),
+          fichaOculta: !!fx && ve(fx), tarjetasOcultas: !ve(dv.querySelector('.blocks-stack')) && $('.blocks-stack > .block', dv).length > 0,
+          unBloquePorBloque: !!fx && $('.jp-fx-blk', fx).length === $('.blocks-stack > .block', dv).length };
+        F.poner('tarjetas'); out.vuelveATarjetas = ve(dv.querySelector('.blocks-stack')) && !ve(dv.querySelector('.jp-fx'));
+      } else if(i.caso === 'filas'){
+        var M = F.filas(dv), ej = [], ok = { s: true, r: true, p: true };
+        M.forEach(function(h){ h.filas.forEach(function(f){ if(f.tipo === 'ej' && f.el && f.el.matches('.jp-sb-ex, .jp-sb-subex-resumen')) ej.push(f); }); });
+        ej.forEach(function(f){
+          var vn = f.el.querySelector('.jp-vn'), vr = f.el.querySelector('.jp-vr'), rg = f.el.querySelector('[data-rest-go]');
+          if(vn && tx(vn) !== f.sets) ok.s = false;
+          if(vr && f.reps.indexOf(tx(vr)) !== 0) ok.r = false;
+          if(rg && (!f.pausa || !f.restBtn)) ok.p = false;
+        });
+        out = { hayEjercicios: ej.length > 0, setsIguales: ok.s, repsIguales: ok.r, pausaDelBoton: ok.p };
+      } else if(i.caso === 'ir'){
+        F.poner('ficha'); var r = dv.querySelector('.jp-fx [data-fxir]'), id = r && r.getAttribute('data-fxir'), f0 = null;
+        F.filas(dv).forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(bi + ':' + fi === id) f0 = f; }); });
+        r.click();
+        out = { vaATarjetas: F.modo() === 'tarjetas', tarjetaVisible: !!f0 && !!f0.el && ve(f0.el) };
+        F.volver(); out.vuelveAFicha = F.modo() === 'ficha' && !!dv.querySelector('.jp-fx [data-fxrow="' + id + '"]');
+        F.poner('tarjetas'); var vb = d.getElementById('jpFxVolver'); if(vb) vb.hidden = true;
+      } else if(i.caso === 'imprimir'){
+        F.poner('ficha'); var nFx = $('.jp-fx-row', dv.querySelector('.jp-fx')).length, pr = w.print, h;      /* misma cantidad de renglones en la hoja (.jp-fxp-row) */
+        w.print = function(){};
+        try{ h = F.imprimir(); } finally { w.print = pr; }
+        var hoja = d.getElementById('jpFxPrint');
+        out = { hoja: !!hoja && hoja === h, mismasFilas: !!hoja && $('.jp-fxp-row', hoja).length === nFx && nFx > 0, sinBotones: !!hoja && $('button', hoja).length === 0,
+          conTitulo: !!hoja && !!hoja.querySelector('.jp-fxp-t') && tx(hoja.querySelector('.jp-fxp-t')) === tx(dv.querySelector('.day-title')) };
+        w.dispatchEvent(new w.Event('afterprint'));
+        out.seLimpia = !d.getElementById('jpFxPrint') && !d.documentElement.classList.contains('jp-fx-imprimiendo');
+        F.poner('tarjetas');
+      } else if(i.caso === 'alineado'){
+        F.poner('ficha'); var fx3 = dv.querySelector('.jp-fx'), ok = true, n = 0, vacias = false, fuera = true;
+        $('.jp-fx-blk', fx3).forEach(function(bk){
+          var lb = bk.querySelector('.jp-fx-lb'); if(!lb) return;
+          var cen = {}; $('span[data-col]', lb).forEach(function(s){ var r = s.getBoundingClientRect(); cen[s.getAttribute('data-col')] = r.left + r.width / 2; });
+          $('.jp-fx-row .jp-fx-vals', bk).forEach(function(v){ $('[data-col]', v).forEach(function(c){ var r = c.getBoundingClientRect(); n++; if(Math.abs(r.left + r.width / 2 - cen[c.getAttribute('data-col')]) > 1) ok = false; }); });
+          Object.keys(cen).forEach(function(k){ if(!$('.jp-fx-vals [data-col="' + k + '"]', bk).some(function(c){ return !c.querySelector(':scope > i'); })) vacias = true; });
+          $('.jp-fx-ic', bk).forEach(function(ic){ if(ic.closest('.jp-fx-vals')) fuera = false; });
+        });
+        out = { hayColumnas: n > 0, alineadas: ok, sinColumnasVacias: !vacias, iconosFuera: fuera };
+      } else if(i.caso === 'tips'){
+        F.poner('ficha'); var bt = dv.querySelector('.jp-fx [data-fxtip]'), filasSin = $('.jp-fx-row', dv).filter(function(r){ return !r.querySelector('[data-fxtip]'); });
+        var idt = bt && bt.getAttribute('data-fxtip'), ft = null; F.filas(dv).forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(bi + ':' + fi === idt) ft = f; }); });
+        out = { conTips: !!bt };
+        if(bt){ bt.click(); var pn = d.getElementById('jpFxTips');
+          out.abre = !!pn && pn.querySelectorAll('li').length === ft.tips.length && d.activeElement === pn.querySelector('[data-fxtipx]');
+          out.textoPlano = !!pn && !pn.querySelector('.jp-fx-tips-l b b, .jp-fx-tips-l span b');
+          d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          out.cierraEscape = !d.getElementById('jpFxTips'); }
+        out.sinBotonSinTips = filasSin.every(function(r){ var id2 = r.getAttribute('data-fxrow'), f2 = null; F.filas(dv).forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(bi + ':' + fi === id2) f2 = f; }); }); return !f2 || !f2.tips || !f2.tips.length; });
+      } else if(i.caso === 'escape'){
+        var t = d.createElement('div'); t.className = 'day-view active'; t.style.cssText = 'position:absolute;left:-9999px;width:380px';
+        t.innerHTML = '<div class="blocks-stack"><div class="block cat-warmup"><div class="block-header"><span class="block-header-text">Calor</span></div><div class="jp-sb-plain"><span class="jp-sb-plain-nombre">&lt;img src=x onerror=alert(1)&gt; x 10</span></div></div></div>';
+        dv.classList.remove('active'); d.body.appendChild(t);
+        try{ F.poner('ficha'); var fx2 = t.querySelector('.jp-fx'); out = { sinEtiquetas: !!fx2 && !fx2.querySelector('img') && /<img/.test(tx(fx2)) }; }
+        finally { F.poner('tarjetas'); t.remove(); dv.classList.add('active'); }
+      }
+    } finally { if(F.modo() !== 'tarjetas') F.poner('tarjetas'); dv.remove(); if(real) real.classList.add('active'); F.pintar(); }
+    out.noGuarda = foto() === antes;
+    return out;
+  }
   function v92Caso(i){
     var w = alumnoWin(), d = w.document, TRI = { id: 'tv92', title: 'Triserie', category: 'strength', modalidad: 'hipertrofia', objective: '',
       items: ['A1. Press lateral alternado sentado', '4x8-10 por lado | Tempo 2010 | RIR 2', 'A2. Extensión tríceps tras nuca a 2 manos', '4x10-12 | Tempo 3110 | RIR 1', 'A3. Flexiones diamante', '4x8-15 | Tempo 2010 | RIR 1', 'Rest 90s'],

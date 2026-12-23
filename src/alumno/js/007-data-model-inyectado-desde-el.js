@@ -1052,13 +1052,13 @@ function renderFocoTecnico(day){
   return '<details class="jp-foco-acc">' +
     '<summary class="jp-foco-acc-summary">' +
       '<span class="jp-foco-acc-ic">🎯</span>' +
-      '<span class="jp-foco-acc-tx">DIRECTIVA TÁCTICA \u00b7 FOCO T\u00c9CNICO</span>' +
+      '<span class="jp-foco-acc-tx">FOCO T\u00c9CNICO DEL D\u00cdA</span>' +
       '<span class="jp-foco-acc-preview">' + preview + '</span>' +
       '<span class="jp-foco-acc-chev" aria-hidden="true">\u25be</span>' +
     '</summary>' +
     '<div class="jp-foco-acc-body">' +
       '<div class="rdy-foco">' +
-        '<div class="rdy-foco-badge">🎯 DIRECTIVA TÁCTICA</div>' +
+        '<div class="rdy-foco-badge">🎯 FOCO DEL DÍA</div>' +
         '<div class="rdy-foco-title">' + (day.focusTitle||'Foco Técnico del Día') + '</div>' +
         '<p class="rdy-foco-text">' + day.focusText + '</p>' +
       '</div>' +
@@ -1091,7 +1091,7 @@ function renderReadinessCard(weekIdx, day){
      dentro del mismo body fusionado. */
   const focoHtml = day.focusText ? (
     '<div class="rdy-foco">' +
-      '<div class="rdy-foco-badge">🎯 DIRECTIVA TÁCTICA</div>' +
+      '<div class="rdy-foco-badge">🎯 FOCO DEL DÍA</div>' +
       '<div class="rdy-foco-title">' + (day.focusTitle||'Foco Técnico del Día') + '</div>' +
       '<p class="rdy-foco-text">' + day.focusText + '</p>' +
     '</div>'

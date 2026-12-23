@@ -2120,7 +2120,10 @@
     var w = fab.offsetWidth || 46, h = fab.offsetHeight || 46, vw = window.innerWidth, vh = window.innerHeight;
     if(!fab.offsetParent && !w){ dock.classList.remove('jp-fab-aparte'); return; }
     var zona = { l: vw - 14 - w - 10, t: vh - 18 - h - 10, rr: vw, b: vh }, choca = false;      /* v63: el botón queda a 14 / 18 px del borde (121-v63) y deja 10 px de aire */
-    Array.prototype.some.call(document.querySelectorAll('.jp-tb-rt, .jp-tb-t, #jpCerrarDiaBtn, #storyCtaBtn, .jp-tbs-ok, .jp-cambio-btn, .jp-ux-vid, .jp-rest-go, .jp-tb-abrir, .jp-done-btn, .site-footer .jp-build, .site-footer .jp-firma, .jp-block-details[open] .jp-details-content > *, .jp-criterio[open] li, .jp-ex-tips[open] .jp-ex-tip, .jp-tip-det[open] > .jp-tip-tx'), function(el){
+    /* v109: la zona sale de dónde está el botón de verdad (cada piel lo ubica distinto), descontando el corrimiento hacia afuera para que no titile */
+    try{ var rq = fab.getBoundingClientRect(), mt = new DOMMatrixReadOnly(getComputedStyle(dock).transform), dx = mt.m41 || 0, dy = mt.m42 || 0;
+      if(rq.width){ zona = { l: Math.min(zona.l, rq.left - dx - 10), t: Math.min(zona.t, rq.top - dy - 10), rr: vw, b: vh }; } }catch(eZ){}
+    Array.prototype.some.call(document.querySelectorAll('.jp-tb-rt, .jp-tb-t, #jpCerrarDiaBtn, #storyCtaBtn, .jp-tbs-ok, .jp-cambio-btn, .jp-ux-vid, .jp-rest-go, .jp-tb-abrir, .jp-done-btn, .site-footer .jp-build, .site-footer .jp-firma, .jp-block-details[open] .jp-details-content > *, .jp-criterio[open] li, .jp-ex-tips[open] .jp-ex-tip, .jp-tip-det[open] > .jp-tip-tx, .jp-fx-rest > span, .jp-fx-sp, .jp-fx-ic:not(.jp-fx-ic-no), .jp-fx-reloj, .jp-fx-row-l .jp-fx-c, .jp-fx-lb > [data-col]'), function(el){      /* v109: también los chips, íconos y valores de la vista Tabla */
       var q = el.getBoundingClientRect();
       if(q.width && q.right > zona.l && q.left < zona.rr && q.bottom > zona.t && q.top < zona.b){ choca = true; return true; }
       return false;

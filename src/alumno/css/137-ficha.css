@@ -1,0 +1,190 @@
+/* =========================================================
+   BORRADOR v3 · VISTA TABLA de la sesión (094-ficha.js)
+   Misma piel que las tarjetas del alumno: vidrio azul noche en capas (brillo tenue en la esquina, borde de 1 px,
+   sombra profunda), filo de color en el encabezado del bloque, Chakra Petch con números tabulares.
+     · Selector «Detalle | Tabla» como pastilla segmentada; Imprimir es un ícono secundario a la derecha.
+     · Columnas fijas para toda la sesión (SETS · REPS · CARGA / % · PAUSA): encabezado y valores comparten la grilla,
+       y una columna que el bloque no usa queda como espacio en blanco, sin rótulo ni guiones.
+     · Video y tips en el renglón del nombre (nunca corren las columnas); descansos m:ss en chip de vidrio.
+     · Modo Claro limpio; hoja A4 blanca sin botones (abajo).
+========================================================= */
+.jp-fx-bar, .jp-fx, .jp-fx-tips, .jp-fx-volver{
+  --fx-tx:#EEF2FA; --fx-tx2:#C8D3E8; --fx-mu:#8496BC; --fx-ln:rgba(168,190,255,.09); --fx-ln2:rgba(168,190,255,.15);
+  --fx-gold:#E5C378; --fx-or:#EE5A12; --fx-or2:#F97316; --fx-cy:#38BDF8;
+  --fx-ac:var(--fx-or); --fx-glow:rgba(238,90,18,.07);
+  --fx-surf:linear-gradient(180deg, rgba(22,31,62,.74), rgba(11,17,37,.84));
+  --fx-font:'Chakra Petch','Barlow Condensed',system-ui,sans-serif;
+}
+
+/* ---------- selector de vista ---------- */
+.jp-fx-bar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 14px; font-family:var(--fx-font); }
+.jp-fx-seg{ display:inline-grid; grid-template-columns:1fr 1fr; gap:2px; padding:3px; border:1px solid var(--fx-ln2); border-radius:999px; background:var(--fx-surf); box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px -16px rgba(0,0,0,.8); -webkit-backdrop-filter:blur(12px) saturate(120%); backdrop-filter:blur(12px) saturate(120%); }
+.jp-fx-seg > button{ position:relative; min-width:104px; min-height:44px; padding:0 20px; border:1px solid transparent; border-radius:999px; background:transparent; color:var(--fx-mu); font:600 12px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; cursor:pointer; transition:color .18s, background .18s, border-color .18s; }
+.jp-fx-seg > button[aria-pressed="true"]{ color:#fff; background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04)); border-color:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
+.jp-fx-seg > button[aria-pressed="true"]::after{ content:''; position:absolute; left:50%; bottom:7px; width:14px; height:2px; margin-left:-7px; border-radius:2px; background:var(--fx-or); }
+.jp-fx-print{ flex:0 0 auto; width:44px; height:44px; display:grid; place-items:center; padding:0; border:1px solid var(--fx-ln); border-radius:12px; background:transparent; color:var(--fx-mu); cursor:pointer; transition:color .18s, border-color .18s, background .18s; }
+.jp-fx-print svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; }
+.jp-fx-print:hover{ color:var(--fx-gold); border-color:rgba(229,195,120,.4); background:rgba(229,195,120,.05); }
+.jp-fx-seg > button:focus-visible, .jp-fx-print:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:2px; }
+
+/* con la tabla a la vista, las tarjetas se esconden (siguen en el DOM: registro, reloj y videos intactos) */
+html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
+
+/* ---------- bloque ---------- */
+.jp-fx{ display:flex; flex-direction:column; gap:16px; margin:0 0 22px; color:var(--fx-tx); font-family:var(--fx-font); font-variant-numeric:tabular-nums lining-nums; }
+.jp-fx-blk{ position:relative; border:1px solid rgba(168,190,255,.11); border-radius:20px; overflow:hidden;
+  background:radial-gradient(90% 34% at 100% 0%, var(--fx-glow), transparent 70%), radial-gradient(90% 40% at 0% 0%, rgba(92,140,255,.08), transparent 70%), var(--fx-surf);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 24px 48px -30px rgba(0,0,0,.9), 0 3px 10px -4px rgba(0,0,0,.45);
+  -webkit-backdrop-filter:blur(14px) saturate(120%); backdrop-filter:blur(14px) saturate(120%); }
+.jp-fx-wu{ --fx-ac:#A9B6D3; --fx-glow:rgba(169,182,211,.05); }
+.jp-fx-st{ --fx-ac:var(--fx-or); --fx-glow:rgba(238,90,18,.08); }
+.jp-fx-mc{ --fx-ac:var(--fx-gold); --fx-glow:rgba(229,195,120,.08); }
+.jp-fx-ac{ --fx-ac:var(--fx-cy); --fx-glow:rgba(56,189,248,.07); }
+
+.jp-fx-bh{ display:flex; align-items:center; gap:14px; padding:16px 16px 14px 18px; box-shadow:inset 3px 0 0 var(--fx-ac); }
+.jp-fx-n{ flex:0 0 32px; height:32px; display:grid; place-items:center; border:1px solid color-mix(in srgb, var(--fx-ac) 55%, transparent); border-radius:10px; background:color-mix(in srgb, var(--fx-ac) 12%, transparent); color:var(--fx-ac); font:600 14px/1 var(--fx-font); }
+.jp-fx-hecho .jp-fx-n{ font-size:0; } .jp-fx-hecho .jp-fx-n::after{ content:'✓'; font-size:15px; }
+.jp-fx-bt{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:4px; }
+.jp-fx-bt small{ color:var(--fx-ac); font:600 10px/1.2 var(--fx-font); letter-spacing:.18em; text-transform:uppercase; }
+.jp-fx-bt > span{ color:var(--fx-tx); font:600 15px/1.25 var(--fx-font); letter-spacing:.05em; text-transform:uppercase; }
+.jp-fx-reloj{ flex:0 0 auto; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px 0 12px; border:1px solid rgba(229,195,120,.5); border-radius:12px; background:linear-gradient(180deg, rgba(238,90,18,.18), rgba(238,90,18,.05)); color:var(--fx-gold); font:600 11px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.07); }
+.jp-fx-reloj svg{ width:11px; height:11px; fill:var(--fx-or2); }
+.jp-fx-reloj:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:2px; }
+
+/* ---------- columnas: la misma grilla para el rótulo y los valores ---------- */
+.jp-fx-vals{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); column-gap:8px; align-items:center; padding:0 16px 0 18px; }
+.jp-fx-vals > *{ min-width:0; text-align:center; }
+.jp-fx-lb{ padding-top:9px; padding-bottom:9px; border-top:1px solid var(--fx-ln); border-bottom:1px solid var(--fx-ln); background:rgba(8,13,28,.28); color:var(--fx-mu); font:600 9.5px/1.2 var(--fx-font); letter-spacing:.16em; }
+.jp-fx-row{ position:relative; }
+.jp-fx-row + .jp-fx-row::before, .jp-fx-sub + .jp-fx-row::before{ content:''; position:absolute; top:0; left:18px; right:16px; height:1px; background:var(--fx-ln); }
+.jp-fx-row .jp-fx-vals{ padding-top:2px; padding-bottom:14px; min-height:44px; }
+.jp-fx-top{ display:flex; align-items:center; gap:10px; padding:10px 8px 0 18px; min-height:48px; }
+
+.jp-fx-ej{ flex:1 1 auto; display:flex; align-items:center; gap:10px; min-width:0; min-height:44px; padding:0; border:0; background:none; color:inherit; text-align:left; cursor:pointer; font:inherit; }
+.jp-fx-ej-p{ color:var(--fx-mu); cursor:default; }
+.jp-fx-cod{ flex:0 0 auto; min-width:32px; padding:4px 6px; border:1px solid color-mix(in srgb, var(--fx-ac) 55%, transparent); border-radius:7px; background:color-mix(in srgb, var(--fx-ac) 9%, transparent); color:var(--fx-ac); font:600 11px/1.1 var(--fx-font); text-align:center; letter-spacing:.06em; }
+.jp-fx-nom{ min-width:0; color:var(--fx-tx); font:600 15px/1.3 var(--fx-font); letter-spacing:.01em; }
+.jp-fx-nom small{ display:block; margin-top:3px; color:var(--fx-mu); font:500 12px/1.2 var(--fx-font); letter-spacing:.04em; }
+.jp-fx-reg{ flex:0 0 auto; padding:3px 7px; border:1px solid rgba(56,189,248,.32); border-radius:7px; color:var(--fx-cy); font:600 11px/1.2 var(--fx-font); font-style:normal; }
+.jp-fx-acc{ flex:0 0 auto; display:flex; align-items:center; }
+
+/* íconos del renglón: 44 px de toque */
+.jp-fx-ic{ position:relative; width:44px; height:44px; display:grid; place-items:center; padding:0; border:0; background:none; cursor:pointer; color:var(--fx-tx2); }
+.jp-fx-ic::before{ content:''; position:absolute; width:32px; height:32px; border-radius:10px; border:1px solid var(--fx-ln2); background:rgba(255,255,255,.035); transition:border-color .18s, background .18s; }
+.jp-fx-ic svg{ position:relative; width:13px; height:13px; }
+.jp-fx-vid svg{ fill:var(--fx-cy); margin-left:2px; }
+.jp-fx-tip::before{ border-color:transparent; background:none; }
+.jp-fx-tip svg{ width:17px; height:17px; fill:none; stroke:var(--fx-gold); stroke-width:1.5; stroke-linecap:round; stroke-linejoin:round; opacity:.8; }
+.jp-fx-ic:hover::before{ border-color:rgba(168,190,255,.3); background:rgba(255,255,255,.06); }
+.jp-fx-tip:hover::before{ border-color:rgba(229,195,120,.35); background:rgba(229,195,120,.06); }
+.jp-fx-ic-no{ cursor:default; } .jp-fx-ic-no::before{ display:none; }
+.jp-fx-ej:focus-visible, .jp-fx-ic:focus-visible, .jp-fx-rest:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:-2px; border-radius:10px; }
+
+/* valores: métricas tabulares grandes, texto secundario liviano */
+.jp-fx-c{ color:var(--fx-tx2); font:500 13.5px/1.2 var(--fx-font); overflow-wrap:normal; }
+.jp-fx-c > i{ color:rgba(132,150,188,.5); font-style:normal; }
+.jp-fx-sets{ color:var(--fx-tx); font-size:17px; font-weight:600; }
+.jp-fx-reps{ color:var(--fx-or2); font-size:17px; font-weight:700; white-space:nowrap; }
+.jp-fx-reps.jp-fx-largo{ font-size:14px; letter-spacing:0; }      /* «20/16 Cal», «6 por lado»: entran en su columna sin partirse */
+.jp-fx-carga{ color:#DCE5F5; font-size:13.5px; font-weight:500; letter-spacing:.02em; }
+.jp-fx-sp{ color:var(--fx-mu); font-size:11px; font-weight:500; letter-spacing:.06em; text-transform:uppercase; }
+
+/* descanso: chip de vidrio con reloj, m:ss, 44 px de toque */
+.jp-fx-rest{ display:inline-grid; place-items:center; width:100%; min-height:44px; padding:0; border:0; background:none; cursor:pointer; font:inherit; }
+.jp-fx-rest > span{ display:inline-flex; align-items:center; gap:6px; height:32px; padding:0 11px 0 9px; border:1px solid rgba(56,189,248,.34); border-radius:16px; background:linear-gradient(180deg, rgba(56,189,248,.12), rgba(56,189,248,.04)); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); color:#E8F6FF; white-space:nowrap; transition:border-color .18s, background .18s; }
+.jp-fx-rest svg{ width:13px; height:13px; fill:none; stroke:var(--fx-cy); stroke-width:1.7; stroke-linecap:round; }
+.jp-fx-rest b{ font:600 14px/1 var(--fx-font); font-variant-numeric:tabular-nums; }
+.jp-fx-rest i{ font:500 10px/1 var(--fx-font); font-style:normal; color:var(--fx-mu); }
+.jp-fx-rest:hover > span{ border-color:rgba(56,189,248,.6); }
+
+/* bloques en un renglón (activación, listas): nombre | reps | video, con reps en una columna fija a la derecha */
+.jp-fx-row-l{ display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; column-gap:10px; min-height:52px; padding:4px 8px 4px 18px; }
+.jp-fx-row-l .jp-fx-ej{ min-height:44px; }
+.jp-fx-row-l .jp-fx-c{ min-width:84px; text-align:right; }
+.jp-fx-row-l .jp-fx-reps{ font-size:15px; font-weight:600; }
+.jp-fx-row-l .jp-fx-acc:empty{ display:none; }
+.jp-fx-linea .jp-fx-row-l:last-child{ padding-bottom:8px; }
+
+.jp-fx-sub{ position:relative; padding:14px 18px 6px; color:var(--fx-ac); font:600 10px/1.3 var(--fx-font); letter-spacing:.18em; text-transform:uppercase; }
+.jp-fx-sub-n{ padding-top:6px; padding-bottom:12px; color:var(--fx-mu); text-transform:none; letter-spacing:.02em; font-weight:500; font-size:12.5px; line-height:1.45; }
+.jp-fx-nota{ display:flex; gap:10px; margin:4px 16px 16px 18px; padding:11px 13px; border:1px solid rgba(229,195,120,.16); border-radius:12px; background:rgba(229,195,120,.05); color:var(--fx-tx2); font:500 13px/1.45 var(--fx-font); }
+.jp-fx-nota b{ flex:0 0 auto; padding-top:2px; color:var(--fx-gold); font-size:9.5px; font-weight:600; letter-spacing:.18em; text-transform:uppercase; }
+
+/* tarjeta a la que se llegó desde la tabla */
+.jp-fx-foco{ outline:2px solid #EE5A12; outline-offset:4px; border-radius:12px; transition:outline-color .6s; }
+.jp-fx-volver{ position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60; min-height:44px; padding:0 20px; border-radius:22px; border:1px solid var(--fx-ln2); background:var(--fx-surf); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); color:#fff; font:600 12px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 14px 32px -12px rgba(0,0,0,.8); cursor:pointer; }
+.jp-fx-volver[hidden]{ display:none; }
+
+/* ---------- panel de tips de coaching (hoja inferior) ---------- */
+.jp-fx-tips{ position:fixed; inset:0; z-index:240; display:flex; align-items:flex-end; justify-content:center; padding:0 10px; background:rgba(4,8,20,.55); -webkit-backdrop-filter:blur(4px); backdrop-filter:blur(4px); font-family:var(--fx-font); }
+.jp-fx-tips-box{ position:relative; width:100%; max-width:460px; max-height:min(72vh, 580px); overflow:auto; padding-bottom:env(safe-area-inset-bottom, 0px); border:1px solid rgba(168,190,255,.14); border-bottom:0; border-radius:22px 22px 0 0; background:radial-gradient(90% 40% at 0% 0%, rgba(92,140,255,.10), transparent 70%), linear-gradient(180deg, rgba(22,31,62,.97), rgba(11,17,37,.98)); box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 -20px 50px -20px rgba(0,0,0,.8); color:var(--fx-tx); }
+.jp-fx-tips-box::before{ content:''; position:absolute; top:8px; left:50%; width:36px; height:4px; margin-left:-18px; border-radius:2px; background:rgba(168,190,255,.22); }
+.jp-fx-tips-h{ position:sticky; top:0; display:flex; align-items:flex-start; gap:12px; padding:22px 12px 14px 20px; border-bottom:1px solid var(--fx-ln); background:inherit; }
+.jp-fx-tips-t{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:5px; }
+.jp-fx-tips-t small{ color:var(--fx-gold); font:600 10px/1.2 var(--fx-font); letter-spacing:.2em; text-transform:uppercase; }
+.jp-fx-tips-t span{ font:600 17px/1.25 var(--fx-font); letter-spacing:.02em; }
+.jp-fx-tips-x{ flex:0 0 44px; height:44px; border:1px solid var(--fx-ln2); border-radius:12px; background:rgba(255,255,255,.04); color:var(--fx-tx2); font:400 22px/1 var(--fx-font); cursor:pointer; }
+.jp-fx-tips-x:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:2px; }
+.jp-fx-tips-l{ list-style:none; margin:0; padding:6px 20px 22px; }
+.jp-fx-tips-l li{ padding:14px 0; border-bottom:1px solid var(--fx-ln); color:var(--fx-tx2); font:500 14px/1.55 var(--fx-font); }
+.jp-fx-tips-l li:last-child{ border-bottom:0; }
+.jp-fx-tips-l b{ display:block; margin-bottom:5px; color:var(--fx-tx); font:600 10.5px/1.2 var(--fx-font); letter-spacing:.18em; text-transform:uppercase; }
+
+/* ---------- Modo Claro ---------- */
+html.jp-claro .jp-fx-bar, html.jp-claro .jp-fx, html.jp-claro .jp-fx-tips, html.jp-claro .jp-fx-volver{
+  --fx-tx:#0B1530; --fx-tx2:#2A3754; --fx-mu:#5E6C8C; --fx-ln:rgba(11,21,48,.08); --fx-ln2:rgba(11,21,48,.14);
+  --fx-gold:#94701F; --fx-or:#C2410C; --fx-or2:#C2410C; --fx-cy:#0369A1;
+  --fx-surf:linear-gradient(180deg, #FFFFFF, #F7F9FD);
+}
+html.jp-claro .jp-fx-blk{ border-color:rgba(11,21,48,.09); background:radial-gradient(90% 34% at 100% 0%, var(--fx-glow), transparent 70%), var(--fx-surf); box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 18px 36px -26px rgba(11,21,48,.35), 0 2px 6px -3px rgba(11,21,48,.12); }
+html.jp-claro .jp-fx-wu{ --fx-ac:#5E6C8C; }
+html.jp-claro .jp-fx-lb{ background:rgba(11,21,48,.025); }
+html.jp-claro .jp-fx-carga{ color:#1C2945; }
+html.jp-claro .jp-fx-seg > button[aria-pressed="true"]{ color:#0B1530; background:#fff; border-color:rgba(11,21,48,.12); box-shadow:0 2px 6px -2px rgba(11,21,48,.18); }
+html.jp-claro .jp-fx-rest > span{ color:#0B1530; background:rgba(3,105,161,.06); border-color:rgba(3,105,161,.3); box-shadow:none; }
+html.jp-claro .jp-fx-reloj{ color:#7A5A12; background:linear-gradient(180deg, rgba(194,65,12,.09), rgba(194,65,12,.02)); border-color:rgba(148,112,31,.5); }
+html.jp-claro .jp-fx-reloj svg{ fill:#C2410C; }
+html.jp-claro .jp-fx-nota{ background:rgba(148,112,31,.06); border-color:rgba(148,112,31,.18); }
+html.jp-claro .jp-fx-tips{ background:rgba(11,21,48,.32); }
+html.jp-claro .jp-fx-tips-box{ background:#fff; box-shadow:0 -18px 40px -18px rgba(11,21,48,.3); }
+html.jp-claro .jp-fx-volver{ color:#0B1530; }
+
+/* ---------- hoja para imprimir (A4, blanca, sin botones) ---------- */
+#jpFxPrint{ display:none; }
+@media print{
+  @page{ size:A4; margin:12mm; }
+  html.jp-fx-imprimiendo:has(> body), html.jp-fx-imprimiendo.jp-fx-imprimiendo body{ background:#fff !important; height:auto !important; min-height:0 !important; overflow:visible !important; }
+  html.jp-fx-imprimiendo.jp-fx-imprimiendo body{ max-width:none !important; width:auto !important; margin:0 !important; padding:0 !important; }
+  html.jp-fx-imprimiendo body::before, html.jp-fx-imprimiendo body::after{ display:none !important; }
+  html.jp-fx-imprimiendo > body:not(#_f1):not(#_f2):not(#_f3):not(#_f4):not(#_f5):not(#_f6):not(#_f7){ background:#fff none !important; }      /* la app pinta su fondo con 6 :not(#…); acá van 7, solo al imprimir */
+  html.jp-fx-imprimiendo body > *:not(#jpFxPrint){ display:none !important; }
+  html.jp-fx-imprimiendo body #hdDock#hdDock, html.jp-fx-imprimiendo body #hddFab#hddFab{ display:none !important; }
+  html.jp-fx-imprimiendo #jpFxPrint{ display:block !important; color:#0A0D12; font-family:'Chakra Petch','Barlow',system-ui,sans-serif; font-variant-numeric:tabular-nums; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  .jp-fxp-h{ display:flex; justify-content:space-between; align-items:flex-end; gap:16px; padding:12px 0 10px; border-bottom:2px solid #0A0D12; }
+  .jp-fxp-h small{ color:#9A7428; font:700 10px/1 'Chakra Petch',sans-serif; letter-spacing:.22em; }
+  .jp-fxp-h h1{ margin:5px 0 2px; font:700 22px/1.1 'Chakra Petch',sans-serif; text-transform:uppercase; letter-spacing:.04em; }
+  .jp-fxp-h p{ margin:0; color:#5F6B7E; font-size:10.5px; }
+  .jp-fxp-r{ text-align:right; } .jp-fxp-r b{ display:block; font:700 13px/1 'Chakra Petch',sans-serif; letter-spacing:.14em; } .jp-fxp-r span{ color:#5F6B7E; font-size:10.5px; }
+  .jp-fxp-t{ margin:12px 0 8px; padding-left:9px; border-left:3px solid #EE5A12; font:700 15px/1.2 'Chakra Petch',sans-serif; text-transform:uppercase; letter-spacing:.04em; }
+  .jp-fxp-cols, .jp-fxp-row{ display:grid; grid-template-columns:minmax(0,1fr) 44px 88px 92px 70px; column-gap:6px; align-items:center; }
+  .jp-fxp-cols{ padding:0 10px 5px; color:#5F6B7E; font:700 8.5px/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; }
+  .jp-fxp-cols span:not(:first-child), .jp-fxp-row > span:not(:first-child){ text-align:center; }
+  .jp-fxp{ display:flex; flex-direction:column; gap:7px; }
+  .jp-fxp-blk{ break-inside:avoid; border:1px solid #D9DEE6; border-radius:5px; overflow:hidden; }
+  .jp-fxp-blk .jp-fx-bh{ display:flex; align-items:center; gap:10px; padding:6px 10px; background:#F4F6F9; border-bottom:1px solid #D9DEE6; }
+  .jp-fxp-blk .jp-fx-n{ flex:0 0 22px; height:22px; display:grid; place-items:center; border-radius:4px; background:#0A0D12; color:#fff; font:700 11px/1 'Chakra Petch',sans-serif; }
+  .jp-fxp-blk .jp-fx-bt{ display:flex; flex-direction:column; gap:1px; }
+  .jp-fxp-blk .jp-fx-bt small{ color:#9A4A12; font:700 8px/1.2 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+  .jp-fxp-blk .jp-fx-bt > span{ font:700 11.5px/1.2 'Chakra Petch',sans-serif; letter-spacing:.05em; text-transform:uppercase; }
+  .jp-fxp-row{ padding:4px 10px; border-top:1px solid #EDF0F4; font-size:11px; }
+  .jp-fxp-blk .jp-fx-bh + .jp-fxp-row{ border-top:0; }
+  .jp-fxp-ej{ font-weight:600; } .jp-fxp-ej b{ display:inline-block; min-width:20px; margin-right:6px; color:#9A4A12; font-size:9.5px; }
+  .jp-fxp-ej small{ display:block; color:#5F6B7E; font-size:9px; font-weight:500; }
+  .jp-fxp-ej:has(> b) small{ margin-left:26px; }
+  .jp-fxp-row > span:nth-child(2){ font-weight:700; } .jp-fxp-row > span:nth-child(3){ color:#C2410C; font-weight:700; }
+  .jp-fxp-sub{ padding:4px 10px; border-top:1px solid #EDF0F4; color:#9A4A12; font:700 8.5px/1.2 'Chakra Petch',sans-serif; letter-spacing:.14em; text-transform:uppercase; }
+  .jp-fxp-sub-n{ color:#5F6B7E; text-transform:none; letter-spacing:0; font-weight:500; font-size:9.5px; }
+  .jp-fxp-nota{ margin:0; padding:5px 10px; border-top:1px solid #EDF0F4; background:#FAFAF7; font-size:10px; color:#2B3445; }
+  .jp-fxp-nota b{ color:#9A7428; font-size:8px; letter-spacing:.14em; text-transform:uppercase; margin-right:4px; }
+  .jp-fxp-f{ margin-top:12px; padding-top:7px; border-top:1px solid #D9DEE6; color:#5F6B7E; font-size:9px; }
+}
