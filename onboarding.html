@@ -443,6 +443,14 @@ p{margin:0}
           <label for="obObjetivoOtro">Otro objetivo (opcional)</label>
           <input id="obObjetivoOtro" type="text" placeholder="Ej: volver a competir en 6 meses">
         </div>
+        <div class="field">
+          <label>¿Querés sumar acompañamiento nutricional con Nutrirce (Lic. María Cecilia Rollán — nutrición deportiva)?</label>
+          <span class="hint">Opcional — es un add-on, no afecta tu plan de entrenamiento.</span>
+          <div class="chip-group" id="obNutricion" data-mode="single">
+            <button type="button" class="chip-option" data-value="Solo entrenamiento">Solo entrenamiento</button>
+            <button type="button" class="chip-option" data-value="Entrenamiento + Nutrición">Entrenamiento + Nutrición</button>
+          </div>
+        </div>
       </section>
 
       <!-- PASO 5 — Salud y preferencias -->
@@ -530,6 +538,7 @@ p{margin:0}
             <div class="ficha-row"><span class="ficha-label">Entrena hace</span><span class="ficha-val" id="pvTiempoEntrenando">—</span></div>
             <div class="ficha-row"><span class="ficha-label">Nivel</span><span class="ficha-val" id="pvNivel">—</span></div>
             <div class="ficha-row ficha-row--block"><span class="ficha-label">Objetivos</span><span class="ficha-val" id="pvObjetivos">—</span></div>
+            <div class="ficha-row"><span class="ficha-label">Nutrición (Nutrirce)</span><span class="ficha-val" id="pvNutricion">—</span></div>
 
             <div id="pvBbGroup" hidden>
               <div class="ficha-row"><span class="ficha-label">RM sentadilla</span><span class="ficha-val" id="pvRmSentadilla">—</span></div>
@@ -700,6 +709,7 @@ function renderPreview(){
   setPv('pvNivel', chipValues('obNivel').join(', '));
   const objetivos = chipValues('obObjetivos').join(', ') + (val('obObjetivoOtro') ? ' · ' + val('obObjetivoOtro') : '');
   setPv('pvObjetivos', objetivos);
+  setPv('pvNutricion', chipValues('obNutricion').join(', ') || 'Solo entrenamiento');
 
   const pvBbGroup = document.getElementById('pvBbGroup');
   pvBbGroup.hidden = !p.isBB;
@@ -778,7 +788,10 @@ function buildMessage(){
     '• Nivel percibido: ' + chipValues('obNivel').join(', '),
     '',
     '🎯 *OBJETIVOS*',
-    '• ' + objetivos
+    '• ' + objetivos,
+    '',
+    '🥗 *NUTRICIÓN*',
+    '• Modalidad: ' + (chipValues('obNutricion').join(', ') || 'Solo entrenamiento')
   ];
 
   if(p.isBB){
