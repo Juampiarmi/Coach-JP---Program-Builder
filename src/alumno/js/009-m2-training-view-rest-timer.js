@@ -775,7 +775,7 @@
     }
     return 'E' + (i + 1);
   }
-  function regNombreCorto(n){ return String(n || '').replace(/^[A-Fa-f]\d{1,2}[.):\-]\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').trim(); }
+  function regNombreCorto(n){ return String(n || '').replace(/^[A-Fa-f]\d{1,2}[.):\-]\s*/, '').replace(/\s*\([^)]*\)\s*$/, '').replace(/\s+[x×](?:\s*\d+(?:\s*reps?)?)?\s*$/, '').trim(); }      /* v110: sin la «x» suelta de «Prone Barbell Row x» (solo lo que se ve; las claves usan índices) */
   function regEtq(e, i){ return (e.et && e.et[i - 1]) ? String(e.et[i - 1]) : ''; }
   /* series a las que se aplica lo cargado: las marcadas "Top Set"; si no hay, el último tramo de una pirámide; si no, todas menos aclimatación */
   function regSetsTop(e){
@@ -1938,7 +1938,7 @@
       '<div class="jp-tbs-h"><div><small>' + escSB(TB.sub) + '</small><b>' + escSB(TB.titulo) + '</b></div>' +
       (xs.some(function(x){ return !x.m.sinKg; }) ? '<div class="jp-tbs-uni" role="group" aria-label="Unidad de carga"><button type="button" data-tba="uni" data-u="kg"' + (tbUni() === 'kg' ? ' class="on"' : '') + '>KG</button><button type="button" data-tba="uni" data-u="lb"' + (tbUni() === 'lb' ? ' class="on"' : '') + '>LBS</button></div>' : '') +
       '<button type="button" class="jp-tbs-x" data-tba="cerrar" aria-label="Cerrar">&times;</button></div>' +
-      '<div class="jp-tbs-ley"><span class="jp-tb-sg">80</span> sugerido · <b>82,5</b> ajustado por vos</div><div class="jp-tbs-body">';
+      '<div class="jp-tbs-body">';      /* v110: sin la leyenda fija de ejemplo «80 sugerido · 82,5 ajustado por vos» (v30): no era un dato del ejercicio */
     xs.forEach(function(x, n){
       /* v32: solo el contexto de la sesión actual (sin la referencia de otra semana; el RIR vive en las pautas del bloque) */
       var s = tbSugIt(x), v = TB.vals[n], e = x.k.e;
@@ -5064,15 +5064,15 @@
     return '';      /* el video vive solo en las tarjetas del pie del bloque (chipsVideoSB) */
   }
   /* autocarga y calistenia: sin input de kg por defecto (chip BW + "+ Lastre"); isométricos: un único input de tiempo */
-  var RX_BW_SB = /(?:hanging|colgad|dominad|pull ?ups?|chin ?ups?|fondos?|dips?|flexion(?:es)?|push ?ups?|knee raises?|leg raises?|elevacion(?:es)? de (?:rodillas|piernas)|muscle ?ups?|burpees?|abdominales|crunch(?:es)?|sit ?ups?|v ?ups?|remo invertido|inverted row|australian|puente de gluteos?|glute bridge|bird ?dog|dead ?bug|superman|mountain climbers?|escaladores|air squats?|sentadillas? (?:al )?aire)/;
+  var RX_BW_SB = /(?:hanging|colgad|dominad|pull ?ups?|chin ?ups?|fondos?|dips?|flexion(?:es)?|push ?ups?|knee raises?|leg raises?|elevacion(?:es)? de (?:rodillas|piernas)|muscle ?ups?|burpees?|abdominales|crunch(?:es)?|sit ?ups?|v ?ups?|remo invertido|inverted row|australian|puente de gluteos?|glute bridge|bird ?dog|dead ?bug|superman|mountain climbers?|escaladores|air squats?|sentadillas? (?:al )?aire|rueda abdominal|ab wheel|ab rollouts?)/;
   var RX_NOBW_SB = /(?:lastre|weighted|con peso|chaleco|maquina|polea|asistid|smith|con barra|barbell|mancuernas?|dumbbells?|kettlebells?|discos?)/;
-  var RX_CF_SOLO_SB = /(?:^|\s)(?:row|rower|rowing|echo bike|assault bike|air bike|bike ?erg|ski ?erg|shuttle run|handstand walk|hs walk|bear crawl|run|toes to bar|t2b|ttb|box jumps?|double unders?|rope climbs?|handstand push ?ups?|hspu)(?=\s|$)/;
+  var RX_CF_SOLO_SB = /(?:^|\s)(?:row|rower|rowing|echo bike|assault bike|air bike|bike ?erg|ski ?erg|shuttle run|handstand walk|hs walk|bear crawl|run|toes to bar|t2b|ttb|box jumps?|double unders?|rope climbs?|handstand push ?ups?|hspu|hsw|cross ?overs?|single unders?|singles|jump rope|saltos? (?:de|a la|con) (?:soga|cuerda)|shoulder taps?)(?=\s|$)/;      /* v110: cuerda, shoulder taps y HSW tampoco llevan kg */
   var RX_PLANK_DIN_SB = /(?:pull ?through|\brow\b|remo|reach|\btaps?\b|walk ?outs?|up ?down|jacks?|mountain|climb|\bsaw\b|drag|tuck|rotaci|rotation|toque|pasos)/;
   var RX_TIEMPO_SB = /(?:plancha|plank|isometric|isometrico|hold|wall ?sit|dead ?hang|colgado pasivo|hollow|suspension)/;
   function modoInputSB(nombre){
     var n = normTitSB(nombre);
     if(!n) return '';
-    if(window.COACH_DISCIPLINA !== 'sports' && RX_CF_SOLO_SB.test(n)) return 'solo';      /* CrossFit: un solo input (cal / mts / reps), sin kg */
+    if(window.COACH_DISCIPLINA !== 'sports' && RX_CF_SOLO_SB.test(n) && !RX_NOBW_SB.test(n)) return 'solo';      /* v110: «Prone Barbell Row» lleva barra: no es el remo ergómetro */      /* CrossFit: un solo input (cal / mts / reps), sin kg */
     var eq = (typeof jpClasificarEquipo === 'function') ? jpClasificarEquipo(nombre) : '';
     if(eq === 'banda') return 'banda';      /* banda elastica: reps (o tiempo), nunca kg */
     if(RX_TIEMPO_SB.test(n) && !RX_PLANK_DIN_SB.test(n)) return 'tiempo';      /* plancha con movimiento = reps, no segundos */

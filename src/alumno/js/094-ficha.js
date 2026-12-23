@@ -1,5 +1,5 @@
 /* =========================================================
-   BORRADOR v3 · VISTA «TABLA» de la sesión del alumno (selector Detalle | Tabla; Imprimir como ícono secundario)
+   VISTA «TABLA» de la sesión del alumno (v110: es la vista del día, sin selector; Imprimir como ícono discreto)
    La tabla muestra el día entero como planilla: bloques numerados y columnas fijas para toda la sesión
    (SETS · REPS · CARGA / % · PAUSA), alineadas exactas bajo su rótulo; la que un bloque no usa queda en blanco, sin rótulo.
      · Solo presentación: se arma leyendo las tarjetas ya pintadas (mismo nombre corto, misma semana, mismos
@@ -8,12 +8,14 @@
        y «Iniciar WOD» usan los botones de la tarjeta (mismo reproductor, mismo reloj). Los tips de coaching de cada
        ejercicio se abren en un panel (se leen de las pautas de la tarjeta, sin copiarlos a ningún lado).
      · «Imprimir» arma una hoja A4 clara, sin botones, para imprimir o guardar en PDF.
-     · La elección Detalle / Tabla vive solo en memoria (borrador: no se guarda).
+     · v110: la sesión se ve siempre en tabla. Tocar un ejercicio abre su tarjeta (registro de carga / RIR) y «Volver a la tabla»
+       regresa a esa fila; al cambiar de día se vuelve a la tabla. El video muestra su miniatura (jpMiniatura, el mismo lector
+       de las tarjetas) con un play sutil, y sin miniatura queda el ícono de línea. Nada se guarda.
    API: window.jpFicha = { modo(), poner(modo), filas(dayView), imprimir(), pintar(), irA(id), volver(), tips(id), cerrarTips() }
 ========================================================= */
 (function(){
   'use strict';
-  var D = document, MODO = 'tarjetas', UNIDAD = '.jp-sb-ex, .jp-sb-subex-resumen', pend = 0, volverA = null;
+  var D = document, MODO = 'ficha', ultDv = null, UNIDAD = '.jp-sb-ex, .jp-sb-subex-resumen', pend = 0, volverA = null;
   function $$(s, r){ return Array.prototype.slice.call((r || D).querySelectorAll(s)); }
   function plano(el){ return String(el ? el.textContent : '').replace(/\s+/g, ' ').trim(); }
   function esc(s){ return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -170,7 +172,7 @@
     var id = bi + ':' + fi;
     if(f.tipo === 'pausa') return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '"><span class="jp-fx-ej jp-fx-ej-p">Pausa</span><span class="jp-fx-c jp-fx-pausa">' + pausaHtml(f, id) + '</span></div>';
     var acc = (f.tips && f.tips.length ? '<button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + id + '" aria-label="Tips de coaching de ' + esc(f.nombre) + '" aria-haspopup="dialog">' + IC.tip + '</button>' : '') +
-      (f.vidBtn ? '<button type="button" class="jp-fx-ic jp-fx-vid" data-fxvid="' + id + '" aria-label="Ver el video de ' + esc(f.nombre) + '">' + IC.play + '</button>' : (h.conVid ? '<span class="jp-fx-ic jp-fx-ic-no" aria-hidden="true"></span>' : ''));
+      (f.vidBtn ? '<button type="button" class="jp-fx-ic jp-fx-vid" data-fxvid="' + id + '" aria-label="Ver el video de ' + esc(f.nombre) + '">' + (f.vidBtn.getAttribute('data-yt') ? '<span class="jp-fx-vth" data-yt="' + esc(f.vidBtn.getAttribute('data-yt')) + '" aria-hidden="true"></span>' : '') + IC.play + '</button>' : (h.conVid ? '<span class="jp-fx-ic jp-fx-ic-no" aria-hidden="true"></span>' : ''));
     var nom = '<button type="button" class="jp-fx-ej" data-fxir="' + id + '" title="' + esc(f.completo || f.nombre) + '" aria-label="Abrir la tarjeta de ' + esc(f.nombre) + '">' +
       (f.cod ? '<b class="jp-fx-cod">' + esc(f.cod) + '</b>' : '') + '<span class="jp-fx-nom">' + esc(f.nombre) + (f.sub ? '<small>' + esc(f.sub) + '</small>' : '') + '</span></button>';
     var reg = f.reg && !/^0\//.test(f.reg) ? '<em class="jp-fx-reg" title="Series registradas">' + esc(f.reg) + '</em>' : '';
@@ -206,15 +208,14 @@
   }
   var MODELO = null;
   function barraHtml(){
-    return '<div class="jp-fx-bar"><div class="jp-fx-seg" role="group" aria-label="Vista de la sesión">' +
-      '<button type="button" data-fxmodo="tarjetas" aria-pressed="' + (MODO === 'tarjetas') + '">Detalle</button>' +
-      '<button type="button" data-fxmodo="ficha" aria-pressed="' + (MODO === 'ficha') + '">Tabla</button></div>' +
-      '<button type="button" class="jp-fx-print" data-fximp="1" aria-label="Imprimir o guardar en PDF" title="Imprimir o guardar en PDF">' + IC.imp + '</button></div>';
+    return '<div class="jp-fx-bar"' + (MODO === 'ficha' ? '' : ' hidden') + '><button type="button" class="jp-fx-print" data-fximp="1" aria-label="Imprimir o guardar en PDF" title="Imprimir o guardar en PDF">' + IC.imp + '</button></div>';
   }
   function pintar(){
     pend = 0;
     var dv = dvActiva(); if(!dv) return;
     var stack = dv.querySelector('.blocks-stack'); if(!stack) return;
+    if(ultDv && ultDv !== dv && MODO !== 'ficha'){ MODO = 'ficha'; var vb = D.getElementById('jpFxVolver'); if(vb) vb.hidden = true; }      /* otro día: de nuevo la tabla */
+    ultDv = dv;
     var bar = dv.querySelector(':scope .jp-fx-bar'), fx = dv.querySelector(':scope .jp-fx'), bh = barraHtml();
     if(!bar){ bar = D.createElement('div'); stack.parentNode.insertBefore(bar, stack); }
     if(bar.getAttribute('data-fxsig') !== bh){ bar.outerHTML = bh; bar = dv.querySelector('.jp-fx-bar'); bar.setAttribute('data-fxsig', bh); }      /* solo se rehace si cambió */
@@ -225,6 +226,7 @@
     if(fx && fx.__fxHtml === html) return;
     if(fx) fx.outerHTML = html; else bar.insertAdjacentHTML('afterend', html);
     fx = dv.querySelector(':scope .jp-fx'); if(fx) fx.__fxHtml = html;
+    if(fx && window.jpMiniatura) $$('.jp-fx-vth[data-yt]', fx).forEach(function(th){ try{ window.jpMiniatura(th, th.getAttribute('data-yt')); }catch(e){} });      /* misma miniatura que la tarjeta; si no carga, queda el ícono */
     if(window.jpFabRevisar) setTimeout(window.jpFabRevisar, 0);      /* el botón flotante se corre si quedaría encima de un chip o un ícono de la tabla */
   }
   function pedir(){ if(pend) return; pend = setTimeout(pintar, 120); }
@@ -275,8 +277,16 @@
   function mostrarVolver(){
     var v = D.getElementById('jpFxVolver');
     if(!v){ v = D.createElement('button'); v.type = 'button'; v.id = 'jpFxVolver'; v.className = 'jp-fx-volver'; v.textContent = 'Volver a la tabla'; D.body.appendChild(v); }
-    v.hidden = false;
+    v.hidden = false; ubicarVolver();
   }
+  /* «Volver a la tabla» va arriba, pegado debajo de la barra fija del día (#jpMiniBar) si está a la vista: abajo tapaba «Completar bloque» y el registro */
+  function ubicarVolver(){
+    var v = D.getElementById('jpFxVolver'); if(!v || v.hidden) return;
+    var mb = D.getElementById('jpMiniBar'), r = mb && mb.getBoundingClientRect(), cs = mb && getComputedStyle(mb);
+    var ve = !!r && r.height > 0 && r.bottom > 0 && cs.display !== 'none';      /* aunque esté apareciendo (opacidad en transición), ya ocupa ese lugar */
+    v.style.top = Math.round((ve ? r.bottom : 0) + 10) + 'px';
+  }
+  window.addEventListener('scroll', function(){ if(D.getElementById('jpFxVolver')) ubicarVolver(); }, { passive: true });
   function volver(){
     var v = D.getElementById('jpFxVolver'); if(v) v.hidden = true;
     var id = volverA; poner('ficha');
@@ -308,7 +318,6 @@
   /* ---------- eventos ---------- */
   D.addEventListener('click', function(e){
     var t = e.target; if(!t || !t.closest) return;
-    var m = t.closest('[data-fxmodo]'); if(m){ poner(m.getAttribute('data-fxmodo')); return; }
     if(t.closest('[data-fximp]')){ imprimir(); return; }
     if(t.closest('#jpFxVolver')){ volver(); return; }
     if(t.closest('[data-fxtipx]') || t.id === 'jpFxTips'){ cerrarTips(); return; }
