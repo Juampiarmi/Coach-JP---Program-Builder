@@ -207,7 +207,7 @@
     var b = $('.jp-brief-dir', dh);
     if(txt && !b){
       b = document.createElement('button'); b.type = 'button'; b.className = 'jp-brief-dir';
-      b.innerHTML = '&#128065;&#65039; VER DIRECTIVA T&Aacute;CTICA';
+      b.innerHTML = '&#128065;&#65039; VER FOCO DEL D&Iacute;A';      /* v109: sin jerga interna en la navegación del alumno */
       b.addEventListener('click', abrirDirectiva);
       dh.appendChild(b);
     } else if(!txt && b){ b.remove(); }
@@ -218,7 +218,7 @@
     var m = $('#jpDirModal');
     if(!m){
       m = document.createElement('div'); m.id = 'jpDirModal'; m.className = 'jp-dir-modal';
-      m.innerHTML = '<div class="jp-dir-box"><h4>&#127919; DIRECTIVA T&Aacute;CTICA</h4><h3></h3><p></p><button type="button">Cerrar</button></div>';
+      m.innerHTML = '<div class="jp-dir-box"><h4>FOCO DEL D&Iacute;A</h4><h3></h3><p></p><button type="button">Cerrar</button></div>';
       document.body.appendChild(m);
       m.addEventListener('click', function(e){ if(e.target === m || e.target.tagName === 'BUTTON') m.classList.remove('on'); });
     }
