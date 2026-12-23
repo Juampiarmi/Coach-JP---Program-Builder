@@ -215,7 +215,7 @@ p{margin:0}
       <circle cx="20" cy="20" r="12.5" stroke="#1E293B" stroke-width="1"/>
       <path d="M22 8L11 23l7-1-2 10 13-17-7.5.5L22 8z" fill="url(#goldGradOb)" stroke="#0A0D12" stroke-width="0.8" stroke-linejoin="round"/>
     </svg>
-    <div class="ob-brand"><b>Coach JP</b><small>Ficha de Onboarding</small></div>
+    <div class="ob-brand"><b>Coach JP</b><small>Aplicación rápida · menos de 2 min</small></div>
   </div>
 </header>
 
@@ -263,7 +263,7 @@ p{margin:0}
       <!-- PASO 2 — Parámetros de entrenamiento -->
       <section class="ob-step" data-step="1" data-title="Entrenamiento">
         <h2>Tu disponibilidad</h2>
-        <p class="ob-step-sub">Para encajar el volumen semanal en tu rutina real.</p>
+        <p class="ob-step-sub">Para armar el volumen de la semana en base a tu vida real, no a la ideal.</p>
         <div class="field">
           <label class="req" for="obDias">Días disponibles por semana</label>
           <select id="obDias" required>
@@ -302,7 +302,7 @@ p{margin:0}
         </div>
 
         <div class="ob-dyn-block ob-dyn-block--bb" id="bbFields" hidden>
-          <div class="ob-dyn-head"><span class="ob-dyn-dot" aria-hidden="true"></span>Perfil Bodybuilding — foco en hipertrofia</div>
+          <div class="ob-dyn-head"><span class="ob-dyn-dot" aria-hidden="true"></span>Vas por hipertrofia — necesito estos datos de base</div>
           <div class="field">
             <label for="obRmSentadilla">RM aprox. en sentadilla</label>
             <input id="obRmSentadilla" type="text" placeholder="Ej: 100 kg, o 'nunca testeé'">
@@ -319,7 +319,7 @@ p{margin:0}
             <label for="obVolumenHistorial">Historial de volumen de entrenamiento</label>
             <select id="obVolumenHistorial">
               <option value="" disabled selected>Elegir</option>
-              <option>Bajo — rutinas genéricas, poca planificación</option>
+              <option>Bajo — rutina de cajón, poca planificación</option>
               <option>Medio — rutinas estructuradas sin periodización</option>
               <option>Alto — entrenamiento con control de volumen/RPE</option>
             </select>
@@ -331,7 +331,7 @@ p{margin:0}
         </div>
 
         <div class="ob-dyn-block ob-dyn-block--cf" id="cfFields" hidden>
-          <div class="ob-dyn-head"><span class="ob-dyn-dot" aria-hidden="true"></span>Perfil CrossFit / Hyrox — foco en rendimiento</div>
+          <div class="ob-dyn-head"><span class="ob-dyn-dot" aria-hidden="true"></span>Vas a CrossFit o Hyrox — necesito tu nivel real en esto</div>
           <div class="field">
             <label>Nivel de gimnasia</label>
             <span class="hint">Marcá lo que domines.</span>
@@ -443,6 +443,14 @@ p{margin:0}
           <label for="obObjetivoOtro">Otro objetivo (opcional)</label>
           <input id="obObjetivoOtro" type="text" placeholder="Ej: volver a competir en 6 meses">
         </div>
+        <div class="field">
+          <label>¿Querés sumar acompañamiento nutricional con Nutrirce (Lic. María Cecilia Rollán — nutrición deportiva)?</label>
+          <span class="hint">Opcional — es un add-on, no afecta tu plan de entrenamiento.</span>
+          <div class="chip-group" id="obNutricion" data-mode="single">
+            <button type="button" class="chip-option" data-value="Solo entrenamiento">Solo entrenamiento</button>
+            <button type="button" class="chip-option" data-value="Entrenamiento + Nutrición">Entrenamiento + Nutrición</button>
+          </div>
+        </div>
       </section>
 
       <!-- PASO 5 — Salud y preferencias -->
@@ -500,7 +508,7 @@ p{margin:0}
       <!-- PASO 6 — Observaciones -->
       <section class="ob-step" data-step="5" data-title="Observaciones">
         <h2>¿Algo más?</h2>
-        <p class="ob-step-sub">Cualquier dato extra que te parezca relevante para tu plan.</p>
+        <p class="ob-step-sub">Algo que no entró en las preguntas de arriba y me tengas que contar.</p>
         <div class="field">
           <label for="obObservaciones">Observaciones libres</label>
           <textarea id="obObservaciones" placeholder="Ej: viajo seguido por trabajo y a veces solo tengo mancuernas" style="min-height:110px"></textarea>
@@ -508,9 +516,9 @@ p{margin:0}
       </section>
 
       <!-- PASO 7 — Revisión y envío -->
-      <section class="ob-step" data-step="6" data-title="Revisión y envío">
-        <h2>Revisá tu ficha</h2>
-        <p class="ob-step-sub">Así se va a ver antes de enviarla — tocá "Atrás" si querés corregir algo.</p>
+      <section class="ob-step" data-step="6" data-title="Confirmación">
+        <h2>Confirmá tu aplicación</h2>
+        <p class="ob-step-sub">Así queda tu ficha. Revisala y confirmá — el cupo se valida por WhatsApp.</p>
 
         <div class="ficha-preview" id="fichaPreview" aria-live="polite">
           <div class="ficha-preview-head">
@@ -530,6 +538,7 @@ p{margin:0}
             <div class="ficha-row"><span class="ficha-label">Entrena hace</span><span class="ficha-val" id="pvTiempoEntrenando">—</span></div>
             <div class="ficha-row"><span class="ficha-label">Nivel</span><span class="ficha-val" id="pvNivel">—</span></div>
             <div class="ficha-row ficha-row--block"><span class="ficha-label">Objetivos</span><span class="ficha-val" id="pvObjetivos">—</span></div>
+            <div class="ficha-row"><span class="ficha-label">Nutrición (Nutrirce)</span><span class="ficha-val" id="pvNutricion">—</span></div>
 
             <div id="pvBbGroup" hidden>
               <div class="ficha-row"><span class="ficha-label">RM sentadilla</span><span class="ficha-val" id="pvRmSentadilla">—</span></div>
@@ -561,7 +570,7 @@ p{margin:0}
         </div>
 
         <button type="button" class="btn btn-whatsapp btn-block" id="obSendBtn" style="width:100%">
-          <span class="btn-label">📲 Enviar Ficha a Coach JP</span>
+          <span class="btn-label">📲 Confirmar y Enviar por WhatsApp</span>
         </button>
         <p class="ob-sent-note">Se abre WhatsApp con tu ficha completa cargada, lista para enviar a Coach JP con un solo toque.</p>
       </section>
@@ -576,7 +585,7 @@ p{margin:0}
 </main>
 
 <footer class="ob-foot">
-  <p>Tus datos se usan exclusivamente para diseñar tu plan de entrenamiento. Esta ficha no guarda ni comparte información — el mensaje se envía directo a WhatsApp desde tu propio dispositivo.</p>
+  <p>Esto lo uso solo para armar tu plan. No se guarda en ningún lado ni se comparte con nadie — el mensaje sale directo por WhatsApp desde tu celular.</p>
 </footer>
 
 <script>
@@ -700,6 +709,7 @@ function renderPreview(){
   setPv('pvNivel', chipValues('obNivel').join(', '));
   const objetivos = chipValues('obObjetivos').join(', ') + (val('obObjetivoOtro') ? ' · ' + val('obObjetivoOtro') : '');
   setPv('pvObjetivos', objetivos);
+  setPv('pvNutricion', chipValues('obNutricion').join(', ') || 'Solo entrenamiento');
 
   const pvBbGroup = document.getElementById('pvBbGroup');
   pvBbGroup.hidden = !p.isBB;
@@ -778,7 +788,10 @@ function buildMessage(){
     '• Nivel percibido: ' + chipValues('obNivel').join(', '),
     '',
     '🎯 *OBJETIVOS*',
-    '• ' + objetivos
+    '• ' + objetivos,
+    '',
+    '🥗 *NUTRICIÓN*',
+    '• Modalidad: ' + (chipValues('obNutricion').join(', ') || 'Solo entrenamiento')
   ];
 
   if(p.isBB){
@@ -852,7 +865,7 @@ sendBtn.addEventListener('click', () => {
   if(label) label.textContent = '✓ Ficha enviada a WhatsApp';
   setTimeout(() => {
     sendBtn.classList.remove('is-sent');
-    if(label) label.textContent = '📲 Enviar Ficha a Coach JP';
+    if(label) label.textContent = '📲 Confirmar y Enviar por WhatsApp';
   }, 2600);
 });
 
