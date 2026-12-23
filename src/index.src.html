@@ -2158,6 +2158,18 @@ function slug(s){ return norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 /* ---------- 3. ESTADO + PERSISTENCIA ---------- */
 let S = { athletes:[], exercises:[], plans:{}, activeId:null, ui:{ day:0, view:'alumnos' } };
 
+/* v12: videos de la biblioteca base para ejercicios que el Banco usa y no tenían (verificados: existen, se pueden insertar y el título es ese ejercicio). Solo completan un video vacío: el que cargó el coach nunca se pisa */
+const VIDEOS_BASE_EJ = [
+  ["Press de pecho declinado en máquina","_DsWm45BCqg","https://www.youtube.com/watch?v=_DsWm45BCqg"],
+  ["Transporte de maleta","CtrXZ8rGR8E","https://www.youtube.com/shorts/CtrXZ8rGR8E"],
+  ["Elevación de talones sentado con mancuerna","M5Pb5C7PgPc","https://www.youtube.com/watch?v=M5Pb5C7PgPc"],
+  ["Jalón al pecho agarre neutro","23ZlW450jjg","https://www.youtube.com/shorts/23ZlW450jjg"],
+  ["Rueda abdominal de rodillas","sXVwo9mek_k","https://www.youtube.com/watch?v=sXVwo9mek_k"],
+  ["Elevaciones laterales en máquina","AydmHFgOn6U","https://www.youtube.com/shorts/AydmHFgOn6U"],
+  ["Zancada inversa con déficit","7zKdEH5DLEU","https://www.youtube.com/shorts/7zKdEH5DLEU"],
+  ["Crunch en máquina","-G_o-jZFaA8","https://www.youtube.com/shorts/-G_o-jZFaA8"],
+  ["Curl martillo en banco inclinado","uaQsY4l3WL4","https://www.youtube.com/watch?v=uaQsY4l3WL4"],
+  ["Patada de glúteo en polea cruzada","36F5Dw5OAEY","https://www.youtube.com/shorts/36F5Dw5OAEY"]];
 function seedExercises(){
   const out = OFFICIAL_EX.map(r => ({
     id: uid('ex'), es:r[0], en:r[1], grupo:r[2], patron:r[3], equipo:r[4],
@@ -2180,12 +2192,13 @@ function seedExercises(){
       riesgo: r[5] ? r[5].split(',') : [], aviso: r[6], video:'', videoId:'', custom:false
     });
   });
+  VIDEOS_BASE_EJ.forEach(v => { const e = out.find(x => norm(x.es) === norm(v[0])); if(e && !e.videoId){ e.videoId = v[1]; e.video = v[2]; } });
   /* instalación nueva: los nombres rioplatenses también conocen su nombre anterior (alias) */
   RENOMBRES_EJ.forEach(par => { const e = out.find(x => norm(x.es) === norm(par[1])); if(e) e.alias = (e.alias || []).filter(a => norm(a) !== norm(par[0])).concat([par[0]]); });
   return out;
 }
 /* Incorpora la biblioteca oficial a un storage ya existente sin pisar lo propio */
-const LIB_VERSION = 11; /* v11: suma press lateral alternado sentado (hombros, video pendiente). v10: 8 ejercicios sin paréntesis en el nombre (el viejo queda como alias). v9: avisos de la biblioteca guardados con «tumbada» pasan a «acostada» (y espinillas a tibias). v8: 44 ejercicios nuevos (glúteos, abdomen, piernas, gemelos, brazos, hombros, espalda y pectoral) y nombres rioplatenses (acostado en lugar de tumbado; el nombre viejo queda como alias para que los planes ya armados sigan encontrando su video); v7: suma peso muerto rumano con déficit, sentadilla búlgara con torso inclinado y patada de glúteo en polea cruzada (plantillas del Constructor de Glúteos); v5: suma la categoría "Multiarticular / Complejo Atlético"; v6: 16 ejercicios usados por las plantillas del sistema (sync aditivo, no pisa datos existentes) */
+const LIB_VERSION = 12; /* v12: videos para 10 ejercicios del Banco que no tenían (VIDEOS_BASE_EJ) y suma «Dominadas con carga» (v103) a las bibliotecas ya guardadas. v11: suma press lateral alternado sentado (hombros, video pendiente). v10: 8 ejercicios sin paréntesis en el nombre (el viejo queda como alias). v9: avisos de la biblioteca guardados con «tumbada» pasan a «acostada» (y espinillas a tibias). v8: 44 ejercicios nuevos (glúteos, abdomen, piernas, gemelos, brazos, hombros, espalda y pectoral) y nombres rioplatenses (acostado en lugar de tumbado; el nombre viejo queda como alias para que los planes ya armados sigan encontrando su video); v7: suma peso muerto rumano con déficit, sentadilla búlgara con torso inclinado y patada de glúteo en polea cruzada (plantillas del Constructor de Glúteos); v5: suma la categoría "Multiarticular / Complejo Atlético"; v6: 16 ejercicios usados por las plantillas del sistema (sync aditivo, no pisa datos existentes) */
 /* nombres que cambiaron al español rioplatense: el viejo queda como alias (los planes ya armados lo nombran con él y siguen resolviendo el ejercicio, su video y sus avisos) */
 const RENOMBRES_EJ = [['Curl femoral tumbado', 'Curl femoral acostado'], ['Curl femoral a una pierna tumbado', 'Curl femoral a una pierna acostado'], ['Elevación posterior tumbado', 'Elevación posterior acostado'],
   /* v10: nombres sin paréntesis (en la tarjeta quedaban dos paréntesis seguidos: «… (Mancuernas) (Incline Dumbbell Curl)») */
@@ -2221,9 +2234,10 @@ function syncLibrary(){
     const cur = S.exercises.find(e => norm(e.es) === norm(se.es) && e.grupo === se.grupo)
              || S.exercises.find(e => norm(e.es) === norm(se.es));
     if(cur){
-      if(!cur.videoId && se.videoId){ cur.video = se.video; cur.videoId = se.videoId; }
+      if(!cur.videoId && se.videoId){ cur.video = se.video; cur.videoId = se.videoId; }      /* solo completa lo vacío (también los «stubs» custom que se crean solos): nunca pisa un video */
       if(!cur.en && se.en) cur.en = se.en;
-      if(!(cur.riesgo||[]).length && se.riesgo.length) cur.riesgo = se.riesgo.slice();
+      /* v12: los riesgos de un ejercicio propio (custom) son los que dejó el coach, aunque estén vacíos: la base no se los completa */
+      if(!cur.custom && !(cur.riesgo||[]).length && se.riesgo.length) cur.riesgo = se.riesgo.slice();
       if(se.oficial) cur.oficial = true;
     } else if(!jpMuerto('ex', se, 'n:' + norm(se.es))){ S.exercises.push(se); added++; }      /* borrado a propósito por el coach: no se vuelve a sumar */
   });
@@ -24437,28 +24451,28 @@ body.man-mode .gs-fab{right:318px}
     g.innerHTML = list.length ? list.map(r => {
       const nEj = (r.dias || []).reduce((n, d) => n + (d.bloques || []).reduce((m, b) => m + ((b.tipo === 'list' && b.sportsPizarra && typeof contarEjerciciosSB === 'function') ? (b.modalidad === 'calentamiento' ? 0 : contarEjerciciosSB(b.items)) : blockExIds(b).length), 0), 0);
       return '<div class="bank-card" data-bank="' + r.id + '">' +
-        '<div class="bank-h"><div class="ic">' + (r.ic || '🗂️') + '</div>' +
+        '<div class="bank-h"><div class="ic">JP</div>' +
           '<div style="min-width:0"><h4>' + esc(r.nombre) + '</h4>' +
           '<div class="bm">' + (r.dias || []).length + ' días · ' + nEj + ' ejercicios · guardada el ' + esc(r.creado || '') + '</div></div></div>' +
         '<div class="bank-tags">' +
           '<span class="bank-tag fr">Frecuencia: ' + ((r.freq || (r.dias || []).length) || '—') + ' DÍAS</span>' +
-          '<span class="bank-tag n">Nivel: ' + esc(String(nivLb(r.niv)).toUpperCase()) + '</span>' + (r.editada ? '<span class="bank-tag gen" title="Plantilla del sistema que editaste: se guarda con tus cambios">✏️ EDITADA</span>' : '') +
+          '<span class="bank-tag n">Nivel: ' + esc(String(nivLb(r.niv)).toUpperCase()) + '</span>' + (r.editada ? '<span class="bank-tag gen" title="Plantilla del sistema que editaste: se guarda con tus cambios">EDITADA</span>' : '') +
         '</div>' +
         (r.notas ? '<div class="mini" style="font-size:11.5px;color:var(--txt-2);line-height:1.5">' + esc(r.notas) + '</div>' : '') +
         '<div class="bank-days">' + (r.dias || []).map(d => '<div><b>' + esc(d.short) + '</b> ' + esc(d.title || d.label || '') + ' · ' + (d.bloques || []).length + ' bloques</div>').join('') + '</div>' +
         '<div class="row bank-act" style="margin-top:12px">' +
-          (ARCH.ver ? '<span class="bank-arch" title="' + esc(ARCH.aviso) + '">Archivada · solo lectura</span>' : '<button class="btn sm gold" data-bkasig="' + r.id + '">⚡ CLONAR / ASIGNAR</button>') +
+          (ARCH.ver ? '<span class="bank-arch" title="' + esc(ARCH.aviso) + '">Archivada · solo lectura</span>' : '<button class="btn sm gold" data-bkasig="' + r.id + '">CLONAR / ASIGNAR</button>') +
           '<span class="bank-sec">' +
-            '<button class="btn sm ghost" data-bkview="' + r.id + '" title="Ver la rutina completa (días, ejercicios, dosis y pautas) sin asignarla">👁️ Previsualizar</button>' +
-            '<button class="btn sm ghost" data-bkdup="' + r.id + '" title="Duplicar">📋 Duplicar</button>' +
-            (ARCH.ver ? '' : '<button class="btn sm ghost" data-bkedit="' + r.id + '" title="Editar">✏️ Editar</button>' +
-            '<button class="btn sm ghost" data-bkdel="' + r.id + '" title="Borrar">🗑️</button>') +
+            '<button class="btn sm ghost" data-bkview="' + r.id + '" title="Ver la rutina completa (días, ejercicios, dosis y pautas) sin asignarla">Previsualizar</button>' +
+            '<button class="btn sm ghost" data-bkdup="' + r.id + '" title="Duplicar">Duplicar</button>' +
+            (ARCH.ver ? '' : '<button class="btn sm ghost" data-bkedit="' + r.id + '" title="Editar">Editar</button>' +
+            '<button class="btn sm ghost" data-bkdel="' + r.id + '" title="Borrar">Borrar</button>') +
           '</span>' +
         '</div></div>';
     }).join('') :
-      '<div class="card" style="grid-column:1/-1"><div class="empty"><div class="big">🗂️</div><h4>Todavía no hay plantillas guardadas</h4>' +
+      '<div class="card" style="grid-column:1/-1"><div class="empty"><h4>Todavía no hay plantillas guardadas</h4>' +
       '<p>Armá una planificación en el Builder y guardala acá para reutilizarla con cualquier alumno/a.</p>' +
-      '<button class="btn gold" style="margin-top:14px" id="bankSave2">💾 Guardar la rutina activa</button></div></div>';
+      '<button class="btn gold" style="margin-top:14px" id="bankSave2">Guardar la rutina activa</button></div></div>';
     const b2 = document.getElementById('bankSave2');
     if(b2) b2.addEventListener('click', openGuardar);
   }
@@ -28038,7 +28052,7 @@ body.man-mode .gs-fab{right:318px}
       if(tags && !tags.dataset.cp){ tags.dataset.cp = '1'; }
       /* el botón de asignar siempre habla el mismo idioma */
       const as = card.querySelector('[data-bkasig]');
-      if(as && as.textContent.trim() !== 'CLONAR / ASIGNAR') as.innerHTML = '⚡ CLONAR / ASIGNAR';
+      if(as && as.textContent.trim() !== 'CLONAR / ASIGNAR') as.textContent = 'CLONAR / ASIGNAR';      /* v105: sin emoji, igual que la tarjeta */
     });
     try{ ordenarBanco(grid); }catch(eOr){ console.warn('orden del banco', eOr); }
     const c = document.getElementById('cpCount');
@@ -53107,7 +53121,10 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 #bankGrid .bank-card .bank-days b{ color:var(--bk,var(--gold)); }
 #bankGrid .bank-card .bank-act{ order:4; margin:auto 0 0 !important; padding:12px 14px 14px; }
 #bankGrid .bank-card .bank-sec{ gap:4px; }
-#bankGrid .bank-card .bank-sec .btn{ padding:6px 8px; min-width:32px; justify-content:center; }
+#bankGrid .bank-card .bank-sec .btn{ padding:6px 8px; min-width:44px; min-height:44px; justify-content:center; align-items:center; display:inline-flex; }
+#bankGrid .bank-card .bank-sec .btn svg{ display:block; }
+#bankGrid .bank-card .bank-act .btn.gold{ min-height:44px; }
+#bankGrid .bank-card .bank-h .ic{ font:800 11px 'Chakra Petch',sans-serif; letter-spacing:.06em; color:var(--bk,var(--gold)); }
 
 .bq-modal{ max-width:880px; }
 .bq-h{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin:0 0 10px; }
@@ -53153,16 +53170,16 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
   'use strict';
   var KEY = 'coachjp_bkhud_v1';
   var CAT = {
-    hyx:   { lb: 'Hyrox', ic: '🏃', c: '255,122,26' },
-    mtb:   { lb: 'MTB', ic: '🚵', c: '124,154,60' },
-    rug:   { lb: 'Rugby', ic: '🏉', c: '224,75,63' },
-    rec:   { lb: 'Recomposición', ic: '🔥', c: '242,169,31' },
-    golf:  { lb: 'Golf', ic: '⛳', c: '47,181,160' },
-    bb:    { lb: 'Musculación', ic: '💪', c: '242,169,31' },
-    cf:    { lb: 'CrossFit', ic: '🏋️', c: '63,169,255' },
-    wl:    { lb: 'Halterofilia', ic: '🥇', c: '181,140,255' },
-    atl:   { lb: 'Athletic', ic: '🏃', c: '124,197,232' },
-    rehab: { lb: 'Readaptación', ic: '🩹', c: '229,139,168' }
+    hyx:   { lb: 'Hyrox', ic: '🏃', sg: 'HX', c: '255,122,26' },
+    mtb:   { lb: 'MTB', ic: '🚵', sg: 'MTB', c: '124,154,60' },
+    rug:   { lb: 'Rugby', ic: '🏉', sg: 'RG', c: '224,75,63' },
+    rec:   { lb: 'Recomposición', ic: '🔥', sg: 'RC', c: '242,169,31' },
+    golf:  { lb: 'Golf', ic: '⛳', sg: 'GF', c: '47,181,160' },
+    bb:    { lb: 'Musculación', ic: '💪', sg: 'BB', c: '242,169,31' },
+    cf:    { lb: 'CrossFit', ic: '🏋️', sg: 'CF', c: '63,169,255' },
+    wl:    { lb: 'Halterofilia', ic: '🥇', sg: 'WL', c: '181,140,255' },
+    atl:   { lb: 'Athletic', ic: '🏃', sg: 'AT', c: '124,197,232' },
+    rehab: { lb: 'Readaptación', ic: '🩹', sg: 'RH', c: '229,139,168' }
   };
   var NIV = { inicial: 'Inicial', intermedio: 'Intermedio', avanzado: 'Avanzado', competitivo: 'Élite', alto: 'Alto rend.', development: 'Development', advanced: 'Advanced', rx: 'RX / Élite' };
   var ST = { open: false };
@@ -53184,7 +53201,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     if(r.depSys){ return String(r.nombre || '').split(' · ')[2] || NIV[r.niv] || '—'; }
     return NIV[r.cfNivel] || NIV[r.niv] || '—';
   }
-  function genLb(r){ return r.genero === 'f' ? '♀ Mujer' : (r.genero === 'm' ? '♂ Hombre' : (r.depSys ? 'Unisex' : '—')); }
+  function genLb(r){ return r.genero === 'f' ? 'Mujer' : (r.genero === 'm' ? 'Hombre' : (r.depSys ? 'Unisex' : '—')); }      /* v105: sin ♀/♂ (se dibujaban como emoji) */
   function semanas(r){ return r.semanas || (r.tri ? 12 : ((Array.isArray(r.meso) && r.meso.length) || 4)); }
   function frec(r){ return (r.freq || (r.dias || []).length || '—') + ' días'; }
 
@@ -53349,18 +53366,24 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
       if(card.getAttribute('data-bkh') !== sig){
         card.setAttribute('data-bkh', sig);
         var old = card.querySelector('.bk-hud'); if(old) old.remove();
-        var warn = au.n ? '<span class="bk-warn" title="' + E(au.n + ' ejercicio(s) sin video enlazado:\n' + au.nombres.slice(0, 12).join('\n') + (au.nombres.length > 12 ? '\n…' : '')) + '">⚠ ' + au.n + ' sin video</span>' : '';
+        var warn = au.n ? '<span class="bk-warn" title="' + E(au.n + ' ejercicio(s) sin video enlazado:\n' + au.nombres.slice(0, 12).join('\n') + (au.nombres.length > 12 ? '\n…' : '')) + '">' + au.n + ' sin video</span>' : '';
         card.insertAdjacentHTML('afterbegin',
-          '<div class="bk-hud"><span class="bk-cat">' + C.ic + ' ' + E(C.lb) + '</span>' + warn +
+          '<div class="bk-hud"><span class="bk-cat">' + E(C.lb) + '</span>' + warn +
           '<div class="bk-cells"><div><i>Frecuencia</i><b>' + E(frec(r)) + '</b></div><div><i>Nivel</i><b>' + E(nivLb(r)) + '</b></div><div><i>Género</i><b>' + E(genLb(r)) + '</b></div><div><i>Semanas</i><b>' + E(semanas(r)) + '</b></div></div></div>');
       }
+      var icb = card.querySelector('.bank-h .ic'); if(icb && icb.textContent !== C.sg){ icb.textContent = C.sg; icb.setAttribute('aria-hidden', 'true'); }      /* v105: sigla de la categoría en lugar del emoji (r.ic sigue guardado) */
       var bm = card.querySelector('.bank-h .bm');
       if(bm && /guardada el Plantilla del sistema/i.test(bm.textContent)) bm.textContent = bm.textContent.replace(/guardada el Plantilla del sistema/i, 'plantilla del sistema');
       if(!card.hasAttribute('tabindex')){ card.setAttribute('tabindex', '0'); card.setAttribute('role', 'group'); card.setAttribute('aria-label', 'Plantilla ' + (r.nombre || '')); }
       var sec = card.querySelector('.bank-sec');
       if(sec && !sec.getAttribute('data-bki')){
         sec.setAttribute('data-bki', '1');
-        var ic = { 'data-bkview': ['👁️', 'Vista completa de la rutina'], 'data-bkdup': ['📋', 'Duplicar'], 'data-bkedit': ['✏️', 'Editar'], 'data-bkdel': ['🗑️', 'Borrar'] };
+        /* v105: íconos de línea en lugar de emojis */
+        var svg = function(p){ return '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + p + '</svg>'; };
+        var ic = { 'data-bkview': [svg('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'), 'Vista completa de la rutina'],
+          'data-bkdup': [svg('<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>'), 'Duplicar'],
+          'data-bkedit': [svg('<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), 'Editar'],
+          'data-bkdel': [svg('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>'), 'Borrar'] };
         Array.prototype.forEach.call(sec.querySelectorAll('button'), function(b){
           Object.keys(ic).forEach(function(a){ if(b.hasAttribute(a)){ b.innerHTML = ic[a][0]; b.setAttribute('title', ic[a][1]); b.setAttribute('aria-label', ic[a][1]); } });
         });
@@ -53452,7 +53475,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
   if(typeof _go === 'function'){
     window.go = function(v){ var r = _go.apply(this, arguments); if(v === 'banco'){ setTimeout(arranque, 200); setTimeout(arranque, 900); } return r; };
   }
-  window.CoachBancoHUD = { abrir: abrirQuick, auditar: auditar, estadoVideo: estadoVideo, resumenBloque: resumenBloque, repintar: repintar };
+  window.CoachBancoHUD = { abrir: abrirQuick, auditar: auditar, estadoVideo: estadoVideo, resumenBloque: resumenBloque, repintar: repintar, decorar: decorar };      /* v105: decorar sincrónico para los tests */
   setTimeout(arranque, 900);
 })();
 </script>

@@ -133,6 +133,7 @@
 <script src="cases-v101.js"></script>
 <script src="cases-v102.js"></script>
 <script src="cases-v104.js"></script>
+<script src="cases-v105.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -222,6 +223,7 @@
     v101:         { run: function(i){ return v101Caso(i); }, valor: function(r){ return r; } },
     v102:         { run: function(i){ return v102Caso(i); }, valor: function(r){ return r; } },
     v104:         { run: function(i){ return v104Caso(i); }, valor: function(r){ return r; } },
+    v105:         { run: function(i){ return v105Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3937,6 +3939,69 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     }
     throw new Error('caso desconocido: ' + i.caso);
   }
+  /* v105 · biblioteca base v12 (videos, firma y migración) y tarjetas del Banco sin emojis */
+  var V105_DIEZ = ['Press de pecho declinado en máquina', 'Transporte de maleta', 'Elevación de talones sentado con mancuerna', 'Jalón al pecho agarre neutro', 'Rueda abdominal de rodillas', 'Elevaciones laterales en máquina', 'Zancada inversa con déficit', 'Crunch en máquina', 'Curl martillo en banco inclinado', 'Patada de glúteo en polea cruzada'];
+  function v105Caso(i){
+    var PB = win.__jpPB, S = getS(), D = win.document, ev = function(x){ return win.eval(x); }, J = function(x){ return JSON.parse(JSON.stringify(x)); };
+    var seed = ev('seedExercises')(), norm = ev('norm');
+    if(i.caso === 'biblioteca'){
+      var t = seed.map(function(e){ return norm(e.es) + '|' + (e.videoId || ''); }).sort().join('\n'), h = 5381;
+      for(var k = 0; k < t.length; k++){ h = ((h * 33) ^ t.charCodeAt(k)) >>> 0; }
+      var falt = {};
+      PB.LISTA.forEach(function(tp){ PB.construirDias(tp).forEach(function(d){ (d.bloques || []).forEach(function(b){
+        if(!b || b.tipo !== 'list' || b.modalidad === 'calentamiento') return;
+        var m = PB.EST.parsearBloque(b); if(!m) return;
+        var sp = function(s){ return win.nrmChip(String(s).replace(/\s*\([^)]*\)\s*$/, '')); };
+        var vids = win.resolverVideosBloqueSports(J(b), 0);
+        m.ex.forEach(function(e){ var kk = sp(e.nombre); if(!vids.some(function(v){ return v.ex && sp(v.nombre) === kk; })) falt[e.nombre] = 1; });
+      }); }); });
+      return { libVersion: ev('LIB_VERSION'), ejercicios: seed.length, firma: h.toString(16), faltanEnBase: Object.keys(falt),
+        diezSinVideo: V105_DIEZ.filter(function(n){ var e = seed.filter(function(x){ return norm(x.es) === norm(n); })[0]; return !(e && e.videoId); }) };
+    }
+    if(i.caso === 'migracion'){
+      /* biblioteca de ejemplo: la base sin los 10 videos y sin «Dominadas con carga»; uno de los 10 con un video propio del coach; un ejercicio propio con nombre de la base y sin riesgos */
+      var lib = J(seed).filter(function(e){ return norm(e.es) !== norm('Dominadas con carga'); });
+      lib.forEach(function(e){ if(V105_DIEZ.some(function(n){ return norm(n) === norm(e.es); })){ e.videoId = ''; e.video = ''; } });
+      var delCoach = lib.filter(function(e){ return norm(e.es) === norm(V105_DIEZ[0]); })[0]; delCoach.videoId = 'coachPropio1'; delCoach.video = 'https://www.youtube.com/watch?v=coachPropio1';
+      var stub = lib.filter(function(e){ return norm(e.es) === norm(V105_DIEZ[1]); })[0]; stub.custom = true; stub.riesgo = []; stub.aviso = '';      /* como los que se crean solos cuando un plan nombra un ejercicio que falta */
+      var conRiesgo = lib.filter(function(e){ return !e.custom && (e.riesgo || []).length && !e.videoId; })[0] || lib.filter(function(e){ return (e.riesgo || []).length; })[0];
+      var propio = { id: 'ex_prueba_v105', es: conRiesgo.es, en: '', grupo: 'Grupo propio', patron: '', equipo: '', riesgo: [], aviso: '', video: '', videoId: '', custom: true };
+      lib = lib.filter(function(e){ return e !== conRiesgo; }); lib.unshift(propio);
+      var g = { ex: S.exercises, v: S.libV, b: S.borrados }, antes = J(lib), out;
+      try{
+        S.exercises = J(lib); S.libV = 11; S.borrados = {};
+        ev('syncLibrary')();
+        var des = S.exercises, porNom = function(arr, n){ return arr.filter(function(e){ return norm(e.es) === norm(n); })[0]; };
+        var comp = 0, pis = 0;
+        antes.forEach(function(a){ var d = des.filter(function(x){ return x.id === a.id; })[0]; if(!d) return; if(a.videoId && d.videoId !== a.videoId) pis++; if(!a.videoId && d.videoId && V105_DIEZ.some(function(n){ return norm(n) === norm(a.es); })) comp++; });
+        var pr = des.filter(function(x){ return x.id === 'ex_prueba_v105'; })[0];
+        var snap = JSON.stringify(S.exercises); S.libV = 11; ev('syncLibrary')();
+        out = { libVDespues: S.libV, videosCompletados: comp, videoDelCoachIntacto: porNom(des, V105_DIEZ[0]).videoId === 'coachPropio1', videosPisados: pis,
+          propioRiesgosIntactos: JSON.stringify(pr.riesgo) === '[]' && pr.es === propio.es && pr.grupo === propio.grupo && pr.custom === true, stubCompletado: !!porNom(des, V105_DIEZ[1]).videoId, sumaDominadas: !!(porNom(des, 'Dominadas con carga') || {}).videoId, segundaPasadaIgual: JSON.stringify(S.exercises) === snap };
+      } finally { S.exercises = g.ex; S.libV = g.v; S.borrados = g.b; }
+      return out;
+    }
+    if(i.caso === 'tarjetas'){
+      var vista = [].slice.call(D.querySelectorAll('section.view')).filter(function(s){ return s.style.display !== 'none'; })[0], prev = vista ? vista.id.replace(/^v-/, '') : '';
+      var icAntes = (S.banco || []).map(function(r){ return r.id + '|' + (r.ic || ''); }).join(',');
+      win.go('banco');
+      var antesB = JSON.stringify(S.banco);
+      try{
+        win.eval('renderBanco')(); win.CoachBancoHUD.decorar();
+        var g2 = D.getElementById('bankGrid'), cards = [].slice.call(g2.querySelectorAll('[data-bank]')).filter(function(x){ return x.offsetParent; });
+        var bts = [].slice.call(g2.querySelectorAll('.bank-sec .btn')).filter(function(b){ return b.offsetParent; }), todos = bts.concat([].slice.call(g2.querySelectorAll('.bank-act .btn.gold')).filter(function(b){ return b.offsetParent; }));
+        return {
+          sinEmojis: cards.length > 0 && cards.every(function(cd){ return !/\p{Extended_Pictographic}/u.test(cd.innerText); }),
+          iconos: bts.length > 0 && bts.every(function(b){ return b.querySelector('svg') && (b.getAttribute('aria-label') || '').length > 2; }),
+          botones44: todos.length > 0 && todos.every(function(b){ var r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }),
+          siglas: cards.length > 0 && cards.every(function(cd){ var ic = cd.querySelector('.bank-h .ic'); return ic && /^[A-Z]{2,3}$/.test(ic.textContent); }),
+          bancoIntacto: JSON.stringify(S.banco) === antesB && (S.banco || []).map(function(r){ return r.id + '|' + (r.ic || ''); }).join(',') === icAntes
+        };
+      } finally { if(prev && prev !== 'banco') win.go(prev); }
+    }
+    return { error: 'caso desconocido' };
+  }
+
   /* v104 · vista del Banco como la del alumno, videos con el lector compartido y tríceps de Hombre 3 intermedio */
   function v104Caso(i){
     var PB = win.__jpPB, S = getS(), D = win.document;
