@@ -96852,6 +96852,9 @@ JP_I18N.add('en', {
 .pv-vid:hover,.pv-vid:focus-visible{border-color:#7CC5E8;outline:none}
 .pv-vid.nv{display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--muted);background:rgba(255,255,255,.03);border-style:dashed}
 span.pv-vid.nv{cursor:default}
+.pv-vid.pv-cargar{flex-direction:column;line-height:1.25;color:#FFB27A;border-color:rgba(238,90,18,.55);background:rgba(238,90,18,.07)}
+.pv-vid.pv-cargar:hover,.pv-vid.pv-cargar:focus-visible{border-color:#EE5A12;color:#FFD2B0}
+#mEx.pv-encima{z-index:235}
 .pv-blq.b{--bc:#EE5A12}
 .pv-blq.b .pv-tag{color:#EE5A12}
 .pv-blq.b .pv-exv{position:relative;padding-left:12px}
@@ -96920,7 +96923,9 @@ span.pv-vid.nv{cursor:default}
   function miniHtml(ex, nombre){
     var nm = E(String(nombre || '').replace(/\s*\([^)]*\)\s*$/, ''));
     if(ex && ex.videoId) return '<button type="button" class="pv-vid" data-pvvid="' + E(ex.id) + '" aria-label="Ver el video de ' + nm + '"><img loading="lazy" src="' + (typeof ytThumb === 'function' ? ytThumb(ex.videoId) : '') + '" alt=""><span class="pv-play" aria-hidden="true"></span></button>';
-    if(ex && ex.id) return '<button type="button" class="pv-vid nv" data-pvvid="' + E(ex.id) + '" title="Este ejercicio no tiene video: tocá para buscarlo o cargar el link en la Biblioteca" aria-label="Sin video: cargar el link de ' + nm + '">SIN VIDEO</button>';
+    /* v108: el recuadro dice qué hacer: abre la ficha con el link listo y, al guardar, la miniatura aparece sin cerrar la vista */
+    if(ex && ex.id) return '<button type="button" class="pv-vid nv pv-cargar" data-pvcargar="' + E(ex.id) + '" title="Este ejercicio no tiene video: tocá para pegar el link en su ficha de la Biblioteca" aria-label="Cargar el video de ' + nm + '">CARGAR<br>VIDEO</button>';
+    if(nm) return '<button type="button" class="pv-vid nv pv-cargar" data-pvagregar="' + nm + '" title="No está en la Biblioteca: tocá para agregarlo con su video" aria-label="Agregar ' + nm + ' a la Biblioteca con su video">CARGAR<br>VIDEO</button>';
     return '<span class="pv-vid nv" title="No está en la biblioteca: no hay video para mostrar">SIN VIDEO</span>';
   }
   /* minutos del día: la estándar lleva los bloques principales; la extendida suma core, cardio y finisher (misma regla que la app: jpEsBloqueComplementario) */
@@ -96982,6 +96987,30 @@ span.pv-vid.nv{cursor:default}
   videosFilas.olvidar = function(){ cacheFilas.t = 0; };      /* vuelve a mirar la biblioteca en esta misma tarea (tests) */
 
   var editando = false, iaBusy = false, iaStop = false;
+  /* v108 · «Cargar video» desde la vista: usa la ficha de la Biblioteca (openEx/saveEx de siempre, mismos campos); al cerrarla, si la biblioteca cambió, repinta la vista donde estaba */
+  function firmaExVista(){ return (S.exercises || []).map(function(x){ return x.id + ':' + (x.videoId || '') + ':' + (x.es || ''); }).join('|'); }
+  function cargarVideoVista(exId, nombre){
+    var mx = document.getElementById('mEx'); if(!mx || typeof openEx !== 'function' || editando) return;
+    var antes = firmaExVista();
+    openEx(exId || null);
+    if(!exId && nombre){ var es = document.getElementById('eEs'); if(es && !es.value) es.value = nombre; }
+    mx.classList.add('pv-encima');
+    setTimeout(function(){ var v = document.getElementById('eVideo'); if(v && mx.classList.contains('on')) v.focus(); }, 120);
+    var obs = new MutationObserver(function(){ if(alCerrarFicha) alCerrarFicha(); });
+    alCerrarFicha = function(){
+      if(mx.classList.contains('on')) return;
+      alCerrarFicha = null; obs.disconnect(); mx.classList.remove('pv-encima');
+      var bv = document.getElementById('mBankView');
+      if(actual && bv && bv.classList.contains('on') && !editando && firmaExVista() !== antes){
+        try{ if(videosFilas.olvidar) videosFilas.olvidar(); if(window.CoachBancoHUD && window.CoachBancoHUD.olvidar) window.CoachBancoHUD.olvidar(); }catch(e){}      /* la biblioteca cambió en esta misma tarea: miniaturas y resumen se recalculan */
+        abrir(actual.id, true);
+      }
+    };
+    obs.observe(mx, { attributes: true, attributeFilter: ['class'] });
+  }
+  var alCerrarFicha = null;
+  cargarVideoVista.revisar = function(){ if(alCerrarFicha) alCerrarFicha(); };      /* para los tests (el observador es asíncrono) */
+  window.jpCargarVideoVista = cargarVideoVista;
   function bloqueHtml(b, di, bi){
     if(!b) return '';
     var titulo = String(b.titulo || ''), mm = /\((\d+)\s*MIN\)/i.exec(titulo), min = mm ? mm[1] : '';
@@ -97348,7 +97377,7 @@ span.pv-vid.nv{cursor:default}
     var r = (S.banco || []).filter(function(x){ return x.id === id; })[0]; if(!r) return;
     if(!(r.dias || []).length){ try{ if(window.CoachDeporte && window.CoachDeporte.hidratar) window.CoachDeporte.hidratar(); }catch(e){} }      /* v107: las de deporte se arman al abrirlas, como hacía la vista rápida */
     if(id !== idPv){ semPv = 0; idPv = id; }
-    var keep = 0; if(conservarScroll){ var bd0 = document.getElementById('pvBody'); keep = bd0 ? bd0.scrollTop : 0; }
+    var keep = 0, keepM = 0; if(conservarScroll){ var bd0 = document.getElementById('pvBody'), m0 = document.getElementById('mBankView'); keep = bd0 ? bd0.scrollTop : 0; keepM = m0 ? m0.scrollTop : 0; }      /* v108: el que scrollea es el fondo del modal; se conserva también */
     if(r.std && !(r.dias || []).length){ var t = LISTA.filter(function(x){ return x.id === r.stdId; })[0]; if(t) r.dias = PB.construirDias(t); }
     actual = r;
     var dias = r.dias || [], nBl = 0, nSer = 0, nEj = 0;
@@ -97382,6 +97411,7 @@ span.pv-vid.nv{cursor:default}
         if(e.target.closest('#pvEdit')){ entrarEdicion(); return; }
         if(e.target.closest('#pvCancel')){ cancelarEdicion(); return; }
         if(e.target.closest('#pvRestaurar')){ restaurarOriginal(); return; }
+        var cg = e.target.closest('[data-pvcargar],[data-pvagregar]'); if(cg){ cargarVideoVista(cg.getAttribute('data-pvcargar'), cg.getAttribute('data-pvagregar')); return; }      /* v108 */
         var vv = e.target.closest('[data-pvvid]'); if(vv){ if(typeof openVideo === 'function') openVideo(vv.getAttribute('data-pvvid')); return; }      /* v104: el mismo reproductor de la Biblioteca */
         var act = e.target.closest('[data-pvact]'); if(act){ accionEstructura(act); return; }
         if(e.target.closest('#pvSave')){ guardarEdicion(); return; }
@@ -97432,13 +97462,15 @@ span.pv-vid.nv{cursor:default}
     });
     if(editando) body += '<div class="pv-add"><button type="button" class="btn sm gold" data-pvact="dadd" data-pvarg="0">➕ Agregar día</button></div>';
     var bd = document.getElementById('pvBody'); bd.innerHTML = body; bd.scrollTop = keep || 0;
-    openModal('mBankView'); m.scrollTop = 0;
+    openModal('mBankView'); m.scrollTop = keepM;
   }
   document.addEventListener('click', function(e){
     var b = e.target.closest && e.target.closest('[data-bkview]');
     if(b){ e.preventDefault(); e.stopPropagation(); editando = false; abrir(b.getAttribute('data-bkview')); }
   }, true);
   document.addEventListener('keydown', function(e){ if(e.key === 'Escape'){ var m = document.getElementById('mBankView'); if(m && m.classList.contains('on')) closeModal('mBankView'); } });
+  /* v108: con la ficha abierta desde la vista, Escape cierra solo la ficha (el atajo general cierra todos los modales abiertos) */
+  window.addEventListener('keydown', function(e){ if(e.key !== 'Escape') return; var fx = document.getElementById('mEx'); if(fx && fx.classList.contains('on') && fx.classList.contains('pv-encima')){ e.stopPropagation(); closeModal('mEx'); } }, true);
   window.CoachBaseJP = window.CoachBaseJP || {}; window.CoachBaseJP.previsualizar = function(id){ editando = false; abrir(id); };
   window.CoachBaseJP.editar = function(id){ editando = false; abrir(id); if(actual && actual.id === id) entrarEdicion(); };
   /* el editor estructurado (coach/banco/21-estructura.js) lee la plantilla abierta y pide repintar sin perder el scroll */
