@@ -1981,9 +1981,17 @@ function ensureExerciseModel(){
   });
   return cambios;
 }
+/* v106: los dos campos de nombres alternativos de un ejercicio, juntos: «aliases» (aprendidos y del catálogo) y «alias» (nombre anterior cuando se renombró).
+   Solo se leen juntos y solo para buscar y mostrar (buscador, sugerencias, aviso de la tarjeta): no se migra nada y el lector de videos del alumno no lo usa,
+   porque un nombre anterior puede coincidir con un ejercicio propio del coach que hoy recibe su video */
+function jpAliasesDe(e){
+  if(!e) return [];
+  const vistos = {};
+  return [].concat(Array.isArray(e.aliases) ? e.aliases : [], Array.isArray(e.alias) ? e.alias : []).filter(x => { const k = String(x || '').toLowerCase().trim(); if(!k || vistos[k]) return false; vistos[k] = 1; return true; });
+}
 /* texto sobre el que busca el Builder: es + en + aliases + slug (+ extras), sin tildes ni mayusculas */
 function exHaystack(e, extra){
-  return norm([e.es, e.en, (e.aliases || []).join(' '), (e.slug || '').replace(/_/g, ' '), extra || ''].join(' '));
+  return norm([e.es, e.en, jpAliasesDe(e).join(' '), (e.slug || '').replace(/_/g, ' '), extra || ''].join(' '));
 }
 function exMatchQ(e, q, extra){
   const n = norm(q);
@@ -4687,7 +4695,7 @@ function renderAthletes(){
   $('#badgeAth').textContent = S.athletes.length;
   $('#sideActive').textContent = active() ? fullName(active()) : '— ninguno —';
   if(typeof pintarActivePill === 'function') pintarActivePill();
-  $('#dlEx').innerHTML = S.exercises.map(e => '<option value="' + esc(e.es) + '" label="' + esc([e.en].concat(e.aliases || []).filter(Boolean).join(' · ')) + '">').join('');
+  $('#dlEx').innerHTML = S.exercises.map(e => '<option value="' + esc(e.es) + '" label="' + esc([e.en].concat(jpAliasesDe(e)).filter(Boolean).join(' · ')) + '">').join('');
   actualizarDiscEyebrow();
 }
 /* directiva ("Contexto dinámico de disciplina en cabecera") -- el
@@ -46831,6 +46839,56 @@ span.pv-vid.nv{cursor:default}
   }
   function seriesDe(items){ var n = 0; (items || []).forEach(function(l){ var m = /^(\d+)\s*x\s*\d/i.exec(String(l)); if(m) n += parseInt(m[1], 10); }); return n; }
 
+  /* v106: filas de ejercicio de un bloque del Banco. Las usan la vista completa, la vista rápida y el aviso «sin video» de la tarjeta: un solo criterio */
+  function esEmomBanco(b){ return /EMOM/i.test(String(b.titulo || '')) && (b.items || []).some(function(l){ return /^\s*Minuto\s+\d+\s*·/i.test(l); }); }
+  function filasBloque(b){
+    if(!b || b.tipo !== 'list') return { modo: 'otro', filas: [] };
+    var items = b.items || [], limpio = String(b.titulo || '').replace(/\s*\(\d+\s*MIN\)\s*$/i, '').replace(/^(Fuerza principal|Hipertrofia|Accesorios|Core|Entrada en calor)\s*[–-]\s*/i, '');
+    if(esEmomBanco(b)){
+      var fe = [];
+      items.forEach(function(l){ var s0 = String(l).trim(), m = /^Minuto\s+(\d+)\s*·\s*([^:]+?)(?::\s*(.+))?$/i.exec(s0); if(!m){ if(s0) fe.push({ texto: s0 }); return; } fe.push({ min: m[1], n: m[2], vol: m[3] || '' }); });
+      return { modo: 'emom', filas: fe };
+    }
+    if(b.modalidad === 'calentamiento' || !items.some(function(l){ return /^\d+\s*x\s*\d/i.test(l); })) return { modo: 'wu', filas: [] };
+    var ex = null, bloques = [];
+    /* bloque de un solo ejercicio: el nombre vive en el título y las líneas son solo dosis y descanso (antes se perdía y el bloque se veía vacío) */
+    var primera = String(items.filter(function(l){ return String(l).trim(); })[0] || '').trim();
+    if(primera && /^\d+\s*x\s*\d/i.test(primera)){ ex = { st: '', n: limpio || 'Ejercicio sin nombre', doseL: [], rest: '', sin: !limpio }; bloques.push(ex); }
+    items.forEach(function(l){
+      var s = String(l), m;
+      if((m = /^A(\d+)\.\s*(.+)$/.exec(s))){ ex = { st: 'A' + m[1], n: m[2], doseL: [], rest: '' }; bloques.push(ex); }
+      else if(/^\d+\s*x\s*\d/i.test(s)){ if(ex) ex.doseL.push(s); }
+      else if((m = /^(?:rest|descanso)\s*(\d+)s/i.exec(s))){ if(bloques.length){ bloques[bloques.length - 1].rest = m[1]; } }
+      else { ex = { st: '', n: s, doseL: [], rest: '' }; bloques.push(ex); }
+    });
+    return { modo: 'lista', filas: bloques };
+  }
+  /* estado de video de cada ejercicio con el lector del alumno: 'ok' con video · 'pend' en la biblioteca sin video · 'nolib' no está en la biblioteca. null si el bloque no tiene ejercicios (entrada en calor, formato anterior) */
+  /* caché por contenido del bloque: muchas plantillas repiten bloques. Se vacía cuando cambia un video, un nombre o un alias de la biblioteca */
+  var cacheFilas = { lib: '', t: 0, m: {} };
+  function firmaLibFilas(){
+    if(cacheFilas.lib && cacheFilas.t) return cacheFilas.lib;      /* una vez por tarea: la próxima tarea (guardar un video, repintar) la vuelve a calcular */
+    cacheFilas.t = 1; Promise.resolve().then(function(){ cacheFilas.t = 0; });
+    var ex = (S && S.exercises) || [], h = 5381;
+    for(var i = 0; i < ex.length; i++){ var e = ex[i]; if(!e) continue; var t = (e.id || '') + '|' + (e.es || '') + '|' + (e.en || '') + '|' + (e.videoId || e.video || '') + '|' + (e.aliases || []).join('~') + '|' + (e.alias || []).join('~'); for(var j = 0; j < t.length; j++) h = ((h * 33) ^ t.charCodeAt(j)) >>> 0; }
+    var f = ex.length + ':' + h.toString(16); if(f !== cacheFilas.lib) cacheFilas.m = {}; cacheFilas.lib = f; return f;
+  }
+  function videosFilas(b){
+    var fb = filasBloque(b); if(fb.modo === 'otro' || fb.modo === 'wu') return null;
+    firmaLibFilas();
+    var k = JSON.stringify([b.titulo || '', b.modalidad || '', b.items || [], b.videosManual || null]), hit = cacheFilas.m[k];
+    if(!hit){
+      var vids = videosDe(b);
+      hit = cacheFilas.m[k] = fb.filas.filter(function(x){ return !x.texto; }).map(function(x){
+        var ex = x.sin ? null : (vids[kVid(x.n)] || null);
+        return { st: x.st || (x.min ? 'MIN ' + x.min : ''), n: x.n, d: (x.doseL && x.doseL[0]) || x.vol || '', ex: ex, estado: ex && ex.videoId ? 'ok' : (ex && ex.id ? 'pend' : 'nolib') };
+      });
+    }
+    return hit.map(function(f){ return Object.assign({}, f); });
+  }
+  window.jpFilasVideoBanco = videosFilas;
+  videosFilas.olvidar = function(){ cacheFilas.t = 0; };      /* vuelve a mirar la biblioteca en esta misma tarea (tests) */
+
   var editando = false, iaBusy = false, iaStop = false;
   function bloqueHtml(b, di, bi){
     if(!b) return '';
@@ -46857,31 +46915,20 @@ span.pv-vid.nv{cursor:default}
     /* v104: el tempo del Banco vive en las pautas («TEMPO: nombre · Tempo 3010» por ejercicio, o uno solo para el bloque): se muestra en la dosis como en la app */
     var tempos = { '': '' }; String(b.tips || '').split(/\n+/).forEach(function(l){ var mt = /^\s*TEMPO:\s*(?:(.+?)\s*·\s*)?Tempo\s*([0-9Xx]{4})/i.exec(l); if(mt) tempos[mt[1] ? kVid(mt[1]) : ''] = mt[2]; });
     var tempoDe = function(nm, dose){ if(/pv-d tp/.test(dose)) return ''; var t = tempos[kVid(nm)] || tempos['']; return t ? '<span class="pv-d tp">Tempo ' + E(t) + '</span>' : ''; };
-    var emom = /EMOM/i.test(titulo) && items.some(function(l){ return /^\s*Minuto\s+\d+\s*·/i.test(l); });
+    var emom = esEmomBanco(b);
     if(emom){
       /* v104: el EMOM de core se lee por minuto (antes salía como lista de calentamiento) */
       tag = 'CORE · EMOM'; cls += ' em';
-      items.forEach(function(l){
-        var s0 = String(l).trim(), m = /^Minuto\s+(\d+)\s*·\s*([^:]+?)(?::\s*(.+))?$/i.exec(s0);
-        if(!m){ if(s0) cuerpo += '<p class="pv-emom">' + E(s0) + '</p>'; return; }
-        var pm = /^(.*?)\s*\((.+)\)\s*$/.exec(m[2].trim());
+      filasBloque(b).filas.forEach(function(x){
+        if(x.texto){ cuerpo += '<p class="pv-emom">' + E(x.texto) + '</p>'; return; }
+        var m = [null, x.min, x.n, x.vol], pm = /^(.*?)\s*\((.+)\)\s*$/.exec(m[2].trim());
         cuerpo += '<div class="pv-ex pv-exv">' + miniHtml(vids[kVid(m[2])], m[2]) + '<div class="pv-exb"><div class="pv-en"><span class="st">MIN ' + E(m[1]) + '</span>' + E(pm ? pm[1] : m[2]) + (pm ? ' <small>' + E(pm[2]) + '</small>' : '') + '</div>' +
           (m[3] ? '<div class="pv-dose"><span class="pv-d vol">' + E(m[3]) + '</span></div>' : '') + '</div></div>';
       });
     } else if(b.modalidad === 'calentamiento' || !items.some(function(l){ return /^\d+\s*x\s*\d/i.test(l); })){
       cuerpo += '<ul class="pv-wu">' + items.map(function(l){ return '<li>' + E(String(l).replace(/^-\s*/, '')) + '</li>'; }).join('') + '</ul>';
     } else {
-      var ex = null, bloques = [];
-      /* bloque de un solo ejercicio: el nombre vive en el título y las líneas son solo dosis y descanso (antes se perdía y el bloque se veía vacío) */
-      var primera = String(items.filter(function(l){ return String(l).trim(); })[0] || '').trim();
-      if(primera && /^\d+\s*x\s*\d/i.test(primera)){ ex = { st: '', n: limpio || 'Ejercicio sin nombre', dose: '', rest: '', sin: !limpio }; bloques.push(ex); }
-      items.forEach(function(l){
-        var s = String(l), m;
-        if((m = /^A(\d+)\.\s*(.+)$/.exec(s))){ ex = { st: 'A' + m[1], n: m[2], dose: '', rest: '' }; bloques.push(ex); }
-        else if(/^\d+\s*x\s*\d/i.test(s)){ if(ex) ex.dose += (ex.dose ? '' : '') + dosePills(s); }
-        else if((m = /^(?:rest|descanso)\s*(\d+)s/i.exec(s))){ if(bloques.length){ bloques[bloques.length - 1].rest = m[1]; } }
-        else { ex = { st: '', n: s, dose: '', rest: '' }; bloques.push(ex); }
-      });
+      var bloques = filasBloque(b).filas.map(function(x){ return Object.assign({}, x, { dose: x.doseL.map(dosePills).join('') }); });      /* v106: las mismas filas que leen la tarjeta y la vista rápida */
       var multi = bloques.length > 1 && bloques[0].st;
       if(multi){ tag = (b.modalidad === 'core' ? 'CORE' : mod[0]) + ' · ' + (bloques.length === 2 ? 'BISET' : bloques.length === 3 ? 'TRISET' : 'CIRCUITO'); cls += ' b'; }      /* v104: el biset se nombra y se dibuja enlazado, como en la app */
       bloques.forEach(function(x, i){
@@ -53208,12 +53255,24 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
   /* ---------- auditoría de video ---------- */
   var libMap = null, libSig = '';
   function nz(s){ return String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  var libT = 0, libFirma = '';
+  function firmaLib(){
+    if(libFirma && libT) return libFirma;      /* una vez por tarea (un repintado de tarjetas): la próxima la vuelve a calcular */
+    libT = 1; Promise.resolve().then(function(){ libT = 0; });
+    var ex = (S && S.exercises) || [], h = 5381;
+    for(var i = 0; i < ex.length; i++){
+      var e = ex[i]; if(!e) continue;
+      var t = (e.id || '') + '|' + (e.es || '') + '|' + (e.en || '') + '|' + (e.videoId || e.video || '') + '|' + (typeof jpAliasesDe === 'function' ? jpAliasesDe(e) : (e.aliases || [])).join('~');
+      for(var j = 0; j < t.length; j++) h = ((h * 33) ^ t.charCodeAt(j)) >>> 0;
+    }
+    libFirma = ex.length + ':' + h.toString(16); return libFirma;
+  }
   function libreria(){
-    var ex = (S && S.exercises) || [], sig = ex.length + '|' + (ex[0] ? ex[0].id : '') + '|' + (ex.length ? (ex[ex.length - 1].video || '') + (ex[ex.length - 1].videoId || '') : '');
+    var ex = (S && S.exercises) || [], sig = firmaLib();      /* v106: cualquier video, nombre o alias que cambie invalida el aviso de la tarjeta */
     if(libMap && sig === libSig) return libMap;
     libMap = {}; libSig = sig;
     ex.forEach(function(e){
-      [e.es, e.en].concat(e.aliases || []).forEach(function(n){ var k = nz(n); if(k && !libMap[k]) libMap[k] = e; });
+      [e.es, e.en].concat(typeof jpAliasesDe === 'function' ? jpAliasesDe(e) : (e.aliases || [])).forEach(function(n){ var k = nz(n); if(k && !libMap[k]) libMap[k] = e; });
     });
     return libMap;
   }
@@ -53233,6 +53292,12 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
   /* ---------- resumen de bloques (cualquier tipo de plantilla) ---------- */
   function resumenBloque(b){
     var ejs = [], tit = String(b.titulo || '').trim();
+    var fv = (b.tipo === 'list' && typeof window.jpFilasVideoBanco === 'function') ? window.jpFilasVideoBanco(b) : null;
+    if(fv){
+      /* v106: mismas filas y mismo lector que la vista completa y la app del alumno */
+      fv.forEach(function(f){ ejs.push({ k: /^A\d+$/.test(f.st) ? f.st : '', n: f.n, d: f.d, aud: true, v: f.estado }); });
+      return { cat: b.category || '', tit: tit, ejs: ejs, opt: !!b.optional };
+    }
     if(b.tipo === 'list'){
       var it = (b.items || []).filter(function(x){ return typeof x === 'string'; });
       var hayA = it.some(function(l){ return /^[A-F]\d+[.)]\s/.test(l); });
@@ -53256,14 +53321,30 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
     } else if(b.tipo === 'hyrox'){
       (b.movements || []).slice(0, 5).forEach(function(l){ ejs.push({ k: '', n: String(l), d: '', aud: false }); });
     }
-    ejs.forEach(function(e){ e.v = e.aud ? estadoVideo(e.n) : 'ok'; });
+    /* v106: un bloque de lista sin casilla de video en la vista (entrada en calor, lista sin dosis) tampoco cuenta en el aviso de la tarjeta */
+    var sinCasilla = b.tipo === 'list' && typeof window.jpFilasVideoBanco === 'function';
+    ejs.forEach(function(e){ e.v = (e.aud && !sinCasilla) ? estadoVideo(e.n) : 'ok'; });
     return { cat: b.category || '', tit: tit, ejs: ejs, opt: !!b.optional };
   }
   var cacheAud = {};
+  function claveAud(r){ libreria(); return r.id + '|' + (r.dias || []).length + '|' + JSON.stringify(r.dias || []).length + '|' + (r._ts || '') + '|' + libSig + '|' + (S.exercises || []).length; }      /* v106: el contenido editado también invalida el aviso */
+  /* v106: el aviso de las tarjetas usa el lector del alumno, que es más lento: se calcula de a tandas cortas sin trabar la pantalla y la tarjeta lo muestra cuando está listo */
+  var colaAud = [], corriendoAud = false;
+  function auditarListo(r){
+    if(esCF(r)) return { n: 0, nolib: 0, pend: 0, nombres: [] };
+    var c = cacheAud[r.id]; if(c && c.k === claveAud(r)) return c.v;
+    if(colaAud.indexOf(r.id) < 0) colaAud.push(r.id);
+    if(!corriendoAud){ corriendoAud = true; setTimeout(pasoAud, 30); }
+    return null;
+  }
+  function pasoAud(){
+    var t0 = Date.now();
+    try{ while(colaAud.length && Date.now() - t0 < 40){ var r = reg(colaAud.shift()); if(r) auditar(r); } }catch(e){ console.warn('aviso de videos', e); colaAud = []; }
+    if(colaAud.length) setTimeout(pasoAud, 16); else { corriendoAud = false; repintar(); }
+  }
   function auditar(r){
     if(esCF(r)) return { n: 0, nolib: 0, pend: 0, nombres: [] };
-    libreria();
-    var k = r.id + '|' + (r.dias || []).length + '|' + libSig + '|' + (S.exercises || []).length;
+    var k = claveAud(r);
     if(cacheAud[r.id] && cacheAud[r.id].k === k) return cacheAud[r.id].v;
     var vistos = {}, res = { n: 0, nolib: 0, pend: 0, nombres: [] };
     (r.dias || []).forEach(function(d){ (d.bloques || []).forEach(function(b){ resumenBloque(b).ejs.forEach(function(e){
@@ -53362,7 +53443,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
       card.style.setProperty('--bk', 'rgb(' + C.c + ')');
       card.style.setProperty('--bk-bg', 'rgba(' + C.c + ',.13)');
       card.style.setProperty('--bk-bd', 'rgba(' + C.c + ',.5)');
-      var au = auditar(r), sig = [cat, nivLb(r), r.genero, r.freq, (r.dias || []).length, au.n, au.nolib].join('|');
+      var au = auditarListo(r) || { n: 0, nolib: 0, pend: 0, nombres: [], calc: 1 }, sig = [cat, nivLb(r), r.genero, r.freq, (r.dias || []).length, au.n, au.nolib, au.calc ? 'c' : ''].join('|');
       if(card.getAttribute('data-bkh') !== sig){
         card.setAttribute('data-bkh', sig);
         var old = card.querySelector('.bk-hud'); if(old) old.remove();
@@ -53475,7 +53556,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
   if(typeof _go === 'function'){
     window.go = function(v){ var r = _go.apply(this, arguments); if(v === 'banco'){ setTimeout(arranque, 200); setTimeout(arranque, 900); } return r; };
   }
-  window.CoachBancoHUD = { abrir: abrirQuick, auditar: auditar, estadoVideo: estadoVideo, resumenBloque: resumenBloque, repintar: repintar, decorar: decorar };      /* v105: decorar sincrónico para los tests */
+  window.CoachBancoHUD = { abrir: abrirQuick, auditar: auditar, estadoVideo: estadoVideo, resumenBloque: resumenBloque, repintar: repintar, decorar: decorar, olvidar: function(){ libT = 0; if(window.jpFilasVideoBanco && window.jpFilasVideoBanco.olvidar) window.jpFilasVideoBanco.olvidar(); } };      /* v105: decorar sincrónico para los tests */
   setTimeout(arranque, 900);
 })();
 </script>
