@@ -135,6 +135,7 @@
 <script src="cases-v104.js"></script>
 <script src="cases-v105.js"></script>
 <script src="cases-v106.js"></script>
+<script src="cases-v107.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -226,6 +227,7 @@
     v104:         { run: function(i){ return v104Caso(i); }, valor: function(r){ return r; } },
     v105:         { run: function(i){ return v105Caso(i); }, valor: function(r){ return r; } },
     v106:         { run: function(i){ return v106Caso(i); }, valor: function(r){ return r; } },
+    v107:         { run: function(i){ return v107Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3941,6 +3943,46 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     }
     throw new Error('caso desconocido: ' + i.caso);
   }
+  /* v107 · una sola vista previa (la completa) y la duración en la tarjeta */
+  function v107Caso(i){
+    var S = getS(), D = win.document, H = win.CoachBancoHUD;
+    var vista = [].slice.call(D.querySelectorAll('section.view')).filter(function(s){ return s.style.display !== 'none'; })[0], prev = vista ? vista.id.replace(/^v-/, '') : '';
+    var cerrar = function(){ ['mBankView', 'mBkQuick'].forEach(function(id){ try{ win.closeModal(id); }catch(e){} }); };
+    try{
+      if(i.caso === 'tarjetaAbre'){
+        win.go('banco'); win.eval('renderBanco')(); H.decorar();
+        var antes = JSON.stringify(S.banco), id = 'bkstd_jp26_m4_a', card = D.querySelector('#bankGrid [data-bank="' + id + '"]');
+        if(!card) return { error: 'sin tarjeta' };
+        card.querySelector('.bank-days').click();
+        var m = D.getElementById('mBankView'), q = D.getElementById('mBkQuick');
+        var o = { vistaCompleta: !!(m && m.classList.contains('on')), rapida: !!(q && q.classList.contains('on')),
+          duplicar: !!(m && m.querySelector('#pvDup')) && !!D.querySelector('[data-bkdup="' + id + '"]'), clonar: !!(m && m.querySelector('#pvAsig')),
+          resumenVideos: !!(m && [].slice.call(m.querySelectorAll('.pv-meta .pv-pill')).some(function(p){ return /sin video|Todos con video/.test(p.textContent); })) };
+        cerrar(); o.bancoIntacto = JSON.stringify(S.banco) === antes; return o;
+      }
+      if(i.caso === 'semanas'){
+        var r = (S.banco || []).filter(function(x){ return /CrossFit · Mes 1 · Advanced/.test(x.nombre || ''); })[0]; if(!r) return { error: 'sin plantilla' };
+        var antes2 = JSON.stringify(S.banco); H.abrir(r.id);
+        var m2 = D.getElementById('mBankView'), txt = function(){ return m2.querySelector('#pvDia0').innerText; }, dur = function(){ var e = m2.querySelector('#pvDia0 .pv-dur'); return e ? e.textContent : ''; };
+        var t0 = txt(), d0 = dur(), w = m2.querySelectorAll('[data-pvsem]').length; m2.querySelector('[data-pvsem="2"]').click(); m2 = D.getElementById('mBankView');
+        var t2 = txt(), d2 = dur(); m2.querySelector('[data-pvsem="0"]').click();
+        cerrar(); return { semanas: w, cambiaConLaSemana: t0 !== t2, minutosDeLaSemana: d0 !== d2 || t0 === t2, bancoIntacto: JSON.stringify(S.banco) === antes2 };
+      }
+      if(i.caso === 'duracion'){
+        var bb = (S.banco || []).filter(function(x){ return x.id === 'bkstd_jp26_m4_a'; })[0], lb = H.durLb(bb);
+        H.abrir(bb.id); var m3 = D.getElementById('mBankView');
+        var std = [], ext = []; [].slice.call(m3.querySelectorAll('.pv-day .pv-dur')).forEach(function(e){ var x = /Estándar (\d+) min · Extendida (\d+) min/.exec(e.textContent); if(x){ std.push(+x[1]); ext.push(+x[2]); } });
+        cerrar();
+        var rg = function(a){ var lo = Math.min.apply(null, a), hi = Math.max.apply(null, a); return lo === hi ? String(lo) : lo + '–' + hi; };
+        var cf = (S.banco || []).filter(function(x){ return /CrossFit · Mes 1 · Advanced/.test(x.nombre || ''); })[0];
+        var sinMin = (S.banco || []).filter(function(x){ return (x.dias || []).length && !win.jpMinutosPlantilla(x); })[0];
+        return { formatoBB: /^Estándar \d+(–\d+)? · Extendida \d+(–\d+)? min$/.test(lb), coincideConLaVista: std.length > 0 && lb === 'Estándar ' + rg(std) + ' · Extendida ' + rg(ext) + ' min',
+          crossfitSoloTotal: !!cf && /^\d+(–\d+)? min$/.test(H.durLb(cf)), sinMinutosSinChip: !!sinMin && H.durLb(sinMin) === '', etiqueta: lb };
+      }
+      return { error: 'caso desconocido' };
+    } finally { cerrar(); if(prev && prev !== 'banco') win.go(prev); }
+  }
+
   /* v106 · tarjeta y vista con el mismo lector; caché del aviso; alias juntos */
   function v106Caso(i){
     var S = getS(), D = win.document, H = win.CoachBancoHUD, J = function(x){ return JSON.parse(JSON.stringify(x)); };
