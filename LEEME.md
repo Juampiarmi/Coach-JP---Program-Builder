@@ -1,15 +1,29 @@
 # Coach JP · PWA Dual
 
-Los tres archivos de esta carpeta hacen que el sistema se instale como app.
-El `dashboard.html` y la app del alumno ya funcionan solos: si estos archivos
-están al lado, los usan; si no, generan su propio manifiesto y service worker
-en memoria. Con GitHub Pages conviene subirlos.
+## ⚠️ Fuente canónica de la app del entrenador
+
+**`index.html` (raíz del repo) es la única fuente de verdad en producción.**
+Se genera y mantiene a partir de `src/` (`src/coach/`, `src/alumno/`,
+`src/shared/`) vía `tools/build.js` — ese es el flujo real de trabajo, no se
+edita `index.html` a mano.
+
+**`dashboard.html` quedó legacy y desactualizado.** Divergió de `index.html`
+hace tiempo y hoy le faltan funcionalidades que ya están en producción.
+**No renombrarlo ni copiarlo sobre `index.html` bajo ningún concepto** — haría
+retroceder la app del entrenador a una versión vieja. Si en algún momento se
+decide retomarlo o retirarlo definitivamente, que sea una decisión explícita,
+no un efecto secundario de seguir este instructivo al pie de la letra.
+
+Los tres archivos de esta carpeta (`manifest.json`, `sw.js`, íconos) hacen que
+el sistema se instale como app. La app del alumno ya funciona sola: si estos
+archivos están al lado, los usa; si no, genera su propio manifiesto y service
+worker en memoria. Con GitHub Pages conviene subirlos.
 
 ## Cómo se sube a GitHub Pages
 
 ```
 tu-repo/
-├── index.html          ← renombrá acá dashboard.html  (APP DEL ENTRENADOR)
+├── index.html          ← generado desde src/ vía tools/build.js (APP DEL ENTRENADOR)
 ├── manifest.json
 ├── sw.js
 ├── icon-192.png
