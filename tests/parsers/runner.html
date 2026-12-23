@@ -136,6 +136,7 @@
 <script src="cases-v105.js"></script>
 <script src="cases-v106.js"></script>
 <script src="cases-v107.js"></script>
+<script src="cases-v108.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -228,6 +229,7 @@
     v105:         { run: function(i){ return v105Caso(i); }, valor: function(r){ return r; } },
     v106:         { run: function(i){ return v106Caso(i); }, valor: function(r){ return r; } },
     v107:         { run: function(i){ return v107Caso(i); }, valor: function(r){ return r; } },
+    v108:         { run: function(i){ return v108Caso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -3943,6 +3945,59 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     }
     throw new Error('caso desconocido: ' + i.caso);
   }
+  /* v108 · «Cargar video» desde la vista del Banco */
+  function v108Caso(i){
+    var S = getS(), D = win.document, H = win.CoachBancoHUD, CV = win.jpCargarVideoVista;
+    var vista = [].slice.call(D.querySelectorAll('section.view')).filter(function(s){ return s.style.display !== 'none'; })[0], prev = vista ? vista.id.replace(/^v-/, '') : '';
+    var on = function(id){ var m = D.getElementById(id); return !!(m && m.classList.contains('on')); };
+    var cerrar = function(){ ['mEx', 'mBankView'].forEach(function(id){ try{ win.closeModal(id); }catch(e){} }); if(CV) CV.revisar(); };
+    var toast0 = win.toast; win.toast = function(){};
+    var libAntes = JSON.stringify(S.exercises), bancoAntes = JSON.stringify(S.banco);
+    try{
+      if(i.caso === 'cargar'){
+        H.abrir('bkstd_jp26_m4_a');
+        var m = D.getElementById('mBankView'), bs = m.querySelectorAll('.pv-cargar[data-pvcargar]'), pill = function(){ var p = [].slice.call(D.querySelectorAll('#mBankView .pv-meta .pv-pill')).filter(function(x){ return /sin video/.test(x.textContent); })[0]; return p ? parseInt(p.textContent, 10) : 0; };
+        if(!bs.length) return { error: 'sin recuadros' };
+        var b = bs[bs.length - 1], id = b.getAttribute('data-pvcargar'), n0 = pill(), ex = S.exercises.filter(function(x){ return x.id === id; })[0], exAntes = JSON.stringify(ex);
+        m.scrollTop = 700; var y0 = m.scrollTop;
+        b.click();
+        var mx = D.getElementById('mEx'), o = { recuadros: /CARGAR\s*VIDEO/.test(b.textContent), fichaEncima: on('mEx') && mx.classList.contains('pv-encima') && +win.getComputedStyle(mx).zIndex > +win.getComputedStyle(m).zIndex };
+        D.getElementById('eVideo').focus(); o.focoEnLink = D.activeElement && D.activeElement.id === 'eVideo';      /* el foco real se pone a los 120 ms; acá se comprueba que el campo esté listo */
+        D.getElementById('eVideo').value = 'https://youtube.com/shorts/CtrXZ8rGR8E';
+        D.getElementById('btnSaveEx').click(); CV.revisar();
+        m = D.getElementById('mBankView');
+        o.vistaSigue = on('mBankView') && !on('mEx');
+        o.miniatura = !!m.querySelector('[data-pvvid="' + id + '"] img') && !m.querySelector('[data-pvcargar="' + id + '"]');
+        o.unoMenosSinVideo = pill() === n0 - 1; o.mismoScroll = m.scrollTop === y0;
+        var exD = S.exercises.filter(function(x){ return x.id === id; })[0], a = JSON.parse(exAntes), d = JSON.parse(JSON.stringify(exD));
+        var distintos = Object.keys(Object.assign({}, a, d)).filter(function(k){ return JSON.stringify(a[k]) !== JSON.stringify(d[k]); });
+        o.soloElVideo = d.videoId === 'CtrXZ8rGR8E' && distintos.every(function(k){ return k === 'video' || k === 'videoId' || k === 'videoUrl' || (k === 'objetivo' && !a.objetivo && !d.objetivo) || (k === 'disciplinas' && !a.disciplinas); });      /* videoUrl lo deriva la ficha de siempre */
+        if(!o.soloElVideo) o.campos = distintos;
+        S.exercises.splice.apply(S.exercises, [0, S.exercises.length].concat(JSON.parse(libAntes))); try{ win.save(); }catch(e){}      /* se deja la biblioteca como estaba (guardar la ficha también normaliza slug/aliases, como en la Biblioteca) */
+        cerrar(); o.bancoIntacto = JSON.stringify(S.banco) === bancoAntes && JSON.stringify(S.exercises) === libAntes; return o;
+      }
+      if(i.caso === 'escape'){
+        H.abrir('bkstd_jp26_m4_a');
+        var m2 = D.getElementById('mBankView'), b2 = m2.querySelector('.pv-cargar[data-pvcargar]'); if(!b2) return { error: 'sin recuadros' };
+        var html0 = D.getElementById('pvBody').innerHTML; b2.click();
+        D.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); CV.revisar();
+        var o2 = { fichaCerrada: !on('mEx'), vistaSigue: on('mBankView'), sinCambios: D.getElementById('pvBody').innerHTML === html0 && JSON.stringify(S.exercises) === libAntes };
+        cerrar(); return o2;
+      }
+      if(i.caso === 'agregar'){
+        var a3 = null;
+        for(var k = 0; k < S.banco.length && !a3; k++){ H.abrir(S.banco[k].id); a3 = D.querySelector('#mBankView .pv-cargar[data-pvagregar]'); }
+        if(!a3) return { error: 'ninguna plantilla con un ejercicio fuera de la biblioteca' };
+        var nom = a3.getAttribute('data-pvagregar'), n3 = S.exercises.length; a3.click();
+        var o3 = { tituloAnadir: /Añadir/.test(D.getElementById('mExTitle').textContent), nombreEscrito: D.getElementById('eEs').value === nom };
+        win.closeModal('mEx'); CV.revisar();
+        o3.cancelarNoAgrega = S.exercises.length === n3; o3.vistaSigue = on('mBankView');
+        cerrar(); return o3;
+      }
+      return { error: 'caso desconocido' };
+    } finally { win.toast = toast0; cerrar(); if(prev && prev !== 'banco') win.go(prev); }
+  }
+
   /* v107 · una sola vista previa (la completa) y la duración en la tarjeta */
   function v107Caso(i){
     var S = getS(), D = win.document, H = win.CoachBancoHUD;
@@ -4122,7 +4177,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         var txt = q('.pv-bh, .pv-en, .pv-dose, .pv-dh').map(function(e){ return e.textContent; }).join(' ');
         return {
           miniaturas: q('.pv-vid img').length > 0,
-          sinVideoConCartel: q('.pv-vid.nv').length > 0 && q('.pv-vid.nv').every(function(e){ return /SIN VIDEO/.test(e.textContent); }),
+          sinVideoConCartel: q('.pv-vid.nv').length > 0 && q('.pv-vid.nv').every(function(e){ return /SIN VIDEO|CARGAR\s*VIDEO/.test(e.textContent); }),      /* v108: el recuadro de un ejercicio de la biblioteca dice «CARGAR VIDEO» */
           bisetsConUnDescanso: bis.length > 0 && bis.every(function(b){ var r = b.querySelectorAll('.pv-d.rest'); return r.length === 1 && /al cerrar la ronda/.test(r[0].textContent); }),
           rotuloBiset: bis.length > 0 && bis.every(function(b){ return /· (BISET|TRISET|CIRCUITO)$/.test(b.querySelector('.pv-tag').textContent); }),
           emom: em.length === 1 && em[0].querySelector('.pv-tag').textContent === 'CORE · EMOM' && em[0].querySelectorAll('.pv-exv').length === 3,
