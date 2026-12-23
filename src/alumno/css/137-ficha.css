@@ -16,16 +16,13 @@
   --fx-font:'Chakra Petch','Barlow Condensed',system-ui,sans-serif;
 }
 
-/* ---------- selector de vista ---------- */
-.jp-fx-bar{ display:flex; align-items:center; justify-content:space-between; gap:12px; margin:20px 0 14px; font-family:var(--fx-font); }
-.jp-fx-seg{ display:inline-grid; grid-template-columns:1fr 1fr; gap:2px; padding:3px; border:1px solid var(--fx-ln2); border-radius:999px; background:var(--fx-surf); box-shadow:inset 0 1px 0 rgba(255,255,255,.05), 0 10px 24px -16px rgba(0,0,0,.8); -webkit-backdrop-filter:blur(12px) saturate(120%); backdrop-filter:blur(12px) saturate(120%); }
-.jp-fx-seg > button{ position:relative; min-width:104px; min-height:44px; padding:0 20px; border:1px solid transparent; border-radius:999px; background:transparent; color:var(--fx-mu); font:600 12px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; cursor:pointer; transition:color .18s, background .18s, border-color .18s; }
-.jp-fx-seg > button[aria-pressed="true"]{ color:#fff; background:linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.04)); border-color:rgba(255,255,255,.14); box-shadow:inset 0 1px 0 rgba(255,255,255,.08); }
-.jp-fx-seg > button[aria-pressed="true"]::after{ content:''; position:absolute; left:50%; bottom:7px; width:14px; height:2px; margin-left:-7px; border-radius:2px; background:var(--fx-or); }
+/* ---------- acción secundaria: Imprimir / PDF (la tabla es la vista del día, sin selector) ---------- */
+.jp-fx-bar{ display:flex; align-items:center; justify-content:flex-end; margin:14px 0 8px; font-family:var(--fx-font); }
+.jp-fx-bar[hidden]{ display:none; }
 .jp-fx-print{ flex:0 0 auto; width:44px; height:44px; display:grid; place-items:center; padding:0; border:1px solid var(--fx-ln); border-radius:12px; background:transparent; color:var(--fx-mu); cursor:pointer; transition:color .18s, border-color .18s, background .18s; }
 .jp-fx-print svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; }
 .jp-fx-print:hover{ color:var(--fx-gold); border-color:rgba(229,195,120,.4); background:rgba(229,195,120,.05); }
-.jp-fx-seg > button:focus-visible, .jp-fx-print:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:2px; }
+.jp-fx-print:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:2px; }
 
 /* con la tabla a la vista, las tarjetas se esconden (siguen en el DOM: registro, reloj y videos intactos) */
 html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
@@ -55,6 +52,10 @@ html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
 .jp-fx-vals{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); column-gap:8px; align-items:center; padding:0 16px 0 18px; }
 .jp-fx-vals > *{ min-width:0; text-align:center; }
 .jp-fx-lb{ padding-top:9px; padding-bottom:9px; border-top:1px solid var(--fx-ln); border-bottom:1px solid var(--fx-ln); background:rgba(8,13,28,.28); color:var(--fx-mu); font:600 9.5px/1.2 var(--fx-font); letter-spacing:.16em; }
+.jp-fx-lb > [data-col="sets"]{ color:#A9B6D3; }
+.jp-fx-lb > [data-col="reps"]{ color:rgba(249,115,22,.88); }
+.jp-fx-lb > [data-col="carga"]{ color:rgba(229,195,120,.9); }
+.jp-fx-lb > [data-col="pausa"]{ color:rgba(56,189,248,.88); }
 .jp-fx-row{ position:relative; }
 .jp-fx-row + .jp-fx-row::before, .jp-fx-sub + .jp-fx-row::before{ content:''; position:absolute; top:0; left:18px; right:16px; height:1px; background:var(--fx-ln); }
 .jp-fx-row .jp-fx-vals{ padding-top:2px; padding-bottom:14px; min-height:44px; }
@@ -78,6 +79,16 @@ html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
 .jp-fx-ic:hover::before{ border-color:rgba(168,190,255,.3); background:rgba(255,255,255,.06); }
 .jp-fx-tip:hover::before{ border-color:rgba(229,195,120,.35); background:rgba(229,195,120,.06); }
 .jp-fx-ic-no{ cursor:default; } .jp-fx-ic-no::before{ display:none; }
+/* video con miniatura (v110): 60 × 44 de toque, miniatura 56 × 38 con play sutil; sin miniatura queda el ícono de línea */
+.jp-fx-vid, .jp-fx-acc > .jp-fx-ic-no{ width:60px; }
+.jp-fx-vth{ position:absolute; top:3px; left:2px; width:56px; height:38px; border-radius:9px; background:#0B1226 center/cover no-repeat; border:1px solid var(--fx-ln2); opacity:0; overflow:hidden; transition:opacity .25s ease; pointer-events:none; }
+.jp-fx-vth::after{ content:''; position:absolute; inset:0; background:linear-gradient(180deg, rgba(8,13,28,.04), rgba(8,13,28,.42)); }
+.jp-fx-vth.jp-vth-ok{ opacity:1; }
+.jp-fx-vid:has(> .jp-vth-ok)::before{ display:none; }
+.jp-fx-vid:has(> .jp-vth-ok) svg{ width:9px; height:9px; padding:5px 4px 5px 6px; margin:0; border-radius:50%; background:rgba(8,13,28,.58); box-shadow:0 0 0 1px rgba(255,255,255,.32); fill:#fff; box-sizing:content-box; }
+.jp-fx-vid:has(> .jp-vth-ok):hover .jp-fx-vth{ border-color:rgba(56,189,248,.55); }
+.jp-fx-vid:has(> .jp-vth-ok):focus-visible{ outline-offset:0; }
+@media (prefers-reduced-motion:reduce){ .jp-fx-vth{ transition:none; } }
 .jp-fx-ej:focus-visible, .jp-fx-ic:focus-visible, .jp-fx-rest:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:-2px; border-radius:10px; }
 
 /* valores: métricas tabulares grandes, texto secundario liviano */
@@ -112,7 +123,7 @@ html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
 
 /* tarjeta a la que se llegó desde la tabla */
 .jp-fx-foco{ outline:2px solid #EE5A12; outline-offset:4px; border-radius:12px; transition:outline-color .6s; }
-.jp-fx-volver{ position:fixed; left:50%; bottom:calc(84px + env(safe-area-inset-bottom, 0px)); transform:translateX(-50%); z-index:60; min-height:44px; padding:0 20px; border-radius:22px; border:1px solid var(--fx-ln2); background:var(--fx-surf); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); color:#fff; font:600 12px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 14px 32px -12px rgba(0,0,0,.8); cursor:pointer; }
+.jp-fx-volver{ position:fixed; left:50%; top:calc(10px + env(safe-area-inset-top, 0px)); bottom:auto; transform:translateX(-50%); z-index:60; transition:top .2s ease; min-height:44px; padding:0 20px; border-radius:22px; border:1px solid var(--fx-ln2); background:linear-gradient(180deg, rgba(22,31,62,.95), rgba(11,17,37,.97)); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); color:#fff; font:600 12px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 14px 32px -12px rgba(0,0,0,.8); cursor:pointer; }
 .jp-fx-volver[hidden]{ display:none; }
 
 /* ---------- panel de tips de coaching (hoja inferior) ---------- */
@@ -139,15 +150,19 @@ html.jp-claro .jp-fx-bar, html.jp-claro .jp-fx, html.jp-claro .jp-fx-tips, html.
 html.jp-claro .jp-fx-blk{ border-color:rgba(11,21,48,.09); background:radial-gradient(90% 34% at 100% 0%, var(--fx-glow), transparent 70%), var(--fx-surf); box-shadow:0 1px 0 rgba(255,255,255,.9) inset, 0 18px 36px -26px rgba(11,21,48,.35), 0 2px 6px -3px rgba(11,21,48,.12); }
 html.jp-claro .jp-fx-wu{ --fx-ac:#5E6C8C; }
 html.jp-claro .jp-fx-lb{ background:rgba(11,21,48,.025); }
+html.jp-claro .jp-fx-lb > [data-col="sets"]{ color:#4F5D7D; }
+html.jp-claro .jp-fx-lb > [data-col="reps"]{ color:#C2410C; }
+html.jp-claro .jp-fx-lb > [data-col="carga"]{ color:#8A6514; }
+html.jp-claro .jp-fx-lb > [data-col="pausa"]{ color:#0369A1; }
 html.jp-claro .jp-fx-carga{ color:#1C2945; }
-html.jp-claro .jp-fx-seg > button[aria-pressed="true"]{ color:#0B1530; background:#fff; border-color:rgba(11,21,48,.12); box-shadow:0 2px 6px -2px rgba(11,21,48,.18); }
 html.jp-claro .jp-fx-rest > span{ color:#0B1530; background:rgba(3,105,161,.06); border-color:rgba(3,105,161,.3); box-shadow:none; }
 html.jp-claro .jp-fx-reloj{ color:#7A5A12; background:linear-gradient(180deg, rgba(194,65,12,.09), rgba(194,65,12,.02)); border-color:rgba(148,112,31,.5); }
 html.jp-claro .jp-fx-reloj svg{ fill:#C2410C; }
 html.jp-claro .jp-fx-nota{ background:rgba(148,112,31,.06); border-color:rgba(148,112,31,.18); }
 html.jp-claro .jp-fx-tips{ background:rgba(11,21,48,.32); }
 html.jp-claro .jp-fx-tips-box{ background:#fff; box-shadow:0 -18px 40px -18px rgba(11,21,48,.3); }
-html.jp-claro .jp-fx-volver{ color:#0B1530; }
+html.jp-claro .jp-fx-volver{ color:#0B1530; background:#fff; box-shadow:0 10px 26px -12px rgba(11,21,48,.35); }
+html.jp-claro .jp-fx-vth{ background-color:#E6EBF5; border-color:rgba(11,21,48,.14); }
 
 /* ---------- hoja para imprimir (A4, blanca, sin botones) ---------- */
 #jpFxPrint{ display:none; }

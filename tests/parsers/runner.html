@@ -4668,12 +4668,15 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     var antes = foto(), out;
     try{
       if(i.caso === 'barra'){
-        F.poner('tarjetas'); var bar = dv.querySelector('.jp-fx-bar'), b0 = bar ? $('button', bar) : [];
-        F.poner('ficha'); var bar1 = dv.querySelector('.jp-fx-bar'), b1 = bar1 ? $('button', bar1) : [], fx = dv.querySelector('.jp-fx');
-        out = { hayBarra: !!bar && b0.length === 3, textos: b1.map(function(b){ return tx(b) || b.getAttribute('aria-label'); }).join('|'), sinJerga: !/ficha|directiva/i.test(tx(bar1)), botones44: b1.length === 3 && b1.every(function(b){ return b.getBoundingClientRect().height >= 44; }),
+        var inicial = F.modo(); F.pintar(); var bar1 = dv.querySelector('.jp-fx-bar'), b1 = bar1 ? $('button', bar1) : [], fx = dv.querySelector('.jp-fx');
+        out = { porDefecto: inicial === 'ficha' && F.modo() === 'ficha', sinSelector: !d.querySelector('[data-fxmodo], .jp-fx-seg') && !/Detalle/.test(tx(bar1)), textos: b1.map(function(b){ return tx(b) || b.getAttribute('aria-label'); }).join('|'), sinJerga: !/ficha|directiva/i.test(tx(bar1)), botones44: b1.length === 1 && b1.every(function(b){ return b.getBoundingClientRect().height >= 44; }),
           fichaOculta: !!fx && ve(fx), tarjetasOcultas: !ve(dv.querySelector('.blocks-stack')) && $('.blocks-stack > .block', dv).length > 0,
           unBloquePorBloque: !!fx && $('.jp-fx-blk', fx).length === $('.blocks-stack > .block', dv).length };
-        F.poner('tarjetas'); out.vuelveATarjetas = ve(dv.querySelector('.blocks-stack')) && !ve(dv.querySelector('.jp-fx'));
+        /* otro día (tras abrir una tarjeta): la sesión vuelve a la tabla */
+        F.poner('tarjetas'); var d2 = d.createElement('div'); d2.className = 'day-view'; d2.innerHTML = '<div class="blocks-stack"></div>'; dv.parentNode.appendChild(d2);
+        dv.classList.remove('active'); d2.classList.add('active'); F.pintar(); var vuelta = F.modo() === 'ficha';
+        d2.classList.remove('active'); dv.classList.add('active'); d2.remove(); F.pintar();
+        out.otroDiaVuelveATabla = vuelta && F.modo() === 'ficha' && ve(dv.querySelector('.jp-fx'));
       } else if(i.caso === 'filas'){
         var M = F.filas(dv), ej = [], ok = { s: true, r: true, p: true };
         M.forEach(function(h){ h.filas.forEach(function(f){ if(f.tipo === 'ej' && f.el && f.el.matches('.jp-sb-ex, .jp-sb-subex-resumen')) ej.push(f); }); });
@@ -4721,6 +4724,78 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           d.activeElement.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
           out.cierraEscape = !d.getElementById('jpFxTips'); }
         out.sinBotonSinTips = filasSin.every(function(r){ var id2 = r.getAttribute('data-fxrow'), f2 = null; F.filas(dv).forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(bi + ':' + fi === id2) f2 = f; }); }); return !f2 || !f2.tips || !f2.tips.length; });
+      } else if(i.caso === 'miniatura'){
+        var u0 = dv.querySelector('.jp-sb-ex .jp-sb-ex-head'); if(u0 && !u0.querySelector('.jp-ux-vid[data-yt]')){ var vx = d.createElement('button'); vx.type = 'button'; vx.className = 'jp-ux-vid'; vx.setAttribute('data-yt', 'tv110video0'); u0.appendChild(vx); }
+        F.poner('ficha'); F.pintar(); var vb2 = $('.jp-fx [data-fxvid]', dv), M2 = F.filas(dv), igual = true, cols = true;
+        vb2.forEach(function(b){ var f = null, idv = b.getAttribute('data-fxvid'); M2.forEach(function(h, bi){ h.filas.forEach(function(x, fi){ if(bi + ':' + fi === idv) f = x; }); });
+          var th = b.querySelector('.jp-fx-vth'); if(!f || !f.vidBtn || !th || th.getAttribute('data-yt') !== f.vidBtn.getAttribute('data-yt')) igual = false; });
+        var b0 = vb2[0], th0 = b0 && b0.querySelector('.jp-fx-vth'), r0 = b0 && b0.getBoundingClientRect();
+        out = { conVideo: vb2.length > 0, mismoVideo: vb2.length > 0 && igual, toque44: !!r0 && r0.width >= 44 && r0.height >= 44 };
+        if(th0){ th0.style.transition = 'none'; th0.classList.remove('jp-vth-ok');
+          out.sinMiniaturaIcono = w.getComputedStyle(b0, '::before').display !== 'none' && w.getComputedStyle(th0).opacity === '0';
+          th0.classList.add('jp-vth-ok'); var sv = b0.querySelector('svg');
+          out.conMiniaturaPlaySutil = w.getComputedStyle(b0, '::before').display === 'none' && w.getComputedStyle(th0).opacity === '1' && sv.getBoundingClientRect().width <= 22;
+          th0.classList.remove('jp-vth-ok'); }
+        /* con o sin video, los valores de cada fila siguen bajo su rótulo */
+        $('.jp-fx-blk', dv).forEach(function(bk){ var lb = bk.querySelector('.jp-fx-lb'); if(!lb) return; var cen = {}; $('span[data-col]', lb).forEach(function(s){ var r = s.getBoundingClientRect(); cen[s.getAttribute('data-col')] = r.left + r.width / 2; });
+          $('.jp-fx-row .jp-fx-vals [data-col]', bk).forEach(function(c){ var r = c.getBoundingClientRect(); if(Math.abs(r.left + r.width / 2 - cen[c.getAttribute('data-col')]) > 1) cols = false; }); });
+        out.noCorreColumnas = cols;
+      } else if(i.caso === 'registro'){
+        var R = w.jpRegDia, T = w.jpTablero, H = d.documentElement; if(!R) throw new Error('la app del alumno no expone jpRegDia');
+        R.cerrar(true); R.poner(); var mas = d.querySelector('#hdCompact .jp-rg-mas') || d.querySelector('.jp-rg-mas'), rm = mas && mas.getBoundingClientRect();
+        out = { hayMas: !!mas, mas44: !!rm && rm.width >= 44 && rm.height >= 44 };
+        H.classList.add('jp-fx-imprimiendo'); out.ocultoAlImprimir = !!mas && !ve(mas); H.classList.remove('jp-fx-imprimiendo');
+        var cards = $('.jp-qc', dv).filter(function(c){ return !!c.querySelector('.jp-tb > .jp-tb-t:not(.jp-qc-add)'); });
+        mas.click(); var m = d.getElementById('jpRegDia'), ejs = m ? $('[data-rgej]', m) : [];
+        out.listaTodos = cards.length > 0 && ejs.length === cards.length && R.modelo().every(function(e, j){ return e.card === cards[j]; });
+        if(ejs[0]) ejs[0].click(); var ss = $('#jpRegDia [data-rgs]'), t0 = cards[0] ? $('.jp-tb > .jp-tb-t:not(.jp-qc-add)', cards[0]) : [];
+        out.desplegaSeries = ss.length > 0 && d.querySelector('#jpRegDia [data-rgej]').getAttribute('aria-expanded') === 'true';
+        out.mismasSeries = ss.length === t0.length && ss.every(function(s, j){ return tx(s.querySelector('small')) === tx(t0[j].querySelector('small')); });
+        var s0 = ss.filter(function(s){ return !s.disabled; })[0]; if(s0) s0.click();
+        var st = T && T.estado(), it = st && st.items && st.items[0];
+        out.abreLaHojaDeLaTarjeta = H.classList.contains('jp-tbs-on') && !!it && it.qk === cards[0].getAttribute('data-qk');
+        var sh = d.getElementById('jpTbSheet'); out.debajoDeLaHoja = !!sh && +w.getComputedStyle(d.getElementById('jpRegDia')).zIndex < +w.getComputedStyle(sh).zIndex;
+        T.cerrar(); H.classList.remove('jp-tbs-on');
+        d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); out.cierraEscape = !d.getElementById('jpRegDia');
+        R.cerrar(true);
+      } else if(i.caso === 'sincarga'){
+        var R3 = w.jpRegDia, T3 = w.jpTablero, H3 = d.documentElement;
+        /* dos bloques más en el día de prueba: peso corporal + isométrico (sin kg) y un remo con la «x» suelta del importador */
+        [{ id: 'tv110c', title: 'Core', items: ['Flexiones', '3x12 | RIR 2'] }, { id: 'tv110d', title: 'Core 2', items: ['Plancha', '3x30s'] }, { id: 'tv110e', title: 'Remo', items: ['Remo con barra x', '3x8 | RIR 2'] }].forEach(function(bl){
+          var b = d.createElement('div'); b.className = 'block cat-strength'; b.innerHTML = '<div class="block-header"><span class="block-header-text">' + bl.title + '</span></div><div class="block-body"></div>';
+          dv.querySelector('.blocks-stack').appendChild(b); w.jpPizarraSports(b, Object.assign({ category: 'strength', modalidad: 'fuerza', objective: '', tips: '' }, bl), 0, 'dia1'); });
+        var cs3 = $('.jp-qc', dv).filter(function(c){ return !!c.querySelector('.jp-tb > .jp-tb-t:not(.jp-qc-add)'); }), con3 = cs3.filter(function(c){ return !c.classList.contains('sinkg'); }), sin3 = cs3.filter(function(c){ return c.classList.contains('sinkg'); });
+        var nT = 0; con3.forEach(function(c){ nT += $('.jp-tb > .jp-tb-t:not(.jp-qc-add)', c).length; });
+        R3.cerrar(true); R3.abrir(); var m3 = d.getElementById('jpRegDia'), sec = m3.querySelector('[data-rgsec]');
+        out = { principalSoloConCarga: sin3.length >= 2 && con3.length > 0 && $('.jp-rg-cuerpo > .jp-rg-l [data-rgej]', m3).length === con3.length,
+          contadorSoloConCarga: tx(m3.querySelector('.jp-rg-tot')) === '0/' + nT,
+          seccionPlegada: !!sec && sec.getAttribute('aria-expanded') === 'false' && !m3.querySelector('.jp-rg-sec [data-rgej]') && new RegExp(String(sin3.length)).test(tx(sec)) };
+        if(sec) sec.click(); var se = $('#jpRegDia .jp-rg-sec [data-rgej]');
+        out.seccionAbre = se.length === sin3.length && d.querySelector('#jpRegDia [data-rgsec]').getAttribute('aria-expanded') === 'true' && tx(d.querySelector('#jpRegDia .jp-rg-tot')) === '0/' + nT;
+        if(se[0]) se[0].click(); var s3 = $('#jpRegDia .jp-rg-sec [data-rgs]').filter(function(x){ return !x.disabled; })[0]; if(s3) s3.click();
+        var sh3 = d.getElementById('jpTbSheet'); out.hojaSinKg = H3.classList.contains('jp-tbs-on') && !!sh3 && !sh3.querySelector('.jp-tbs-uni') && !sh3.querySelector('[data-k="kg"], .jp-tbs-r:not(.uno)');
+        T3.cerrar(); H3.classList.remove('jp-tbs-on'); R3.cerrar(true);
+        /* criterio de CrossFit (el mismo que decide si la tarjeta pide kg) */
+        var disc = w.COACH_DISCIPLINA; w.COACH_DISCIPLINA = 'crossfit'; var cf = {};
+        try{ ['Prone Barbell Row', 'Double Cross-overs', 'Single Cross-overs', 'Freestanding Shoulder Taps', '7.5m Handstand Walk', 'Row', 'Weighted Strict Bar Dips'].forEach(function(n){ cf[n] = w.jpModoInput(n); }); } finally { w.COACH_DISCIPLINA = disc; }
+        out.criterioCF = cf; out.ruedaPesoCorporal = w.jpModoInput('Rueda abdominal');
+        var nr = $('.jp-qc-n', dv).map(tx).filter(function(t){ return /^Remo con barra/.test(t); })[0]; out.nombreSinX = nr || '';
+        var fk = d.createElement('div'); fk.className = 'jp-qc'; fk.setAttribute('data-qk', 'tv110x'); fk.setAttribute('data-qi', '0'); fk.innerHTML = '<div class="jp-tb" aria-label="Series de Cruce en X"><button type="button" class="jp-tb-t" data-sj="1"><small>Serie 1</small>—</button></div>';
+        dv.querySelector('.blocks-stack').appendChild(fk); out.cruceEnXQueda = (R3.modelo().filter(function(e){ return e.card === fk; })[0] || {}).nombre || ''; fk.remove();
+      } else if(i.caso === 'rotulos'){
+        F.poner('ficha'); F.pintar(); var lb = dv.querySelector('.jp-fx-lb'), col = function(k){ var s = lb && lb.querySelector('[data-col="' + k + '"]'); return s ? w.getComputedStyle(s).color : ''; };
+        var K = ['sets', 'reps', 'carga', 'pausa'], osc = K.map(col), gris = lb ? w.getComputedStyle(lb).color : '';
+        d.documentElement.classList.add('jp-claro'); var cla = K.map(col); d.documentElement.classList.remove('jp-claro');
+        var uniq = function(a){ return a.filter(function(x, j){ return x && a.indexOf(x) === j; }).length; };
+        out = { cuatroTonos: uniq(osc) === 4, nadaGris: osc.every(function(c){ return c && c !== gris; }), claroDistinto: uniq(cla) === 4 && cla.every(function(c, j){ return c !== osc[j]; }) };
+        /* hoja A4: sus rótulos no heredan el tinte */
+        var ph = d.createElement('div'); ph.innerHTML = '<div class="jp-fxp-cols"><span>Ejercicio</span><span>Sets</span><span>Reps</span><span>Carga</span><span>Pausa</span></div>'; d.body.appendChild(ph);
+        var pc = [].map.call(ph.querySelectorAll('span'), function(s){ return w.getComputedStyle(s).color; }); ph.remove(); out.hojaA4Neutra = uniq(pc) === 1;
+        var hd = d.getElementById('hdCompact'), af = hd && w.getComputedStyle(hd, '::after'), shb = hd && hd.querySelector('.hdc-shield') && w.getComputedStyle(hd.querySelector('.hdc-shield'), '::before');
+        out.cabeceraHud = !!af && af.content !== 'none' && /gradient/.test(af.backgroundImage) && !!shb && (shb.content === 'none' || shb.display === 'none');      /* filete sí; el escudo sigue limpio (pulido.10) */
+        /* las reglas de impresión del filete y las marcas existen (la emulación de @media print no está al alcance del runner) */
+        var reglaPrint = false; [].forEach.call(d.styleSheets, function(ss){ try{ [].forEach.call(ss.cssRules, function(r){ if(r.media && /print/.test(r.media.mediaText) && /#hdCompact::after/.test(r.cssText) && /display: none/.test(r.cssText)) reglaPrint = true; }); }catch(e){} });
+        out.hudFueraDeImpresion = reglaPrint;
       } else if(i.caso === 'escape'){
         var t = d.createElement('div'); t.className = 'day-view active'; t.style.cssText = 'position:absolute;left:-9999px;width:380px';
         t.innerHTML = '<div class="blocks-stack"><div class="block cat-warmup"><div class="block-header"><span class="block-header-text">Calor</span></div><div class="jp-sb-plain"><span class="jp-sb-plain-nombre">&lt;img src=x onerror=alert(1)&gt; x 10</span></div></div></div>';
@@ -6244,7 +6319,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           !/92, 225, 255|238, 90, 18/.test(cs(B62.querySelector('.jp-tb-rt:not(.on):not(.nx)')).borderTopColor);      /* v63: pendiente en vidrio neutro */
         var cq = F62.querySelector('.jp-qc'); T62.abrir([{ qk: cq.getAttribute('data-qk'), qi: parseInt(cq.getAttribute('data-qi'), 10), j: 2 }], 'Press de banca', '01 · serie 2', 'serie 2');
         var sh62 = d.getElementById('jpTbSheet'), ok62 = sh62.querySelector('.jp-tbs-ok'), okr62 = sh62.querySelector('.jp-tbs-okr'), uni62 = sh62.querySelector('.jp-tbs-uni button.on');
-        o.hojaSinRuido = [].every.call(sh62.querySelectorAll('.jp-tbs-stp small i'), function(x){ return cs(x).display === 'none'; }) && !!sh62.querySelector('.jp-tbs-ley') && cs(sh62.querySelector('.jp-tbs-ley')).display !== 'none';
+        o.hojaSinRuido = [].every.call(sh62.querySelectorAll('.jp-tbs-stp small i'), function(x){ return cs(x).display === 'none'; }) && !sh62.querySelector('.jp-tbs-ley');      /* v110: tampoco la leyenda fija de ejemplo */
         o.botonesEnVidrio = !!ok62 && alfa62(cs(ok62).backgroundColor) <= .2 && /92, 225, 255/.test(cs(ok62).borderTopColor) && ok62.getBoundingClientRect().height >= 56 &&
           (!okr62 || (!/rgb\(238, 90, 18\)|rgb\(255, 106, 31\)/.test(cs(okr62).backgroundImage) && /rgba\(238, 90, 18, 0\.[0-3]/.test(cs(okr62).backgroundImage) && alfa62(cs(okr62).backgroundColor) <= .2 && okr62.getBoundingClientRect().height >= 56)) &&
           (!uni62 || alfa62(cs(uni62).backgroundColor) <= .3);
