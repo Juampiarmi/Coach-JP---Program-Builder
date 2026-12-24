@@ -229,3 +229,19 @@ test('diagnóstico: pide el verify token y no muestra claves', async () => {
   assert.equal(JSON.parse(body).cuenta.code, 190);
   assert.doesNotMatch(body + asked, /IGtoken|app-secret/);
 });
+
+test('diagnóstico: informa los webhooks de la app sin mostrar el secreto ni los DM', async () => {
+  process.env.IG_ACCESS_TOKEN = 'EAApagina';
+  global.fetch = async (url) => {
+    if (url.includes('debug_token')) return Response.json({ data: { type: 'PAGE', app_id: '99', is_valid: true } });
+    if (url.includes('/99/subscriptions')) return Response.json({ data: [{ object: 'page', active: true, callback_url: 'u', fields: [{ name: 'messages' }] }] });
+    if (url.includes('/conversations')) return Response.json({ data: [{ id: 'privado', updated_time: '2026-12-24' }] });
+    if (url.includes('/me?')) return Response.json({ id: '2', name: 'Coach JP' });
+    return Response.json({ error: { message: 'x', code: 100 } }, { status: 400 });
+  };
+  const body = await (await GET(new Request(`${URL_BASE}?diagnostico=verif`))).text();
+  const data = JSON.parse(body);
+  assert.deepEqual(data.webhooksDeLaApp, [{ objeto: 'page', activo: true, url: 'u', campos: ['messages'] }]);
+  assert.deepEqual(data.paginas[0].accesoALosDM, { ok: true, ultimaActividad: '2026-12-24' });
+  assert.doesNotMatch(body, /EAA|app-secret|privado/);
+});

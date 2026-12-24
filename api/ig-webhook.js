@@ -42,8 +42,8 @@ const logError = (...args) => console.error('[ig-webhook] ERROR:', ...args);
 const accessToken = () => env('IG_ACCESS_TOKEN').replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '').trim();
 // Los tokens de Facebook Login (usuario o página) empiezan con EAA; los de Instagram Login, con IG.
 const isFacebookToken = (token) => token.startsWith('EAA');
-const graphUrl = (token, path) =>
-  `https://${isFacebookToken(token) ? 'graph.facebook.com' : 'graph.instagram.com'}/${GRAPH_VERSION}/${path}`;
+const graphHost = (token) => (isFacebookToken(token) ? 'graph.facebook.com' : 'graph.instagram.com');
+const graphUrl = (token, path, host = graphHost(token)) => `https://${host}/${GRAPH_VERSION}/${path}`;
 const text = (body, status) =>
   new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -133,9 +133,9 @@ function toDirectMessage({ reply, actions }) {
 }
 
 /* Consulta de solo lectura a Meta. Devuelve los datos o { status, error, code }. */
-async function askMeta(token, path) {
+async function askMeta(token, path, host) {
   try {
-    const res = await fetch(graphUrl(token, path), {
+    const res = await fetch(graphUrl(token, path, host), {
       headers: { Authorization: `Bearer ${token}` },
       signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
     });
@@ -196,6 +196,15 @@ async function answer({ senderId, accountId, text: message }) {
   }
 }
 
+/* Qué objetos y campos manda Meta a este webhook. Solo se puede consultar con el secreto de la app. */
+async function getAppSubscriptions(appId) {
+  const [secret] = env('META_APP_SECRET').split(',').map((s) => s.trim()).filter(Boolean);
+  if (!appId || !secret) return 'cargar META_APP_SECRET para poder consultarlo';
+  const result = await askMeta(`${appId}|${secret}`, `${appId}/subscriptions`, 'graph.facebook.com');
+  if (!result.data) return result;
+  return result.data.map((s) => ({ objeto: s.object, activo: s.active, url: s.callback_url, campos: (s.fields || []).map((f) => f.name) }));
+}
+
 /* Dice qué variables faltan, de quién es el token, qué permisos tiene y qué está suscripto. */
 async function diagnose() {
   const token = accessToken();
@@ -222,17 +231,27 @@ async function diagnose() {
     ? { tipo: info.data.type, app: info.data.application, valido: info.data.is_valid, vence: date(info.data.expires_at), permisos: info.data.scopes }
     : info;
   // Se copian los campos uno por uno para no devolver nunca el access_token de la página.
-  const describe = async (page, pageToken) => ({
-    nombre: page.name,
-    instagram: page.instagram_business_account || 'sin cuenta de Instagram vinculada',
-    suscripciones: pageToken ? await askMeta(pageToken, `${page.id}/subscribed_apps`) : 'el token no da acceso a la página',
-  });
+  const describe = async (page, pageToken) => {
+    const summary = { nombre: page.name, instagram: page.instagram_business_account || 'sin cuenta de Instagram vinculada' };
+    if (!pageToken) return { ...summary, acceso: 'el token no da acceso a la página' };
+    const [subscriptions, chats] = await Promise.all([
+      askMeta(pageToken, `${page.id}/subscribed_apps`),
+      askMeta(pageToken, `${page.id}/conversations?platform=instagram&fields=updated_time&limit=1`),
+    ]);
+    return {
+      ...summary,
+      suscripciones: subscriptions,
+      // Solo la fecha: alcanza para saber si la app ve los DM, sin mostrar con quién ni qué dicen.
+      accesoALosDM: chats.data ? { ok: true, ultimaActividad: chats.data[0]?.updated_time || 'sin conversaciones' } : chats,
+    };
+  };
   if (pages.data) {
     result.paginas = await Promise.all(pages.data.map((page) => describe(page, page.access_token)));
   } else {
     const page = await askMeta(token, 'me?fields=id,name,instagram_business_account{id,username}');
     result.paginas = page.id ? [await describe(page, token)] : page;
   }
+  result.webhooksDeLaApp = await getAppSubscriptions(info.data?.app_id);
   return result;
 }
 
@@ -252,7 +271,10 @@ exports.GET = async function GET(request) {
   const isToken = (value) => Boolean(expected) && isEqual(value || '', expected);
 
   if (query.has('diagnostico')) {
-    return isToken(query.get('diagnostico')) ? text(JSON.stringify(await diagnose(), null, 2), 200) : text('Forbidden', 403);
+    const allowed = isToken(query.get('diagnostico'));
+    log('Diagnóstico:', allowed ? 'autorizado' : 'rechazado, el valor no coincide con IG_VERIFY_TOKEN');
+    if (!allowed) return text('El valor de ?diagnostico= no coincide con IG_VERIFY_TOKEN. Tiene que ser exactamente el mismo, sin nada agregado.', 403);
+    return text(JSON.stringify(await diagnose(), null, 2), 200);
   }
   const valid = query.get('hub.mode') === 'subscribe' && isToken(query.get('hub.verify_token'));
   log('Verificación de Meta:', valid ? 'correcta' : 'rechazada');
