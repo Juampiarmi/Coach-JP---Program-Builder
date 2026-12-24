@@ -21,7 +21,7 @@ const MAX_MESSAGES = 12;        // cuánto historial se le manda al modelo
 const MAX_CHARS = 600;          // largo máximo de cada mensaje del visitante
 const MAX_REPLY_CHARS = 2000;   // largo máximo de cada respuesta previa reenviada
 const RATE_LIMIT = 12;          // mensajes por minuto y por IP
-const MODEL_TIMEOUT_MS = 12000;
+const MODEL_TIMEOUT_MS = 8000;  // por intento; son hasta 3 y la función corta a los 30 s
 
 const SYSTEM_INSTRUCTION = `
 Sos el asistente con IA de la web de Coach JP. Respondés en primera persona, con la voz de Juan Pablo (Coach JP).
@@ -188,9 +188,12 @@ module.exports = async function handler(req, res) {
   } catch { /* cae en el 400 */ }
   if (!contents) return res.status(400).json({ error: 'invalid_messages' });
 
-  const models = [...new Set([(process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL, FALLBACK_MODEL])];
+  const main = (process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL;
   let lastStatus;
-  for (const model of models) {
+  // Principal, un reintento del principal y, por último, el de respaldo.
+  for (const [attempt, model] of [main, main, FALLBACK_MODEL].entries()) {
+    // Reintentar el mismo modelo solo sirve si se demoró o tuvo una caída (5xx).
+    if (attempt === 1 && lastStatus < 500) continue;
     try {
       return res.status(200).json(await askGemini(model, apiKey, contents));
     } catch (err) {

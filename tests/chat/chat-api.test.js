@@ -26,6 +26,7 @@ function mockGemini(...responses) {
   global.fetch = async (url, init) => {
     calls.push({ url, init, body: JSON.parse(init.body) });
     const r = responses[Math.min(calls.length, responses.length) - 1];
+    if (r instanceof Error) throw r;
     return typeof r === 'number'
       ? new Response('error', { status: r })
       : Response.json({ candidates: r === null ? [] : [{ content: { parts: [{ text: r }] } }] });
@@ -87,9 +88,26 @@ test('modelo: usa GEMINI_MODEL y pasa al de respaldo si falla', async () => {
   assert.equal(calls.length, 2);
 });
 
+test('reintenta el modelo principal si se demora o tiene una caída', async () => {
+  const timeout = new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  for (const failure of [timeout, 503]) {
+    mockGemini(failure, 'ok');
+    assert.equal((await call()).body.reply, 'ok');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].url, calls[1].url);
+  }
+  mockGemini(timeout, timeout, 'respaldo');
+  assert.equal((await call()).body.reply, 'respaldo');
+  assert.notEqual(calls[2].url, calls[0].url);
+  mockGemini(timeout);
+  assert.equal((await call()).status, 502);
+  assert.equal(calls.length, 3);
+});
+
 test('errores: cuota, clave inválida, sin clave y respuesta vacía', async () => {
   mockGemini(429);
   assert.equal((await call()).status, 429);
+  assert.equal(calls.length, 2); // sin cuota no se insiste con el mismo modelo
   mockGemini(403);
   assert.equal((await call()).status, 502);
   assert.equal(calls.length, 1);
