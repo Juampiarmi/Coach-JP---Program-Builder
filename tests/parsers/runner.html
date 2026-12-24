@@ -232,6 +232,7 @@
     v107:         { run: function(i){ return v107Caso(i); }, valor: function(r){ return r; } },
     v108:         { run: function(i){ return v108Caso(i); }, valor: function(r){ return r; } },
     v109:         { run: function(i){ return v109Caso(i); }, valor: function(r){ return r; } },
+    tplVersion:   { run: function(){ return tplVersionCaso(); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
     eliteEd:      { run: function(i){ return eliteEdit(i); }, valor: function(r){ return r; } },
@@ -4806,6 +4807,13 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     } finally { if(F.modo() !== 'tarjetas') F.poner('tarjetas'); dv.remove(); if(real) real.classList.add('active'); F.pintar(); }
     out.noGuarda = foto() === antes;
     return out;
+  }
+  /* sello de versión de plantilla del Builder: lee meta.tplVersion de cada plan (acá, planes de mentira; no guarda nada) */
+  function tplVersionCaso(){
+    var orig = win.plan, P = { tA: { meta: { tplVersion: '3.5' } }, tB: { meta: { tplVersion: win.JP_TPL_VERSION } }, tC: { meta: {} } };
+    win.plan = function(id){ return P[id] || null; };
+    try{ return { version: win.JP_TPL_VERSION, viejaMarcada: win.jpVersionAlumno('tA'), actualAlDia: win.jpVersionAlumno('tB'), sinExportar: win.jpVersionAlumno('tC').txt }; }
+    finally { win.plan = orig; }
   }
   function v92Caso(i){
     var w = alumnoWin(), d = w.document, TRI = { id: 'tv92', title: 'Triserie', category: 'strength', modalidad: 'hipertrofia', objective: '',
