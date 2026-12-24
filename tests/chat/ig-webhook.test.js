@@ -256,3 +256,12 @@ test('diagnóstico: tolera restos de un link mal copiado, pero exige el token co
   for (const value of ['verif](https://ejemplo.vercel.app/api/ig-webhook?diagnostico=verif)', 'verif)', 'verif%20', 'verif%60']) assert.equal(await diag(value), 200);
   for (const value of ['veri', 'verifx', 'Verif', '](verif', '%20']) assert.equal(await diag(value), 403);
 });
+
+test('explica el rechazo cuando el evento es el de ejemplo de Meta', async () => {
+  const mocked = global.fetch;
+  global.fetch = async (url, init) => (url.includes('instagram')
+    ? Response.json({ error: { message: '(#100) Parameter error: You cannot send messages to this id', code: 100 } }, { status: 400 })
+    : mocked(url, init));
+  await post(dm({ text: 'random_text' }, '12334'));
+  assert.match(logs.join('\n'), /remitente de ejemplo/);
+});

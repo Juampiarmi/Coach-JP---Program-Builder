@@ -193,12 +193,16 @@ async function sendMessage(senderId, accountId, reply) {
   const token = await getSendToken(accountId);
   log(`Enviando DM a ${senderId} por ${graphHost(token)}`);
   const { ok, status, data } = await postMessage(token, senderId, reply);
-  lastSend = { hora: new Date().toISOString(), ok, status, ...(ok ? {} : { error: summarizeError(data.error) }) };
+  lastSend = { hora: new Date().toISOString(), destinatario: `…${String(senderId).slice(-4)}`, ok, status, ...(ok ? {} : { error: summarizeError(data.error) }) };
   if (ok) return log(`DM enviado (${status}). message_id:`, data.message_id);
   // Una línea por dato: la vista previa de Vercel corta las líneas largas.
   logError(`Meta rechazó el envío (${status})`);
   for (const [name, value] of Object.entries(summarizeError(data.error))) {
     if (value !== undefined) logError(`${name}: ${value}`);
+  }
+  if (/cannot send messages to this id/i.test(data.error?.message)) {
+    logError('El destinatario no es un usuario real que le haya escrito a la cuenta.');
+    logError('Pasa con el botón "Probar" de Meta, que manda un remitente de ejemplo (12334).');
   }
 }
 
@@ -269,16 +273,7 @@ async function diagnose() {
     const page = await askMeta(token, 'me?fields=id,name,instagram_business_account{id,username}');
     result.paginas = page.id ? [await describe(page, token)] : page;
   }
-  // Destinatario inexistente: no le llega a nadie, pero Meta valida formato, token y permisos.
-  const probe = async (type) => {
-    const res = await fetch(graphUrl(token, 'me/messages'), {
-      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ recipient: { id: '12334' }, message: { text: 'prueba' }, ...type }),
-    });
-    return summarizeError((await res.json()).error);
-  };
   result.ultimoEnvio = lastSend;
-  [result.pruebaConTipo, result.pruebaSinTipo] = await Promise.all([probe({ messaging_type: 'RESPONSE' }), probe({})]);
   result.webhooksDeLaApp = await getAppSubscriptions(info.data?.app_id);
   return result;
 }
