@@ -40,6 +40,17 @@ Meta muestra dos secretos (el de la app, en *App settings → Basic*, y el de In
 6. Pasar la app a **Live** (pide una URL de política de privacidad).
 7. Mandar un DM desde otra cuenta.
 
+### Si la app usa Facebook Login (Instagram vinculado a una página)
+
+- `IG_ACCESS_TOKEN` tiene que ser el **token de la página** (empieza con `EAA`), generado en la configuración de Messenger de la app. También sirve uno de usuario que tenga acceso a la página, pero los del Graph API Explorer vencen en una o dos horas.
+- El campo `messages` se suscribe en el objeto **Instagram**. Suscribirlo solo en la **página** trae los mensajes de Messenger, no los DM.
+
+### Diagnóstico
+
+Abrir `https://coach-jp-program-builder.vercel.app/api/ig-webhook?diagnostico=IG_VERIFY_TOKEN` (con el valor real). Muestra variables faltantes, vencimiento y permisos del token, páginas y suscripciones, sin mostrar claves.
+
+Al mandar un DM, en Vercel → Logs tienen que aparecer, con el prefijo `[ig-webhook]`: `POST recibido` → `Texto recibido` → `Respuesta de Gemini` → `DM enviado`. El primero que falte indica dónde se cortó. Si no aparece `POST recibido`, Meta no está mandando el evento.
+
 ### Para tener en cuenta
 
 - **El token vence a los 60 días** y, una vez vencido, no se puede renovar: hay que generar otro, cargarlo en Vercel y hacer Redeploy.
@@ -66,6 +77,6 @@ Meta muestra dos secretos (el de la app, en *App settings → Basic*, y el de In
 
 - Meta no verifica la URL: `IG_VERIFY_TOKEN` no coincide o falta el Redeploy.
 - Logs con `firma inválida`: `META_APP_SECRET` no es el correcto; probar con los dos secretos.
-- Logs con `Instagram → 400` o `401`: token vencido, mal copiado o sin permiso de mensajes.
+- Logs con `Meta rechazó el envío`: token vencido, mal copiado o sin permiso de mensajes.
 
 Pruebas (no gastan cuota): `node --test tests/chat/*.test.js`
