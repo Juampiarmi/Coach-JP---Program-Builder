@@ -29,6 +29,7 @@ const logs = [];
 function mock(...replies) {
   gemini.length = sent.length = 0;
   global.fetch = async (url, init) => {
+    if (!init.body) return Response.json({ error: { message: 'no es un usuario', code: 100 } }, { status: 400 });
     const body = JSON.parse(init.body);
     if (!url.includes('generativelanguage')) {
       sent.push({ url, auth: init.headers.Authorization, body });
@@ -77,6 +78,28 @@ test('POST: responde el DM al remitente con el token en el header', async () => 
   process.env.IG_ACCESS_TOKEN = 'EAAtoken';
   await post(dm());
   assert.match(sent[1].url, /^https:\/\/graph\.facebook\.com\//);
+});
+
+test('con un token de usuario usa el de la página vinculada a esa cuenta', async () => {
+  process.env.IG_ACCESS_TOKEN = 'EAAusuario';
+  const mocked = global.fetch;
+  let lookups = 0;
+  global.fetch = async (url, init) => {
+    if (!url.includes('/me/accounts')) return mocked(url, init);
+    lookups++;
+    return Response.json({ data: [
+      { id: '1', name: 'Otra', access_token: 'EAAotra', instagram_business_account: { id: 'otra-cuenta' } },
+      { id: '2', name: 'Coach JP', access_token: 'EAApagina', instagram_business_account: { id: 'cuenta-jp' } },
+    ] });
+  };
+  await post(dm());
+  await post(dm());
+  assert.deepEqual(sent.map((m) => m.auth), ['Bearer EAApagina', 'Bearer EAApagina']);
+  assert.equal(lookups, 1);
+  const res = await GET(new Request(`${URL_BASE}?diagnostico=verif`));
+  const body = await res.text();
+  assert.match(body, /Coach JP/);
+  assert.doesNotMatch(body + logs.join(), /EAA/);
 });
 
 test('ignora ecos, borrados, adjuntos, lecturas y otros objetos', async () => {

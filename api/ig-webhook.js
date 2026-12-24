@@ -10,7 +10,8 @@
  * Variables de entorno (Vercel → Settings → Environment Variables):
  *   GEMINI_API_KEY   obligatoria (la misma de la landing)
  *   IG_VERIFY_TOKEN  obligatoria: texto inventado, igual al que se carga en Meta
- *   IG_ACCESS_TOKEN  obligatoria: token de la cuenta de Instagram
+ *   IG_ACCESS_TOKEN  obligatoria: token de la cuenta de Instagram, de su página de Facebook
+ *                    o de un usuario que administre esa página
  *   META_APP_SECRET  recomendada: valida que el pedido venga de Meta.
  *                    Acepta varios secretos separados por coma.
  *
@@ -39,10 +40,10 @@ const log = (...args) => console.log('[ig-webhook]', ...args);
 const logError = (...args) => console.error('[ig-webhook] ERROR:', ...args);
 // Tolera errores típicos al pegar el token en Vercel: comillas o el prefijo "Bearer".
 const accessToken = () => env('IG_ACCESS_TOKEN').replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '').trim();
-// Los tokens de Facebook Login (página) empiezan con EAA; los de Instagram Login, con IG.
-const isPageToken = (token) => token.startsWith('EAA');
+// Los tokens de Facebook Login (usuario o página) empiezan con EAA; los de Instagram Login, con IG.
+const isFacebookToken = (token) => token.startsWith('EAA');
 const graphUrl = (token, path) =>
-  `https://${isPageToken(token) ? 'graph.facebook.com' : 'graph.instagram.com'}/${GRAPH_VERSION}/${path}`;
+  `https://${isFacebookToken(token) ? 'graph.facebook.com' : 'graph.instagram.com'}/${GRAPH_VERSION}/${path}`;
 const text = (body, status) =>
   new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -112,7 +113,7 @@ function getUserMessages(payload) {
     for (const event of events) {
       const reason = skipReason(event, entry.id);
       if (reason) log('Evento ignorado:', reason);
-      else messages.push({ senderId: event.sender.id, text: event.message.text.trim().slice(0, MAX_CHARS) });
+      else messages.push({ senderId: event.sender.id, accountId: entry.id, text: event.message.text.trim().slice(0, MAX_CHARS) });
     }
   }
   return messages;
@@ -131,8 +132,45 @@ function toDirectMessage({ reply, actions }) {
   return [plain, ...actions.map((name) => LINKS[name])].join('\n\n');
 }
 
-async function sendMessage(senderId, reply) {
+/* Consulta de solo lectura a Meta. Devuelve los datos o { status, error, code }. */
+async function askMeta(token, path) {
+  try {
+    const res = await fetch(graphUrl(token, path), {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+    const data = await res.json();
+    return res.ok ? data : { status: res.status, error: data.error?.message, code: data.error?.code };
+  } catch (err) {
+    return { error: err.message };
+  }
+}
+
+const PAGES_PATH = 'me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=100';
+let pageTokenCache = {};
+
+/* Los DM se mandan con el token de la página. Si se cargó uno de usuario, se busca el de la
+   página vinculada a la cuenta de Instagram que recibió el mensaje. */
+async function getSendToken(accountId) {
   const token = accessToken();
+  if (!isFacebookToken(token)) return token;
+  const key = `${accountId}:${token}`;
+  if (!pageTokenCache[key]) {
+    const pages = await askMeta(token, PAGES_PATH);
+    const page = pages.data?.find((p) => p.instagram_business_account?.id === accountId && p.access_token);
+    if (!page) {
+      // Con un token de página esta consulta falla siempre: es lo esperado y se usa tal cual.
+      log('Se usa IG_ACCESS_TOKEN tal cual:', pages.error || `ninguna página del token tiene vinculada la cuenta ${accountId}`);
+      return token;
+    }
+    log(`IG_ACCESS_TOKEN es de usuario: se usa el token de la página "${page.name}"`);
+    pageTokenCache = { [key]: page.access_token };
+  }
+  return pageTokenCache[key];
+}
+
+async function sendMessage(senderId, accountId, reply) {
+  const token = await getSendToken(accountId);
   const url = graphUrl(token, 'me/messages');
   log(`Enviando DM a ${senderId} por ${url}`);
   const res = await fetch(url, {
@@ -146,43 +184,55 @@ async function sendMessage(senderId, reply) {
   log(`DM enviado (${res.status}):`, detail);
 }
 
-async function answer({ senderId, text: message }) {
+async function answer({ senderId, accountId, text: message }) {
   try {
     log(`Texto recibido de ${senderId}:`, message);
     const result = await generateReply(env('GEMINI_API_KEY'), [{ role: 'user', parts: [{ text: message }] }]);
     if (result.reply) log('Respuesta de Gemini:', result.reply, result.actions);
     else logError(`Gemini no respondió (${result.errorStatus || 'demora o red'}). Se manda el aviso con WhatsApp.`);
-    await sendMessage(senderId, result.reply ? toDirectMessage(result) : UNAVAILABLE);
+    await sendMessage(senderId, accountId, result.reply ? toDirectMessage(result) : UNAVAILABLE);
   } catch (err) {
     logError(err.message);
   }
 }
 
-/* Consultas de solo lectura a Meta para saber si el token sirve y qué tiene suscripto. */
+/* Dice qué variables faltan, de quién es el token, qué permisos tiene y qué está suscripto. */
 async function diagnose() {
   const token = accessToken();
-  const ask = async (path) => {
-    try {
-      const res = await fetch(graphUrl(token, path), {
-        headers: { Authorization: `Bearer ${token}` },
-        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
-      });
-      const data = await res.json();
-      return res.ok ? data : { status: res.status, error: data.error?.message, code: data.error?.code };
-    } catch (err) {
-      return { error: err.message };
-    }
-  };
   const result = {
     variables: Object.fromEntries(['GEMINI_API_KEY', 'IG_ACCESS_TOKEN', 'META_APP_SECRET'].map((n) => [n, Boolean(env(n))])),
   };
   if (!token) return result;
-  const page = isPageToken(token);
-  result.tipoDeToken = page ? 'Facebook (EAA)' : token.startsWith('IG') ? 'Instagram (IG)' : 'desconocido';
-  [result.cuenta, result.suscripciones] = await Promise.all([
-    ask(page ? 'me?fields=id,name,instagram_business_account{id,username}' : 'me?fields=user_id,username,account_type'),
-    ask('me/subscribed_apps'),
+
+  if (!isFacebookToken(token)) {
+    result.tipoDeToken = token.startsWith('IG') ? 'Instagram' : 'desconocido';
+    [result.cuenta, result.suscripciones] = await Promise.all([
+      askMeta(token, 'me?fields=user_id,username,account_type'),
+      askMeta(token, 'me/subscribed_apps'),
+    ]);
+    return result;
+  }
+
+  const [info, pages] = await Promise.all([
+    askMeta(token, `debug_token?input_token=${encodeURIComponent(token)}`),
+    askMeta(token, PAGES_PATH),
   ]);
+  const date = (seconds) => (seconds ? new Date(seconds * 1000).toISOString() : 'no vence');
+  result.token = info.data
+    ? { tipo: info.data.type, app: info.data.application, valido: info.data.is_valid, vence: date(info.data.expires_at), permisos: info.data.scopes }
+    : info;
+  // Se copian los campos uno por uno para no devolver nunca el access_token de la página.
+  const describe = async (page, pageToken) => ({
+    nombre: page.name,
+    instagram: page.instagram_business_account || 'sin cuenta de Instagram vinculada',
+    suscripciones: pageToken ? await askMeta(pageToken, `${page.id}/subscribed_apps`) : 'el token no da acceso a la página',
+  });
+  if (pages.data) {
+    result.paginas = await Promise.all(pages.data.map((page) => describe(page, page.access_token)));
+  } else {
+    const page = await askMeta(token, 'me?fields=id,name,instagram_business_account{id,username}');
+    result.paginas = page.id ? [await describe(page, token)] : page;
+  }
   return result;
 }
 
