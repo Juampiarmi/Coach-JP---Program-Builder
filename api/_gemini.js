@@ -1,5 +1,5 @@
 /* Coach JP · cerebro compartido por los chats: reglas, modelos y reintentos.
- * Lo usan chat.js (landing) e ig-chat.js (Instagram vía ManyChat).
+ * Lo usan chat.js (landing) e ig-webhook.js (Instagram DM).
  * El guion bajo del nombre evita que Vercel lo publique como endpoint.
  */
 
@@ -80,7 +80,7 @@ function parseReply(raw) {
   return reply ? { reply, actions } : EMPTY_REPLY;
 }
 
-async function askGemini(model, apiKey, contents, timeoutMs) {
+async function askGemini(model, apiKey, contents) {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
@@ -92,7 +92,7 @@ async function askGemini(model, apiKey, contents, timeoutMs) {
         // Margen amplio: en algunos modelos el razonamiento interno también consume tokens.
         generationConfig: { maxOutputTokens: 2048 },
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.timeout(MODEL_TIMEOUT_MS),
     },
   );
   if (!res.ok) {
@@ -105,19 +105,15 @@ async function askGemini(model, apiKey, contents, timeoutMs) {
 }
 
 /* Pide la respuesta: principal, un reintento del principal y, por último, el de respaldo.
- * Devuelve { reply, actions }, o { errorStatus } si no respondió ninguno.
- * totalMs limita la suma de todos los intentos, para clientes que cortan antes. */
-async function generateReply(apiKey, contents, { timeoutMs = MODEL_TIMEOUT_MS, totalMs = Infinity } = {}) {
-  const deadline = Date.now() + totalMs;
+ * Devuelve { reply, actions }, o { errorStatus } si no respondió ninguno. */
+async function generateReply(apiKey, contents) {
   const main = (process.env.GEMINI_MODEL || '').trim() || DEFAULT_MODEL;
   let errorStatus;
   for (const [attempt, model] of [main, main, FALLBACK_MODEL].entries()) {
     // Reintentar el mismo modelo solo sirve si se demoró o tuvo una caída (5xx).
     if (attempt === 1 && errorStatus < 500) continue;
-    const remaining = deadline - Date.now();
-    if (remaining < 500) break;
     try {
-      return await askGemini(model, apiKey, contents, Math.min(timeoutMs, remaining));
+      return await askGemini(model, apiKey, contents);
     } catch (err) {
       console.error(err.message);
       errorStatus = err.status;
