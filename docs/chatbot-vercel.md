@@ -1,6 +1,9 @@
-# Chat con IA de `landing.html`
+# Chat con IA: landing e Instagram
 
-`landing.html` (GitHub Pages) → `api/chat.js` (Vercel) → Gemini. La clave vive solo en Vercel.
+- `landing.html` (GitHub Pages) → `api/chat.js` (Vercel) → Gemini
+- Instagram DM → webhook de Meta → `api/ig-webhook.js` (Vercel) → Gemini → DM de respuesta
+
+Los dos comparten reglas, modelos y reintentos en `api/_gemini.js`. Las claves viven solo en Vercel.
 
 ## Puesta en marcha
 
@@ -12,11 +15,44 @@
 3. **Probar:** abrir `https://TU-PROYECTO.vercel.app/api/chat`. Tiene que decir `"ok":true`.
 4. **Conectar:** en `landing.html`, buscar `CHAT_API_URL` y pegar esa URL entre las comillas. Mientras esté vacía, el chat no se muestra.
 
+## Instagram con la API de Meta
+
+### Variables en Vercel (Settings → Environment Variables)
+
+| Variable | Valor |
+|---|---|
+| `GEMINI_API_KEY` | La que ya usa la landing |
+| `IG_VERIFY_TOKEN` | Un texto inventado; el mismo que se carga en Meta |
+| `IG_ACCESS_TOKEN` | Token de la cuenta de Instagram, generado en Meta |
+| `META_APP_SECRET` | Secreto de la app. Sin esto, cualquiera puede simular mensajes |
+
+Después de cargar o cambiar una variable hay que hacer Redeploy.
+
+Meta muestra dos secretos (el de la app, en *App settings → Basic*, y el de Instagram, en *API setup with Instagram login*) y no aclara cuál firma. Se pueden cargar los dos separados por coma: `secreto1,secreto2`.
+
+### Puesta en marcha
+
+1. Cuenta de Instagram profesional (Empresa o Creador).
+2. En https://developers.facebook.com crear una app con el caso de uso de Instagram y entrar a **API setup with Instagram login**.
+3. **Generate access tokens:** agregar la cuenta, generar el token y activar su suscripción a webhooks.
+4. Cargar las variables en Vercel y hacer Redeploy.
+5. **Configure webhooks:** URL `https://coach-jp-program-builder.vercel.app/api/ig-webhook`, el mismo `IG_VERIFY_TOKEN`, **Verify and save**, y suscribirse al campo `messages`.
+6. Pasar la app a **Live** (pide una URL de política de privacidad).
+7. Mandar un DM desde otra cuenta.
+
+### Para tener en cuenta
+
+- **El token vence a los 60 días** y, una vez vencido, no se puede renovar: hay que generar otro, cargarlo en Vercel y hacer Redeploy.
+- Contesta todos los DM de texto, también los de amigos o alumnos, y sigue contestando aunque alguien responda a mano.
+- Para apagarlo: desactivar la suscripción a webhooks en Meta.
+- Cada DM se responde sin recordar los anteriores.
+- Máximo 10 respuestas por persona cada 10 minutos, para no entrar en bucle con otros bots.
+
 ## Cambios frecuentes
 
 | Quiero… | Dónde |
 |---|---|
-| Cambiar lo que sabe o cómo habla | `SYSTEM_INSTRUCTION` en `api/chat.js` |
+| Cambiar lo que sabe o cómo habla | `SYSTEM_INSTRUCTION` en `api/_gemini.js` (vale para los dos chats) |
 | Cambiar de modelo | Variable `GEMINI_MODEL` en Vercel, y después Redeploy |
 | Cambiar la clave | Variable `GEMINI_API_KEY` en Vercel, y después Redeploy |
 | Permitir otro dominio | `ALLOWED_ORIGINS` en `api/chat.js` |
@@ -28,4 +64,8 @@
 - 404 en `/api/chat`: Vercel publicó una rama que no tiene `api/chat.js`.
 - El chat abre pero siempre da error: Vercel → proyecto → **Logs** muestra el motivo que devolvió Gemini.
 
-Pruebas (no gastan cuota): `node --test tests/chat/chat-api.test.js`
+- Meta no verifica la URL: `IG_VERIFY_TOKEN` no coincide o falta el Redeploy.
+- Logs con `firma inválida`: `META_APP_SECRET` no es el correcto; probar con los dos secretos.
+- Logs con `Instagram → 400` o `401`: token vencido, mal copiado o sin permiso de mensajes.
+
+Pruebas (no gastan cuota): `node --test tests/chat/*.test.js`
