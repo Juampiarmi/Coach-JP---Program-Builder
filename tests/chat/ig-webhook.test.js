@@ -25,6 +25,7 @@ function post(payload, { secret = 'app-secret', signature } = {}) {
 
 const gemini = [];
 const sent = [];
+const logs = [];
 function mock(...replies) {
   gemini.length = sent.length = 0;
   global.fetch = async (url, init) => {
@@ -45,12 +46,13 @@ test.beforeEach(() => {
   Object.assign(process.env, { GEMINI_API_KEY: 'g', IG_VERIFY_TOKEN: 'verif', IG_ACCESS_TOKEN: 'IGtoken', META_APP_SECRET: 'app-secret' });
   delete process.env.GEMINI_MODEL;
   delete globalThis[CONTEXT];
-  console.error = console.warn = () => {};
+  logs.length = 0;
+  console.log = console.error = console.warn = (...args) => logs.push(args.join(' '));
   mock('Hola');
 });
 
 test('GET: devuelve el challenge exacto solo con el token correcto', async () => {
-  const verify = (q) => GET(new Request(`${URL_BASE}?${new URLSearchParams(q)}`));
+  const verify = async (q) => GET(new Request(`${URL_BASE}?${new URLSearchParams(q)}`));
   const good = { 'hub.mode': 'subscribe', 'hub.verify_token': 'verif', 'hub.challenge': '1158201444' };
   const ok = await verify(good);
   assert.equal(ok.status, 200);
@@ -165,4 +167,42 @@ test('sin token o clave: 200 a Meta, sin gastar cuota; un error de Instagram no 
   const mocked = global.fetch;
   global.fetch = async (url, init) => (url.includes('instagram') ? new Response('expired', { status: 400 }) : mocked(url, init));
   assert.equal((await post(dm())).status, 200);
+});
+
+test('cada paso queda en los logs, sin mostrar el token', async () => {
+  await post(dm({ text: 'consulta X' }, 'ana'));
+  const all = logs.join('\n');
+  for (const step of [/POST recibido/, /Texto recibido de ana: consulta X/, /Respuesta de Gemini: Hola/, /DM enviado \(200\)/]) assert.match(all, step);
+  logs.length = 0;
+  await post({ ...dm(), object: 'page' });
+  assert.match(logs.join('\n'), /ERROR: el evento es de "page"/);
+  logs.length = 0;
+  await post(dm({ is_echo: true }));
+  assert.match(logs.join('\n'), /Evento ignorado: eco/);
+  logs.length = 0;
+  const mocked = global.fetch;
+  global.fetch = async (url, init) => (url.includes('instagram') ? new Response('{"error":"expired"}', { status: 400 }) : mocked(url, init));
+  await post(dm());
+  assert.match(logs.join('\n'), /ERROR: Meta rechazó el envío \(400\): .*expired/);
+  assert.doesNotMatch(all + logs.join('\n'), /IGtoken|app-secret/);
+});
+
+test('tolera el token pegado con comillas o con "Bearer"', async () => {
+  for (const pasted of ['"IGtoken"', 'Bearer IGtoken']) {
+    process.env.IG_ACCESS_TOKEN = pasted;
+    await post(dm());
+    assert.equal(sent.at(-1).auth, 'Bearer IGtoken');
+  }
+});
+
+test('diagnóstico: pide el verify token y no muestra claves', async () => {
+  const asked = [];
+  global.fetch = async (url) => { asked.push(url); return Response.json({ error: { message: 'vencido', code: 190 } }, { status: 400 }); };
+  const diag = (t) => GET(new Request(`${URL_BASE}?diagnostico=${t}`));
+  assert.equal((await diag('otro')).status, 403);
+  assert.equal((await diag('')).status, 403);
+  assert.equal(asked.length, 0);
+  const body = await (await diag('verif')).text();
+  assert.equal(JSON.parse(body).cuenta.code, 190);
+  assert.doesNotMatch(body + asked, /IGtoken|app-secret/);
 });

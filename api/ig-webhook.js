@@ -1,7 +1,11 @@
 /* Coach JP · chat de Instagram DM con la API oficial de Meta (webhook).
  *
  *   GET  /api/ig-webhook  → verificación de Meta: devuelve hub.challenge
+ *   GET  /api/ig-webhook?diagnostico=IG_VERIFY_TOKEN
+ *                         → qué variables faltan y qué dice Meta del token (no muestra claves)
  *   POST /api/ig-webhook  → mensajes entrantes: responde 200 y contesta el DM
+ *
+ * Cada paso queda en Vercel → Logs con el prefijo [ig-webhook].
  *
  * Variables de entorno (Vercel → Settings → Environment Variables):
  *   GEMINI_API_KEY   obligatoria (la misma de la landing)
@@ -31,6 +35,14 @@ const SENDER_WINDOW_MS = 10 * 60000;
 const UNAVAILABLE = `No pude responderte ahora. Probá de nuevo en un minuto o escribime por WhatsApp:\n${LINKS.whatsapp}`;
 
 const env = (name) => (process.env[name] || '').trim();
+const log = (...args) => console.log('[ig-webhook]', ...args);
+const logError = (...args) => console.error('[ig-webhook] ERROR:', ...args);
+// Tolera errores típicos al pegar el token en Vercel: comillas o el prefijo "Bearer".
+const accessToken = () => env('IG_ACCESS_TOKEN').replace(/^["']|["']$/g, '').replace(/^Bearer\s+/i, '').trim();
+// Los tokens de Facebook Login (página) empiezan con EAA; los de Instagram Login, con IG.
+const isPageToken = (token) => token.startsWith('EAA');
+const graphUrl = (token, path) =>
+  `https://${isPageToken(token) ? 'graph.facebook.com' : 'graph.instagram.com'}/${GRAPH_VERSION}/${path}`;
 const text = (body, status) =>
   new Response(body, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -42,7 +54,7 @@ function isEqual(a, b) {
 function hasValidSignature(rawBody, header) {
   const secrets = env('META_APP_SECRET').split(',').map((s) => s.trim()).filter(Boolean);
   if (!secrets.length) {
-    console.warn('ig-webhook: falta META_APP_SECRET, no se valida que el pedido venga de Meta.');
+    console.warn('[ig-webhook] Falta META_APP_SECRET: no se valida que el pedido venga de Meta.');
     return true;
   }
   return secrets.some((secret) =>
@@ -71,25 +83,39 @@ function isOverLimit(senderId, now = Date.now()) {
   return false;
 }
 
-/* Deja solo los mensajes de texto escritos por un usuario. Meta puede mandarlos en
-   entry.messaging o en entry.changes, según cómo esté configurada la app. */
+/* Motivo para no contestar un evento, o null si es un texto escrito por un usuario. */
+function skipReason(event, accountId) {
+  const message = event?.message;
+  if (!message) return `no es un mensaje (${Object.keys(event || {}).join(', ') || 'vacío'})`;
+  if (message.is_echo) return 'eco: lo mandó la propia cuenta';
+  if (message.is_deleted) return 'mensaje eliminado';
+  if (!event.sender?.id) return 'no trae remitente';
+  if (event.sender.id === accountId) return 'lo mandó la propia cuenta';
+  if (typeof message.text !== 'string' || !message.text.trim()) return 'no trae texto (foto, audio, sticker, etc.)';
+  if (isDuplicate(message.mid)) return 'reenvío de un mensaje ya contestado';
+  if (isOverLimit(event.sender.id)) return `límite de ${SENDER_LIMIT} respuestas por persona cada 10 minutos`;
+  return null;
+}
+
+/* Meta puede mandar los mensajes en entry.messaging o en entry.changes, según la app. */
 function getUserMessages(payload) {
-  if (payload?.object !== 'instagram' || !Array.isArray(payload.entry)) return [];
-  return payload.entry.flatMap((entry) => {
+  if (payload?.object !== 'instagram') {
+    logError(`el evento es de "${payload?.object}", no de "instagram". Si dice "page", en Meta está suscripto`
+      + ' Messenger (la página) y falta suscribir el campo messages del objeto Instagram.');
+    return [];
+  }
+  const messages = [];
+  for (const entry of Array.isArray(payload.entry) ? payload.entry : []) {
     const changes = (entry?.changes || []).filter((c) => c?.field === 'messages').map((c) => c.value);
-    return [...(entry?.messaging || []), ...changes]
-      .filter((event) => {
-        const message = event?.message;
-        return event?.sender?.id && event.sender.id !== entry.id
-          && typeof message?.text === 'string' && message.text.trim()
-          && !message.is_echo && !message.is_deleted;
-      })
-      .map((event) => ({
-        senderId: event.sender.id,
-        mid: event.message.mid,
-        text: event.message.text.trim().slice(0, MAX_CHARS),
-      }));
-  });
+    const events = [...(entry?.messaging || []), ...changes];
+    if (!events.length) log('Entrada ignorada: no trae mensajes. Campos:', Object.keys(entry || {}).join(', '));
+    for (const event of events) {
+      const reason = skipReason(event, entry.id);
+      if (reason) log('Evento ignorado:', reason);
+      else messages.push({ senderId: event.sender.id, text: event.message.text.trim().slice(0, MAX_CHARS) });
+    }
+  }
+  return messages;
 }
 
 /* Texto plano para DM: sin restos de markdown y con las derivaciones como URL directa. */
@@ -106,25 +132,58 @@ function toDirectMessage({ reply, actions }) {
 }
 
 async function sendMessage(senderId, reply) {
-  const token = env('IG_ACCESS_TOKEN');
-  // Los tokens de Facebook Login empiezan con EAA; los de Instagram Login, con IG.
-  const host = token.startsWith('EAA') ? 'graph.facebook.com' : 'graph.instagram.com';
-  const res = await fetch(`https://${host}/${GRAPH_VERSION}/me/messages`, {
+  const token = accessToken();
+  const url = graphUrl(token, 'me/messages');
+  log(`Enviando DM a ${senderId} por ${url}`);
+  const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
     body: JSON.stringify({ recipient: { id: senderId }, message: { text: reply } }),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
-  if (!res.ok) throw new Error(`Instagram → ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  const detail = (await res.text()).slice(0, 500);
+  if (!res.ok) throw new Error(`Meta rechazó el envío (${res.status}): ${detail}`);
+  log(`DM enviado (${res.status}):`, detail);
 }
 
 async function answer({ senderId, text: message }) {
   try {
+    log(`Texto recibido de ${senderId}:`, message);
     const result = await generateReply(env('GEMINI_API_KEY'), [{ role: 'user', parts: [{ text: message }] }]);
+    if (result.reply) log('Respuesta de Gemini:', result.reply, result.actions);
+    else logError(`Gemini no respondió (${result.errorStatus || 'demora o red'}). Se manda el aviso con WhatsApp.`);
     await sendMessage(senderId, result.reply ? toDirectMessage(result) : UNAVAILABLE);
   } catch (err) {
-    console.error('ig-webhook:', err.message);
+    logError(err.message);
   }
+}
+
+/* Consultas de solo lectura a Meta para saber si el token sirve y qué tiene suscripto. */
+async function diagnose() {
+  const token = accessToken();
+  const ask = async (path) => {
+    try {
+      const res = await fetch(graphUrl(token, path), {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      });
+      const data = await res.json();
+      return res.ok ? data : { status: res.status, error: data.error?.message, code: data.error?.code };
+    } catch (err) {
+      return { error: err.message };
+    }
+  };
+  const result = {
+    variables: Object.fromEntries(['GEMINI_API_KEY', 'IG_ACCESS_TOKEN', 'META_APP_SECRET'].map((n) => [n, Boolean(env(n))])),
+  };
+  if (!token) return result;
+  const page = isPageToken(token);
+  result.tipoDeToken = page ? 'Facebook (EAA)' : token.startsWith('IG') ? 'Instagram (IG)' : 'desconocido';
+  [result.cuenta, result.suscripciones] = await Promise.all([
+    ask(page ? 'me?fields=id,name,instagram_business_account{id,username}' : 'me?fields=user_id,username,account_type'),
+    ask('me/subscribed_apps'),
+  ]);
+  return result;
 }
 
 /* Vercel deja seguir trabajando después de responder con waitUntil. Es lo mismo que hace
@@ -136,20 +195,26 @@ async function runInBackground(work) {
   else await work;
 }
 
-exports.GET = function GET(request) {
+exports.GET = async function GET(request) {
   const query = new URL(request.url).searchParams;
   const expected = env('IG_VERIFY_TOKEN');
-  if (!expected) console.error('ig-webhook: falta IG_VERIFY_TOKEN en las variables de entorno de Vercel.');
-  const valid = expected
-    && query.get('hub.mode') === 'subscribe'
-    && isEqual(query.get('hub.verify_token') || '', expected);
+  if (!expected) logError('falta IG_VERIFY_TOKEN en las variables de entorno de Vercel.');
+  const isToken = (value) => Boolean(expected) && isEqual(value || '', expected);
+
+  if (query.has('diagnostico')) {
+    return isToken(query.get('diagnostico')) ? text(JSON.stringify(await diagnose(), null, 2), 200) : text('Forbidden', 403);
+  }
+  const valid = query.get('hub.mode') === 'subscribe' && isToken(query.get('hub.verify_token'));
+  log('Verificación de Meta:', valid ? 'correcta' : 'rechazada');
   return valid ? text(query.get('hub.challenge') || '', 200) : text('Forbidden', 403);
 };
 
 exports.POST = async function POST(request) {
   const rawBody = Buffer.from(await request.arrayBuffer());
-  if (!hasValidSignature(rawBody, request.headers.get('x-hub-signature-256'))) {
-    console.error('ig-webhook: firma inválida. Revisar META_APP_SECRET.');
+  const signature = request.headers.get('x-hub-signature-256');
+  log(`POST recibido: ${rawBody.length} bytes, ${signature ? 'con' : 'sin'} firma`);
+  if (!hasValidSignature(rawBody, signature)) {
+    logError('firma inválida. Revisar META_APP_SECRET.');
     return text('Invalid signature', 401);
   }
 
@@ -157,16 +222,17 @@ exports.POST = async function POST(request) {
   try {
     payload = JSON.parse(rawBody.toString());
   } catch {
+    logError('el body no es un JSON válido.');
     return text('Invalid JSON', 400);
   }
 
   const missing = ['GEMINI_API_KEY', 'IG_ACCESS_TOKEN'].filter((name) => !env(name));
   if (missing.length) {
-    console.error(`ig-webhook: falta ${missing.join(' y ')} en las variables de entorno de Vercel.`);
+    logError(`falta ${missing.join(' y ')} en las variables de entorno de Vercel.`);
     return text('EVENT_RECEIVED', 200);
   }
 
-  const messages = getUserMessages(payload).filter((m) => !isDuplicate(m.mid) && !isOverLimit(m.senderId));
+  const messages = getUserMessages(payload);
   if (messages.length) await runInBackground(Promise.all(messages.map(answer)));
   return text('EVENT_RECEIVED', 200);
 };
