@@ -169,19 +169,37 @@ async function getSendToken(accountId) {
   return pageTokenCache[key];
 }
 
-async function sendMessage(senderId, accountId, reply) {
-  const token = await getSendToken(accountId);
-  const url = graphUrl(token, 'me/messages');
-  log(`Enviando DM a ${senderId} por ${url}`);
-  const res = await fetch(url, {
+/* Envía el DM y devuelve { ok, status, data }. No tira error si Meta lo rechaza. */
+async function postMessage(token, recipientId, reply) {
+  const body = { recipient: { id: recipientId }, message: { text: reply } };
+  // Lo pide la API de páginas; la de Instagram Login no lo usa.
+  if (isFacebookToken(token)) body.messaging_type = 'RESPONSE';
+  const res = await fetch(graphUrl(token, 'me/messages'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-    body: JSON.stringify({ recipient: { id: senderId }, message: { text: reply } }),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
-  const detail = (await res.text()).slice(0, 500);
-  if (!res.ok) throw new Error(`Meta rechazó el envío (${res.status}): ${detail}`);
-  log(`DM enviado (${res.status}):`, detail);
+  const data = await res.json().catch(() => ({}));
+  return { ok: res.ok, status: res.status, data };
+}
+
+const summarizeError = (error = {}) => ({
+  mensaje: error.message, codigo: error.code, subcodigo: error.error_subcode, tipo: error.type, detalle: error.error_user_msg, fbtrace: error.fbtrace_id,
+});
+let lastSend = 'ninguno desde que arrancó esta instancia';
+
+async function sendMessage(senderId, accountId, reply) {
+  const token = await getSendToken(accountId);
+  log(`Enviando DM a ${senderId} por ${graphHost(token)}`);
+  const { ok, status, data } = await postMessage(token, senderId, reply);
+  lastSend = { hora: new Date().toISOString(), ok, status, ...(ok ? {} : { error: summarizeError(data.error) }) };
+  if (ok) return log(`DM enviado (${status}). message_id:`, data.message_id);
+  // Una línea por dato: la vista previa de Vercel corta las líneas largas.
+  logError(`Meta rechazó el envío (${status})`);
+  for (const [name, value] of Object.entries(summarizeError(data.error))) {
+    if (value !== undefined) logError(`${name}: ${value}`);
+  }
 }
 
 async function answer({ senderId, accountId, text: message }) {
@@ -251,6 +269,16 @@ async function diagnose() {
     const page = await askMeta(token, 'me?fields=id,name,instagram_business_account{id,username}');
     result.paginas = page.id ? [await describe(page, token)] : page;
   }
+  // Destinatario inexistente: no le llega a nadie, pero Meta valida formato, token y permisos.
+  const probe = async (type) => {
+    const res = await fetch(graphUrl(token, 'me/messages'), {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ recipient: { id: '12334' }, message: { text: 'prueba' }, ...type }),
+    });
+    return summarizeError((await res.json()).error);
+  };
+  result.ultimoEnvio = lastSend;
+  [result.pruebaConTipo, result.pruebaSinTipo] = await Promise.all([probe({ messaging_type: 'RESPONSE' }), probe({})]);
   result.webhooksDeLaApp = await getAppSubscriptions(info.data?.app_id);
   return result;
 }

@@ -76,8 +76,10 @@ test('POST: responde el DM al remitente con el token en el header', async () => 
     body: { recipient: { id: 'ana' }, message: { text: `Dale, completá la ficha: https://x.com/a.\n\n${FICHA}` } },
   }]);
   process.env.IG_ACCESS_TOKEN = 'EAAtoken';
-  await post(dm());
-  assert.match(sent[1].url, /^https:\/\/graph\.facebook\.com\//);
+  await post(dm({}, 'ana'));
+  assert.equal(sent[1].url, 'https://graph.facebook.com/v27.0/me/messages');
+  assert.equal(sent[1].body.messaging_type, 'RESPONSE');
+  assert.deepEqual(sent[1].body.recipient, { id: 'ana' });
 });
 
 test('con un token de usuario usa el de la página vinculada a esa cuenta', async () => {
@@ -204,9 +206,11 @@ test('cada paso queda en los logs, sin mostrar el token', async () => {
   assert.match(logs.join('\n'), /Evento ignorado: eco/);
   logs.length = 0;
   const mocked = global.fetch;
-  global.fetch = async (url, init) => (url.includes('instagram') ? new Response('{"error":"expired"}', { status: 400 }) : mocked(url, init));
+  global.fetch = async (url, init) => (url.includes('instagram') ? Response.json({ error: { message: '(#100) Param x', code: 100 } }, { status: 400 }) : mocked(url, init));
   await post(dm());
-  assert.match(logs.join('\n'), /ERROR: Meta rechazó el envío \(400\): .*expired/);
+  assert.ok(logs.includes('[ig-webhook] ERROR: Meta rechazó el envío (400)'));
+  assert.ok(logs.includes('[ig-webhook] ERROR: mensaje: (#100) Param x'));
+  assert.ok(logs.includes('[ig-webhook] ERROR: codigo: 100'));
   assert.doesNotMatch(all + logs.join('\n'), /IGtoken|app-secret/);
 });
 
