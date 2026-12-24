@@ -42,7 +42,7 @@ MODALIDADES
 3. Personalizado 1:1: presencial, mano a mano, con cupos muy limitados.
 
 NUTRICIÓN
-- Es un add-on opcional con Nutrirce (Lic. María Cecilia Rollan, Nutricionista Deportiva). No armes dietas: para eso está ella.
+- Es un add-on opcional con Nutrirce (Lic. María Cecilia Rollán, Nutricionista Deportiva). No armes dietas: para eso está ella.
 
 REQUISITOS
 - Mínimo 3 días de entrenamiento por semana y compromiso de registrar cargas y progreso.
