@@ -133,11 +133,11 @@ function toDirectMessage({ reply, actions }) {
 }
 
 /* Consulta de solo lectura a Meta. Devuelve los datos o { status, error, code }. */
-async function askMeta(token, path, host) {
+async function askMeta(token, path, { host, timeoutMs = SEND_TIMEOUT_MS } = {}) {
   try {
     const res = await fetch(graphUrl(token, path, host), {
       headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const data = await res.json();
     return res.ok ? data : { status: res.status, error: data.error?.message, code: data.error?.code };
@@ -200,7 +200,7 @@ async function answer({ senderId, accountId, text: message }) {
 async function getAppSubscriptions(appId) {
   const [secret] = env('META_APP_SECRET').split(',').map((s) => s.trim()).filter(Boolean);
   if (!appId || !secret) return 'cargar META_APP_SECRET para poder consultarlo';
-  const result = await askMeta(`${appId}|${secret}`, `${appId}/subscriptions`, 'graph.facebook.com');
+  const result = await askMeta(`${appId}|${secret}`, `${appId}/subscriptions`, { host: 'graph.facebook.com' });
   if (!result.data) return result;
   return result.data.map((s) => ({ objeto: s.object, activo: s.active, url: s.callback_url, campos: (s.fields || []).map((f) => f.name) }));
 }
@@ -236,7 +236,7 @@ async function diagnose() {
     if (!pageToken) return { ...summary, acceso: 'el token no da acceso a la página' };
     const [subscriptions, chats] = await Promise.all([
       askMeta(pageToken, `${page.id}/subscribed_apps`),
-      askMeta(pageToken, `${page.id}/conversations?platform=instagram&fields=updated_time&limit=1`),
+      askMeta(pageToken, `${page.id}/conversations?platform=instagram&fields=updated_time&limit=1`, { timeoutMs: 40000 }),
     ]);
     return {
       ...summary,
@@ -271,7 +271,9 @@ exports.GET = async function GET(request) {
   const isToken = (value) => Boolean(expected) && isEqual(value || '', expected);
 
   if (query.has('diagnostico')) {
-    const allowed = isToken(query.get('diagnostico'));
+    // Al copiar el link desde un chat suele quedar algo pegado al final: "token](https://...", "token)".
+    const value = query.get('diagnostico');
+    const allowed = isToken(value) || isToken(value.trim().split(/[\s\])}>"'`]/)[0]);
     log('Diagnóstico:', allowed ? 'autorizado' : 'rechazado, el valor no coincide con IG_VERIFY_TOKEN');
     if (!allowed) return text('El valor de ?diagnostico= no coincide con IG_VERIFY_TOKEN. Tiene que ser exactamente el mismo, sin nada agregado.', 403);
     return text(JSON.stringify(await diagnose(), null, 2), 200);

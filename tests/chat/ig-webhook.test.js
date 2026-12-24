@@ -245,3 +245,10 @@ test('diagnóstico: informa los webhooks de la app sin mostrar el secreto ni los
   assert.deepEqual(data.paginas[0].accesoALosDM, { ok: true, ultimaActividad: '2026-12-24' });
   assert.doesNotMatch(body, /EAA|app-secret|privado/);
 });
+
+test('diagnóstico: tolera restos de un link mal copiado, pero exige el token completo', async () => {
+  delete process.env.IG_ACCESS_TOKEN;
+  const diag = async (value) => (await GET(new Request(`${URL_BASE}?diagnostico=${value}`))).status;
+  for (const value of ['verif](https://ejemplo.vercel.app/api/ig-webhook?diagnostico=verif)', 'verif)', 'verif%20', 'verif%60']) assert.equal(await diag(value), 200);
+  for (const value of ['veri', 'verifx', 'Verif', '](verif', '%20']) assert.equal(await diag(value), 403);
+});
