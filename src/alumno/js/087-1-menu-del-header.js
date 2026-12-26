@@ -11,7 +11,7 @@
   function wuSave(m){ try{ localStorage.setItem(lsKey(), JSON.stringify(m)); }catch(e){} }
 
   /* ---------- 1 · menú del header ---------- */
-  var NIVEL_FZ = { n: 'Normal', g: 'Grande', x: 'Extra' };
+  var NIVEL_FZ = { s: 'Chica', n: 'Normal', g: 'Grande', x: 'Grande' };      /* v110: Chica / Normal / Grande */
   function cerrarMenu(){
     var m = $('#jpUxMenu'), bg = $('#jpUxMenuBg'), b = $('#jpUxMenuBtn');
     if(m) m.remove(); if(bg) bg.remove(); if(b) b.setAttribute('aria-expanded', 'false');
