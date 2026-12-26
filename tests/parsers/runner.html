@@ -4689,6 +4689,22 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
         });
         out = { hayEjercicios: ej.length > 0, setsIguales: ok.s, repsIguales: ok.r, pausaDelBoton: ok.p };
       } else if(i.caso === 'ir'){
+        /* v110: tocar A1/A2 (o cualquier renglón con registro) abre su registro encima de la tabla; la tabla no cambia de formato */
+        F.poner('ficha'); var fxA = dv.querySelector('.jp-fx'), M0 = F.filas(dv), f0 = null, id = '';
+        M0.forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(!f0 && f.regK){ f0 = f; id = bi + ':' + fi; } }); });
+        var r = id && dv.querySelector('.jp-fx [data-fxir="' + id + '"]');
+        if(r) r.click();
+        var rg = d.getElementById('jpRegDia'), ab = rg && rg.querySelector('.jp-rg-ej.abierto [data-rgej]');
+        out = { conRegistro: !!f0 && !!r && /^Registrar /.test(r.getAttribute('aria-label') || ''), quedaEnTabla: F.modo() === 'ficha' && dv.querySelector('.jp-fx') === fxA && ve(fxA), sinTarjetas: !ve(dv.querySelector('.blocks-stack')),
+          abreRegistro: !!rg, conEseEjercicio: !!ab && !!f0 && ab.getAttribute('data-rgej') === f0.regK, focoEnEl: !!ab && d.activeElement === ab, sinVolver: !d.getElementById('jpFxVolver') || d.getElementById('jpFxVolver').hidden };
+        if(w.jpRegDia) w.jpRegDia.cerrar(true);
+        /* un dato cambia en el bloque 1 (la pausa): se rehace solo ese bloque, los demás quedan los mismos nodos */
+        var secs = $('.jp-fx > .jp-fx-blk', dv), rgo = dv.querySelector('.blocks-stack > .block [data-rest-go]'), v0 = rgo && rgo.getAttribute('data-rest-go');
+        if(rgo && secs.length > 1){ rgo.setAttribute('data-rest-go', '95'); F.pintar(); var secs2 = $('.jp-fx > .jp-fx-blk', dv);
+          out.soloEseBloque = secs2[0] !== secs[0] && secs2.slice(1).every(function(s, k){ return s === secs[k + 1]; }) && /1:35/.test(tx(secs2[0])) && dv.querySelector('.jp-fx') === fxA;
+          rgo.setAttribute('data-rest-go', v0); F.pintar(); } else out.soloEseBloque = false;
+        F.poner('tarjetas');
+      } else if(i.caso === 'ir-viejo'){
         F.poner('ficha'); var r = dv.querySelector('.jp-fx [data-fxir]'), id = r && r.getAttribute('data-fxir'), f0 = null;
         F.filas(dv).forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(bi + ':' + fi === id) f0 = f; }); });
         r.click();
@@ -4715,6 +4731,123 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           $('.jp-fx-ic', bk).forEach(function(ic){ if(ic.closest('.jp-fx-vals')) fuera = false; });
         });
         out = { hayColumnas: n > 0, alineadas: ok, sinColumnasVacias: !vacias, iconosFuera: fuera };
+      } else if(i.caso === 'escala'){
+        /* v110: Chica = el Normal de antes, Normal un poco más, Grande bien grande; la tabla sigue a la escala y nada se sale de su columna */
+        var H = d.documentElement, CT = w.CoachTexto, ls0 = w.localStorage.getItem('coachjp_fz'), at0 = H.getAttribute('data-fz'), gcs = function(e){ return w.getComputedStyle(e); };
+        F.poner('ficha'); F.pintar();
+        var stE = w.setTimeout, colaE = [];
+        var med = function(k){
+          w.setTimeout = function(f, ms){ colaE.push({ f: f, ms: ms }); return 0; };
+          try{ if(k === 'x'){ H.setAttribute('data-fz', 'x'); } else CT.fijar(k); } finally { w.setTimeout = stE; }
+          var fx = dv.querySelector('.jp-fx'), ok = true, chips = true, nch = 0;
+          $('.jp-fx-blk', fx).forEach(function(bk){ var lb = bk.querySelector('.jp-fx-lb'); if(!lb) return; var cen = {};
+            $('span[data-col]', lb).forEach(function(s){ var r = s.getBoundingClientRect(); cen[s.getAttribute('data-col')] = r.left + r.width / 2; });
+            $('.jp-fx-row .jp-fx-vals [data-col]', bk).forEach(function(c){ var r = c.getBoundingClientRect(); if(Math.abs(r.left + r.width / 2 - cen[c.getAttribute('data-col')]) > 1) ok = false; }); });
+          $('.jp-fx-rest', fx).forEach(function(b){ var c = b.closest('.jp-fx-c') || b, bb = b.querySelector('b'); nch++;
+            if(c.scrollWidth > c.clientWidth + 1 || (bb && bb.getBoundingClientRect().height > parseFloat(gcs(bb).fontSize) * 1.6)) chips = false; });
+          return { fzs: parseFloat(gcs(H).getPropertyValue('--fzs')), nom: parseFloat(gcs(fx.querySelector('.jp-fx-nom')).fontSize), sets: parseFloat(gcs(fx.querySelector('.jp-fx-sets')).fontSize), actual: CT.actual(), alineadas: ok, chips: chips && nch > 0, guardado: w.localStorage.getItem('coachjp_fz') };
+        };
+        var hojaPx = function(){ var st2 = w.setTimeout, pr3 = w.print; w.setTimeout = function(){ return 0; }; w.print = function(){};
+          try{ F.imprimir(); } finally { w.setTimeout = st2; w.print = pr3; }
+          var hj = d.getElementById('jpFxPrint'), px = hj ? [hj.querySelector('.jp-fxp-row'), hj.querySelector('.jp-fxp-blk .jp-fx-n')].map(function(e){ return e ? gcs(e).fontSize : '-'; }).join('|') : '';
+          w.dispatchEvent(new w.Event('afterprint')); return px; };
+        var S = med('s'), hS = hojaPx(), N = med('n'), G = med('g'), hG = hojaPx(), X = med('x');
+        H.removeAttribute('data-fz'); var porDef = { fzs: parseFloat(gcs(H).getPropertyValue('--fzs')), actual: CT.actual() };
+        var fab = colaE.filter(function(q){ return q.f === w.jpFabRevisar; }).length;
+        /* el botón del encabezado (y el «…» Tamaño de letra) recorre Normal → Grande → Chica → Normal */
+        var hb = d.getElementById('hdcFzBtn'), ciclo = '';
+        if(hb){ CT.fijar('n'); stE = w.setTimeout; w.setTimeout = function(){ return 0; };
+          try{ CT.repintar(); for(var q = 0; q < 3; q++){ hb.click(); ciclo += (ciclo ? '>' : '') + CT.actual(); } } finally { w.setTimeout = stE; } }
+        var sw = d.getElementById('jpFzSwitch');
+        out = { valores: [S.fzs, N.fzs, G.fzs, X.fzs].join('|'), chicaEsLaNormalDeAntes: S.nom === 15 && S.sets === 17, creceEnTabla: S.nom < N.nom && N.nom < G.nom && G.nom / S.nom >= 1.25,
+          porDefectoNormal: porDef.actual === 'n' && porDef.fzs === 1.1, extraGuardadoEsGrande: X.actual === 'g' && X.fzs === 1.4,
+          mismaClave: S.guardado === 's' && N.guardado === 'n' && G.guardado === 'g', alineadas: S.alineadas && N.alineadas && G.alineadas && X.alineadas,
+          chipsEnSuColumna: S.chips && N.chips && G.chips && X.chips, hojaA4Fija: !!hS && hS === hG, botonFlotanteSeRevisa: fab >= 3,
+          ciclo: hb ? ciclo : 'sin botón', etiquetas: sw ? $('.fz-p', sw).map(function(b){ return b.getAttribute('aria-label'); }).join('|') : 'Texto Chica|Texto Normal|Texto Grande' };
+        if(ls0 === null) w.localStorage.removeItem('coachjp_fz'); else w.localStorage.setItem('coachjp_fz', ls0);
+        if(at0 === null) H.removeAttribute('data-fz'); else H.setAttribute('data-fz', at0);
+        try{ CT.repintar && CT.repintar(); }catch(eR){}
+        F.poner('tarjetas');
+      } else if(i.caso === 'vistaimp'){
+        /* v110: el ícono de imprimir en el navegador de WhatsApp o la app instalada del iPhone (print() no abre nada): la hoja A4 queda en pantalla */
+        F.poner('ficha'); var pr4 = w.print, st4 = w.setTimeout, llam = 0, gcs4 = function(e){ return w.getComputedStyle(e); }, H4 = d.documentElement;
+        var lanzar = function(){ var cola = []; w.setTimeout = function(f, ms){ cola.push({ f: f, ms: ms }); return 0; };
+          try{ dv.querySelector('.jp-fx-bar [data-fximp]').click(); } finally { w.setTimeout = st4; }
+          return function(){ cola.filter(function(q){ return q.ms === 600; }).forEach(function(q){ q.f(); }); }; };
+        try{
+          w.print = function(){ llam++; };
+          var esperar = lanzar(); out = { llamaAImprimir: llam === 1, sinVistaAlInstante: !d.getElementById('jpFxVista') };
+          esperar(); var v = d.getElementById('jpFxVista'), hoja = d.getElementById('jpFxPrint');
+          out.vistaAparece = !!v && H4.classList.contains('jp-fx-vista');
+          out.hojaEnPantalla = !!hoja && gcs4(hoja).display === 'block' && gcs4(hoja).position === 'fixed' && $('.jp-fxp-row', hoja).length > 0;
+          var bI = v && v.querySelector('[data-fxvimp]'), bX = v && v.querySelector('[data-fxvx]');
+          out.botones44 = !!bI && !!bX && [bI, bX].every(function(b){ var r = b.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; });
+          out.textos = bI && bX ? tx(bI) + '|' + bX.getAttribute('aria-label') : '';
+          out.foco = d.activeElement === bX;
+          if(bI){ bI.click(); out.reintenta = llam === 2; }
+          if(bX) bX.click();
+          out.cierra = !d.getElementById('jpFxVista') && !d.getElementById('jpFxPrint') && !H4.classList.contains('jp-fx-vista') && !H4.classList.contains('jp-fx-imprimiendo');
+          lanzar()(); d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+          out.cierraEscape = !d.getElementById('jpFxVista') && !d.getElementById('jpFxPrint');
+          /* con diálogo real (llega beforeprint) no aparece la vista, y afterprint limpia todo */
+          w.print = function(){ w.dispatchEvent(new w.Event('beforeprint')); };
+          lanzar()(); out.conDialogoSinVista = !d.getElementById('jpFxVista') && !!d.getElementById('jpFxPrint');
+          w.dispatchEvent(new w.Event('afterprint')); out.conDialogoSeLimpia = !d.getElementById('jpFxPrint') && !H4.classList.contains('jp-fx-imprimiendo');
+        } finally { w.print = pr4; w.setTimeout = st4; if(F.cerrarVista) F.cerrarVista(); }
+        /* en el papel no salen ni el ícono ni la barra de la vista */
+        var oculto = false;
+        [].slice.call(d.styleSheets).forEach(function(sh){ var rr; try{ rr = sh.cssRules; }catch(eS){ return; }
+          [].slice.call(rr || []).forEach(function(r){ if(r.media && /print/.test(r.media.mediaText)) [].slice.call(r.cssRules).forEach(function(x){ if(/\.jp-fx-print/.test(x.selectorText || '') && /#jpFxVista/.test(x.selectorText || '') && x.style.display === 'none') oculto = true; }); }); });
+        out.ocultoAlImprimir = oculto;
+        F.poner('tarjetas');
+      } else if(i.caso === 'circuito'){
+        /* v110: circuito de sesión importada (EMOM / core): la tabla muestra la prescripción y los ejercicios, no «Abrí el detalle» */
+        var bx = d.createElement('div'); bx.className = 'block cat-metcon';
+        bx.innerHTML = '<div class="block-header"><div class="block-header-text"><div class="block-label bl-metcon">Bloque D · Finisher</div><div class="block-subtitle">Every 2:00 x 6-10 sets</div></div></div>' +
+          '<div class="block-body"><div class="blk-tag"><span class="bt-kind">Circuito</span><span class="bt-main"><b>CORE Y ESTABILIDAD</b> · 3 ESTACIONES</span></div>' +
+          '<div class="core-build"><div class="ex-row"><span class="core-est">01</span><span class="ex-name">2-3 Sets:</span></div>' +
+          '<div class="ex-row"><span class="core-est">02</span><span class="ex-name">10 Burpees box jump overs <a class="video-link vsearch" href="#">x</a></span></div>' +
+          '<div class="ex-row"><span class="ex-name">2 Power cleans @ RPE 7.5</span></div>' +
+          '<div class="ex-row"><span class="ex-name">Cals bike 18/15 cals (o </span><span class="ex-detail">60s @ hard effort)</span></div>' +
+          '<div class="ex-row"><span class="ex-name">Quality Rounds: 4</span></div><div class="ex-row"><span class="ex-name">GHD sit ups </span><span class="ex-detail">15</span></div>' +
+          '<div class="ex-row"><span class="ex-name">Hollow hold x 30 segundos</span></div></div>' +
+          '<div class="circuit-note">— Rest 2:00 —</div><div class="ex-row"><span class="ex-name">x 5 Sets</span></div></div>';
+        dv.querySelector('.blocks-stack').appendChild(bx);
+        try{
+          F.poner('ficha'); F.pintar(); var Mc = F.filas(dv), hc = Mc[Mc.length - 1], ejc = hc.filas.filter(function(f){ return f.tipo === 'ej'; });
+          var sc = $('.jp-fx > .jp-fx-blk', dv).pop();
+          out = { titulo: hc.titulo, prescripcion: hc.fmt, foco: hc.cat, ejercicios: ejc.map(function(f){ return (f.cod ? f.cod + ' ' : '') + f.nombre + (f.sub ? ' (' + f.sub + ')' : '') + ' · ' + f.reps + (f.carga ? ' @ ' + f.carga : '') + ' · ' + f.sets + (f.pausa ? ' · ' + f.pausa : ''); }).join(' | '),
+            sinCartel: !!sc && !/Abrí el detalle/.test(tx(sc)), sinNotaRepetida: hc.notas.length === 0 };
+        } finally { bx.remove(); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'titulos'){
+        /* v110: dos bisets seguidos de la misma categoría no repiten «HIPERTROFIA»: el título sale del objetivo; la indicación tras « - » va al subtítulo */
+        var mk = function(t, obj, n1, n2){ var b = d.createElement('div'); b.className = 'block cat-strength';
+          b.innerHTML = '<div class="block-header"><span class="block-header-text">' + t + ' (10 MIN)</span></div><div class="block-body"><div class="jp-sb-tag"><span class="jp-pt">[ </span><span class="jp-cat">HIPERTROFIA ]</span></div><div class="jp-sb-title">' + t + '</div>' +
+            (obj ? '<div class="jp-ex-box">Objetivo del bloque' + obj + '</div>' : '') +
+            '<div class="jp-sb-plain"><span class="jp-sb-plain-nombre">' + n1 + ' x 10</span></div><div class="jp-sb-plain"><span class="jp-sb-plain-nombre">' + n2 + ' x 12</span></div></div>';
+          return b; };
+        var st = dv.querySelector('.blocks-stack'), b1 = mk('Hipertrofia – Biset Remo con mancuerna + Elevaciones laterales', 'Mucho trabajo de espalda y hombro lateral en poco tiempo.', 'Remo con mancuerna', 'Elevación lateral posterior con apoyo en el pecho - Meñique arriba'),
+          b2 = mk('Hipertrofia – Biset Cruce en polea + Press francés', 'Mucho trabajo de pecho y tríceps en poco tiempo.', 'Cruce en polea', 'Press francés'),
+          b3 = mk('Hipertrofia – Biset Curl martillo + Curl araña', '', 'Curl martillo', 'Curl araña'), b4 = mk('Hipertrofia – Biset Face pull + Pájaro', '', 'Face pull', 'Pájaro');
+        [b1, b2, b3, b4].forEach(function(b){ st.appendChild(b); });
+        try{
+          var Mt = F.filas(dv).slice(-4), lado = Mt[0].filas.filter(function(f){ return f.tipo === 'ej'; })[1];
+          out = { titulos: Mt.map(function(h){ return h.titulo; }).join(' | '), categoria: Mt.map(function(h){ return h.cat; }).join(' | '), cueAlSubtitulo: lado.nombre + ' / ' + lado.sub, completoEnTitle: /Meñique arriba/.test(lado.completo) };
+        } finally { [b1, b2, b3, b4].forEach(function(b){ b.remove(); }); F.pintar(); }
+      } else if(i.caso === 'iniciar'){
+        var hb = d.createElement('div'); hb.className = 'jp-fx'; hb.innerHTML = '<div class="jp-fx-bh"><button type="button" class="jp-fx-reloj"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></svg><span>Iniciar</span></button></div>';
+        dv.appendChild(hb);
+        try{ var bt = hb.querySelector('.jp-fx-reloj'), sv = bt.querySelector('svg').getBoundingClientRect(), sp = bt.querySelector('span').getBoundingClientRect(), rb = bt.getBoundingClientRect(), cs = w.getComputedStyle(bt);
+          out = { alto44: rb.height >= 44, aireIzq: Math.round(sv.left - rb.left) >= 14, aireDer: Math.round(rb.right - sp.right) >= 14, separacion: Math.round(sp.left - sv.right) >= 8, icono12: Math.round(sv.width) === 12 };
+        } finally { hb.remove(); }
+      } else if(i.caso === 'vidrio'){
+        F.poner('ficha'); F.pintar(); var vbh = dv.querySelector('.jp-fx > .jp-fx-blk > .jp-fx-bh'), vcs = vbh && w.getComputedStyle(vbh), vbf = vbh && w.getComputedStyle(vbh, '::before');
+        var vp = d.createElement('div'); vp.innerHTML = '<section class="jp-fxp-blk jp-fx-st"><div class="jp-fx-bh"><b class="jp-fx-n">1</b></div></section>'; d.body.appendChild(vp);
+        try{ var pcs = w.getComputedStyle(vp.querySelector('.jp-fx-bh')), pbf = w.getComputedStyle(vp.querySelector('.jp-fx-bh'), '::before');
+          var papel = false; $('style', d).forEach(function(s){ var sh = s.sheet; if(!sh) return; try{ Array.prototype.forEach.call(sh.cssRules, function(r){ if(r.media && /print/.test(r.media.mediaText)) Array.prototype.forEach.call(r.cssRules, function(x){ if(/\.jp-fx-blk > \.jp-fx-bh/.test(x.selectorText || '') && /background: none/.test(x.cssText)) papel = true; }); }); }catch(e1){} });
+          out = { degrade: !!vcs && /linear-gradient/.test(vcs.backgroundImage), blur: !!vcs && /blur\(8px\)/.test(vcs.backdropFilter || vcs.webkitBackdropFilter || ''), filete: !!vbf && vbf.height === '1px',
+            acento: !!vcs && /3px 0px 0px( 0px)? inset/.test(vcs.boxShadow), hojaPlana: pcs.backgroundImage === 'none' && pbf.content === 'none', limpioEnPapel: papel };
+        } finally { vp.remove(); }
       } else if(i.caso === 'tips'){
         F.poner('ficha'); var bt = dv.querySelector('.jp-fx [data-fxtip]'), filasSin = $('.jp-fx-row', dv).filter(function(r){ return !r.querySelector('[data-fxtip]'); });
         var idt = bt && bt.getAttribute('data-fxtip'), ft = null; F.filas(dv).forEach(function(h, bi){ h.filas.forEach(function(f, fi){ if(bi + ':' + fi === idt) ft = f; }); });

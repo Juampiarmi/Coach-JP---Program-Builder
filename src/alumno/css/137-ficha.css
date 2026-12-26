@@ -46,7 +46,26 @@ html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
 .jp-fx-bt > span{ color:var(--fx-tx); font:600 15px/1.25 var(--fx-font); letter-spacing:.05em; text-transform:uppercase; }
 .jp-fx-reloj{ flex:0 0 auto; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px 0 12px; border:1px solid rgba(229,195,120,.5); border-radius:12px; background:linear-gradient(180deg, rgba(238,90,18,.18), rgba(238,90,18,.05)); color:var(--fx-gold); font:600 11px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; cursor:pointer; box-shadow:inset 0 1px 0 rgba(255,255,255,.07); }
 .jp-fx-reloj svg{ width:11px; height:11px; fill:var(--fx-or2); }
+/* v110: «▶ Iniciar» con aire parejo: el triángulo centrado ópticamente y separado del texto */
+html body .jp-fx-reloj{ gap:9px; padding:0 16px 0 14px; }
+html body .jp-fx-reloj svg{ flex:0 0 auto; width:12px; height:12px; margin-left:1px; }
 .jp-fx-reloj:focus-visible{ outline:2px solid var(--fx-cy); outline-offset:2px; }
+/* v110b: cabecera vidriada. Tinte del color del bloque (9 % → 3 %), blur moderado y un filete fino arriba.
+   Solo la Tabla (.jp-fx-blk > .jp-fx-bh): la hoja A4 (.jp-fxp-blk) usa la misma clase y queda plana. */
+html body .jp-fx-blk > .jp-fx-bh{ position:relative;
+  background:linear-gradient(118deg, color-mix(in srgb, var(--fx-ac) 9%, transparent) 0%, color-mix(in srgb, var(--fx-ac) 3%, transparent) 55%, rgba(255,255,255,.012) 100%), linear-gradient(180deg, rgba(255,255,255,.04), rgba(255,255,255,0) 70%);
+  -webkit-backdrop-filter:blur(8px) saturate(130%); backdrop-filter:blur(8px) saturate(130%);
+  box-shadow:inset 3px 0 0 var(--fx-ac), inset 0 -1px 0 rgba(168,190,255,.05); }
+html body .jp-fx-blk > .jp-fx-bh::before{ content:''; position:absolute; top:0; left:0; right:0; height:1px; pointer-events:none;
+  background:linear-gradient(90deg, color-mix(in srgb, var(--fx-ac) 60%, transparent), rgba(255,255,255,.14) 38%, rgba(255,255,255,0) 92%); }
+html.jp-claro body .jp-fx-blk > .jp-fx-bh{
+  background:linear-gradient(118deg, color-mix(in srgb, var(--fx-ac) 8%, transparent) 0%, color-mix(in srgb, var(--fx-ac) 2.5%, transparent) 55%, rgba(255,255,255,0) 100%), linear-gradient(180deg, rgba(255,255,255,.75), rgba(255,255,255,0) 70%);
+  box-shadow:inset 3px 0 0 var(--fx-ac), inset 0 -1px 0 rgba(11,21,48,.04); }
+html.jp-claro body .jp-fx-blk > .jp-fx-bh::before{ background:linear-gradient(90deg, color-mix(in srgb, var(--fx-ac) 45%, transparent), rgba(255,255,255,.95) 38%, rgba(255,255,255,0) 92%); }
+@media print{
+  html body .jp-fx-blk > .jp-fx-bh{ background:none !important; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; box-shadow:none !important; }
+  html body .jp-fx-blk > .jp-fx-bh::before{ display:none !important; }
+}
 
 /* ---------- columnas: la misma grilla para el rótulo y los valores ---------- */
 .jp-fx-vals{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); column-gap:8px; align-items:center; padding:0 16px 0 18px; }
@@ -63,6 +82,7 @@ html.jp-fx-on .day-view.active .blocks-stack{ display:none !important; }
 
 .jp-fx-ej{ flex:1 1 auto; display:flex; align-items:center; gap:10px; min-width:0; min-height:44px; padding:0; border:0; background:none; color:inherit; text-align:left; cursor:pointer; font:inherit; }
 .jp-fx-ej-p{ color:var(--fx-mu); cursor:default; }
+.jp-fx-ej-sin{ cursor:default; }      /* sin registro, tips ni video: el nombre es texto */
 .jp-fx-cod{ flex:0 0 auto; min-width:32px; padding:4px 6px; border:1px solid color-mix(in srgb, var(--fx-ac) 55%, transparent); border-radius:7px; background:color-mix(in srgb, var(--fx-ac) 9%, transparent); color:var(--fx-ac); font:600 11px/1.1 var(--fx-font); text-align:center; letter-spacing:.06em; }
 .jp-fx-nom{ min-width:0; color:var(--fx-tx); font:600 15px/1.3 var(--fx-font); letter-spacing:.01em; }
 .jp-fx-nom small{ display:block; margin-top:3px; color:var(--fx-mu); font:500 12px/1.2 var(--fx-font); letter-spacing:.04em; }
@@ -175,6 +195,10 @@ html.jp-claro .jp-fx-vth{ background-color:#E6EBF5; border-color:rgba(11,21,48,.
   html.jp-fx-imprimiendo body > *:not(#jpFxPrint){ display:none !important; }
   html.jp-fx-imprimiendo body #hdDock#hdDock, html.jp-fx-imprimiendo body #hddFab#hddFab{ display:none !important; }
   html.jp-fx-imprimiendo #jpFxPrint{ display:block !important; color:#0A0D12; font-family:'Chakra Petch','Barlow',system-ui,sans-serif; font-variant-numeric:tabular-nums; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  html body .jp-fx-bar, html body .jp-fx-print, html body #jpFxVista{ display:none !important; }      /* el ícono y la barra de la vista nunca salen en el papel */
+}
+/* hoja A4: sus estilos sirven al imprimir y en la vista en pantalla (v110; fuera de #jpFxPrint no hay .jp-fxp-*) */
+@media all{
   .jp-fxp-h{ display:flex; justify-content:space-between; align-items:flex-end; gap:16px; padding:12px 0 10px; border-bottom:2px solid #0A0D12; }
   .jp-fxp-h small{ color:#9A7428; font:700 10px/1 'Chakra Petch',sans-serif; letter-spacing:.22em; }
   .jp-fxp-h h1{ margin:5px 0 2px; font:700 22px/1.1 'Chakra Petch',sans-serif; text-transform:uppercase; letter-spacing:.04em; }
@@ -202,4 +226,27 @@ html.jp-claro .jp-fx-vth{ background-color:#E6EBF5; border-color:rgba(11,21,48,.
   .jp-fxp-nota{ margin:0; padding:5px 10px; border-top:1px solid #EDF0F4; background:#FAFAF7; font-size:10px; color:#2B3445; }
   .jp-fxp-nota b{ color:#9A7428; font-size:8px; letter-spacing:.14em; text-transform:uppercase; margin-right:4px; }
   .jp-fxp-f{ margin-top:12px; padding-top:7px; border-top:1px solid #D9DEE6; color:#5F6B7E; font-size:9px; }
+}
+
+/* v110 · la hoja en pantalla cuando el navegador no abre la impresión (WhatsApp, app instalada en el iPhone, vista embebida) */
+@media screen{
+  html.jp-fx-vista, html.jp-fx-vista body{ overflow:hidden !important; }
+  html.jp-fx-vista body #jpFxPrint{ display:block; position:fixed; inset:0; z-index:9800; overflow:auto; overscroll-behavior:contain; padding:calc(84px + env(safe-area-inset-top, 0px)) max(14px, calc(50% - 400px)) 28px; background:#fff; color:#0A0D12; font-family:'Chakra Petch','Barlow',system-ui,sans-serif; font-variant-numeric:tabular-nums; }
+  html.jp-fx-vista body #hdDock, html.jp-fx-vista body #hddFab, html.jp-fx-vista body #jpMiniBar{ visibility:hidden !important; }
+  .jp-fxv{ position:fixed; left:0; right:0; top:0; z-index:9810; display:flex; align-items:center; gap:10px; padding:calc(12px + env(safe-area-inset-top, 0px)) 12px 12px 16px; background:linear-gradient(180deg, rgba(22,31,62,.98), rgba(11,17,37,.98)); border-bottom:1px solid rgba(168,190,255,.14); box-shadow:0 10px 26px -14px rgba(0,0,0,.6); color:#EEF2FA; font-family:'Chakra Petch','Barlow Condensed',system-ui,sans-serif; }
+  .jp-fxv-t{ flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .jp-fxv-t b{ font:600 13px/1.2 'Chakra Petch',sans-serif; letter-spacing:.16em; text-transform:uppercase; }
+  .jp-fxv-t span{ color:#9AA8C6; font:500 11.5px/1.35 'Chakra Petch',sans-serif; }
+  .jp-fxv-imp{ flex:0 0 auto; display:inline-flex; align-items:center; gap:8px; min-height:44px; padding:0 14px; border:1px solid rgba(238,90,18,.5); border-radius:12px; background:linear-gradient(180deg, rgba(238,90,18,.2), rgba(238,90,18,.06)); color:#FFD9C2; font:600 12px/1 'Chakra Petch',sans-serif; letter-spacing:.12em; text-transform:uppercase; cursor:pointer; }
+  .jp-fxv-imp svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; }
+  .jp-fxv-x{ flex:0 0 44px; height:44px; border:1px solid rgba(168,190,255,.18); border-radius:12px; background:rgba(255,255,255,.05); color:#C8D3E8; font:400 22px/1 'Chakra Petch',sans-serif; cursor:pointer; }
+  .jp-fxv-imp:focus-visible, .jp-fxv-x:focus-visible{ outline:2px solid #38BDF8; outline-offset:2px; }
+}
+/* en el celular la hoja en pantalla usa columnas más finas (el papel sigue con las de A4) */
+@media screen and (max-width: 560px){
+  html.jp-fx-vista #jpFxPrint .jp-fxp-cols, html.jp-fx-vista #jpFxPrint .jp-fxp-row{ grid-template-columns:minmax(0,1fr) 24px 54px 54px 54px; column-gap:4px; }
+  html.jp-fx-vista #jpFxPrint .jp-fxp-r{ text-align:left; }
+  html.jp-fx-vista #jpFxPrint .jp-fxp-cols{ letter-spacing:.06em; font-size:7.5px; }
+  html.jp-fx-vista #jpFxPrint .jp-fxp-row{ padding:5px 8px; }
+  html.jp-fx-vista #jpFxPrint .jp-fxp-h{ flex-wrap:wrap; }
 }

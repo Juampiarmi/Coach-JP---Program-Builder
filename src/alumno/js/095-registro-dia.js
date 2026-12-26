@@ -9,11 +9,11 @@
        peso corporal sin lastre, banda, isométricos, cuerda, HSW, cal / metros de CrossFit) quedan en «Sin carga / Notas»,
        plegada, para anotar reps o tiempo con la misma hoja si el alumno quiere.
      · Oculto al imprimir. 44 px de toque.
-   API: window.jpRegDia = { abrir(), cerrar(), modelo(), poner() }
+   API: window.jpRegDia = { abrir(op), cerrar(), modelo(), poner() } · abrir({ foco: clave }) abre con ese ejercicio desplegado (toque en la Tabla)
 ========================================================= */
 (function(){
   'use strict';
-  var D = document, ABIERTO = {}, SEC = false, desde = null;
+  var D = document, ABIERTO = {}, SEC = false, desde = null, PREVIO = null;      /* PREVIO: lo desplegado antes de abrir desde la Tabla (se restituye al cerrar) */
   var IC_MAS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.5v13M5.5 12h13"/></svg>';
   var IC_CHEV = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>';
   function $$(s, r){ return Array.prototype.slice.call((r || D).querySelectorAll(s)); }
@@ -88,11 +88,12 @@
     var av = m.querySelector('.jp-rg-tot'); if(av){ av.textContent = he + '/' + tot; av.setAttribute('aria-label', he + ' de ' + tot + ' series registradas hoy'); }
     if(l){ l.innerHTML = htmlLista(M); l.scrollTop = y; }
   }
-  function abrir(){
+  function abrir(op){
     cerrar(true); poner();
-    var M = modelo();
+    var M = modelo(), foco = op && op.foco ? String(op.foco) : '';
     var conC = M.filter(function(e){ return !e.sinCarga; }); SEC = false;
     if(conC.length === 1) ABIERTO[conC[0].k] = 1;      /* un solo ejercicio con carga: ya desplegado */
+    if(foco){ PREVIO = ABIERTO; ABIERTO = {}; ABIERTO[foco] = 1; if(M.some(function(e){ return e.k === foco && e.sinCarga; })) SEC = true; }      /* v110: tocado en la Tabla (A1, A2…): sus series a la vista */
     var m = D.createElement('div'); m.id = 'jpRegDia'; m.className = 'jp-rg';
     var dia = plano((dv() || D).querySelector('.day-title'));
     m.innerHTML = '<div class="jp-rg-box" role="dialog" aria-modal="true" aria-labelledby="jpRegDiaT">' +
@@ -100,13 +101,16 @@
       '<b class="jp-rg-tot"></b><button type="button" class="jp-rg-x" data-rgx="1" aria-label="Cerrar">&times;</button></div>' +
       '<div class="jp-rg-cuerpo"></div></div>';
     D.body.appendChild(m); pintar();
-    desde = D.activeElement; var x = m.querySelector('[data-rgx]'); if(x) x.focus();
+    desde = D.activeElement; var x = m.querySelector('[data-rgx]');
+    var fb = foco ? $$('[data-rgej]', m).filter(function(b){ return b.getAttribute('data-rgej') === foco; })[0] : null;
+    if(fb){ fb.focus(); try{ (fb.closest('.jp-rg-ej') || fb).scrollIntoView({ block: 'nearest' }); }catch(e){} } else if(x) x.focus();
     return m;
   }
   function cerrar(sinFoco){
     var m = D.getElementById('jpRegDia'); if(!m) return;
     m.remove(); if(!sinFoco && desde && desde.focus){ try{ desde.focus(); }catch(e){} }
     desde = null;
+    if(PREVIO){ ABIERTO = PREVIO; PREVIO = null; }      /* abrir desde A1/A2 no deja ese ejercicio desplegado para el «+» */
   }
   function serie(dato){
     var p = String(dato || '').split('|'), sj = p.pop(), k = p.join('|');

@@ -1,6 +1,6 @@
 /* =========================================================
    COACH JP · SYSTEM v3.1 — ACCESIBILIDAD Y LIMPIEZA VISUAL
-   · control Aa de tamaño de texto (Normal / Grande / Extra)
+   · control Aa de tamaño de texto (Chica / Normal / Grande, v110)
    · sin títulos repetidos entre la tarjeta y su pizarra
    · sin subtítulos vacíos del tipo "00 min"
 ========================================================= */
@@ -14,14 +14,17 @@
      localStorage 'coachjp_fz' ya persistido -- cambiar las claves ahora
      rompería la preferencia ya guardada de cualquier alumno/a que la haya
      usado. */
+  /* v110: la escala sube un escalón para que se note en la sala: Chica = el Normal de antes (1), Normal = 1,1 (por defecto),
+     Grande = 1,3 (139-escala-letra.css). Valores guardados: 's' es nuevo (Chica); 'n' y 'g' siguen siendo Normal y Grande;
+     un 'x' (Extra) ya guardado se respeta (1,4) y se muestra como Grande. Misma clave coachjp_fz. */
   var OPC = [
-    { k:'n', a:'A',   b:'Normal' },
-    { k:'g', a:'A+',  b:'Medio +20%' },
-    { k:'x', a:'A++', b:'Grande +40%' }
+    { k:'s', a:'A-', b:'Chica' },
+    { k:'n', a:'A',  b:'Normal' },
+    { k:'g', a:'A+', b:'Grande' }
   ];
   function actual(){
     var v = document.documentElement.getAttribute('data-fz');
-    return (v === 'g' || v === 'x') ? v : 'n';
+    return (v === 's' || v === 'g') ? v : (v === 'x' ? 'g' : 'n');
   }
   function aplicar(k){
     if(k === 'n') document.documentElement.removeAttribute('data-fz');
@@ -47,6 +50,8 @@
       hb.setAttribute('data-fz-lvl', k);
       hb.setAttribute('aria-pressed', k !== 'n' ? 'true' : 'false');
     }
+    /* con otra letra cambian las medidas: la tabla y el botón flotante se vuelven a ubicar */
+    try{ if(window.jpFabRevisar) setTimeout(window.jpFabRevisar, 60); }catch(e){}
   }
   /* directiva crítica (2026-09) -- "el selector no está visible / sólo
      aparece un ícono comprimido que no abre nada": montarSwitch() apuntaba
@@ -95,8 +100,8 @@
      botones nuevos en una fila que ya tiene escudo + identidad + chips +
      ficha. Reusa aplicar()/actual() -- mismo estado que el switch del
      drawer, ambos quedan sincronizados por pintar(). */
-  var CICLO = ['n', 'g', 'x'];
-  var ETIQ_TOAST = { n:'Normal', g:'Grande', x:'Muy Grande' };
+  var CICLO = ['s', 'n', 'g'];      /* Normal → Grande → Chica → Normal */
+  var ETIQ_TOAST = { s:'Chica', n:'Normal', g:'Grande' };
   function siguienteNivel(){
     var i = CICLO.indexOf(actual());
     return CICLO[(i + 1) % CICLO.length];
@@ -247,8 +252,9 @@
         return r;
       };
     }
-    window.CoachTexto = { fijar: aplicar, actual: actual, repintar: repintar };
   }
+  /* v110: disponible desde que carga el módulo (antes recién al montar, 760 ms después) */
+  window.CoachTexto = { fijar: aplicar, actual: actual, repintar: repintar };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function(){ setTimeout(mount, 760); });
   else setTimeout(mount, 760);
 })();

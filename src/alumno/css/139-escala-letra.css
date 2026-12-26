@@ -1,0 +1,60 @@
+/* =========================================================
+   v110 · ESCALA DE LETRA: Chica / Normal / Grande (057-coach-jp-system-v3-1.js)
+     · Chica = el Normal de antes (1). Normal = 1,1 (por defecto). Grande = 1,3, para leer a distancia en la sala.
+       Un «Extra» guardado antes (data-fz="x") sigue en 1,4 y el selector lo muestra como Grande.
+     · La vista Tabla (137) fijaba sus tamaños en px y no seguía al selector: acá cada tamaño se multiplica por la escala.
+       Solo la tabla en pantalla (.jp-fx …) y el panel de tips; la hoja A4 (#jpFxPrint / .jp-fxp-*) no cambia.
+     · Las columnas son una grilla de 4 partes iguales: los valores siguen bajo su rótulo con cualquier escala.
+========================================================= */
+html:not([data-fz]), html[data-fz="n"]{ --fzs:1.1; }
+html[data-fz="s"]{ --fzs:1; }
+html[data-fz="g"]{ --fzs:1.3; }
+
+/* ---------- vista Tabla ---------- */
+html body .jp-fx{ --fx-k:var(--fzs, 1); }
+html body .jp-fx .jp-fx-n{ font-size:calc(14px * var(--fx-k)); }
+html body .jp-fx .jp-fx-hecho .jp-fx-n{ font-size:0; }      /* el número se cambia por ✓ (137) */
+html body .jp-fx .jp-fx-hecho .jp-fx-n::after{ font-size:calc(15px * var(--fx-k)); }
+html body .jp-fx .jp-fx-bt small{ font-size:calc(10px * var(--fx-k)); }
+html body .jp-fx .jp-fx-bt > span{ font-size:calc(15px * var(--fx-k)); }
+html body .jp-fx .jp-fx-reloj{ font-size:calc(11px * var(--fx-k)); }
+html body .jp-fx .jp-fx-lb{ font-size:calc(9.5px * var(--fx-k)); }
+html body .jp-fx .jp-fx-cod{ font-size:calc(11px * var(--fx-k)); }
+html body .jp-fx .jp-fx-nom{ font-size:calc(15px * var(--fx-k)); }
+html body .jp-fx .jp-fx-nom small{ font-size:calc(12px * var(--fx-k)); }
+html body .jp-fx .jp-fx-reg{ font-size:calc(11px * var(--fx-k)); }
+html body .jp-fx .jp-fx-c{ font-size:calc(13.5px * var(--fx-k)); }
+html body .jp-fx .jp-fx-sets{ font-size:calc(17px * var(--fx-k)); }
+html body .jp-fx .jp-fx-reps{ font-size:calc(17px * var(--fx-k)); }
+html body .jp-fx .jp-fx-reps.jp-fx-largo{ font-size:calc(14px * var(--fx-k)); }
+html body .jp-fx .jp-fx-carga{ font-size:calc(13.5px * var(--fx-k)); }
+html body .jp-fx .jp-fx-sp{ font-size:calc(11px * var(--fx-k)); }
+html body .jp-fx .jp-fx-rest b{ font-size:calc(14px * var(--fx-k)); }
+html body .jp-fx .jp-fx-rest i{ font-size:calc(10px * var(--fx-k)); }
+html body .jp-fx .jp-fx-row-l .jp-fx-reps{ font-size:calc(15px * var(--fx-k)); }
+html body .jp-fx .jp-fx-sub{ font-size:calc(10px * var(--fx-k)); }
+html body .jp-fx .jp-fx-sub-n{ font-size:calc(12.5px * var(--fx-k)); }
+html body .jp-fx .jp-fx-nota{ font-size:calc(13px * var(--fx-k)); }
+html body .jp-fx .jp-fx-nota b{ font-size:calc(9.5px * var(--fx-k)); }
+
+/* ---------- panel de tips ---------- */
+html body .jp-fx-tips{ --fx-k:var(--fzs, 1); }
+html body .jp-fx-tips .jp-fx-tips-t small{ font-size:calc(10px * var(--fx-k)); }
+html body .jp-fx-tips .jp-fx-tips-t span{ font-size:calc(17px * var(--fx-k)); }
+html body .jp-fx-tips .jp-fx-tips-l li{ font-size:calc(14px * var(--fx-k)); }
+html body .jp-fx-tips .jp-fx-tips-l b{ font-size:calc(10.5px * var(--fx-k)); }
+
+/* ---------- celular: columnas de ~73 px ----------
+   Con letra Grande (o el Extra guardado de antes), el chip de pausa (reloj + m:ss) y los valores largos («20/16 Cal»)
+   no entraban en su columna: el chip se compacta y esos dos textos crecen menos que el resto. Los números siguen escalando. */
+@media (max-width: 480px){
+  html body .jp-fx .jp-fx-rest b{ font-size:calc(14px * min(var(--fx-k), 1.25)); }
+  html body .jp-fx .jp-fx-reps.jp-fx-largo{ font-size:calc(14px * min(var(--fx-k), 1.1)); }
+  html[data-fz="g"] body .jp-fx .jp-fx-rest > span, html[data-fz="x"] body .jp-fx .jp-fx-rest > span{ gap:4px; padding:0 7px 0 6px; }
+  html[data-fz="g"] body .jp-fx .jp-fx-rest svg, html[data-fz="x"] body .jp-fx .jp-fx-rest svg{ width:12px; height:12px; }
+  /* rótulos (CARGA / %) y SIN PAUSA en un renglón */
+  html body .jp-fx .jp-fx-lb{ font-size:calc(9.5px * min(var(--fx-k), 1.15)); }
+  html body .jp-fx .jp-fx-sp{ font-size:calc(11px * min(var(--fx-k), 1.1)); }
+  html[data-fz="g"] body .jp-fx .jp-fx-lb, html[data-fz="x"] body .jp-fx .jp-fx-lb{ letter-spacing:.08em; }
+  html[data-fz="g"] body .jp-fx .jp-fx-sp, html[data-fz="x"] body .jp-fx .jp-fx-sp{ letter-spacing:.01em; }
+}
