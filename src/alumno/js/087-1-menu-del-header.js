@@ -867,7 +867,9 @@
       return !!(cb && cb.checked);
     }).length;
     var txt = hechos + ' / ' + bl.length + ' bloques completados';
-    if(p.textContent !== txt) p.textContent = txt;
+    var nb = p.querySelector('.jp-rs-n'), barra = p.parentNode && p.parentNode.querySelector('.jp-rs-bar > i');      /* v111: cifra, rótulo y barra */
+    if(nb){ var cifra = hechos + ' / ' + bl.length; if(nb.textContent !== cifra) nb.textContent = cifra; if(barra) barra.style.width = Math.round(100 * hechos / bl.length) + '%'; }
+    else if(p.textContent !== txt) p.textContent = txt;
   }
   D.addEventListener('click', function(e){
     if(e.target && e.target.closest && e.target.closest('.jp-done-btn, .jp-done-line, .block-check, .block-done-cb, #dayCompleteBtn, .jp-close-cta, .jp-cd-box')){
