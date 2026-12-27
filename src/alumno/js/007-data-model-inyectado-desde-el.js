@@ -3102,7 +3102,9 @@ function renderMain(){
   if(window.COACH_DISCIPLINA === 'sports'){
     if(blocks.length){
       const doneCount = blocks.filter(function(b){ return isBlockDone(weekIdx, day.id, b.id); }).length;
-      html += '<div class="info-card jp-resumen-ses"><div class="info-card-title">Resumen de la Sesión</div><p>' + doneCount + ' / ' + blocks.length + ' bloques completados</p></div>';
+      /* v111: la cifra en grande, el rótulo chico y una barra fina de avance; el texto del párrafo sigue siendo «N / M bloques completados» */
+      html += '<div class="info-card jp-resumen-ses jp-rs-v111"><div class="info-card-title">Resumen de la Sesión</div><p><b class="jp-rs-n">' + doneCount + ' / ' + blocks.length + '</b> <span class="jp-rs-t">bloques completados</span></p>' +
+        '<i class="jp-rs-bar" aria-hidden="true"><i style="width:' + Math.round(100 * doneCount / blocks.length) + '%"></i></i></div>';
     }
   } else if(day.summary){ html += '<div class="info-card jp-resumen-ses"><div class="info-card-title">Resumen de la Sesión</div><p>' + day.summary + '</p></div>'; }
   /* directiva ("Refactor urgente de interfaz Athlete", requerimiento 2):
@@ -3158,7 +3160,8 @@ function renderMain(){
      ahora elige abrirCF()/datosStoryCF() o abrir()/datosSports() según
      window.COACH_DISCIPLINA, cero cambio para CrossFit. */
   const esSports = window.COACH_DISCIPLINA === 'sports';
-  html += '<button type="button" class="story-cta" id="storyCtaBtn">GENERAR STORY CARD</button>';
+  /* v111: la Story Card es la acción secundaria y va debajo de «Finalizar día» (se pinta más abajo, después de #jpCerrarDiaBtn) */
+  const storyHtml = '<button type="button" class="story-cta" id="storyCtaBtn">GENERAR STORY CARD</button>';
   /* directiva (reubicación de cierre): "Marcar Día Completo" era una
      acción de cierre viviendo arriba, apretando el inicio del
      entrenamiento -- baja al final absoluto de la rutina, debajo del
@@ -3170,7 +3173,7 @@ function renderMain(){
     '<span class="dcc-tx">' + (dayDone?'DÍA COMPLETO':'MARCAR DÍA COMPLETO') + '</span>' +
     '</button>';
   html += '<button type="button" class="jp-wa-report" id="jpWaReportBtn">ENVIAR REPORTE AL COACH POR WHATSAPP</button>' +
-    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? ((window.__jpReporteEnviado || {})[weekIdx + '|' + day.id + '|__sesion'] ? 'DÍA CONCLUIDO · REPORTE ENVIADO' : 'DÍA CONCLUIDO · ENVIAR REPORTE') : 'FINALIZAR D\u00cdA Y ENVIAR REPORTE') + '</button>';
+    '<button type="button" class="jp-close-cta' + (dayDone ? ' done' : '') + '" id="jpCerrarDiaBtn">' + (dayDone ? ((window.__jpReporteEnviado || {})[weekIdx + '|' + day.id + '|__sesion'] ? 'DÍA CONCLUIDO · REPORTE ENVIADO' : 'DÍA CONCLUIDO · ENVIAR REPORTE') : 'FINALIZAR D\u00cdA Y ENVIAR REPORTE') + '</button>' + storyHtml;
   html += '</div>';
   mainEl.innerHTML = html;
   wireBlockInteractions(day, weekIdx, blocks);

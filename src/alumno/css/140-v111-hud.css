@@ -1,0 +1,127 @@
+/* =========================================================
+   v111 · RECUADROS HUD + PIELES PAREJAS + CIERRE (app del alumno). Va al final de la cascada (después de 139).
+     1 · Recuadros HUD en el lenguaje de la placa «SEMANA» de la Story Card (jpPlacaSemana, 019): dos esquinas cortadas,
+         fondo oscuro con tinte táctico, filete fino y escuadras en L en las dos esquinas rectas. Solo en cajas clave:
+         selectores de semana y día (con «…» y «+», el mismo contorno), chips de descanso (m:ss), número de bloque y su estado completado. Nunca en las filas
+         de ejercicios ni en el escudo (pulido.10). Modo Claro con su tinte; en papel no se dibuja.
+     2 · Reloj de descanso (#restHud) con la paleta de la Tabla: superficie azul noche de 137, grilla tenue, cian #38BDF8,
+         dorado como filete y «Saltar ›» en naranja medido (sin el degradé saturado).
+     3 · Cierre: «Finalizar día / Día concluido» sin halo que se corte en el borde; «Generar Story Card» como acción secundaria
+         (debajo, más baja y sobria); «Resumen de la sesión» con la cifra en grande, rótulo chico y barra de avance.
+     4 · Miniaturas: el play va chico en la esquina (no tapa el gesto) con un aro fino.
+   Solo presentación: ningún dato, clave, plan ni carga cambia.
+========================================================= */
+
+/* ---------- 1 · recuadro HUD ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) :is(#hdCompact :is(.jp-wk-btn, .jp-ux-menu-btn, .jp-rg-mas), .jp-fx .jp-fx-rest > span, .jp-fx-blk > .jp-fx-bh > .jp-fx-n){
+  --h-c:7px; --h-k:238,90,18; --h-l:#EE5A12; --h-base:rgba(7,10,22,.62); --h-a1:.16; --h-a2:.04; --h-ab:.40;
+  border-radius:0 !important;
+  -webkit-clip-path:polygon(var(--h-c) 0, 100% 0, 100% calc(100% - var(--h-c)), calc(100% - var(--h-c)) 100%, 0 100%, 0 var(--h-c));
+  clip-path:polygon(var(--h-c) 0, 100% 0, 100% calc(100% - var(--h-c)), calc(100% - var(--h-c)) 100%, 0 100%, 0 var(--h-c));
+  border:1px solid rgba(var(--h-k), var(--h-ab)) !important;
+  background:
+    linear-gradient(var(--h-l), var(--h-l)) right top / 11px 2px no-repeat,
+    linear-gradient(var(--h-l), var(--h-l)) right top / 2px 8px no-repeat,
+    linear-gradient(var(--h-l), var(--h-l)) left bottom / 11px 2px no-repeat,
+    linear-gradient(var(--h-l), var(--h-l)) left bottom / 2px 8px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--h-k), .6) 50%, transparent calc(50% + .8px)) left top / var(--h-c) var(--h-c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--h-k), .6) 50%, transparent calc(50% + .8px)) right bottom / var(--h-c) var(--h-c) no-repeat,
+    linear-gradient(135deg, rgba(var(--h-k), var(--h-a1)), rgba(var(--h-k), var(--h-a2))),
+    var(--h-base) !important;
+  background-origin:border-box !important;
+  box-shadow:none !important;
+}
+/* el foco no se corta con las esquinas: va adentro */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #hdCompact :is(.jp-wk-btn, .jp-ux-menu-btn, .jp-rg-mas):focus-visible{ outline:2px solid #38BDF8 !important; outline-offset:-5px !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #hdCompact :is(.jp-wk-btn, .jp-ux-menu-btn, .jp-rg-mas){ --h-c:10px !important; --h-a1:.13 !important; --h-a2:.03 !important; --h-ab:.34 !important; }
+/* chips de descanso: cian */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx .jp-fx-rest > span{ --h-c:6px !important; --h-k:56,189,248 !important; --h-l:#38BDF8 !important; --h-a1:.14 !important; --h-a2:.03 !important; --h-ab:.36 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx .jp-fx-rest:hover > span{ --h-ab:.62 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx .jp-fx-rest:focus-visible{ border-radius:0 !important; }
+/* número de bloque: el color del bloque; completado, verde de «hecho» con su ✓ */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-blk > .jp-fx-bh > .jp-fx-n{ --h-c:6px !important; --h-a1:.15 !important; --h-a2:.04 !important; --h-ab:.5 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-wu > .jp-fx-bh > .jp-fx-n{ --h-k:169,182,211 !important; --h-l:#A9B6D3 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-mc > .jp-fx-bh > .jp-fx-n{ --h-k:229,195,120 !important; --h-l:#E5C378 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-ac > .jp-fx-bh > .jp-fx-n{ --h-k:56,189,248 !important; --h-l:#38BDF8 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-blk.jp-fx-hecho > .jp-fx-bh > .jp-fx-n{ --h-k:52,211,153 !important; --h-l:#34D399 !important; --h-a1:.22 !important; --h-a2:.06 !important; --h-ab:.6 !important; color:#6EE7B7 !important; }
+
+/* Modo Claro: el mismo recuadro con tinte suave sobre blanco */
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) :is(#hdCompact :is(.jp-wk-btn, .jp-ux-menu-btn, .jp-rg-mas), .jp-fx .jp-fx-rest > span, .jp-fx-blk > .jp-fx-bh > .jp-fx-n){ --h-base:rgba(255,255,255,.92) !important; --h-a1:.09 !important; --h-a2:.02 !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #hdCompact :is(.jp-wk-btn, .jp-ux-menu-btn, .jp-rg-mas){ --h-k:194,65,12 !important; --h-l:#C2410C !important; --h-ab:.42 !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx .jp-fx-rest > span{ --h-k:3,105,161 !important; --h-l:#0369A1 !important; --h-ab:.38 !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-st > .jp-fx-bh > .jp-fx-n{ --h-k:194,65,12 !important; --h-l:#C2410C !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-wu > .jp-fx-bh > .jp-fx-n{ --h-k:94,108,140 !important; --h-l:#5E6C8C !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-mc > .jp-fx-bh > .jp-fx-n{ --h-k:148,112,31 !important; --h-l:#94701F !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-ac > .jp-fx-bh > .jp-fx-n{ --h-k:3,105,161 !important; --h-l:#0369A1 !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .jp-fx-blk.jp-fx-hecho > .jp-fx-bh > .jp-fx-n{ --h-k:5,150,105 !important; --h-l:#059669 !important; color:#047857 !important; }
+
+/* en papel no se dibuja */
+@media print{
+  html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________):not(#_______________) :is(#hdCompact :is(.jp-wk-btn, .jp-ux-menu-btn, .jp-rg-mas), .jp-fx .jp-fx-rest > span, .jp-fx-blk > .jp-fx-bh > .jp-fx-n){ -webkit-clip-path:none !important; clip-path:none !important; background:none !important; box-shadow:none !important; }
+}
+
+/* ---------- 2 · reloj de descanso con la paleta de la Tabla ---------- */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud{
+  --v42-cy:#38BDF8; --v42-bd:rgba(168,190,255,.16); --v42-tx:#EEF2FA; --v42-mut:#8496BC;
+  background:
+    linear-gradient(rgba(168,190,255,.03) 1px, transparent 1px) 0 0 / 18px 18px,
+    linear-gradient(90deg, rgba(168,190,255,.03) 1px, transparent 1px) 0 0 / 18px 18px,
+    radial-gradient(90% 46% at 100% 0%, rgba(56,189,248,.08), transparent 70%),
+    linear-gradient(180deg, rgba(22,31,62,.95), rgba(11,17,37,.97)) !important;
+  border:1px solid rgba(168,190,255,.16) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 26px 56px -26px rgba(0,0,0,.9) !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-lb{ color:#38BDF8 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud :is(.rh-expand, .rh-x),
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-ctl > button:not(#rhSkip){
+  border-color:rgba(168,190,255,.16) !important; background:rgba(255,255,255,.035) !important; color:#C8D3E8 !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-ctl > button:not(#rhSkip){ color:#EEF2FA !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-ctl > #rhToggle.pausado{ border-color:rgba(56,189,248,.5) !important; color:#38BDF8 !important; background:rgba(56,189,248,.08) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-ctl > #rhSkip{
+  background:linear-gradient(180deg, rgba(238,90,18,.62), rgba(238,90,18,.38)) !important; border-color:rgba(229,195,120,.55) !important; color:#FFF4EA !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.12) !important; text-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-ctl > #rhSkip:hover{ background:linear-gradient(180deg, rgba(238,90,18,.74), rgba(238,90,18,.5)) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-next{ border-color:rgba(56,189,248,.26) !important; background:rgba(56,189,248,.05) !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-next small{ color:#38BDF8 !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #restHud .rh-time{ color:#F4F7FD !important; text-shadow:none !important; }
+
+/* ---------- 3 · cierre de la sesión ---------- */
+/* «Finalizar día / Día concluido»: sin halo de afuera (se cortaba en el borde); queda el filete de abajo, adentro */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #jpCerrarDiaBtn.jp-close-cta:not(.done){ box-shadow:inset 0 -2px 0 rgba(238,90,18,.35), inset 0 1px 0 rgba(255,255,255,.05) !important; text-shadow:none !important; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #jpCerrarDiaBtn.jp-close-cta.done{ box-shadow:inset 0 1px 0 rgba(255,255,255,.05) !important; text-shadow:none !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #jpCerrarDiaBtn.jp-close-cta{ box-shadow:inset 0 -2px 0 rgba(0,0,0,.12) !important; }
+/* «Generar Story Card»: secundaria, debajo y más baja */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #storyCtaBtn.story-cta{
+  min-height:44px !important; height:auto !important; padding:0 14px !important; font-size:11.5px !important; font-weight:700 !important; letter-spacing:.14em !important;
+  color:#A6ECFA !important; background:rgba(10,20,46,.5) !important; border:1px solid rgba(92,225,255,.22) !important; box-shadow:none !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #storyCtaBtn.story-cta:hover{ border-color:rgba(92,225,255,.34) !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) #storyCtaBtn.story-cta{ color:#07597A !important; background:rgba(255,255,255,.9) !important; border-color:rgba(7,89,122,.3) !important; }
+
+/* «Resumen de la sesión»: rótulo a la izquierda, la cifra grande a la derecha y una barra de avance */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .info-card.jp-resumen-ses.jp-rs-v111{
+  display:grid !important; grid-template-columns:minmax(0, 1fr) auto; align-items:center; column-gap:14px; row-gap:12px; padding:14px 16px 14px 18px !important; text-align:left !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .info-card-title{
+  grid-column:1; grid-row:1; margin:0 !important; text-align:left !important; font:600 10px/1.3 'Chakra Petch', sans-serif !important; letter-spacing:.14em !important; text-transform:uppercase; color:#8496BC !important; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 p{
+  grid-column:2; grid-row:1; display:flex; flex-direction:column; align-items:flex-end; gap:3px; margin:0 !important; text-align:right !important;
+}
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-n{ color:#EEF2FA !important; font:700 24px/1 'Chakra Petch', sans-serif !important; font-variant-numeric:tabular-nums lining-nums; letter-spacing:.02em; white-space:nowrap; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-t{ color:#8496BC !important; font:600 9px/1.2 'Chakra Petch', sans-serif !important; letter-spacing:.1em; text-transform:uppercase; white-space:nowrap; }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-bar{ grid-column:1 / -1; grid-row:2; display:block; height:4px; border-radius:2px; overflow:hidden; background:rgba(168,190,255,.1); }
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-bar > i{ display:block; height:100%; min-width:0; border-radius:2px; background:linear-gradient(90deg, #38BDF8, #E5C378); transition:width .3s ease; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-n{ color:#0B1530 !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 :is(.info-card-title, .jp-rs-t){ color:#5E6C8C !important; }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-bar{ background:rgba(11,21,48,.08); }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________) .main .jp-rs-v111 .jp-rs-bar > i{ background:linear-gradient(90deg, #0369A1, #94701F); }
+@media (prefers-reduced-motion:reduce){ .jp-rs-v111 .jp-rs-bar > i{ transition:none !important; } }
+
+/* ---------- 4 · miniaturas: play chico en la esquina, aro fino ---------- */
+html body .jp-fx .jp-fx-vid:has(> .jp-vth-ok) svg{
+  position:absolute; right:5px; bottom:6px; width:7px; height:7px; padding:4px 3px 4px 5px; margin:0;
+  background:rgba(8,13,28,.62); box-shadow:0 0 0 1px rgba(255,255,255,.22);
+}

@@ -129,7 +129,25 @@
     });
     var cf = filasCF(b); if(cf.length) return cf;
     if(b.querySelector('.ex-row .ex-name')) return filasCircuito(b);
-    return [];
+    return filasLibres(b);
+  }
+  /* v111: cualquier otro formato (core, cardio, EMOM o circuito armado a mano): se lee el texto del bloque renglón por renglón,
+     sin el encabezado ni los botones, para que la Tabla lo muestre abierto. Lo que trae un número va como ejercicio; el resto, como pauta. */
+  var FUERA_LIBRE = '.block-header, .jp-sb-head, .jp-sb-tag, .jp-sb-title, .jp-cf-head, .jp-cf-tag, .jp-cf-title, .jp-ux-cab, .jp-done-wrap, .jp-done-btn, .jp-done-line, .block-check, .jp-tb, .jp-qc, .jp-ex-box, .jp-pautas, .jp-cf-notas, .circuit-note, details, button, a, input, select, textarea, script, style, svg, [hidden], [aria-hidden="true"]';
+  var BLOQUES_TXT = /^(DIV|P|LI|SECTION|ARTICLE|UL|OL|H[1-6]|HEADER|FOOTER|TABLE|TR|TD|BLOCKQUOTE)$/;
+  function filasLibres(b){
+    var c = b.cloneNode(true), out = [], vistos = {};
+    $$(FUERA_LIBRE, c).forEach(function(z){ if(z.parentNode) z.parentNode.removeChild(z); });
+    $$('*', c).forEach(function(e){
+      if(!BLOQUES_TXT.test(e.tagName) || out.length >= 14) return;
+      if(Array.prototype.some.call(e.children, function(k){ return BLOQUES_TXT.test(k.tagName); })) return;      /* solo hojas: un renglón por elemento */
+      var t = plano(e).replace(/\s*🔍\s*$/, '').trim(); if(t.length < 3 || vistos[t.toLowerCase()]) return; vistos[t.toLowerCase()] = 1;
+      if(/^(iniciar|completar|ver video|video|registrar)\b/i.test(t)) return;
+      if(/:\s*$/.test(t) && t.length < 60){ out.push({ tipo: 'sub', texto: t.replace(/:\s*$/, ''), el: e }); return; }
+      if(!/\d/.test(t) || t.length > 90){ out.push({ tipo: 'nota', texto: t, el: e }); return; }
+      out.push(filaTexto(e, t));
+    });
+    return out;
   }
   function cabeceraBloque(b, i){
     var tit = b.querySelector('.jp-sb-title, .jp-cf-title'), cat = plano(b.querySelector('.jp-sb-tag .jp-cat') || b.querySelector('.jp-cf-tag')).replace(/^\[\s*|\s*\]\s*.*$/g, '').replace(/^crossfit\s*·\s*/i, '');
@@ -269,7 +287,7 @@
     var cuerpo = '', puesto = !lb;
     h.filas.forEach(function(f, fi){ if(!puesto && f.tipo === 'ej'){ cuerpo += lb; puesto = true; } cuerpo += filaHtml(f, h, bi, fi); });
     return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + '">' + cabHtml(h, bi) +
-      (h.filas.length ? cuerpo : '<div class="jp-fx-sub jp-fx-sub-n">Abrí el detalle para ver este bloque.</div>') +
+      (h.filas.length ? cuerpo : (h.notas.length ? '' : '<div class="jp-fx-sub jp-fx-sub-n jp-fx-vacio">El coach no cargó ejercicios en este bloque.</div>')) +      /* v111: sin cartel bloqueado; solo si el origen no trae nada */
       h.notas.map(function(t){ return '<p class="jp-fx-nota"><b>Nota</b>' + esc(t) + '</p>'; }).join('') + '</section>';
   }
   /* hoja impresa: siempre las cuatro columnas, un solo encabezado arriba */
