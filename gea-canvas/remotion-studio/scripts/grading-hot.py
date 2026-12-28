@@ -147,6 +147,11 @@ LOOKS = {
     'hot-mesa-leds': ('gea-mesa-alta-leds-tv.jpg', [(0.62, 0.56, 0.30, 0.8), (0.50, 0.28, 0.24, 0.5)], dict(ambient=0.07, lights=0.0, bright=1.0, warm=0.4)),
     'hot-jacuzzi-cemento': ('gea-jacuzzi-cemento-luces.jpg', [(0.50, 0.60, 0.34, 1.0), (0.40, 0.84, 0.14, 0.9), (0.68, 0.80, 0.10, 0.9)], dict(ambient=0.07, lights=0.0, bright=1.0, rim=0.30)),
     'hot-jacuzzi-espejo': ('gea-jacuzzi-espejo-plantas.jpg', [(0.64, 0.58, 0.34, 1.0), (0.70, 0.86, 0.22, 0.9)], dict(ambient=0.06, lights=0.0, rim=0.22, warm=0.6, neutral=1.0)),
+    # carrusel picarón: recortes cerrados del lote nuevo (cama con cuadro azul, bordado GEA, Jacuzzi de cemento)
+    'hot-cama-pliegue': ('gea-suite-cama-cuadro-azul.jpg', [(0.32, 0.72, 0.36, 1.0), (0.55, 0.52, 0.22, 0.5)], dict(ambient=0.06, lights=0.0, bright=1.0, rim=0.30)),
+    'hot-bordado-gea': ('gea-cama-listones-cuadro.jpg', [(0.50, 0.85, 0.22, 1.0)], dict(ambient=0.05, lights=0.0, rim=0.30, gamma=1.1,
+                        enderezo=([(289.5, 470), (685.6, 488.4), (676.2, 681.5), (287.4, 670.9)], [(285, 476), (681, 476), (681, 677), (285, 677)]))),
+    'hot-jacuzzi-borde': ('gea-jacuzzi-cemento-luces.jpg', [(0.46, 0.58, 0.24, 1.0), (0.40, 0.83, 0.12, 1.0)], dict(ambient=0.05, lights=0.0, bright=1.0, rim=0.32)),
 }
 
 # fotogramas de clips (public/media) tratados como foto: nombre → (clip, segundo, puntos hot, ajustes)

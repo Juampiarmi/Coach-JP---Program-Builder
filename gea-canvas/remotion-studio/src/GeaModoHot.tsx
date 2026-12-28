@@ -8,9 +8,11 @@ import { FontGate } from './components/FontGate';
 import { Identificador } from './components/Identificador';
 import { Foto, HOT_CARRUSEL, HOT_HISTORIAS, HOT_REEL } from './guion/modoHot';
 import { HOT2_CARRUSEL, HOT2_HISTORIAS } from './guion/modoHot2';
+import { PICARON } from './guion/carruselPicaron';
+import { FondoMarca } from './components/FondoMarca';
 import { FIN_HISTORIAS } from './guion/finDeAno';
 
-const CARRUSELES = { ...HOT_CARRUSEL, ...HOT2_CARRUSEL };
+const CARRUSELES = { ...HOT_CARRUSEL, ...HOT2_CARRUSEL, ...PICARON };
 const HISTORIAS = { ...HOT_HISTORIAS, ...HOT2_HISTORIAS, ...FIN_HISTORIAS };
 
 /**
@@ -138,20 +140,25 @@ export const GeaHotPlaca: React.FC<{ id: string }> = ({ id }) => {
   return (
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
-        <FotoHot foto={s.foto} />
-        <Velo top={s.logo ? 0.5 : 0.2} bottom={0.88} />
-        {s.logo && (
+        {s.marca ? <FondoMarca spec={s.marca} still /> : s.foto && <FotoHot foto={s.foto} />}
+        {!s.marca && (s.place === 'arriba' ? <Velo top={0.9} bottom={0.3} /> : <Velo top={s.logo ? 0.5 : 0.2} bottom={0.88} />)}
+        {s.logo === 'hero' && (
+          <div style={{ position: 'absolute', top: 260, left: 0, right: 0, display: 'flex', justifyContent: 'center' }}>
+            <LogoMark width={340} />
+          </div>
+        )}
+        {s.logo === true && (
           <div style={{ position: 'absolute', top: 80, left: 80 }}>
             <LogoMark width={130} />
           </div>
         )}
-        <div style={{ position: 'absolute', left: 80, right: 80, bottom: 80 }}>
+        <div style={s.place === 'arriba' ? { position: 'absolute', left: 80, right: 80, top: 80 } : { position: 'absolute', left: 80, right: 80, bottom: 80 }}>
           <Barra />
-          <Titulo text={s.title} size={82} />
+          <Titulo text={s.title} size={s.size ?? 82} />
           {s.body && <div style={{ marginTop: 26, fontFamily: FAM, fontWeight: 500, fontSize: 36, lineHeight: 1.35, color: 'rgba(255,255,255,0.74)' }}>{s.body}</div>}
           {s.open && (
             <div style={{ marginTop: 40 }}>
-              <Identificador rows={[[{ text: 'Abierto 24 hs' }, { text: '365 días' }]]} />
+              <Identificador rows={s.extra ? [[{ text: 'Abierto 24 hs' }, { text: '365 días' }], [{ text: s.extra }]] : [[{ text: 'Abierto 24 hs' }, { text: '365 días' }]]} />
             </div>
           )}
         </div>

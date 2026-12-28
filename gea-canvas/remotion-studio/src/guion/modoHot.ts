@@ -1,3 +1,4 @@
+import type { FondoMarcaSpec } from '../components/FondoMarca';
 /**
  * MODO HOT (borradores) · fotos reales de las suites con grading nocturno pesado (`scripts/grading-hot.py` →
  * `public/fondos/hot-*.jpg`). Textos cortos, directos y con picardía; nada de metáforas ni frases de plantilla.
@@ -22,7 +23,21 @@ export const HOT_REEL = {
   cierre: 270,
 } as const;
 
-export type HotPlaca = { foto: Foto; title: string; body?: string; logo?: boolean; open?: boolean };
+export type HotPlaca = {
+  foto?: Foto;
+  /** fondo de marca (mármol / borgoña con líneas de 2 px e isotipo en relieve) en lugar de la foto */
+  marca?: FondoMarcaSpec;
+  title: string;
+  body?: string;
+  /** isotipo chico arriba (`true`) o grande arriba al centro (`'hero'`) */
+  logo?: boolean | 'hero';
+  /** identificador "abierto" debajo del texto; `extra` suma una segunda fila (p. ej. "Sin reservas") */
+  open?: boolean;
+  extra?: string;
+  size?: number;
+  /** el texto va abajo (por defecto) o arriba, para dejar ver un detalle que está abajo en la foto */
+  place?: 'arriba' | 'abajo';
+};
 
 /** Carrusel de feed (1080×1350, 4 placas, sin contador impreso): una foto distinta en cada una. */
 export const HOT_CARRUSEL: Record<string, HotPlaca> = {
