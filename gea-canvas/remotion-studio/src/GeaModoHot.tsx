@@ -155,10 +155,10 @@ export const GeaHotPlaca: React.FC<{ id: string }> = ({ id }) => {
         <div style={s.place === 'arriba' ? { position: 'absolute', left: 80, right: 80, top: 80 } : { position: 'absolute', left: 80, right: 80, bottom: 80 }}>
           <Barra />
           <Titulo text={s.title} size={s.size ?? 82} />
-          {s.body && <div style={{ marginTop: 26, fontFamily: FAM, fontWeight: 500, fontSize: 36, lineHeight: 1.35, color: 'rgba(255,255,255,0.74)' }}>{s.body}</div>}
+          {s.body && <div style={{ marginTop: 26, whiteSpace: 'pre-line', fontFamily: FAM, fontWeight: 500, fontSize: 36, lineHeight: 1.35, color: 'rgba(255,255,255,0.74)' }}>{s.body}</div>}
           {s.open && (
             <div style={{ marginTop: 40 }}>
-              <Identificador rows={s.extra ? [[{ text: 'Abierto 24 hs' }, { text: '365 días' }], [{ text: s.extra }]] : [[{ text: 'Abierto 24 hs' }, { text: '365 días' }]]} />
+              <Identificador rows={[[{ text: 'Abierto 24 hs' }, { text: s.dias ?? '365 días' }], ...(s.extra ? [[{ text: s.extra }]] : [])]} />
             </div>
           )}
         </div>

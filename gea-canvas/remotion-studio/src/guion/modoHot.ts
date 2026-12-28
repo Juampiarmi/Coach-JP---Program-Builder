@@ -34,6 +34,8 @@ export type HotPlaca = {
   /** identificador "abierto" debajo del texto; `extra` suma una segunda fila (p. ej. "Sin reservas") */
   open?: boolean;
   extra?: string;
+  /** segunda parte de la primera fila del identificador (por defecto "365 días") */
+  dias?: string;
   size?: number;
   /** el texto va abajo (por defecto) o arriba, para dejar ver un detalle que está abajo en la foto */
   place?: 'arriba' | 'abajo';
