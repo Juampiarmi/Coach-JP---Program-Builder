@@ -51,6 +51,8 @@
     var t = String(tit || '').toLowerCase();
     if(/warm|calent|calor|activaci|movilidad|\bprep/.test(t)) return { f: 'warmup', m: 'calentamiento' };
     if(/met\s*-?\s*con|\bwod\b|acondicion|conditioning|engine|finisher|for\s*time|amrap|chipper/.test(t)) return { f: 'metcon', m: 'metcon' };
+    /* v113: EMOM, intervalos, HIIT o Tabata sin nada de fuerza en el título son acondicionamiento (nunca «hipertrofia») */
+    if(/\bemom\b|\be\d+m?om\b|\bintervalos?\b|\bhiit\b|tabata/.test(t) && !/fuerza|strength|clean|snatch|jerk|squat|deadlift|halter|weightlift|\boly\b|hipertrof/.test(t)) return { f: 'metcon', m: 'metcon' };
     if(/cardio|zona\s*2/.test(t)) return { f: 'cardio', m: 'metcon' };
     if(/\bcore\b|zona\s+media|abdominal/.test(t)) return { f: 'accessory', m: 'core' };
     if(/access|accesor|cool|vuelta a la calma|estiramiento/.test(t)) return { f: 'accessory', m: 'hipertrofia' };
@@ -105,11 +107,13 @@
           r.dias.forEach(function(q){ bs = bs.concat(q.bloques); });
           if(bs.length){ bs.forEach(function(q){ bloques.push(q); }); (r.avisos || []).forEach(function(a){ if(avisos.indexOf(a) < 0) avisos.push(a.replace(/^Línea \d+: /, '')); }); return; }
         }
-        var fm = fase(tit, x.f), cierre = {};
+        /* v113: «Acondicionamiento [EMOM]» -> título «Acondicionamiento» y badge «EMOM» (nunca corchetes pegados al título) */
+        var et = typeof impEtiquetasTitulo === 'function' ? impEtiquetasTitulo(tit) : null; if(et && et.titulo) tit = et.titulo;
+        var fm = fase(tit + (et && et.mod ? ' ' + et.mod.tag : ''), x.f), cierre = {};
         if(x.p.objetivo.length) cierre.objetivo = x.p.objetivo.join('\n');
         if(x.p.tips.length) cierre.tips = x.p.tips.map(function(l){ return typeof impNormTipLinea === 'function' ? impNormTipLinea(l) : l; }).join('\n');
         if(!lineasUtiles.length) avisos.push('El bloque «' + (tit || 'sin nombre') + '» no tiene prescripción');
-        bloques.push({ fase: fm.f, modalidad: fm.m, titulo: tit, items: x.p.items, cierre: (cierre.objetivo || cierre.tips) ? cierre : undefined, tag: x.cod || x.tag || 'BLOQUE ' + (bloques.length + 1), lb: (x.cod || x.tag || 'BLOQUE ' + (bloques.length + 1)).toUpperCase(), estado: 'ok', libre: true, _cerrado: true });
+        bloques.push({ fase: fm.f, modalidad: fm.m, titulo: tit, subtitulo: (et && et.mod && et.mod.lb) || undefined, items: x.p.items, cierre: (cierre.objetivo || cierre.tips) ? cierre : undefined, tag: x.cod || x.tag || 'BLOQUE ' + (bloques.length + 1), lb: (x.cod || x.tag || 'BLOQUE ' + (bloques.length + 1)).toUpperCase(), estado: 'ok', libre: true, _cerrado: true });
       });
       return { num: dd.num, titulo: dd.titulo, foco: (di === 0 ? pre : []).concat(dd.foco).join('\n').replace(/^\s*(?:foco|briefing)\s*:\s*/i, ''), bloques: bloques };
     });

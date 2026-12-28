@@ -5021,6 +5021,15 @@
     return n;
   }
   window.jpConectarEstacionesSB = jpConectarEstacionesSB;
+  /* v113: badge de modalidad que deja el importador en el subtítulo («Circuito», «EMOM», «Intervalos»…): va junto a la categoría, nunca entre corchetes en el título.
+     Un subtítulo libre del coach no es un badge; si el título ya lo nombra («EMOM 10 min») no se repite. */
+  function badgeModalidadSB(block, titulo){
+    var s = String((block && block.subtitle) || '').trim();
+    if(!/^(?:circuito|emom|amrap|intervalos|hiit|tabata|for time|rondas)$/i.test(s)) return '';
+    var nz = function(x){ return String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); };
+    if(nz(titulo || block.title).indexOf(nz(s)) >= 0) return '';
+    return ' <span class="jp-sb-mod">' + escSB(s.toUpperCase()) + '</span>';
+  }
   function tagCategoriaSB(block, esCalent){
     var m = block.modalidad || '';
     if(esCalent || m === 'calentamiento') return 'ACTIVACI&Oacute;N';
@@ -5285,7 +5294,8 @@
     const sepMeta = fLibre ? { lineas: lineasBrutas, objective: '', tips: '' } : separarMetaPizarraSB(lineasBrutas);
     let lineas = sepMeta.lineas;
     /* el título del bloque ("Warm-Up Dinámico...") nunca se repite como primera viñeta de ejercicio */
-    if(!block.ocultaTituloTablero && lineas.length > 1 && normTitSB(lineas[0]) && normTitSB(lineas[0]) === normTitSB(block.title)) lineas = lineas.slice(1);
+    /* v113: salvo que sea el NOMBRE del ejercicio con su dosis debajo («Bici de aire» + «8x20s»): ese renglón es el ejercicio, no un título repetido */
+    if(!block.ocultaTituloTablero && lineas.length > 1 && normTitSB(lineas[0]) && normTitSB(lineas[0]) === normTitSB(block.title) && !/^\s*\d+\s*[x×]\s*\d/i.test(String(lineas[1]))) lineas = lineas.slice(1);
     if(!lineas.length){
       if(weekIdx > 0){
         body.insertAdjacentHTML('afterbegin', '<div class="wod-board jp-sb-board" data-sportsboard="' + block.id + '"><div class="jp-sb-tag">[ SPORTS ]</div><div class="jp-sb-nota">Todavía no se cargó la prescripción de esta semana.</div></div>');
@@ -5377,9 +5387,10 @@
           regCfg.push({ grp: 'b' + idx, gn: subsInfo.length, idx: posSub(o.sub, idx, o.si), nombre: o.sub.nombre, sets: nDe(o.sub), reps: o.sub.reps || '', rp: repsTramosSB(o.sub.tramos) || jpEscRepsSB(o.sub.reps, nDe(o.sub)) || undefined, et: etqTramosSB(o.sub.tramos) || undefined, carga: o.sub.carga || '', u: o.sub.unidad && o.sub.unidad !== 'reps' ? o.sub.unidad : '', rir: String(o.sub.rir != null ? o.sub.rir : (entry.rir || '')), r: String(o.restSub) === '0' ? -1 : (parseInt(o.restSub, 10) || 0), tec: o.sub.tecnica || '', uni: o.sub.unilateral || '' });
         });
         const subsHtml = cabeceras + subsInfo.map(function(o){ return o.myo; }).join('');
-        const tituloBiset = entry.titulo === 'Biset / Triset' ? (entry.subs.length === 2 ? 'Biset' : (entry.subs.length === 3 ? 'Triset' : 'Superserie')) : entry.titulo;
+        /* v113: si el coach lo marcó como circuito («[CIRCUITO]» al importar), el encabezado dice Circuito, igual que el badge */
+        const tituloBiset = entry.titulo === 'Biset / Triset' ? (/^circuito$/i.test(String(block.subtitle || '').trim()) ? 'Circuito' : (entry.subs.length === 2 ? 'Biset' : (entry.subs.length === 3 ? 'Triset' : 'Superserie'))) : entry.titulo;
         filas += '<div class="jp-sb-biset">' +
-            '<div class="jp-sb-biset-title"><span class="jp-sb-biset-pill">' + (subsInfo.length === 2 ? 'BISET' : (subsInfo.length === 3 ? 'TRISET' : 'SUPERSERIE')) + ' \u00b7 ' + rondasN + (rondasN === 1 ? ' RONDA' : ' RONDAS') + '</span><span class="jp-sb-biset-sub">EJERCICIOS ENCADENADOS \u00b7 SIN PAUSA ENTRE ELLOS</span></div>' +
+            '<div class="jp-sb-biset-title"><span class="jp-sb-biset-pill">' + (/^circuito$/i.test(String(block.subtitle || '').trim()) ? 'CIRCUITO' : subsInfo.length === 2 ? 'BISET' : (subsInfo.length === 3 ? 'TRISET' : 'SUPERSERIE')) + ' \u00b7 ' + rondasN + (rondasN === 1 ? ' RONDA' : ' RONDAS') + '</span><span class="jp-sb-biset-sub">EJERCICIOS ENCADENADOS \u00b7 SIN PAUSA ENTRE ELLOS</span></div>' +
             '<div class="jp-sb-bracket">' + subsHtml + '</div>' +
           '</div>';
         return;
@@ -5412,9 +5423,10 @@
       if(entry.sets > 6 && !esCalentamiento && !entry.tecnica){
         nIndiv++;
         regCfg.push({ idx: exIdx, nombre: entry.titulo, sets: entry.sets || 1, reps: entry.reps || '', carga: entry.carga || '', u: entry.unidad && entry.unidad !== 'reps' ? entry.unidad : '', rir: String(entry.rir || ''), tec: entry.tecnica || '' });
-        filas += '<div class="jp-sb-ex jp-sb-ex-int" data-rest-sec="0">' +
+        const restInt = (parseInt(entry.restSeconds, 10) || 0) > 0 ? restAttrSB(entry) : 0;      /* v113 */
+        filas += '<div class="jp-sb-ex jp-sb-ex-int" data-rest-sec="' + restInt + '">' +
             '<div class="jp-sb-ex-head"><span class="jp-sb-ex-id">' + jpIdx2(nIndiv) + '</span><span class="jp-sb-ex-nombre">' + nombreHibridoSB(entry.titulo, block) + '</span></div>' + subEsSB(entry.titulo, block) +
-            dosisCompletaSB(entry.sets || 1, entry.reps, entry.unidad, entry.tempo, entry.rir, 0, entry.carga ? '@ ' + entry.carga : '') +
+            dosisCompletaSB(entry.sets || 1, entry.reps, entry.unidad, entry.tempo, entry.rir, restInt ? entry.restSeconds : 0, entry.carga ? '@ ' + entry.carga : '') +
           '</div>';
         return;
       }
@@ -5609,7 +5621,7 @@
        "Bloque completado") pero se oculta con CSS. El tiempo sale del "(22 MIN)" del titulo o de la duracion estimada del bloque. */
     const mMinT = tituloBloqueEnfasis.match(/^(\d+)\s*MIN/i), minutosTag = mMinT ? mMinT[1] : (duracionEstimada || '');
     const html = '<div class="wod-board jp-sb-board" data-sportsboard="' + block.id + '">' +
-        '<div class="jp-sb-tag">[ ' + escSB(jpT('app.card.tag')) + ' &middot; ' + tagCategoriaSB(block, esCalentamiento) + ' ]' + (minutosTag ? ' <span class="jp-sb-tmin">// ' + minutosTag + ' MIN</span>' : '') + '</div>' +
+        '<div class="jp-sb-tag">[ ' + escSB(jpT('app.card.tag')) + ' &middot; ' + tagCategoriaSB(block, esCalentamiento) + ' ]' + badgeModalidadSB(block, tituloBloquePrincipal) + (minutosTag ? ' <span class="jp-sb-tmin">// ' + minutosTag + ' MIN</span>' : '') + '</div>' +
         (block.ocultaTituloTablero ? '' : tituloBloqueHtmlSB(tituloBloquePrincipal)) +
         (tituloBloqueEnfasis ? '<div class="jp-block-emphasis">// ' + escSB(tituloBloqueEnfasis.toUpperCase()) + '</div>' : '') +
         filas + chipsVideoSB(videosBloque, busquedasVid) +
