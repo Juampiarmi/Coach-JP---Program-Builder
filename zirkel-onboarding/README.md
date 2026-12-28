@@ -1,0 +1,17 @@
+# ZIRKEL · Onboarding
+
+Diagnóstico por rubro que genera un Blueprint Técnico (Markdown / JSON) y lo envía por WhatsApp. Corre 100% en el navegador.
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # build de producción
+```
+
+| Qué cambiar | Dónde |
+| --- | --- |
+| Número de WhatsApp que recibe los resúmenes | `src/config.ts` → `CONSULTANT_WHATSAPP` |
+| Preguntas y rubros | `src/data/onboardingConfig.ts` |
+| Módulos y tablas que recomienda el Blueprint | `src/data/blueprintRules.ts` |
+
+**Vercel:** importá el repositorio y elegí `zirkel-onboarding` como *Root Directory*. No necesita variables de entorno.
