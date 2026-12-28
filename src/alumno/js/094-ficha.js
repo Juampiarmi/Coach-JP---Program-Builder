@@ -42,8 +42,10 @@
     if(!pausa && nop) pausa = 'sin pausa';
     if(!pausa && u.matches('.jp-sb-subex-resumen')){ var sig = u.parentElement && u.parentElement.nextElementSibling; if(sig && /sin pausa/i.test(plano(sig))) pausa = 'sin pausa'; }
     var vid = propio(u, '.jp-ux-vid[data-yt]'), reg = propio(u, '.jp-tb-abrir em');
-    return sepCue({ tipo: 'ej', cod: plano(head && head.querySelector('.jp-sb-ex-id, .jp-sb-letra')), nombre: corto || nombre, completo: nombre, sub: tempo ? 'Tempo ' + plano(tempo) : '',
-      sets: sets, reps: reps, carga: carga, pausa: pausa, restBtn: rest, vidBtn: vid, reg: plano(reg).replace(/\s*series?$/i, ''), el: u });
+    var f = { tipo: 'ej', cod: plano(head && head.querySelector('.jp-sb-ex-id, .jp-sb-letra')), nombre: corto || nombre, completo: nombre, sub: tempo ? 'Tempo ' + plano(tempo) : '',
+      sets: sets, reps: reps, carga: carga, pausa: pausa, restBtn: rest, vidBtn: vid, reg: plano(reg).replace(/\s*series?$/i, ''), el: u };
+    if(!reps && u.closest('section.jp-fl')){ cantFL(propio(u, '.jp-fl-q'), f); detFL(propio(u, '.jp-fl-det'), f); }      /* v112: ejercicio de un formato libre (cantidad y carga en el tablero .jp-fl) */
+    return sepCue(f);
   }
   /* v110: una indicación pegada al nombre con guion («Elevación lateral posterior … - Meñique arriba») va al subtítulo: el nombre queda corto */
   function sepCue(f){
@@ -54,11 +56,12 @@
   }
   var RX_X = /^(.*?)\s+[x×]\s+(.+)$/i;
   function filaTexto(el, nombreTxt){
-    var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\s*🔍\s*$/, '').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\(/g, '$1 (').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
+    var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\s*🔍\s*$/, '').replace(/^\/\/\s*/, '').replace(/(\d)(reps?|cal|kg|mts?)\b/gi, '$1 $2').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\(/g, '$1 (').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
     var m = RX_X.exec(t); if(m && m[2].length < 40){ f.nombre = m[1]; f.reps = m[2]; }
     var q = /^(\d+(?:[.,]\d+)?(?:[\/–-]\d+(?:[.,]\d+)?)?\s*(?:cal|m|mts|reps?|s|seg|min)?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(f.nombre);
     if(!f.reps && q){ f.reps = q[1]; f.nombre = q[2]; }
     var at = /^(.*?)\s*@\s*(.+)$/.exec(f.reps || ''); if(at){ f.reps = at[1]; f.carga = at[2]; }
+    var lado = /^(.*?\d.*?)\s*(?:por|c\/|cada)\s*lado$/i.exec(String(f.reps || '')); if(lado){ f.reps = lado[1]; f.sub = 'Por lado'; }      /* v112: «10-12 reps por lado» */
     f.reps = String(f.reps || '').replace(/^(\d+(?:\s*[-–]\s*\d+)?)\s*reps?$/i, '$1');
     var par = /^(.*?\d.*?)\s*\(([^)]{3,})\)\s*$/.exec(f.reps); if(par){ f.reps = par[1]; f.sub = cap(par[2]); }
     f.reps = f.reps.replace(/(\d)\s*segundos?\b/gi, '$1 s').replace(/(\d)\s*minutos?\b/gi, '$1 min');
@@ -112,7 +115,92 @@
     if(sets) out.forEach(function(f){ if(f.tipo === 'ej' && !f.sets) f.sets = sets; });
     return out;
   }
+  /* v112: trabajos especiales escritos en formato libre (EMOM, AMRAP, «Every 2:00 x 5», rondas con descanso 1:1 / 2:1, intervalos, circuitos y core):
+     el tablero .jp-fl de 008-1 trae cada dato en su lugar (.jp-fl-q cantidad + unidad, .jp-fl-det carga / por lado, .jp-fl-d datos de la cabecera,
+     .jp-fl-rest descanso). Se leen por separado, así nunca se pegan «12reps», «Descanso1:1» ni el inglés al nombre; el registro del WOD,
+     «Cambiar», el reloj y los videos no entran como renglones. */
+  var RX_LADO = /^(?:por|c\/|cada)\s*lado$|^por\s+(?:pierna|brazo)$/i;
+  function hijosTxt(el, sel){ return el ? $$(sel, el).map(plano).filter(Boolean) : []; }
+  function cantFL(q, f){
+    if(!q) return;
+    var fallo = q.querySelector('.jp-fl-f'); if(fallo){ f.reps = plano(fallo); return; }
+    var v = plano(q.querySelector('b')), u = plano(q.querySelector('small')).toLowerCase(), acu = /acumul/i.test(plano(q.querySelector('em')));
+    var sx = /^(\d+(?:\s*[-–]\s*\d+)?)\s*[×x]\s*(.+)$/.exec(v); if(sx){ if(!f.sets) f.sets = sx[1].replace(/\s+/g, ''); v = sx[2]; }
+    f.reps = v + (u && !/^reps?$/.test(u) ? (/reps por ronda/.test(u) ? '' : ' ' + u) : '');
+    if(/reps por ronda/.test(u) && /\+/.test(v)) f.sub = f.sub ? f.sub + ' · por ronda' : 'Por ronda';
+    if(acu) f.sub = f.sub ? 'Acumulá · ' + f.sub : 'Acumulá';
+  }
+  function detFL(det, f){
+    if(!det) return;
+    var kg = [], sub = [];
+    $$(':scope > span', det).forEach(function(s){ var t = plano(s); if(!t) return; if(s.matches('.jp-fl-kg, .jp-fl-esf') || /\d\s*(?:kg|lbs?|%)\b|^(?:rpe|rir)\b|@/i.test(t)) kg.push(t); else if(RX_LADO.test(t)) sub.unshift('Por lado'); else if(low(t) !== low(f.completo || f.nombre)) sub.push(t.charAt(0).toUpperCase() + t.slice(1)); });
+    if(kg.length && !f.carga) f.carga = kg.join(' · ');
+    if(sub.length){ var s = sub.join(' · '); f.sub = f.sub ? s + ' · ' + f.sub : s; }
+  }
+  /* cabecera compacta de una parte: el formato con su duración o rondas («EMOM 9 min», «Cada 2:00 · 5 series», «Intervalos 40 s / 20 s · 6 min»)
+     y aparte los datos cortos (descanso 1:1 / 2:1, tope, objetivo, ritmo) como fichas debajo */
+  function cabFL(sec){
+    var h = sec.querySelector(':scope > .jp-fl-h'), o = { fmt: '', meta: [] }; if(!h) return o;
+    var t = plano(h.querySelector('.jp-fl-ht > b')), sub = plano(h.querySelector('.jp-fl-ht > span')), p = t ? [t] : [], tr = '', pa = '';
+    $$('.jp-fl-ds > .jp-fl-d', sec).forEach(function(d){
+      var k = plano(d.querySelector('small')).toLowerCase(), v = plano(d.querySelector('b')); if(!v) return;
+      if(k === 'series' || k === 'rondas') p.push(v + ' ' + k);
+      else if(k === 'trabajo') tr = v; else if(k === 'pausa') pa = v;
+      else if(k === 'total') p.push(v);
+      else if(k === 'descanso') o.meta.push(['Descanso', v.replace(/\s*·.*$/, '')]);
+      else if(k === 'tope') o.meta.push(['Tope', v]);
+      else if(/objetivo/.test(k)) o.meta.push(['Objetivo', v]);
+      else if(k === 'ritmo') o.meta.push(['Ritmo', v]);
+    });
+    if(tr || pa){ var tp = (tr || '–') + ' / ' + (pa || '–'); if(t) p[0] = t + ' ' + tp; else p.unshift(tp); }
+    var esq = hijosTxt(sec.querySelector(':scope > .jp-fl-esq'), 'b'); if(esq.length) p.push(esq.join('-'));
+    if(sub && !p.some(function(x){ return low(x) === low(sub); })) o.meta.push(['', sub]);
+    o.fmt = p.join(' · ');
+    return o;
+  }
+  function textosFL(sec, out){
+    $$(':scope > .jp-fl-tx', sec).forEach(function(x){
+      var tit = plano(x.querySelector(':scope > b')), ps = hijosTxt(x, ':scope > p'); if(!ps.length) return;
+      out.push({ tipo: 'nota', texto: (tit ? tit + ': ' : '') + ps.join(' '), el: x });
+    });
+  }
+  function filasFL(b){
+    var out = [], secs = $$('section.jp-fl', b).filter(function(s){ return !s.parentElement.closest('section.jp-fl'); }), cabs = [];
+    $$('section.jp-fl, .jp-fl-puente', b).forEach(function(s){
+      if(s.matches('.jp-fl-puente')){ var bt = s.querySelector('[data-rest-go]'); out.push({ tipo: 'pausa', nombre: 'Pausa', pausa: seg(s.getAttribute('data-rest-sec')) || plano(s.querySelector('b')), restBtn: bt, el: s }); return; }
+      if(secs.indexOf(s) < 0) return;
+      var co = cabFL(s), cab = co.fmt, desde = out.length, sets = '';
+      cabs.push(cab); if(secs.length > 1 && cab) out.push({ tipo: 'sub', texto: cab, el: s });
+      if(co.meta.length) out.push({ tipo: 'meta', datos: co.meta, el: s });
+      var ms = /^(\d+(?:\s*[-–]\s*\d+)?)\s*(?:rondas?|series|sets?)\b/i.exec(cab) || /·\s*(\d+(?:\s*[-–]\s*\d+)?)\s*(?:series|rondas)\b/i.exec(cab); if(ms) sets = ms[1].replace(/\s+/g, '');
+      $$('.jp-sb-ex, .jp-sb-subex-resumen, ol.jp-fl-l > li.jp-fl-r', s).forEach(function(u){
+        if(u.closest('section.jp-fl') !== s) return;
+        if(u.matches('li')){
+          if(u.matches('.jp-fl-r0')){ var tp = plano(u.querySelector('.jp-fl-n > span')).replace(/^descanso\s*/i, ''); out.push({ tipo: 'pausa', nombre: 'Pausa', pausa: tp || 'descanso', cod: plano(u.querySelector(':scope > em')), el: u }); return; }
+          var sp = u.querySelector('.jp-fl-n > span'); if(!sp) return;
+          var c = sp.cloneNode(true); $$('.jp-nom-en, button, a', c).forEach(function(z){ z.remove(); });
+          var f = filaTexto(u, plano(c)); f.reps = ''; f.carga = f.carga || '';
+          f.cod = plano(u.querySelector(':scope > em')); cantFL(u.querySelector(':scope > .jp-fl-q'), f); detFL(u.querySelector('.jp-fl-n > .jp-fl-det'), f);
+          if(!f.reps && !u.querySelector(':scope > .jp-fl-q')){ var g = filaTexto(u, plano(c)); if(g.reps){ f.nombre = g.nombre; f.reps = g.reps; } }
+          out.push(f); return;
+        }
+        out.push(filaSB(u, b));
+      });
+      var ejs = out.slice(desde).filter(function(f){ return f.tipo === 'ej'; });
+      if(sets) ejs.forEach(function(f){ if(!f.sets) f.sets = sets; });
+      var rs = s.querySelector(':scope > .jp-fl-rest[data-rest-sec]');
+      if(rs && ejs.length){ var ul = ejs[ejs.length - 1]; ul.pausa = seg(rs.getAttribute('data-rest-sec')); ul.restBtn = rs.querySelector('[data-rest-go]') || null; }
+      var pz = s.querySelector(':scope > .jp-fl-pausa'), mp = pz && /^descanso de (.+?) después de cada ejercicio$/i.exec(plano(pz));
+      if(mp) ejs.forEach(function(f){ if(!f.pausa) f.pausa = mp[1]; }); else if(pz) out.push({ tipo: 'nota', texto: plano(pz), el: pz });
+      var cg = $$(':scope > .jp-fl-cargas > span', s).map(function(x){ return plano(x.querySelector('small')) + ' ' + plano(x.querySelector('b')); }).filter(function(t){ return t.trim(); });
+      if(cg.length) out.push({ tipo: 'nota', texto: 'Carga por ronda: ' + cg.join(' · '), el: s });
+      textosFL(s, out);
+    });
+    out.fmtFL = secs.length === 1 ? cabs[0] : '';
+    return out;
+  }
   function filasBloque(b){
+    if(b.querySelector('section.jp-fl')) return filasFL(b);
     var u = $$(UNIDAD, b);
     if(u.length) return u.map(function(x){ return filaSB(x, b); });
     var pl = $$('.jp-sb-plain-nombre', b);
@@ -133,15 +221,16 @@
   }
   /* v111: cualquier otro formato (core, cardio, EMOM o circuito armado a mano): se lee el texto del bloque renglón por renglón,
      sin el encabezado ni los botones, para que la Tabla lo muestre abierto. Lo que trae un número va como ejercicio; el resto, como pauta. */
-  var FUERA_LIBRE = '.block-header, .jp-sb-head, .jp-sb-tag, .jp-sb-title, .jp-cf-head, .jp-cf-tag, .jp-cf-title, .jp-ux-cab, .jp-done-wrap, .jp-done-btn, .jp-done-line, .block-check, .jp-tb, .jp-qc, .jp-ex-box, .jp-pautas, .jp-cf-notas, .circuit-note, details, button, a, input, select, textarea, script, style, svg, [hidden], [aria-hidden="true"]';
+  var FUERA_LIBRE = '.block-header, .jp-sb-head, .jp-sb-tag, .jp-sb-title, .jp-cf-head, .jp-cf-tag, .jp-cf-title, .jp-ux-cab, .jp-done-wrap, .jp-done-btn, .jp-done-line, .block-check, .jp-tb, .jp-qc, .jp-ex-box, .jp-pautas, .jp-cf-notas, .circuit-note, details, button, a, input, select, textarea, label, script, style, svg, [hidden], [aria-hidden="true"], .blk-tag, .jp-cont-reg, .jp-sb-biset-reg, .wf-sheet-drawer, .block-notes, .jp-blk-pos, .jp-nom-en, .jp-ux-vid';
   var BLOQUES_TXT = /^(DIV|P|LI|SECTION|ARTICLE|UL|OL|H[1-6]|HEADER|FOOTER|TABLE|TR|TD|BLOCKQUOTE)$/;
   function filasLibres(b){
     var c = b.cloneNode(true), out = [], vistos = {};
     $$(FUERA_LIBRE, c).forEach(function(z){ if(z.parentNode) z.parentNode.removeChild(z); });
+    $$('*', c).forEach(function(e){ e.parentNode.insertBefore(D.createTextNode(' '), e.nextSibling); });      /* v112: «12» + «reps» en elementos separados no se pegan («12reps», «Descanso1:1») */
     $$('*', c).forEach(function(e){
       if(!BLOQUES_TXT.test(e.tagName) || out.length >= 14) return;
       if(Array.prototype.some.call(e.children, function(k){ return BLOQUES_TXT.test(k.tagName); })) return;      /* solo hojas: un renglón por elemento */
-      var t = plano(e).replace(/\s*🔍\s*$/, '').trim(); if(t.length < 3 || vistos[t.toLowerCase()]) return; vistos[t.toLowerCase()] = 1;
+      var t = plano(e).replace(/\s*🔍\s*$/, '').replace(/^\/\/\s*/, '').trim(); if(t.length < 3 || vistos[t.toLowerCase()]) return; vistos[t.toLowerCase()] = 1;
       if(/^(iniciar|completar|ver video|video|registrar)\b/i.test(t)) return;
       if(/:\s*$/.test(t) && t.length < 60){ out.push({ tipo: 'sub', texto: t.replace(/:\s*$/, ''), el: e }); return; }
       if(!/\d/.test(t) || t.length > 90){ out.push({ tipo: 'nota', texto: t, el: e }); return; }
@@ -164,6 +253,7 @@
     var reloj = $$('button', b).filter(function(x){ return /^\s*INICIAR\s+(WOD|EMOM|TIMER|RELOJ|AMRAP)/i.test(plano(x)); })[0] || null;
     var titulo = (plano(tit) || (lbl ? plano(lbl).replace(/^Bloque\s+[A-Z0-9]{1,2}\s*[·:–—-]\s*/i, '') : '') || plano(b.querySelector('.block-header-text')).replace(/\s*\(\d+\s*MIN\)\s*▾?$/i, '').replace(/▾$/, ''))
       .replace(/^(?:Fuerza principal|Fuerza|Hipertrofia|Accesorios?|Core|Entrada en calor|Activaci[oó]n)\s*[–—:-]\s*/i, '').replace(/^(?:Biset|Triserie|Circuito)\s*[·:–-]?\s*/i, '');
+    if(!titulo) titulo = plano(tit) || cat;      /* v112: un bloque titulado solo «Circuito» no queda sin título */
     var foco = '';
     if(/\s\+\s/.test(titulo)){      /* «Remo … + Elevaciones …»: los ejercicios ya son los renglones; el título es el foco del objetivo («trabajo de espalda y hombro lateral») */
       var ob = $$('.jp-ex-box', b).map(plano).filter(function(t){ return /^objetivo/i.test(t); })[0] || '';
@@ -217,6 +307,12 @@
     var regs = []; try{ regs = window.jpRegDia && dvActiva() === dv ? window.jpRegDia.modelo() : []; }catch(eR){}
     return sinRepetir($$('.blocks-stack > .block', dv).map(function(b, i){
       var h = cabeceraBloque(b, i); h.filas = filasBloque(b);
+      if(h.filas.fmtFL != null && h.cat && nrm(h.cat) === nrm(h.titulo)) h.cat = '';      /* «Core» arriba y «Core» de título: una vez */
+      if(h.filas.fmtFL){ h.fmt = h.filas.fmtFL; if(h.min && new RegExp('\\b' + h.min + '\\s*min', 'i').test(h.fmt)) h.min = '';
+        var ser = /\s*·\s*(\d+(?:-\d+)?)\s*(?:series|rondas)$/i.exec(h.fmt), ejF = h.filas.filter(function(f){ return f.tipo === 'ej'; });
+        if(ser && ejF.length && ejF.every(function(f){ return f.sets === ser[1]; })) h.fmt = h.fmt.slice(0, ser.index);      /* las series ya están en SETS */
+        if(/\d+:\d\d|\d\s*(?:min|s)\b/.test(h.fmt)) h.min = '';      /* el formato ya dice cuánto dura */
+        var tl = nrm(h.titulo); if(tl && h.fmt && (nrm(h.fmt).indexOf(tl) === 0 || (tl === nrm(h.cat) && !/^\d+(?:-\d+)?\s*(?:series|rondas?|sets?)$/i.test(h.fmt)))){ h.titulo = h.fmt; h.fmt = ''; } }      /* «EMOM» + «EMOM 9 min»: el título ya es el formato */      /* v112: cabecera compacta del formato libre */
       var ej = h.filas.filter(function(f){ return f.tipo === 'ej'; });
       /* «C1 · Prone Barbell Row» con un solo ejercicio del mismo nombre: el código pasa al renglón y el título queda en la categoría */
       var mt = /^([A-Z]\d?)\s*·\s*(.+)$/.exec(h.titulo);
@@ -260,6 +356,7 @@
   function filaHtml(f, h, bi, fi){
     if(f.tipo === 'sub') return '<div class="jp-fx-sub">' + esc(f.texto) + '</div>';
     if(f.tipo === 'nota') return '<div class="jp-fx-sub jp-fx-sub-n">' + esc(f.texto) + '</div>';
+    if(f.tipo === 'meta') return '<div class="jp-fx-meta">' + f.datos.map(function(x){ return '<span>' + (x[0] ? '<small>' + esc(x[0]) + '</small> ' : '') + '<b>' + esc(x[1]) + '</b></span>'; }).join('') + '</div>';      /* v112: descanso 1:1, tope, objetivo */
     var id = bi + ':' + fi;
     if(f.tipo === 'pausa') return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '"><span class="jp-fx-ej jp-fx-ej-p">Pausa</span><span class="jp-fx-c jp-fx-pausa">' + pausaHtml(f, id) + '</span></div>';
     var acc = (f.tips && f.tips.length ? '<button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + id + '" aria-label="Tips de coaching de ' + esc(f.nombre) + '" aria-haspopup="dialog">' + IC.tip + '</button>' : '') +
@@ -293,6 +390,7 @@
   /* hoja impresa: siempre las cuatro columnas, un solo encabezado arriba */
   function bloqueImp(h, bi){
     var filasI = h.filas.map(function(f){
+      if(f.tipo === 'meta') return '<div class="jp-fxp-sub jp-fxp-sub-n">' + esc(f.datos.map(function(x){ return (x[0] ? x[0] + ' ' : '') + x[1]; }).join(' · ')) + '</div>';
       if(f.tipo === 'sub' || f.tipo === 'nota') return '<div class="jp-fxp-sub' + (f.tipo === 'nota' ? ' jp-fxp-sub-n' : '') + '">' + esc(f.texto) + '</div>';
       var c = function(v){ return '<span>' + (v ? esc(v) : '–') + '</span>'; };
       return '<div class="jp-fxp-row"><span class="jp-fxp-ej">' + (f.cod ? '<b>' + esc(f.cod) + '</b>' : '') + esc(f.tipo === 'pausa' ? 'Pausa' : f.nombre) + (f.sub ? '<small>' + esc(f.sub) + '</small>' : '') + '</span>' +

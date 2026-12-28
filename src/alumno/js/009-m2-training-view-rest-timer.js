@@ -744,6 +744,7 @@
   });
   function tituloBloqueHtmlSB(t){
     var m = String(t || '').match(/^([^:]{3,45}):\s*(\S.*)$/);
+    if(m && /\d$/.test(m[1]) && /^\d/.test(m[2])) m = null;      /* v112: «Ratio 1:1», «Rest 2:1», «Every 2:00» no se parten en «1: 1» */
     if(!m) return '<div class="jp-sb-title">' + escSB(t) + '</div>';
     return '<div class="jp-sb-title jp-sb-title-split"><span class="jp-sb-title-pre">' + escSB(m[1]) + ':</span> <span class="jp-sb-title-main">' + escSB(m[2]) + '</span></div>';
   }
