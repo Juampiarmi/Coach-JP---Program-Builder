@@ -21,7 +21,7 @@ export const ESCAPADA = {
     { from: 0, to: 95, size: 76, lines: L(0, 'La mejor escapada', '**está a minutos**', '**del centro.**') },
     { from: 96, to: 191, size: 76, lines: L(96, 'Ingreso privado', 'y discreto.', '**Nadie se entera.**') },
     { from: 192, to: 287, size: 76, lines: L(192, 'Las sábanas', '**no van a durar**', '**así de lisas.**') },
-    { from: 288, to: 389, size: 70, lines: L(288, 'Jacuzzi y aire', 'acondicionado.', '**Elegí cuál prender.**') },
+    { from: 288, to: 389, size: 70, lines: L(288, 'Jacuzzi y aire', 'acondicionado.', '**Prendé los dos.**') },
     { from: 390, to: 491, size: 72, lines: L(390, 'Room service 24 hs,', 'todos los días.', '**Sin vestirte.**') },
   ],
 } as const;

@@ -7,7 +7,7 @@ Dura 19.6 s (v2, con más respiro: unos 3.2–3.4 s por plano), va **mudo** (la 
 | 0–3.2 s | Puerta 7 con la placa GEA | La mejor escapada / **está a minutos del centro.** |
 | 3.2–6.4 s | La mano abre la puerta 7 | Ingreso privado / y discreto. / **Nadie se entera.** |
 | 6.4–9.6 s | Bordado GEA en la sábana | Las sábanas / **no van a durar así de lisas.** |
-| 9.6–13.0 s | Jacuzzi de cemento con luces de piso | Jacuzzi y aire / acondicionado. / **Elegí cuál prender.** |
+| 9.6–13.0 s | Jacuzzi de cemento con luces de piso | Jacuzzi y aire / acondicionado. / **Prendé los dos.** |
 | 13.0–16.4 s | Pared de listones con LED | Room service 24 hs, / todos los días. / **Sin vestirte.** |
 | 16.4–19.6 s | Mármol borgoña | Isotipo · **Asunción 345** · A minutos del centro · Tucumán · ■ ABIERTO 24 HS · 365 DÍAS |
 
