@@ -242,7 +242,9 @@
     var tit = b.querySelector('.jp-sb-title, .jp-cf-title'), cat = plano(b.querySelector('.jp-sb-tag .jp-cat') || b.querySelector('.jp-cf-tag')).replace(/^\[\s*|\s*\]\s*.*$/g, '').replace(/^crossfit\s*·\s*/i, '');
     var min = (/(\d+)\s*MIN/i.exec(plano(b.querySelector('.jp-sb-tmin, .jp-block-emphasis'))) || [])[1] || (/\((\d+)\s*MIN\)/i.exec(plano(b.querySelector('.block-header-text'))) || [])[1] || '';
     var fmt = plano(b.querySelector('.jp-cf-fmtbadge')).replace(/^\[\s*|\s*\]$/g, '') || plano(b.querySelector('.jp-ux-cab'));
-    var bis = b.querySelector('.jp-sb-biset'), bisTx = bis ? (/(Biset|Triserie|Circuito)[^·]*·\s*\d+(?:\s*[-–]\s*\d+)?\s*rondas?/i.exec(plano(bis)) || [''])[0] : '';
+    var bis = b.querySelector('.jp-sb-biset'), bisTx = bis ? (/(Biset|Triset|Triserie|Superserie|Circuito)[^·]*·\s*\d+(?:\s*[-–]\s*\d+)?\s*rondas?/i.exec(plano(bis)) || [''])[0] : '';
+    var modB = plano(b.querySelector('.jp-sb-tag .jp-sb-mod'));      /* v113: badge de modalidad del importador («Circuito», «Intervalos») */
+    if(modB){ if(bisTx) var lbM = /^(?:emom|amrap|hiit)$/i.test(modB) ? modB.toUpperCase() : cap(modB); if(bisTx) bisTx = bisTx.replace(/^(?:Biset|Triset|Triserie|Superserie|Circuito)/i, lbM); else if(!fmt) fmt = lbM; }
     var lbl = !tit && b.querySelector('.block-header .block-label');
     if(lbl){
       if(!fmt) fmt = plano(b.querySelector('.block-header .block-subtitle'));
@@ -314,6 +316,8 @@
         if(/\d+:\d\d|\d\s*(?:min|s)\b/.test(h.fmt)) h.min = '';      /* el formato ya dice cuánto dura */
         var tl = nrm(h.titulo); if(tl && h.fmt && (nrm(h.fmt).indexOf(tl) === 0 || (tl === nrm(h.cat) && !/^\d+(?:-\d+)?\s*(?:series|rondas?|sets?)$/i.test(h.fmt)))){ h.titulo = h.fmt; h.fmt = ''; } }      /* «EMOM» + «EMOM 9 min»: el título ya es el formato */      /* v112: cabecera compacta del formato libre */
       var ej = h.filas.filter(function(f){ return f.tipo === 'ej'; });
+      /* v113: un superset de zona media (A1 / A2 / A3) sigue el criterio de los bisets: naranja, igual que en la tarjeta; el core en serie recta sigue cian */
+      if(h.cl === 'ac' && ej.filter(function(f){ return /^[A-F]\d+$/i.test(f.cod || ''); }).length >= 2) h.cl = 'st';
       /* «C1 · Prone Barbell Row» con un solo ejercicio del mismo nombre: el código pasa al renglón y el título queda en la categoría */
       var mt = /^([A-Z]\d?)\s*·\s*(.+)$/.exec(h.titulo);
       if(mt && ej.length === 1 && !ej[0].cod){ var x = low(ej[0].completo || ej[0].nombre), y = low(mt[2]); if(x.indexOf(y) >= 0 || y.indexOf(x) >= 0){ ej[0].cod = mt[1]; h.titulo = h.cat || mt[2]; h.cat = ''; } }

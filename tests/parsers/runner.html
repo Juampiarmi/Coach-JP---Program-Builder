@@ -4921,6 +4921,40 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           out.sinControles = !/Tu resultado|Resultado|Cambiar|Registrar|Como está escrito|Circuito●|ESTACIONES|Abrí el detalle/.test(todo) && !secs2.some(function(s){ return s.querySelector('.jp-fx-vacio, input'); });
           out.tituloRatio = tx(ebs[3].querySelector('.jp-sb-title')) === 'Ratio 1:1' && tx(ebs[4].querySelector('.jp-sb-title')) === 'Ratio 2:1';
         } finally { ebs.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'importador'){
+        var TX = window.JP_V113_TEXTOS, imp = function(t){ return win.parsearImportacion(t, true); }, r1 = imp(TX.clasico), r2 = imp(TX.lista), r4 = imp(TX.sesion);
+        var B1 = r1.dias[0].bloques, B2 = r2.dias[0].bloques, B4 = r4.dias[0].bloques, todosB = B1.concat(B2, B4);
+        var ex = function(b){ return b.items.filter(function(l){ return !/^\s*(?:\d|rest\b)/i.test(l); }); };
+        var mods = B1.map(function(b){ return win.crearBloqueImportado(b, false).modalidad; }).join('|');
+        var bf = imp('[BLOQUE 1] [FUERZA] EMOM de fuerza\nPower clean | 10 | 2').dias[0].bloques[0];
+        var cl0 = 'Press banca\n4x8 | RIR 2\nRest 90s\n[BLOQUE 2] [CORE] Plancha\n3x40s';
+        out = { sinPipes: !todosB.some(function(b){ return b.items.some(function(l){ return /\|/.test(l) && !/^\s*\d/.test(l); }); }),
+          sinCorchetes: !todosB.some(function(b){ return /[\[\]]/.test(b.titulo || ''); }),
+          press: B1[0].items.join('|'), badges: B1.map(function(b){ return b.subtitulo || ''; }).join('|'), tituloEmom: B1[4].titulo + '|' + B1[4].tag,
+          todos: ex(B1[3]).length === 3 && ex(B1[4]).length === 2 && ex(B1[1]).length === 2 && ex(B4[3]).length === 3,
+          objetivoTips: /Antiextensión/.test(B1[3].cierre.objetivo) && /Costillas abajo/.test(B1[3].cierre.tips) && /Antiextensión/.test(B4[3].cierre.objetivo) && /Sin apuro/.test(B4[3].cierre.tips) && !todosB.some(function(b){ return b.items.some(function(l){ return /objetivo|coaching|estrategia|\[/i.test(l); }); }),
+          notas: /Kettlebell swing: resto del minuto/.test(B1[4].cierre.tips), lista: B2.length, modalidad: mods,
+          fuerzaManda: win.crearBloqueImportado(bf, false).modalidad === 'fuerza' && bf.items.join('|') === 'Power clean|10x2',
+          sesion: !!r4.libre && B4[4].titulo === 'Acondicionamiento' && B4[4].subtitulo === 'EMOM' && B4[4].modalidad === 'metcon' && B4[4].items.indexOf('Kettlebell swing x 15') >= 0,
+          clasicoIgual: win.impNormalizarColumnas(cl0) === cl0 };
+      } else if(i.caso === 'importadorTabla'){
+        var BI = win.parsearImportacion(window.JP_V113_TEXTOS.clasico, true).dias[0].bloques.map(function(b, k){ var x = win.crearBloqueImportado(b, false);
+          return { id: 'tv113' + k, title: x.titulo, subtitle: x.subtitulo || '', category: x.category, modalidad: x.modalidad, objective: x.objective || '', tips: x.tips || '', items: x.items }; }), ibs = [];
+        BI.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', x.id); b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.title + '</span></div><div class="block-body"></div>';
+          dv.querySelector('.blocks-stack').appendChild(b); ibs.push(b); w.jpPizarraSports(b, x, 0, 'dia1'); });
+        try{
+          var bdg = ibs.map(function(b){ return tx(b.querySelector('.jp-sb-tag .jp-sb-mod')); });
+          F.poner('ficha'); F.pintar(); var Mi = F.filas(dv), HI = ibs.map(function(b){ return Mi.filter(function(h){ return h.el === b; })[0]; });
+          var eji = function(h){ return h.filas.filter(function(f){ return f.tipo === 'ej'; }); }, secI = $('.jp-fx > .jp-fx-blk', dv).slice(-BI.length);
+          var bici = eji(HI[2])[0] || {};
+          out = { badgeTarjeta: bdg.filter(Boolean).join('|'), sinBadgeRepetido: !bdg[4] && !bdg[2] && !bdg[0] && !bdg[1],
+            titulosLimpios: !ibs.some(function(b){ return /[\[\]|]/.test(tx(b.querySelector('.jp-sb-title'))); }) && !HI.some(function(h){ return /[\[\]|]/.test(h.titulo + h.fmt); }),
+            filas: HI.map(function(h){ return eji(h).length; }).join(','),
+            intervalos: bici.nombre === 'Bici de aire' && bici.sets === '8' && /^20\s*s/.test(bici.reps) && /40/.test(bici.pausa) && !!ibs[2].querySelector('[data-rest-sec="40"]'),
+            circuito: /circuito/i.test(HI[3].fmt) && eji(HI[3]).map(function(f){ return f.cod; }).join(',') === 'A1,A2,A3',
+            coreNaranja: HI[3].cl === 'st' && /jp-fx-st/.test(secI[3].className),
+            encabezadoCircuito: /CIRCUITO · 3 RONDAS/i.test(tx(ibs[3].querySelector('.jp-sb-biset-pill'))) && !/triset/i.test(tx(ibs[3].querySelector('.jp-sb-biset-title'))) };
+        } finally { ibs.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'libre'){
         var lb1 = d.createElement('div'); lb1.className = 'block cat-cardio';
         lb1.innerHTML = '<div class="block-header"><span class="block-header-text">Cardio Z2 (20 MIN)</span></div><div class="block-body"><div class="cardio-box"><p>Bici fija 20 min en Z2</p><p>Cadencia 85-90 rpm</p><p>Respiración nasal, sin jadear</p></div><button type="button">Completar bloque</button></div>';
