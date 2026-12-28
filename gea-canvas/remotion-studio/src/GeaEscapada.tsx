@@ -10,16 +10,16 @@ import { FAM, Frase, Velo } from './GeaModoHot';
 import { ESCAPADA } from './guion/escapada';
 
 /**
- * Reel "Escapada" (13.4 s, mudo). Clips reales con grading hot, cortes secos y zoom lento; frases grandes abajo
+ * Reel "Escapada" (19.6 s, mudo). Clips reales con grading hot, cortes secos y zoom lento; frases grandes abajo
  * a la izquierda con toda la info (a minutos del centro, ingreso privado, Jacuzzi y aire, room service 24 hs) y
  * cierre en mármol borgoña con la dirección (Asunción 345) y el identificador editorial.
  */
-const Clip: React.FC<{ clip: string; from: number; to: number; z: readonly [number, number]; origin: string }> = ({ clip, from, to, z, origin }) => {
+const Clip: React.FC<{ clip: string; from: number; to: number; rate: number; trim: number; z: readonly [number, number]; origin: string }> = ({ clip, from, to, rate, trim, z, origin }) => {
   const frame = useCurrentFrame();
   const s = interpolate(frame, [from, to], [z[0], z[1]], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
   return (
     <AbsoluteFill style={{ overflow: 'hidden' }}>
-      <OffthreadVideo src={staticFile(`media/${clip}`)} muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${s.toFixed(5)})`, transformOrigin: origin }} />
+      <OffthreadVideo src={staticFile(`media/${clip}`)} playbackRate={rate} trimBefore={trim || undefined} muted style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${s.toFixed(5)})`, transformOrigin: origin }} />
     </AbsoluteFill>
   );
 };
@@ -30,14 +30,14 @@ export const GeaEscapada: React.FC = () => {
   const L = LAYOUTS.reel;
   const C = ESCAPADA.cierre;
   const logoOut = interpolate(frame, [C - 6, C], [1, 0], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
-  const p = enter(frame - C - 4, fps, 20);
-  const q = enter(frame - C - 12, fps, 18);
+  const p = enter(frame - C - 6, fps, 22);
+  const q = enter(frame - C - 18, fps, 20);
   return (
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
         {ESCAPADA.tomas.map((t) => (
           <Sequence key={t.from} from={t.from} durationInFrames={t.to - t.from} layout="none">
-            <Clip clip={t.clip} from={t.from} to={t.to} z={t.z} origin={t.origin} />
+            <Clip clip={t.clip} from={t.from} to={t.to} rate={t.rate} trim={t.trim} z={t.z} origin={t.origin} />
           </Sequence>
         ))}
         <Sequence from={C} durationInFrames={F - C} layout="none">
@@ -65,7 +65,7 @@ export const GeaEscapada: React.FC = () => {
               <div style={{ marginTop: 22, fontFamily: FAM, fontWeight: 500, fontSize: 36, color: 'rgba(255,255,255,0.74)' }}>A minutos del centro · Tucumán</div>
             </div>
             <div style={{ height: 60 }} />
-            <Identificador rows={[[{ text: 'Abierto 24 hs', at: C + 22 }, { text: '365 días', at: C + 27 }]]} align="center" />
+            <Identificador rows={[[{ text: 'Abierto 24 hs', at: C + 32 }, { text: '365 días', at: C + 38 }]]} align="center" />
           </AbsoluteFill>
         )}
         <Grain />

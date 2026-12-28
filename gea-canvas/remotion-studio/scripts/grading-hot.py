@@ -171,10 +171,10 @@ VIDEOS = {
     'hot-v-cama': ('gea-suite-cama-bano.mp4', 0.0, 3.2, [(0.55, 0.75, 0.45, 1.0)], dict(ambient=0.08, lights=0.0, rim=0.28)),
     # Reel "Escapada" (clips de diciembre, ya enderezados y sin audio en media-raw). La cámara se mueve: en lugar de
     # spots chicos (quedaban halos fijos), un óvalo grande y suave al centro + entorno más alto (ESC).
-    'hot-v-puerta7': ('gea-puerta-7-ingreso.mp4', 0.0, 3.4, ESC_SPOT, ESC),
-    'hot-v-bordado': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 0.0, 2.0, ESC_SPOT, ESC),
-    'hot-v-jacuzzi-cemento': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 7.3, 9.7, ESC_SPOT, dict(ESC, bright=1.0)),
-    'hot-v-leds': ('gea-puerta-12-leds-tv.mp4', 6.5, 8.8, ESC_SPOT, dict(ESC, bright=1.0)),
+    'hot-v-puerta7': ('gea-puerta-7-ingreso.mp4', 0.0, 4.97, ESC_SPOT, ESC),
+    'hot-v-bordado': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 0.0, 3.2, ESC_SPOT, ESC),
+    'hot-v-jacuzzi-cemento': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 6.6, 10.0, ESC_SPOT, dict(ESC, bright=1.0)),
+    'hot-v-leds': ('gea-puerta-12-leds-tv.mp4', 5.0, 8.4, ESC_SPOT, dict(ESC, bright=1.0)),
 }
 
 if __name__ == '__main__':
