@@ -161,11 +161,20 @@ FRAMES = {
 }
 
 # tramos de clips tratados cuadro por cuadro: nombre → (clip, desde, hasta, puntos hot, ajustes)
+ESC_SPOT = [(0.5, 0.50, 0.95, 0.8)]
+ESC = dict(ambient=0.22, lights=0.0, rim=0.26, warm=0.5, gamma=1.35, gain=0.9, vignette=0.75, neutral=1.0)
+
 VIDEOS = {
     'hot-v-coronas': ('gea-cervezas-corona.mp4', 0.0, 2.16, [(0.30, 0.58, 0.40, 1.0)], dict(ambient=0.06, lights=0.0, warm=0.5)),
     'hot-v-sillon': ('gea-suite-sillon-paneo.mp4', 0.0, 2.03, [(0.30, 0.78, 0.42, 1.0), (0.78, 0.62, 0.30, 0.5)], dict(ambient=0.08, lights=0.0, rim=0.30, gamma=0.8, gain=1.2)),
     'hot-v-jacuzzi': ('gea-jacuzzi-sillon.mp4', 5.0, 10.0, [(0.52, 0.62, 0.36, 1.0), (0.82, 0.80, 0.30, 0.8)], dict(ambient=0.07, lights=0.0, rim=0.30, gamma=0.85, gain=1.1)),
     'hot-v-cama': ('gea-suite-cama-bano.mp4', 0.0, 3.2, [(0.55, 0.75, 0.45, 1.0)], dict(ambient=0.08, lights=0.0, rim=0.28)),
+    # Reel "Escapada" (clips de diciembre, ya enderezados y sin audio en media-raw). La cámara se mueve: en lugar de
+    # spots chicos (quedaban halos fijos), un óvalo grande y suave al centro + entorno más alto (ESC).
+    'hot-v-puerta7': ('gea-puerta-7-ingreso.mp4', 0.0, 3.4, ESC_SPOT, ESC),
+    'hot-v-bordado': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 0.0, 2.0, ESC_SPOT, ESC),
+    'hot-v-jacuzzi-cemento': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 7.3, 9.7, ESC_SPOT, dict(ESC, bright=1.0)),
+    'hot-v-leds': ('gea-puerta-12-leds-tv.mp4', 6.5, 8.8, ESC_SPOT, dict(ESC, bright=1.0)),
 }
 
 if __name__ == '__main__':
@@ -179,5 +188,8 @@ if __name__ == '__main__':
             hot_frame(src, t, spots, **kw).save(os.path.join(OUT, f'{name}.jpg'), quality=94)
             print('✓', name)
     if 'videos' in only:                                   # public/media no se versiona: requiere `npm run media`
+        pick = [a for a in sys.argv[2:]]
         for name, (src, t0, t1, spots, kw) in VIDEOS.items():
+            if pick and name not in pick:
+                continue
             print('✓', name, hot_video(src, f'{name}.mp4', t0, t1, spots, **kw), 'cuadros')
