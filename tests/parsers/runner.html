@@ -4955,6 +4955,37 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
             coreNaranja: HI[3].cl === 'st' && /jp-fx-st/.test(secI[3].className),
             encabezadoCircuito: /CIRCUITO · 3 RONDAS/i.test(tx(ibs[3].querySelector('.jp-sb-biset-pill'))) && !/triset/i.test(tx(ibs[3].querySelector('.jp-sb-biset-title'))) };
         } finally { ibs.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'notasCF'){
+        /* v115 · CrossFit: notas y explicaciones del coach dentro del foquito (tarjeta) y en el foquito de su ejercicio (Tabla) */
+        var CFB = [{ id: 'tv115a', title: 'Snatch · Every 90 s', category: 'strength', cfPizarra: true, objective: '', tips: '', items: ['A1. 5x (2 Snatch Balance + 1 Overhead Squat) @ 60%', 'NOTAS: Trabajá la velocidad con cargas livianas y caé rápido en la posición de abajo.', 'A2. 6x (Power snatch + 2 Overhead squat) @ RPE 7', 'Notes: Move smooth and controlled today, especially in the overhead squats.'] },
+          { id: 'tv115b', title: 'Speed intervals', category: 'metcon', cfPizarra: true, objective: '', tips: '', items: ['90 s AMRAP:', '10 Front squats @ 45-50 kg', '10 Box jumps', 'Todos se realizan en extensión completa sobre el cajón con un paso hacia abajo y sin rebote.', 'Max Double unders', 'NOTAS: Esto tiene que ser duro, sostené el ritmo en cada una de las rondas.'] }], cbs = [];
+        CFB.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', x.id); b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.title + '</span></div><div class="block-body"></div>';
+          dv.querySelector('.blocks-stack').appendChild(b); cbs.push(b); w.jpPizarraCF(b, x, 0, 'dia1'); });
+        try{
+          var filasTx = cbs.map(function(b){ return $('.jp-cf-rows > .jp-cf-row', b).map(tx).join(' / '); }), accs = cbs.map(function(b){ return b.querySelector('details.jp-cf-acc'); });
+          var etq = cbs.map(function(b){ return $('.jp-cf-nota', b).map(function(n){ return n.getAttribute('data-nota-lb') || '-'; }).join('|'); }).join(' / ');
+          F.poner('ficha'); F.pintar(); var Mc = F.filas(dv), HC = cbs.map(function(b){ return Mc.filter(function(h){ return h.el === b; })[0]; }), secC = $('.jp-fx > .jp-fx-blk', dv).slice(-2);
+          var ejc = function(h){ return h.filas.filter(function(f){ return f.tipo === 'ej'; }); }, nCoach = function(f){ return (f.tips || []).filter(function(t){ return t.lb === 'Nota del coach'; }).length; };
+          out = { sinNotasEnFilas: filasTx.every(function(t){ return t && !/notas?:|notes:|extensi[oó]n completa|tiene que ser duro|velocidad con cargas|smooth/i.test(t); }),
+            foquito: accs.every(function(a){ return !!a && !a.open && !!a.querySelector('summary .jp-pauta-ic') && /tiene que ser duro|velocidad con cargas/i.test(tx(a)); }),
+            etiquetas: etq, tablaTips: ejc(HC[0]).map(nCoach).join(',') + ' / ' + ejc(HC[1]).map(nCoach).join(','),
+            tablaSinNotas: !HC.some(function(h){ return h.filas.some(function(f){ return f.tipo === 'nota'; }) || h.notas.length; }),
+            notaDelBloque: (HC[1].tipsB || []).length === 1 && !!secC[1].querySelector('.jp-fx-notab [data-fxtip]') && !secC[0].querySelector('.jp-fx-notab'),
+            ejerciciosIguales: ejc(HC[0]).length === 2 && ejc(HC[1]).length === 3 };
+          var btB = secC[1].querySelector('.jp-fx-notab .jp-fx-tip'); if(btB){ btB.click(); var pnB = d.getElementById('jpFxTips'); out.abreNotaBloque = !!pnB && /tiene que ser duro/.test(tx(pnB)); F.cerrarTips(); }
+        } finally { cbs.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'metaLibre'){
+        /* v115 · un bloque de formato libre (intervalos A / B) con el objetivo y los tips escritos dentro del texto: van al foquito, no quedan como renglones */
+        var LB = { id: 'tv115c', title: 'Intervalos alternados', subtitle: 'Intervalos', category: 'metcon', modalidad: 'metcon', objective: '', tips: '', items: ['[OBJETIVO FISIOLÓGICO] Potencia aeróbica y tolerancia al cambio de tarea.', '[COACHING TIPS & ESTRATEGIA] Alternar A y B con 2 min de descanso entre bloques.', 'A. AMRAP 3 min: Assault Bike', '4x180s', 'Rest 120s', 'B. AMRAP 3 min: 15 T2B + 10 Box jumps + 5 Burpees', '4x180s', 'Rest 120s'] };
+        var lbB = d.createElement('div'); lbB.className = 'block cat-metcon'; lbB.setAttribute('data-block-id', LB.id); lbB.innerHTML = '<div class="block-header"><span class="block-header-text">' + LB.title + '</span></div><div class="block-body"></div>';
+        dv.querySelector('.blocks-stack').appendChild(lbB); w.jpPizarraSports(lbB, LB, 0, 'dia1');
+        try{
+          var det = lbB.querySelector('details.jp-block-details'), pz = det, cl = lbB.cloneNode(true), dc = cl.querySelector('details.jp-block-details'); if(dc) dc.remove(); var cuerpoL = tx(cl);
+          F.poner('ficha'); F.pintar(); var Hl = F.filas(dv).filter(function(h){ return h.el === lbB; })[0];
+          out = { sinEtiquetas: !/\[\s*(objetivo|coaching)/i.test(cuerpoL) && !/Potencia aeróbica|Alternar A y B/.test(cuerpoL),
+            enElFoquito: !!pz && /Potencia aeróbica/.test(tx(pz)) && /Alternar A y B/.test(tx(pz)) && !!det && !det.open,
+            tablaLimpia: !!Hl && !/\[\s*(objetivo|coaching)|Potencia aeróbica|Alternar A y B/i.test(Hl.filas.map(function(f){ return f.texto || f.nombre || ''; }).join(' ') + Hl.notas.join(' ')) };
+        } finally { lbB.remove(); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'libre'){
         var lb1 = d.createElement('div'); lb1.className = 'block cat-cardio';
         lb1.innerHTML = '<div class="block-header"><span class="block-header-text">Cardio Z2 (20 MIN)</span></div><div class="block-body"><div class="cardio-box"><p>Bici fija 20 min en Z2</p><p>Cadencia 85-90 rpm</p><p>Respiración nasal, sin jadear</p></div><button type="button">Completar bloque</button></div>';
