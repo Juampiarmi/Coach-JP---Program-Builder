@@ -78,8 +78,22 @@ def hot_arr(a, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.5
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
-def hot(src, spots, **kw):
-    a = np.asarray(Image.open(os.path.join(RAW, src)).convert('RGB')).astype(float) / 255
+def enderezar(im, desde, hasta):
+    """Corrección de perspectiva: lleva 4 puntos de la foto (TL, TR, BR, BL) a 4 puntos destino (p. ej. las esquinas de
+    un cuadro torcido a un rectángulo a nivel). Se aplica a toda la foto."""
+    A, B = [], []
+    for (x, y), (u, v) in zip(hasta, desde):               # PIL pide la transformación salida → entrada
+        A += [[x, y, 1, 0, 0, 0, -u * x, -u * y], [0, 0, 0, x, y, 1, -v * x, -v * y]]
+        B += [u, v]
+    c = np.linalg.solve(np.array(A, float), np.array(B, float))
+    return im.transform(im.size, Image.PERSPECTIVE, tuple(c), Image.BICUBIC)
+
+
+def hot(src, spots, enderezo=None, **kw):
+    im = Image.open(os.path.join(RAW, src)).convert('RGB')
+    if enderezo:
+        im = enderezar(im, *enderezo)
+    a = np.asarray(im).astype(float) / 255
     return Image.fromarray(hot_arr(a, spots, **kw))
 
 
@@ -127,7 +141,9 @@ LOOKS = {
     'hot-mesa-coronas': ('gea-suite-cama-coronas.jpg', [(0.20, 0.53, 0.20, 1.0), (0.62, 0.62, 0.40, 0.45)], dict(ambient=0.07, lights=0.0, warm=0.5, gain=1.2)),
     'hot-tv-espumante': ('gea-smart-tv-mesa-espumante.jpg', [(0.47, 0.58, 0.20, 1.0), (0.48, 0.28, 0.30, 0.55)], dict(ambient=0.06, lights=0.0, warm=0.3)),
     # fin de año · lote nuevo de fotos (diciembre): cama con listones, mesa alta con LEDs, Jacuzzi de cemento, Jacuzzi con espejo
-    'hot-cama-listones': ('gea-cama-listones-cuadro.jpg', [(0.50, 0.45, 0.45, 0.55), (0.50, 0.84, 0.32, 0.9)], dict(ambient=0.08, lights=0.0, warm=0.3)),
+    # el cuadro está torcido en la foto (arriba cae 2.6°, abajo 1.6°): se endereza la perspectiva con sus 4 esquinas
+    'hot-cama-listones': ('gea-cama-listones-cuadro.jpg', [(0.50, 0.45, 0.45, 0.55), (0.50, 0.84, 0.32, 0.9)], dict(ambient=0.08, lights=0.0, warm=0.3,
+                          enderezo=([(289.5, 470), (685.6, 488.4), (676.2, 681.5), (287.4, 670.9)], [(285, 476), (681, 476), (681, 677), (285, 677)]))),
     'hot-mesa-leds': ('gea-mesa-alta-leds-tv.jpg', [(0.62, 0.56, 0.30, 0.8), (0.50, 0.28, 0.24, 0.5)], dict(ambient=0.07, lights=0.0, bright=1.0, warm=0.4)),
     'hot-jacuzzi-cemento': ('gea-jacuzzi-cemento-luces.jpg', [(0.50, 0.60, 0.34, 1.0), (0.40, 0.84, 0.14, 0.9), (0.68, 0.80, 0.10, 0.9)], dict(ambient=0.07, lights=0.0, bright=1.0, rim=0.30)),
     'hot-jacuzzi-espejo': ('gea-jacuzzi-espejo-plantas.jpg', [(0.64, 0.58, 0.34, 1.0), (0.70, 0.86, 0.22, 0.9)], dict(ambient=0.06, lights=0.0, rim=0.22, warm=0.6, neutral=1.0)),
