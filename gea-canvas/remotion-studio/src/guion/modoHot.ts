@@ -51,7 +51,20 @@ export const HOT_CARRUSEL: Record<string, HotPlaca> = {
 };
 export const HOT_CARRUSEL_IDS = Object.keys(HOT_CARRUSEL);
 
-export type HotHistoria = { foto: Foto; kicker: string; title: string; body?: string };
+export type HotHistoria = {
+  foto: Foto;
+  kicker: string;
+  title: string;
+  body?: string;
+  /** dónde va el identificador "abierto": abajo (por defecto), arriba debajo del texto, o ninguno */
+  open?: 'abajo' | 'arriba' | false;
+  /** horarios en filas (valor con **rosa**), separadas por divisorias de 2 px */
+  horarios?: { label: string; value: string }[];
+  /** el bloque de texto va arriba (por defecto) o abajo, apoyado sobre el identificador (el logo queda arriba) */
+  place?: 'arriba' | 'abajo';
+  /** firma editorial abajo en lugar del identificador (guion rosa, sin cuadrado verde) */
+  firma?: string;
+};
 
 /** Historias (1080×1920) para viernes o sábado después de las 22: el centro queda libre para el sticker. */
 export const HOT_HISTORIAS: Record<string, HotHistoria> = {

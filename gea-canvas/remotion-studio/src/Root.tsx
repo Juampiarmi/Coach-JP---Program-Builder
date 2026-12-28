@@ -17,6 +17,7 @@ import { GeaHotHistoria, GeaHotPlaca, GeaModoHot } from './GeaModoHot';
 import { HOT_CARRUSEL_IDS, HOT_HISTORIA_IDS, HOT_REEL } from './guion/modoHot';
 import { GeaModoHot2 } from './GeaModoHot2';
 import { HOT2_CARRUSEL_IDS, HOT2_HISTORIA_IDS, HOT2_REEL } from './guion/modoHot2';
+import { FIN_HISTORIA_IDS } from './guion/finDeAno';
 import { DICC_IDS, PLAN, PLAN_IDS } from './guion/tandaCreativa';
 import { Placa } from './components/Placa';
 import { FontGate } from './components/FontGate';
@@ -164,6 +165,10 @@ export const Root: React.FC = () => (
     ))}
     {HOT2_HISTORIA_IDS.map((id) => (
       <Composition key={id} id={`Hot-${id}`} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Fin de año (borradores): 4 historias, lunes 28 a jueves 31, con el lote nuevo de fotos */}
+    {FIN_HISTORIA_IDS.map((id) => (
+      <Composition key={id} id={id} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
     ))}
   </>
 );

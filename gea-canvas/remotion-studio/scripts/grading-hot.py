@@ -25,9 +25,13 @@ def smooth(e0, e1, x):
     return t * t * (3 - 2 * t)
 
 
-def hot_arr(a, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.55, gain=1.0, gamma=1.25, seed=3):
+def hot_arr(a, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.55, gain=1.0, gamma=1.25, bright=0.0, neutral=0.0, seed=3):
     """a: imagen RGB en float 0–1. spots: [(x, y, radio, intensidad)] relativos al cuadro; el radio se mide sobre el ancho."""
     h, w = a.shape[:2]
+    if neutral:                                             # reflejos azules de luz de día: se llevan al gris cálido
+        cool = (smooth(0.04, 0.25, a[..., 2] - a[..., 0]) * neutral)[..., None]
+        g = (a * [0.2126, 0.7152, 0.0722]).sum(2, keepdims=True) * np.array([1.04, 1.0, 0.94])
+        a = a * (1 - cool) + g * cool
     yy, xx = np.mgrid[0:h, 0:w]
     u, v = xx / w, yy / w                                   # misma escala en los dos ejes
 
@@ -41,6 +45,8 @@ def hot_arr(a, spots, ambient=0.10, lights=1.0, warm=0.0, rim=0.22, vignette=0.5
     mx, mn = a.max(2), a.min(2)
     sat = np.where(mx > 0, (mx - mn) / np.maximum(mx, 1e-6), 0)
     key = lights * smooth(0.35, 0.75, mx) * smooth(0.25, 0.6, sat)
+    # fuentes de luz blancas/cálidas (tiras LED, apliques): muy brillantes aunque poco saturadas
+    key = np.maximum(key, bright * smooth(0.90, 0.995, mx))
     light = np.clip(np.maximum(m, key), 0, 1)
 
     # entorno: desaturado, exposición baja y negros aplastados; lo iluminado mantiene color y brillo
@@ -120,6 +126,11 @@ LOOKS = {
     'hot-toalla-gea': ('gea-toalla-bordada-gea.jpg', [(0.38, 0.62, 0.36, 1.0)], dict(ambient=0.07, lights=0.0, gain=1.0)),
     'hot-mesa-coronas': ('gea-suite-cama-coronas.jpg', [(0.20, 0.53, 0.20, 1.0), (0.62, 0.62, 0.40, 0.45)], dict(ambient=0.07, lights=0.0, warm=0.5, gain=1.2)),
     'hot-tv-espumante': ('gea-smart-tv-mesa-espumante.jpg', [(0.47, 0.58, 0.20, 1.0), (0.48, 0.28, 0.30, 0.55)], dict(ambient=0.06, lights=0.0, warm=0.3)),
+    # fin de año · lote nuevo de fotos (diciembre): cama con listones, mesa alta con LEDs, Jacuzzi de cemento, Jacuzzi con espejo
+    'hot-cama-listones': ('gea-cama-listones-cuadro.jpg', [(0.50, 0.45, 0.45, 0.55), (0.50, 0.84, 0.32, 0.9)], dict(ambient=0.08, lights=0.0, warm=0.3)),
+    'hot-mesa-leds': ('gea-mesa-alta-leds-tv.jpg', [(0.62, 0.56, 0.30, 0.8), (0.50, 0.28, 0.24, 0.5)], dict(ambient=0.07, lights=0.0, bright=1.0, warm=0.4)),
+    'hot-jacuzzi-cemento': ('gea-jacuzzi-cemento-luces.jpg', [(0.50, 0.60, 0.34, 1.0), (0.40, 0.84, 0.14, 0.9), (0.68, 0.80, 0.10, 0.9)], dict(ambient=0.07, lights=0.0, bright=1.0, rim=0.30)),
+    'hot-jacuzzi-espejo': ('gea-jacuzzi-espejo-plantas.jpg', [(0.64, 0.58, 0.34, 1.0), (0.70, 0.86, 0.22, 0.9)], dict(ambient=0.06, lights=0.0, rim=0.22, warm=0.6, neutral=1.0)),
 }
 
 # fotogramas de clips (public/media) tratados como foto: nombre → (clip, segundo, puntos hot, ajustes)

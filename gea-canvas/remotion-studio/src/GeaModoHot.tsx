@@ -8,9 +8,10 @@ import { FontGate } from './components/FontGate';
 import { Identificador } from './components/Identificador';
 import { Foto, HOT_CARRUSEL, HOT_HISTORIAS, HOT_REEL } from './guion/modoHot';
 import { HOT2_CARRUSEL, HOT2_HISTORIAS } from './guion/modoHot2';
+import { FIN_HISTORIAS } from './guion/finDeAno';
 
 const CARRUSELES = { ...HOT_CARRUSEL, ...HOT2_CARRUSEL };
-const HISTORIAS = { ...HOT_HISTORIAS, ...HOT2_HISTORIAS };
+const HISTORIAS = { ...HOT_HISTORIAS, ...HOT2_HISTORIAS, ...FIN_HISTORIAS };
 
 /**
  * Modo hot · Reel corto (12 s, sin voz). Fotos reales con grading nocturno pesado (`npm run grading:hot`),
@@ -167,18 +168,50 @@ export const GeaHotHistoria: React.FC<{ id: string }> = ({ id }) => {
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
         <FotoHot foto={s.foto} />
         <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(9,9,11,0.82) 0%, rgba(9,9,11,0.55) 30%, rgba(9,9,11,0) 46%, rgba(9,9,11,0) 70%, rgba(9,9,11,0.7) 100%)' }} />
-        <div style={{ position: 'absolute', top: 220, left: 80, right: 120 }}>
-          <LogoMark width={120} />
-          <div style={{ height: 56 }} />
+        {s.place === 'abajo' && (
+          <div style={{ position: 'absolute', top: 220, left: 80 }}>
+            <LogoMark width={120} />
+          </div>
+        )}
+        <div style={s.place === 'abajo' ? { position: 'absolute', bottom: 430, left: 80, right: 120 } : { position: 'absolute', top: 220, left: 80, right: 120 }}>
+          {s.place !== 'abajo' && (
+            <>
+              <LogoMark width={120} />
+              <div style={{ height: 56 }} />
+            </>
+          )}
           <div style={{ display: 'flex', alignItems: 'center', gap: 18, fontFamily: FAM, fontWeight: 800, fontSize: 32, letterSpacing: '0.14em', textTransform: 'uppercase', color: GEA.neon, marginBottom: 26 }}>
             {s.kicker}
           </div>
           <Titulo text={s.title} size={96} />
           {s.body && <div style={{ marginTop: 26, fontFamily: FAM, fontWeight: 500, fontSize: 38, lineHeight: 1.35, color: 'rgba(255,255,255,0.76)' }}>{s.body}</div>}
+          {s.horarios && (
+            <div style={{ marginTop: 44 }}>
+              {s.horarios.map((h, i) => (
+                <div key={h.label} style={{ padding: '22px 0', borderTop: i === 0 ? '2px solid rgba(255,255,255,0.32)' : 'none', borderBottom: '2px solid rgba(255,255,255,0.32)' }}>
+                  <div style={{ fontFamily: FAM, fontWeight: 800, fontSize: 32, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.7)' }}>{h.label}</div>
+                  <div style={{ marginTop: 6, fontFamily: FAM, fontWeight: 800, fontSize: 56, lineHeight: 1.1, color: '#fff', textShadow: '0 2px 18px rgba(0,0,0,0.8)' }}>
+                    <Rich text={h.value} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {s.open === 'arriba' && (
+            <div style={{ marginTop: 40 }}>
+              <Identificador rows={[[{ text: 'Abierto 24 hs' }, { text: '365 días' }]]} />
+            </div>
+          )}
         </div>
-        <div style={{ position: 'absolute', left: 80, bottom: 320 }}>
-          <Identificador rows={[[{ text: 'Abierto 24 hs' }, { text: '365 días' }]]} />
-        </div>
+        {(s.open === undefined || s.open === 'abajo' || s.firma) && (
+          <div style={{ position: 'absolute', left: 80, bottom: 320 }}>
+            {s.firma ? (
+              <Identificador rows={[s.firma.split(' · ').map((text) => ({ text }))]} abierto={false} />
+            ) : (
+              <Identificador rows={[[{ text: 'Abierto 24 hs' }, { text: '365 días' }]]} />
+            )}
+          </div>
+        )}
         <Grain />
       </AbsoluteFill>
     </FontGate>
