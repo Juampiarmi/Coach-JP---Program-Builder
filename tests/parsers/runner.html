@@ -4848,7 +4848,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           filasSinMarco: !!cod && !corte(cod) && !!fila && !corte(fila) };
         var bk = nb.closest('.jp-fx-blk'); bk.classList.add('jp-fx-hecho'); out.hechoVerde = /52, 211, 153/.test(w.getComputedStyle(nb).borderTopColor); bk.classList.remove('jp-fx-hecho');
         var sinTr = d.createElement('style'); sinTr.textContent = '*, *::before, *::after{ transition:none !important; animation:none !important; }'; d.head.appendChild(sinTr);
-        d.documentElement.classList.add('jp-claro'); out.claro = /194, 65, 12/.test(w.getComputedStyle(wk).borderTopColor) && /3, 105, 161/.test(w.getComputedStyle(ps).borderTopColor); d.documentElement.classList.remove('jp-claro'); sinTr.remove();
+        d.documentElement.classList.add('jp-claro'); out.claro = /194, 65, 12|146, 110, 28/.test(w.getComputedStyle(wk).borderTopColor)      /* v112: el header pasa al dorado del escudo */ && /3, 105, 161/.test(w.getComputedStyle(ps).borderTopColor); d.documentElement.classList.remove('jp-claro'); sinTr.remove();
         var papel = false; $('style', d).forEach(function(s){ try{ Array.prototype.forEach.call(s.sheet.cssRules, function(r){ if(r.media && /print/.test(r.media.mediaText)) Array.prototype.forEach.call(r.cssRules, function(x){ if(/jp-wk-btn/.test(x.selectorText || '') && /clip-path: none/.test(x.cssText) && /background: none/.test(x.cssText)) papel = true; }); }); }catch(e1){} });
         out.papelLimpio = papel;
       } else if(i.caso === 'restPiel'){
@@ -4878,6 +4878,49 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
             var m = n && /^(\d+) \/ (\d+)$/.exec(tx(n)); out.barra = !!br && !!m && br.style.width === Math.round(100 * m[1] / m[2]) + '%';
           }
         } finally { dayX.blocks = bl0; stX.completed = comp0; mcv.innerHTML = ''; mcv.appendChild(apartado); }
+      } else if(i.caso === 'headerPaleta'){
+        var hc = d.getElementById('hdCompact'), cs2 = function(e, p){ return w.getComputedStyle(e, p || null); }, ctl = [d.getElementById('jpWkBtn'), d.getElementById('jpDayBtn'), d.getElementById('jpUxMenuBtn'), hc && hc.querySelector('.jp-rg-mas')].filter(Boolean);
+        var sinTr2 = d.createElement('style'); sinTr2.textContent = '*, *::before, *::after{ transition:none !important; animation:none !important; }'; d.head.appendChild(sinTr2);
+        try{
+          var FRIO = /238, 90, 18|255, 138, 76|255, 85, 0|56, 189, 248|92, 225, 255/;
+          out = { mismoDorado: ctl.length === 4 && ctl.every(function(b){ return /221, 186, 104/.test(cs2(b).borderTopColor) && /226, 196, 122|221, 186, 104/.test(cs2(b).backgroundImage); }),
+            iconosDorados: /226, 196, 122/.test(cs2(d.querySelector('#jpWkBtn > i')).color) && /226, 196, 122/.test(cs2(d.querySelector('#jpUxMenuBtn svg circle')).fill) && /226, 196, 122/.test(cs2(hc.querySelector('.jp-rg-mas svg')).stroke),
+            activoDorado: /226, 196, 122/.test(cs2(d.querySelector('.hdc-chip-row .jp-status-pill')).color),
+            sinNaranjaNiCian: $('*', hc).filter(function(e){ return ve(e) && !e.closest('.hdc-shield, .hdc-brand-mark em'); }).every(function(e){ var k = cs2(e); return !FRIO.test(k.color + k.borderTopColor + k.backgroundImage + k.fill + k.stroke); }),
+            lineaDorada: /221, 186, 104/.test(cs2(hc.querySelector('.hdc-days-row')).backgroundImage) && /221, 186, 104|226, 196, 122/.test(cs2(hc, '::after').backgroundImage) && !FRIO.test(cs2(hc, '::after').backgroundImage),
+            escudoIntacto: /#F5C518/i.test(d.querySelector('.hdc-shield').innerHTML) && cs2(d.querySelector('.hdc-shield')).backgroundImage === 'none',
+            marcaIntacta: /238, 90, 18/.test(cs2(d.querySelector('.hdc-brand-mark em')).color) };
+          d.documentElement.classList.add('jp-claro');
+          out.claro = ctl.every(function(b){ return /146, 110, 28/.test(cs2(b).borderTopColor); }) && cs2(d.querySelector('#jpWkBtn > b')).color === 'rgb(27, 34, 56)';
+        } finally { d.documentElement.classList.remove('jp-claro'); sinTr2.remove(); }
+      } else if(i.caso === 'especiales'){
+        var EB = [['e_emom', 'EMOM', 'metcon', ['EMOM 9 min', 'Min 1: 12 Wall balls (9 kg)', 'Min 2: 10 Burpees', 'Min 3: 15 Kettlebell swings (24 kg)']],
+          ['e_amrap', 'AMRAP', 'metcon', ['AMRAP 12 min:', '10 Wall balls', '8 Burpees', '200 m run']],
+          ['e_every', 'Fuerza', 'strength', ['Every 2:00 x 5 sets', '3 Front squats @ 75%', '6 Box jumps']],
+          ['e_r11', 'Ratio 1:1', 'metcon', ['5 sets:', '7 HSPU @ max deficit', '20 m farmer carry @ super heavy', 'Rest 1:1', 'Target round time: sub 2 minutes']],
+          ['e_r21', 'Ratio 2:1', 'metcon', ['4 rounds:', '250 m row', '12 Dumbbell thrusters (2 x 15 kg)', 'Rest 2:1']],
+          ['e_circ', 'Circuito', 'accessory', ['3 rondas:', 'Zancada búlgara: 10-12 reps por lado', 'Remo con mancuerna: 8 reps por lado', 'Plancha lateral: 30 s por lado', 'Descanso: 90 segundos']],
+          ['e_core', 'Core', 'accessory', ['3 sets:', 'Dead bug: 8reps por lado', 'Pallof press: 10-12reps', 'Hollow hold: 30 s', 'Rest 60s']],
+          ['e_onoff', 'Bici', 'metcon', ['Assault bike 40s on : 20s off x 6 minutos']]], ebs = [];
+        EB.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-' + x[2]; b.setAttribute('data-block-id', x[0]); b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x[1] + '</span></div><div class="block-body"></div>';
+          dv.querySelector('.blocks-stack').appendChild(b); ebs.push(b); w.jpPizarraSports(b, { id: x[0], title: x[1], category: x[2], objective: '', tips: '', items: x[3] }, 0, 'dia1'); });
+        try{
+          F.poner('ficha'); F.pintar(); var Me = F.filas(dv), H = {}; Me.forEach(function(h){ var k = ebs.indexOf(h.el); if(k >= 0) H[EB[k][0]] = h; });
+          var ej = function(h){ return h.filas.filter(function(f){ return f.tipo === 'ej'; }); }, met = function(h){ return h.filas.filter(function(f){ return f.tipo === 'meta'; }).map(function(f){ return f.datos.map(function(z){ return z.join(' '); }).join(' | '); }).join(' | '); };
+          var e1 = ej(H.e_emom), e3 = ej(H.e_every), e6 = ej(H.e_circ), e7 = ej(H.e_core);
+          out = { emom: H.e_emom.titulo === 'EMOM 9 min' && e1.map(function(f){ return f.cod + '|' + f.nombre + '|' + f.reps + '|' + f.carga; }).join(';') .replace(/Kettlebell swings?/i, 'Kettlebell swing') === 'Min 1|Wall balls|12|9 kg;Min 2|Burpees|10|;Min 3|Kettlebell swing|15|24 kg' && !!H.e_emom.reloj,
+            amrap: H.e_amrap.titulo === 'AMRAP 12 min' && ej(H.e_amrap).map(function(f){ return f.reps; }).join(',') === '10,8,200 m',
+            every: /Cada 2:00/.test(H.e_every.fmt + H.e_every.titulo) && e3.length === 2 && e3.every(function(f){ return f.sets === '5'; }) && e3[0].reps === '3' && e3[0].carga === '75%',
+            ratio11: /Descanso 1:1/.test(met(H.e_r11)) && /Objetivo sub 2 minutes/.test(met(H.e_r11)) && ej(H.e_r11).every(function(f){ return f.sets === '5'; }) && ej(H.e_r11)[1].reps === '20 m',
+            ratio21: /Descanso 2:1/.test(met(H.e_r21)) && ej(H.e_r21).map(function(f){ return f.reps + '/' + f.carga; }).join(',') === '250 m/,12/2 x 15 kg',
+            circuito: e6.length === 3 && e6.every(function(f){ return f.sets === '3' && /^Por lado/.test(f.sub); }) && e6[0].reps === '10-12' && e6[2].reps === '30 s' && e6[2].pausa === '1:30' && !!e6[2].restBtn,
+            core: e7.map(function(f){ return f.reps; }).join(',') === '8,10-12,30 s' && /^Por lado/.test(e7[0].sub) && e7[2].pausa === '1:00',
+            intervalos: /Intervalos 40 s \/ 20 s · 6 min/.test(H.e_onoff.fmt) && ej(H.e_onoff)[0].nombre === 'Assault bike' };
+          var secs2 = $('.jp-fx > .jp-fx-blk', dv).slice(-EB.length), todo = secs2.map(tx).join(' ');
+          out.sinPegados = !/\d(?:reps?|kg|cal)\b|Descanso\d|\/\/|[a-z][A-Z][a-z]+ [A-Z]/.test(todo) && !Me.some(function(h){ return ebs.indexOf(h.el) >= 0 && h.filas.some(function(f){ return /\d(?:reps?|kg)\b/.test((f.nombre || '') + (f.texto || '') + (f.reps || '')); }); });
+          out.sinControles = !/Tu resultado|Resultado|Cambiar|Registrar|Como está escrito|Circuito●|ESTACIONES|Abrí el detalle/.test(todo) && !secs2.some(function(s){ return s.querySelector('.jp-fx-vacio, input'); });
+          out.tituloRatio = tx(ebs[3].querySelector('.jp-sb-title')) === 'Ratio 1:1' && tx(ebs[4].querySelector('.jp-sb-title')) === 'Ratio 2:1';
+        } finally { ebs.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'libre'){
         var lb1 = d.createElement('div'); lb1.className = 'block cat-cardio';
         lb1.innerHTML = '<div class="block-header"><span class="block-header-text">Cardio Z2 (20 MIN)</span></div><div class="block-body"><div class="cardio-box"><p>Bici fija 20 min en Z2</p><p>Cadencia 85-90 rpm</p><p>Respiración nasal, sin jadear</p></div><button type="button">Completar bloque</button></div>';
@@ -6536,7 +6579,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       try{
         /* 1 · header y barra fija */
         var top61 = d.querySelector('.hd-compact .hdc-top'), fila61 = d.querySelector('.hd-compact .hdc-days-row'), pill61 = d.querySelector('.hdc-chip-row .jp-status-pill');
-        o.headerConAire = !!top61 && parseFloat(cs(top61).paddingTop) >= 12 && parseFloat(cs(top61).paddingBottom) >= 12 && !!fila61 && parseFloat(cs(fila61).borderTopWidth) === 0 && /92, 225, 255/.test(cs(fila61).backgroundImage) &&
+        o.headerConAire = !!top61 && parseFloat(cs(top61).paddingTop) >= 12 && parseFloat(cs(top61).paddingBottom) >= 12 && !!fila61 && parseFloat(cs(fila61).borderTopWidth) === 0 && /92, 225, 255|221, 186, 104/.test(cs(fila61).backgroundImage) &&      /* v112: la línea es dorada */
           !!pill61 && parseFloat(cs(pill61).borderTopWidth) === 0 && cs(pill61).backgroundImage === 'none';
         var mb61 = d.getElementById('jpMiniBar'), mbNuevo = false;
         if(!mb61){ mb61 = poner('<div id="jpMiniBar"><span class="jmb-d">D1</span><span class="jmb-sep">|</span><span class="jmb-t">Cadera y glúteo · Hip thrust pesado</span><button type="button" class="jmb-timer">TIMER</button></div>', d.body); mbNuevo = true; }
