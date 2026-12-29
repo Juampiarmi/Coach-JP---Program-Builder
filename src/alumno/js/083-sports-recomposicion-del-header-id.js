@@ -163,7 +163,8 @@
     var n = Math.max(4, (typeof WEEKS_META !== 'undefined' && WEEKS_META ? WEEKS_META.length : 4)), por = [];
     for(var w = 0; w < n; w++){
       var r = [];
-      (dia.blocks || []).forEach(function(b){ if(!b || b.modalidad === 'calentamiento' || b.category === 'warmup') return; var ls = (w > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length) ? b.weekItems[w] : b.items; r = r.concat(rirsDeLineas(ls)); });
+      (dia.blocks || []).forEach(function(b){ if(!b || b.modalidad === 'calentamiento' || b.category === 'warmup') return; if(w > 0 && Array.isArray(b.weekItems) && b.weekItems[w] === false) return;      /* v118: semana sin programar */
+        var ls = (w > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length) ? b.weekItems[w] : b.items; r = r.concat(rirsDeLineas(ls)); });
       por.push(r);
     }
     return jpRpeObjetivoSemana(por, state.currentWeek || 0, typeof WEEKS_META !== 'undefined' ? WEEKS_META : null);

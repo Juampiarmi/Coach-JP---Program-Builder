@@ -15,6 +15,7 @@ JP_I18N.add('es', {
   'app.ver.t': 'Versión de la sesión', 'app.ver.std': 'ESTÁNDAR', 'app.ver.ext': 'EXTENDIDA', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',
   'app.ver.h.std': 'Solo los bloques principales de la sesión. Lo complementario ({n}) queda para la versión extendida.',
   'app.ver.h.ext': 'Sesión completa: suma {n} bloque(s) complementario(s) a los principales.',
+  'app.semana.sinprog': 'Tu coach todavía no cargó esta semana para este día.',
   'app.ver.h.igual': 'Sin bloques complementarios: las dos versiones son iguales.',
   'app.ver.est': 'Tiempos estimados: varían con tu energía, recuperación, nivel y ritmo del día.',
   'app.plan.t': 'PLAN DE CARGAS · según tu historial', 'app.plan.hecho': '✓ hecho', 'app.plan.desc': 'DESCARGA', 'app.plan.pico': 'PICO',

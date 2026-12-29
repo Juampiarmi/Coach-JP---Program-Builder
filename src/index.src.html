@@ -7135,6 +7135,8 @@ function impModalidadSB(b, tag){
   if(/calent|warm|activaci|entrada\s+en\s+calor|movilidad/.test(tit)) return 'calentamiento';
   if(esBloqueCorePrioSB(b.titulo, b.items)) return 'core';
   if(/finisher|cardio|cinta/.test(tit)) return 'metcon';
+  /* v118 · formato canónico CrossFit / híbrido: [SKILL / STRENGTH] es fuerza aunque la parte sea un AMRAP o un Every (nunca hipertrofia) */
+  if(/^\s*(?:skill|strength)\b/.test(tg)) return 'fuerza';
   /* v113: intervalos, acondicionamiento, EMOM, AMRAP, Tabata o HIIT (en el título, la etiqueta o el badge de modalidad) son trabajo metabólico, no hipertrofia; una etiqueta [FUERZA] explícita manda */
   if(!/fuerza|pir[aá]mide/.test(tg) && IMP_RX_ACOND.test(tit + ' ' + tg + ' ' + String(b.subtitulo || '').toLowerCase())) return 'metcon';
   if(/hipertrof/.test(tg)) return 'hipertrofia';
@@ -7148,6 +7150,7 @@ function impModalidadSB(b, tag){
   if(/core|estabilidad/.test(tg)) return 'core';
   if(/accesor|accessory|cool\s*-?\s*down|enfriamiento/.test(tg)) return esCoreEj ? 'core' : 'accesorio';      /* v117: «[ACCESSORY / COOLDOWN]» es Carga · Accesorio, no Hipertrofia */
   if(/2\s*[ºo°]?\s*turno|endurance/.test(tg)) return 'metcon';
+  if(/^\s*(?:wod|met\s*-?\s*con)\b/.test(tg)) return esCoreEj ? 'core' : 'metcon';      /* v118: [WOD / METCON] es trabajo metabólico */
   if(/calent|warm|activaci/.test(tg)) return 'calentamiento';
   const txt = (tg + ' ' + principal);
   if(!/hipertrof|fuerza/.test(tg) && esBloqueAcondSB(b.items)) return 'metcon';      /* v114 */
@@ -7295,7 +7298,9 @@ function impLineaV117(t, bloque, sports){
     s = mb[1].trim();
   }
   if(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/.test(s) && sports) bloque.numerado = true;      /* «A. … / B. …» bajo una misma etiqueta: un solo bloque con sus ejercicios */
-  s = s.replace(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/, '').replace(/^(?:ronda|round)\s*\d+\s*[:.\-–]\s+(?=\S*[A-Za-z])/i, '');
+  /* v118: «Ronda N: …» se conserva siempre (antes se quitaba solo cuando la cantidad traía unidad y la secuencia quedaba despareja): el lector de formatos lo usa
+     como rótulo de la fila y lo saca del nombre y del buscador de videos */
+  s = s.replace(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/, '');
   /* CrossFit: «3 rondas:» suelto es la estructura del bloque; la app del alumno la lee como «3 Rounds» (cabecera y columna SETS de la tabla), nunca como nota suelta */
   if(!sports){ const mr = /^(\d{1,2})\s*(?:rondas?|vueltas|rounds?)\s*:?$/i.exec(s.trim()); if(mr) return mr[1] + ' Rounds'; }
   if(IMP_RX_ESQUEMA.test(s.trim()) && (bloque.fase === 'metcon' || /for\s*time|\brft\b|chipper|rondas?/i.test(String(bloque.titulo || '') + ' ' + String(bloque.tag || '')))){
@@ -8021,6 +8026,10 @@ function previewImportacion(){
 }
 /* cada bloque parseado se instancia con la MISMA fábrica que el botón
    "+ AGREGAR BLOQUE DE PIZARRA" (ver nuevoBloquePizarra()) */
+/* v118 · formato canónico CrossFit / híbrido: alguna etiqueta del día usa el vocabulario de fases de CrossFit ([WARM-UP], [SKILL / STRENGTH], [WOD / METCON],
+   [ACCESSORY / COOLDOWN], [2º TURNO · ENDURANCE], [HYROX]). Las etiquetas de Sports en español ([FUERZA], [CORE], [HIPERTROFIA]…) no cuentan: Bodybuilding sigue igual */
+const IMP_RX_TAG_CANON = /^\s*(?:warm\s*-?\s*up|skill|strength|wod|met\s*-?\s*con|accessory|cool\s*-?\s*down|2\s*[ºo°]?\s*turno|endurance|hyrox)\b/i;
+function impEsCanonicoCF(dia){ return !!(dia && (dia.bloques || []).some(b => IMP_RX_TAG_CANON.test(String(b.tag || '')))); }
 function crearBloqueImportado(b, cf){
   /* sin título explícito, el bloque lleva el nombre real de su fase (no "Bloque") */
   const flb = cf ? ((CF_FASES.find(f => f.v === b.fase) || {}).lb || '') : '';
@@ -8151,6 +8160,9 @@ function ejecutarImportacion(texto, modo, opts){
        falla, el plan queda intacto en vez de a medias (título/foco sí,
        bloques no) */
     const lotes = asign.map(a => ({ a: a, bs: a.dia.bloques.map(b => crearBloqueImportado(b, cf)) }));
+    /* v118: un día pegado en formato canónico CrossFit / híbrido dentro de un plan Sports queda SOLO en S1: S2–S4 «sin programar» hasta copiarlo o proyectarlo */
+    const nSem = cf ? 1 : jpSemanasPlan();
+    if(nSem > 1) lotes.forEach(({ a, bs }) => { if(impEsCanonicoCF(a.dia)) bs.forEach(b => { b.weekItems = [null].concat(Array.from({ length: nSem - 1 }, () => false)); }); });
     lotes.forEach(({ a, bs }) => {
       const d = p.dias[a.idx], dia = a.dia;
       const porSemana = cf ? asegurarBloquesPorSemana(d) : null;   /* antes de pisar d.bloques: las otras semanas conservan su contenido */
@@ -9226,7 +9238,13 @@ function esBloqueEntradaCalorSB(b){
 }
 /* frases de prescripción que NO son ejercicios ("Cada uno", "Por lado", "Biset", "Descanso", "30 seg entre sets"...): nunca llegan a la videoteca */
 const RX_RESERVADA_SB = /^(?:(?:rest|descanso|pausa|tempo|rir|rpe|biset|bi set|triset|superserie|superset|super set|circuito|ambos|nota|notas|obs|observacion|observaciones|recuperacion)(?: \d.*)?|(?:cada un[oa]|c u|cada ejercicio|por lado|por pierna|por brazo|por mano|por costado|ambos lados|los dos|entre sets?|entre series|sin descanso|al final)(?: .*)?|\d+ ?(?:seg\w*|s|min\w*)(?: (?:entre|por|de descanso|cada|c u).*)?)$/;
-function esReservadaSB(nombre){ return RX_RESERVADA_SB.test(normSports(nombre)); }
+function esReservadaSB(nombre){ return RX_RESERVADA_SB.test(normSports(nombre)) || esSoloEsquemaSB(nombre); }
+/* v118 · un «nombre» hecho solo de vocabulario de esquema y unidades («work /», «reps», «rounds», «2 min rest», «x 5 sets») es la consigna del bloque, nunca un ejercicio */
+const JP_VOC_ESQUEMA = new Set('work rest reps rep repeticiones rounds round rondas ronda vueltas vuelta sets set series serie min mins minute minutes minuto minutos sec secs seg segs segundos s m km cal kcal on off x of de y and e trabajo pausa descanso amrap emom every cada for time tabata superset superserie biset triset intervals intervalos intervalo cap then luego buy in cash out total laps escalera ladder'.split(' '));
+function esSoloEsquemaSB(nombre){
+  const ws = String(nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/\b\d+[a-z]*\b/g, function(w){ return w.replace(/^\d+/, ''); }).trim().split(/\s+/).filter(Boolean);
+  return !!ws.length && ws.every(function(w){ return JP_VOC_ESQUEMA.has(w); });
+}
 /* directiva ("Filtrado de estructuras y parseo de complexes"): el escaner de videos NUNCA toma como ejercicio la pauta del temporizador
    ("Every 1:30 x 6 sets", EMOM, AMRAP, For Time, Tabata, Rest, Rounds, Sets) ni una nota tactica ("🎯 ESTRATEGIA DE PROGRESIÓN: ...",
    COACHING, TIPS, OBJETIVO, CUE, ERROR, NOTA, o una linea que arranca con 🎯 ⚡ 🛑 ⏱). */
@@ -9260,9 +9278,10 @@ function partesComplexSB(linea){
   const out = [];
   for(let i = 0; i < partes.length; i++){
     let n = partes[i].trim()
-      .replace(/^\d+(?:\s*[-–]\s*\d+)?\s*(?:x|×|reps?)?\s+(?=[A-Za-z\u00c0-\u00ff])/, '')
+      .replace(/^\d+(?:\s*[-–]\s*\d+)?\s*(?:x|×|reps?|s|seg|secs?|segundos?|m|km|cal|kcal)?\s+(?=[A-Za-z\u00c0-\u00ff])/, '')      /* v118: también «10s HS hold», «30s L-sit hold» */
       .replace(/\s*\([^)]*\)\s*$/, '')
       .replace(/\s+\d+\s*(?:x|×)\s*\d.*$/i, '')
+      .replace(/\s+\d+(?:[.,]\d+)?\s*(?:m|km|cal|kcal|s|seg|secs?|reps?)$/i, '')      /* v118: «Ski erg 100m»: la distancia del final no es parte del nombre */
       .replace(/[\s,;.]+$/, '').trim();
     if(n.length < 3 || !/[A-Za-z\u00c0-\u00ff]{3}/.test(n)) return null;
     if(/^(?:\d+\s*)?(?:sets?|series?|myo|drop|rondas?|min|seg|reps?|rest|descanso)\b/i.test(n) || esReservadaSB(n) || RX_NOEJ_JERGA.test(n)) return null;
@@ -9288,6 +9307,7 @@ function detectarEjerciciosSports(texto, opts){
       if(!(parsearDosisSports(linea).sets || lineaSoloDosisSB(sigL))) return;
       enMeta = false;
     }
+    linea = linea.replace(/^(?:ronda|round|vuelta|rd)\s*\d+\s*[:.)\-–]\s*(?=\S)/i, '');      /* v118: «Ronda 3: 20 Russian twists + 10 Toes to bar»: la etiqueta de ronda no tapa la cadena */
     const dosis = parsearDosisSports(linea);
     const soloEsDosis = lineaSoloDosisSB(linea);
     if(soloEsDosis) return;
@@ -9420,19 +9440,23 @@ function jpSemanasPlan(){
   return (p && Array.isArray(p.meso) && p.meso.length) ? Math.min(4, p.meso.length) : 4;
 }
 function jpSemanaPropia(b, wk){ return !!(wk > 0 && b && b.weekItems && typeof b.weekItems === 'object' && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length); }
-function jpItemsSemana(b, wk){ return jpSemanaPropia(b, wk) ? b.weekItems[wk] : ((b && b.items) || []); }
+/* v118 · «sin programar»: weekItems[wk] === false. Lo pone solo el importador, en un bloque pegado en formato canónico CrossFit / híbrido dentro de un plan Sports:
+   S2–S4 NO heredan S1 en silencio (el alumno no ve ese bloque esas semanas) hasta que el coach lo copia o lo proyecta. null sigue siendo «igual que S1» */
+function jpSemanaSinProgramar(b, wk){ return !!(wk > 0 && b && b.weekItems && typeof b.weekItems === 'object' && b.weekItems[wk] === false); }
+function jpSoloS1(b){ return !!(b && b.weekItems && typeof b.weekItems === 'object' && [1, 2, 3].some(k => b.weekItems[k] === false)); }
+function jpItemsSemana(b, wk){ return jpSemanaPropia(b, wk) ? b.weekItems[wk] : jpSemanaSinProgramar(b, wk) ? [] : ((b && b.items) || []); }
 /* semana que edita la pizarra de ESTE bloque: la activa del Builder; sin texto en S1 todavía (o en CrossFit, que ya tiene sus bloques por semana) se escribe la base */
 function jpSemanaEdicion(b){
   if(!b || b.tipo !== 'list' || esPlanCFActivo(plan(S.activeId))) return 0;
   const wk = (S.ui && typeof S.ui.week === 'number') ? S.ui.week : 0;
   if(!(wk > 0 && wk < jpSemanasPlan())) return 0;
-  return ((b.items || []).some(l => String(l || '').trim()) || jpSemanaPropia(b, wk)) ? wk : 0;
+  return ((b.items || []).some(l => String(l || '').trim()) || jpSemanaPropia(b, wk) || jpSemanaSinProgramar(b, wk)) ? wk : 0;
 }
 function jpLineasSemana(v){ return (Array.isArray(v) ? v : String(v == null ? '' : v).split('\n')).map(s => String(s == null ? '' : s).trim()).filter(Boolean); }
-function jpFijarSemanas(b, texto){
+function jpFijarSemanas(b, texto, conSinProgramar){
   let n = 0;
   for(let k = 1; k < jpSemanasPlan(); k++){
-    if(jpSemanaPropia(b, k)) continue;
+    if(jpSemanaPropia(b, k) || (jpSemanaSinProgramar(b, k) && !conSinProgramar)) continue;      /* v118: una semana sin programar solo se llena con «Copiar S1» */
     if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
     b.weekItems[k] = texto.slice(); n++;
   }
@@ -9446,9 +9470,9 @@ function jpEscribirSemana(b, wk, val){
     if(cambia && base.length && !esPlanCFActivo(plan(S.activeId)) && [1, 2, 3].some(k => jpSemanaPropia(b, k))) jpFijarSemanas(b, base);
     b.items = lineas; return cambia;
   }
-  const propia = jpSemanaPropia(b, wk);
-  if(!lineas.length){ if(propia) b.weekItems[wk] = null; return propia; }                       /* semana vaciada: vuelve a seguir a S1 */
-  if(!propia && lineas.join('\n') === base.join('\n')) return false;                            /* un refresco sin cambios no crea una semana propia */
+  const propia = jpSemanaPropia(b, wk), sinProg = jpSemanaSinProgramar(b, wk);
+  if(!lineas.length){ if(propia) b.weekItems[wk] = jpSoloS1(b) ? false : null; return propia; }  /* semana vaciada: vuelve a seguir a S1 (o a «sin programar» en un bloque solo S1) */
+  if(!propia && !sinProg && lineas.join('\n') === base.join('\n')) return false;                /* un refresco sin cambios no crea una semana propia */
   if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
   for(let k = 0; k < wk; k++) if(b.weekItems[k] === undefined) b.weekItems[k] = null;
   b.weekItems[wk] = lineas; return true;
@@ -9456,17 +9480,21 @@ function jpEscribirSemana(b, wk, val){
 /* franja sobre la pizarra: qué semana se está escribiendo y qué hacen las demás */
 function jpFranjaSemana(b, wk){
   const n = jpSemanasPlan(); if(n < 2 || esPlanCFActivo(plan(S.activeId))) return '';
-  const siguen = [], propias = [];
-  for(let k = 1; k < n; k++) (jpSemanaPropia(b, k) ? propias : siguen).push('S' + (k + 1));
+  const siguen = [], propias = [], sinProg = [];
+  for(let k = 1; k < n; k++) (jpSemanaPropia(b, k) ? propias : jpSemanaSinProgramar(b, k) ? sinProg : siguen).push('S' + (k + 1));
   const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : (a[0] || '');
   const act = (S.ui && typeof S.ui.week === 'number' && S.ui.week > 0 && S.ui.week < n) ? S.ui.week : 0;
   let est, tx, bt = '';
-  if(wk > 0){
+  if(wk > 0 && jpSemanaSinProgramar(b, wk)){
+    est = 'sinprog'; tx = 'Sin programar: S' + (wk + 1) + ' no tiene este bloque. Escribilo acá o copiá el de S1';
+    if((b.items || []).length) bt = '<button type="button" data-semcopiar="' + b.id + '" data-semwk="' + wk + '" title="Copia el texto de S1 en esta semana; después cada una se edita por separado">Copiar S1 acá</button>';
+  } else if(wk > 0){
     const prop = jpSemanaPropia(b, wk);
     const der = prop && window.JPProg && JPProg.deriva(b, wk);
     est = prop ? 'propia' : 'sigue'; tx = der ? 'Ondulada desde S1: sigue los cambios de S1. Si la editás, queda como texto propio' : prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
     if(prop) bt = '<button type="button" data-semseguir="' + b.id + '" data-semwk="' + wk + '" title="Descarta el texto de esta semana y vuelve a usar el de S1">Volver a S1</button>';
   } else if(act > 0){ est = 'base'; tx = 'Bloque nuevo: lo que escribas es la base de las ' + n + ' semanas'; }
+  else if(sinProg.length){ est = 'sinprog'; tx = 'Solo S1: ' + lista(sinProg) + ' sin programar' + (propias.length ? '; ' + lista(propias) + ' con texto propio' : '') + (siguen.length ? '; ' + lista(siguen) + ' igual que S1' : ''); if((b.items || []).length) bt = '<button type="button" data-semcopiar="' + b.id + '" title="Copia el texto de S1 en las semanas sin programar; después cada una se edita por separado">Copiar a ' + lista(sinProg) + '</button>'; }
   else if(propias.length && window.JPProg && propias.every(x => JPProg.deriva(b, +x.slice(1) - 1))){ est = 'base'; tx = 'Base: ' + lista(propias) + ' se ondulan desde este texto' + (siguen.length ? ' y ' + lista(siguen) + ' lo repite' + (siguen.length > 1 ? 'n' : '') : ''); }
   else if(propias.length){ est = 'propia'; tx = 'Solo S1: ' + (siguen.length ? lista(propias) + (propias.length > 1 ? ' tienen' : ' tiene') + ' texto propio y ' + lista(siguen) + ' no se arrastra' + (siguen.length > 1 ? 'n' : '') : lista(propias) + ' ya tienen su texto'); }
   else { est = 'base'; tx = 'Base: ' + lista(siguen) + ' repiten este texto'; if((b.items || []).length) bt = '<button type="button" data-semfijar="' + b.id + '" title="Guarda este texto en cada semana: después, cambiar S1 no toca las demás">Separar semanas</button>'; }
@@ -9563,11 +9591,14 @@ function alertasChipsSports(bl, b){
     return { d: d, alertas: checkExercise(ath, d.ex).filter(function(a){ return a.level !== 'good'; }) };
   }).filter(function(x){ return x.alertas.length; });
   if(!conAlerta.length){ if(caja) caja.remove(); return; }
+  /* v118: una pastilla por ejercicio con sus zonas aparte («Australian pull ups · Hombro · Codo»); un prohibido va en su propia pastilla roja. Antes: un renglón corrido */
   const html = '<span class="vc-h">🛡️ Alertas biomecánicas</span>' +
     conAlerta.map(function(x){
-      return x.alertas.map(function(a){
-        return '<span class="sb-alert-chip sb-alert-' + a.level + '">' + (a.level === 'danger' ? '⛔' : '⚠️') + ' ' + esc(x.d.nombre) + ' — ' + esc(a.title.replace(/^[^A-Za-zÀ-ÿ]*/,'')) + '</span>';
-      }).join('');
+      const peor = x.alertas.some(function(a){ return a.level === 'danger'; }) ? 'danger' : 'warn';
+      const zonas = [], otras = [];
+      x.alertas.forEach(function(a){ if(a.zonaLb){ if(zonas.indexOf(a.zonaLb) < 0) zonas.push(a.zonaLb); } else otras.push(String(a.title || '').replace(/^[^A-Za-zÀ-ÿ]*/, '')); });
+      return '<span class="sb-alert-chip sb-alert-' + peor + '" title="' + esc(x.alertas.map(function(a){ return String(a.title || '').replace(/^[^A-Za-zÀ-ÿ]*/, ''); }).join(' · ')) + '"><b>' + esc(x.d.nombre) + '</b>' +
+        otras.map(function(t){ return '<span class="sb-az">' + esc(t) + '</span>'; }).join('') + zonas.map(function(z){ return '<span class="sb-az">' + esc(z) + '</span>'; }).join('') + '</span>';
     }).join('');
   if(caja){ if(caja.innerHTML !== html) caja.innerHTML = html; return; }
   caja = document.createElement('div');
@@ -12068,6 +12099,13 @@ function bindBuilder(){
       const bS = findBlock(t.dataset.semseguir), wS = parseInt(t.dataset.semwk, 10) || 0; if(!bS || !jpSemanaPropia(bS, wS)) return;
       if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('S' + (wS + 1) + ' vuelve a S1');
       bS.weekItems[wS] = null; save(); renderBuilder(); toast('S' + (wS + 1) + ' vuelve a seguir a S1 en este bloque'); return;
+    }
+    if(t.dataset.semcopiar){      /* v118: la única forma de llenar una semana «sin programar» con el texto de S1 (además de Proyectar / Ondular) */
+      const bC = findBlock(t.dataset.semcopiar), wC = parseInt(t.dataset.semwk, 10) || 0; if(!bC || !jpSoloS1(bC)) return;
+      if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Copiar S1 en semanas sin programar');
+      const txC = jpLineasSemana(bC.items || []); let nC = 0;
+      for(let k = 1; k < jpSemanasPlan(); k++){ if(jpSemanaSinProgramar(bC, k) && (!wC || k === wC)){ bC.weekItems[k] = txC.slice(); nC++; } }
+      save(); renderBuilder(); toast(nC === 1 ? 'S1 copiada en esa semana' : 'S1 copiada en ' + nC + ' semanas'); return;
     }
     if(t.dataset.semfijar){
       const bF = findBlock(t.dataset.semfijar); if(!bF) return;
@@ -20118,7 +20156,7 @@ body{overflow-x:hidden}
     const tipo = m[2].match(/\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set|circuito|for time|amrap|emom)\b/i);
     return m[1].trim() + (tipo ? ' · ' + tipo[0] : '');
   }
-  const lineasFicha = (b, wk) => (wk > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length) ? b.weekItems[wk] : (b.items || []);
+  const lineasFicha = (b, wk) => (wk > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length) ? b.weekItems[wk] : (wk > 0 && Array.isArray(b.weekItems) && b.weekItems[wk] === false) ? [] : (b.items || []);
   /* filas: { ej, tag, series, reps, rir, rest } · nota: { biset, rondas } */
   function filasBloque(b, wk){
     const nom = id => { const e = getEx(id); return e ? e.es : '—'; };
@@ -32697,7 +32735,7 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
                .replace(/\s+\d+\s*[x×]\s*\d.*$/i, '').replace(/\bx\s*\d+.*$/i, '')
                .replace(/\s{2,}/g, ' ').replace(/\s+\d+$/, '').trim();      /* "Double Unders 50": el conteo final no es parte del nombre */
       return s;
-    }).filter(s => s.length > 2 && s.length <= MAX_NOMBRE_EJ && /[a-záéíóúñ]/i.test(s));
+    }).filter(s => s.length > 2 && s.length <= MAX_NOMBRE_EJ && /[a-záéíóúñ]/i.test(s) && !(typeof esSoloEsquemaSB === 'function' && esSoloEsquemaSB(s)));      /* v118: «work», «rest», «rounds» no son ejercicios */
   }
   /* coincidencia 100% exacta: nunca se asigna un video por aproximación.
      overrides (directiva "rediseño de acceso a videos", 2026-09):
@@ -32732,6 +32770,7 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
     return (typeof window.jpExPorIndice === 'function') ? window.jpExPorIndice(nombre) : null;
   }
   window.jpVideoExacto = function(nombre){ return exacto(nombre, indice()); };
+  window.jpVideoCandidatos = function(linea){ return candidatos(linea); };      /* v118: lo usan los tests */
   window.jpCandidatos = candidatos;
 
   /* =========================================================
@@ -54282,7 +54321,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
       (b.movements || []).forEach(function(m){ h += fila('', String(m), null, '', true); });
     } else if(Array.isArray(b.items)){
       /* Pizarra: la semana activa sale de weekItems (igual que itemsDeSemana() del alumno) */
-      var it = (wi > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wi]) && b.weekItems[wi].length) ? b.weekItems[wi] : b.items;
+      var it = (wi > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wi]) && b.weekItems[wi].length) ? b.weekItems[wi] : (wi > 0 && Array.isArray(b.weekItems) && b.weekItems[wi] === false) ? [] : b.items;      /* v118: false = sin programar */
       var ps = { tipo: 'list', items: it, sportsPizarra: !!b.sportsPizarra, modalidad: b.modalidad, titulo: b.title, category: b.category, optional: b.optional, tips: b.tips, altNote: b.altNote };
       var html = bloque(ps, wi);
       return /biset|triset|superserie|super-?set/i.test(b.title || '') || /(^|\n)\s*[A-F][2-9][.)]/.test(it.join('\n')) ? html.replace('<div class="pz-blq">', '<div class="pz-blq pz-bis">') : html;
@@ -54802,6 +54841,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 @@include coach/estilos/builder-v83.css@@
 @@include coach/estilos/builder-v84.css@@
 @@include coach/estilos/builder-v86.css@@
+@@include coach/estilos/builder-v118.css@@
 </style>
 <script>
 @@include coach/builder-v71.js@@

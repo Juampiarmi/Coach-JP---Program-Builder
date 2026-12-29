@@ -53,8 +53,23 @@
     var frag = D.createDocumentFragment(); frag.appendChild(D.createTextNode(m[1])); frag.appendChild(sp);
     el.replaceChild(frag, tn);
   }
+  /* v118 · un nombre con guion («bent-over-rows», «V-ups», «Sit-ups») no se parte en el guion: la palabra entera va en un span .jp-ng (white-space:nowrap, CSS 144).
+     El texto (textContent) no cambia, así que la Tabla, el registro y los tests leen lo mismo */
+  var RX_GUION = /[A-Za-z\u00C0-\u024F0-9]+(?:[-\u2010\u2011][A-Za-z\u00C0-\u024F0-9]+)+/g;
+  var SEL_NOMBRE = '.jp-fl-n, .jp-sb-subex-tit, .jp-sb-ex-nombre, .jp-sb-plain-nombre, .jp-cf-rn, .jp-fx-nom';
+  function guion(el){
+    var tw = D.createTreeWalker(el, 4, null), ns = [], n;
+    while((n = tw.nextNode())){ if(n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('jp-ng')) continue; RX_GUION.lastIndex = 0; if(RX_GUION.test(n.nodeValue)) ns.push(n); }
+    ns.forEach(function(tn){
+      var t = tn.nodeValue, frag = D.createDocumentFragment(), last = 0, m; RX_GUION.lastIndex = 0;
+      while((m = RX_GUION.exec(t))){ if(m.index > last) frag.appendChild(D.createTextNode(t.slice(last, m.index))); var s = D.createElement('span'); s.className = 'jp-ng'; s.textContent = m[0]; frag.appendChild(s); last = m.index + m[0].length; }
+      if(last < t.length) frag.appendChild(D.createTextNode(t.slice(last)));
+      tn.parentNode.replaceChild(frag, tn);
+    });
+  }
   function aplicar(raiz){
     var r = raiz || D;
+    Array.prototype.forEach.call(r.querySelectorAll(SEL_NOMBRE), guion);
     Array.prototype.forEach.call(r.querySelectorAll('.jp-sb-tag, .jp-cf-tag'), tag);
     Array.prototype.forEach.call(r.querySelectorAll('.jp-warm-lb'), warm);
   }
@@ -62,5 +77,5 @@
   function programar(){ if(pend) return; pend = setTimeout(function(){ pend = 0; try{ aplicar(); }catch(e){} }, 60); }
   try{ new MutationObserver(programar).observe(D.documentElement, { childList: true, subtree: true }); }catch(e){}
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', function(){ aplicar(); }); else aplicar();
-  window.jpRotulosSinCortes = { aplicar: aplicar, tag: tag, warm: warm };
+  window.jpRotulosSinCortes = { aplicar: aplicar, tag: tag, warm: warm, guion: guion };
 })();
