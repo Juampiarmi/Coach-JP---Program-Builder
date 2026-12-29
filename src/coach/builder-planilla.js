@@ -344,13 +344,29 @@
   function pintar(bl, cf){
     var ta = texto(bl), id = ta && ta.getAttribute('data-b'), b = null; try{ b = id ? window.findBlock(id) : null; }catch(e){}
     var pl = bl.querySelector(':scope > .jpl'), h = VER && !cf && b && b.tipo === 'list' ? html(String(ta.value).split('\n'), semanaDe(b, ta), b.titulo) : '';
-    if(!h){ if(pl) pl.remove(); bl.classList.remove('jpl-on'); return; }
+    if(!h){ if(pl) pl.remove(); bl.classList.remove('jpl-on'); txtPlegado(bl, id, false); return; }
     if(!pl){
       pl = D.createElement('div'); pl.className = 'jpl'; pl.setAttribute('role', 'group'); pl.setAttribute('data-jplb', id); pl.setAttribute('aria-label', 'Planilla del bloque ' + (b.titulo || ''));
       pl.innerHTML = h; pl.__h = h; bl.insertBefore(pl, bl.querySelector(':scope > .block-body'));
     } else if(pl.__h !== h || pl.querySelector('.jpl-i[data-pend]')){ var nu = D.createElement('div'); nu.className = pl.className; nu.innerHTML = h; [].slice.call(pl.attributes).forEach(function(x){ nu.setAttribute(x.name, x.value); }); pl.__h = h; morfo(pl, nu); }
     if(!bl.classList.contains('jpl-on')) bl.classList.add('jpl-on');
+    txtPlegado(bl, id, true);
     if(!NATIVO) [].forEach.call(pl.querySelectorAll('textarea'), alto);
+  }
+  /* v117: con la planilla a la vista, la «Redacción libre» (el mismo contenido en texto) queda plegada detrás de «Editar como texto»;
+     se abre a pedido y sigue siendo la fuente de verdad. El estado abierto vive solo en memoria. */
+  var TXT_ABIERTO = {};
+  function txtPlegado(bl, id, conPlanilla){
+    var bd = bl.querySelector(':scope > .block-body'), lb = bd && bd.querySelector(':scope > label.lb'), bt = bd && bd.querySelector(':scope > .jpl-txt');
+    if(!conPlanilla || !lb){ if(bt) bt.remove(); bl.classList.remove('jpl-txt-cerrado'); return; }
+    if(!bt){
+      bt = D.createElement('button'); bt.type = 'button'; bt.className = 'jpl-txt'; bd.insertBefore(bt, lb);
+      bt.addEventListener('click', function(){ var k = bt.getAttribute('data-jplt'), ab = !TXT_ABIERTO[k]; TXT_ABIERTO[k] = ab; txtPlegado(bl, k, true); var ta = texto(bl); if(ab && ta){ alto(ta); ta.focus(); } });
+    }
+    bt.setAttribute('data-jplt', id);
+    var ab = !!TXT_ABIERTO[id]; if(bl.classList.contains('jpl-txt-cerrado') === ab) bl.classList.toggle('jpl-txt-cerrado', !ab);
+    var tx = ab ? 'Ocultar el texto del bloque' : 'Editar como texto'; if(bt.textContent !== tx) bt.textContent = tx;
+    if(bt.getAttribute('aria-expanded') !== String(ab)) bt.setAttribute('aria-expanded', String(ab));
   }
   function boton(){
     var bar = D.getElementById('jpColBar'); if(!bar) return;

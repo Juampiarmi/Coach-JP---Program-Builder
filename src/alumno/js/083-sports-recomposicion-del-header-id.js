@@ -83,7 +83,7 @@
     var idx = 0;
     DAYS.forEach(function(d, i){ if(d.id === state.currentDay) idx = i; });
     var etq = function(d, i){
-      var n = 'D\u00cdA ' + (i + 1), l = String(d.label || '').split(' \u00b7 ').join(' - ').trim().toUpperCase();
+      var n = 'D\u00cdA ' + (i + 1), l = String(typeof jpEtiquetaDia === 'function' ? jpEtiquetaDia(d) : (d.label || '')).split(' \u00b7 ').join(' - ').trim().toUpperCase();
       return (l && l !== n) ? n + ': ' + l : n;
     };
     /* v31: sin el emoji de calendario (en iPhone se dibuja con un número de fecha que no es la del día): SEM y DÍA quedan parejos */
@@ -91,7 +91,7 @@
     if(btn.__h !== h){ btn.__h = h; btn.innerHTML = h; }
     var hp = DAYS.map(function(d, i){
       var hecho = false; try{ hecho = isDayDone(state.currentWeek, d.id); }catch(e){}
-      var l = String(d.label || '').split(' \u00b7 ').join(' - ').trim().toUpperCase();
+      var l = String(typeof jpEtiquetaDia === 'function' ? jpEtiquetaDia(d) : (d.label || '')).split(' \u00b7 ').join(' - ').trim().toUpperCase();
       return '<button type="button" role="option" data-dia="' + escHtmlSafe(d.id) + '" class="' + (i === idx ? 'on' : '') + '" aria-selected="' + (i === idx ? 'true' : 'false') + '"><b>D\u00cdA ' + (i + 1) + '</b><span class="jp-dp-t">' +
         escHtmlSafe(l) + '</span><small>' + (hecho ? '&#10003; HECHO' : (d.optional ? 'OPCIONAL' : '')) + '</small></button>';
     }).join('');
@@ -199,7 +199,8 @@
       if(!rpe && rir !== 'RIR OBJ' && typeof window.jpRpeDeRir === 'function') rpe = window.jpRpeDeRir(rir.replace('RIR ', ''));
       if(!rpe){ var mR = /RPE\s*([0-9][0-9.,–-]*)/i.exec((WEEKS_META[state.currentWeek] || {}).rpe || ''); if(mR) rpe = mR[1]; }
     }catch(eR){}
-    var h = pildora(kg, 'KG TONELAJE') + pildora(nB, nB === 1 ? 'BLOQUE' : 'BLOQUES') + pildora(rpe ? escHtmlSafe(rpe) : '&mdash;', 'RPE OBJETIVO', rpe ? 'esfuerzo del 1 al 10' : '');
+    /* v117: sin series con kilos (todo en %, peso corporal o escalas) el tonelaje no es «0»: se muestra «—» y la aclaración */
+    var h = pildora(kgN > 0 ? kg : '&mdash;', 'KG TONELAJE', kgN > 0 ? '' : 'sin series con kg') + pildora(nB, nB === 1 ? 'BLOQUE' : 'BLOQUES') + pildora(rpe ? escHtmlSafe(rpe) : '&mdash;', 'RPE OBJETIVO', rpe ? 'esfuerzo del 1 al 10' : '');
     var hud = $('.jp-brief-hud', dh);
     if(!hud){ hud = document.createElement('div'); hud.className = 'jp-brief-hud'; dh.appendChild(hud); }
     if(hud.__h !== h){ hud.__h = h; hud.innerHTML = h; }

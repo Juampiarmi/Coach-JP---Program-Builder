@@ -138,6 +138,7 @@
 <script src="cases-v107.js"></script>
 <script src="cases-v108.js"></script>
 <script src="cases-v109.js"></script>
+<script src="cases-v117.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -4951,6 +4952,49 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           fuerzaManda: win.crearBloqueImportado(bf, false).modalidad === 'fuerza' && bf.items.join('|') === 'Power clean|10x2',
           sesion: !!r4.libre && B4[4].titulo === 'Acondicionamiento' && B4[4].subtitulo === 'EMOM' && B4[4].modalidad === 'metcon' && B4[4].items.indexOf('Kettlebell swing x 15') >= 0,
           clasicoIgual: win.impNormalizarColumnas(cl0) === cl0 };
+      } else if(i.caso === 'integral117'){
+        /* v117 · la misma sesión FICTICIA en texto plano y en columnas, en CrossFit y en Sports; después, la app del alumno (marcas, pestaña, foco, versión, Tabla y estaciones) */
+        var T7 = window.JP_V117_TEXTOS, P7 = function(t, sp){ return win.parsearImportacion(t, sp); }, it7 = function(x){ return x.items.join('|'); };
+        var cP = P7(T7.plano, false), cX = cP.dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, true); });
+        var sX = P7(T7.plano, true).dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, false); });
+        var cQB = P7(T7.pipes, false).dias[0].bloques, cQX = cQB.map(function(b){ return win.crearBloqueImportado(b, true); });
+        var sQX = P7(T7.pipes, true).dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, false); }), todos7 = [].concat(cX, sX, cQX, sQX);
+        var hay7 = function(rx){ return todos7.some(function(x){ return x.items.some(function(l){ return rx.test(l); }); }); }, cc = function(x){ return x.cfCierre || {}; };
+        var sFz = sX.filter(function(x){ return x.modalidad === 'fuerza'; })[0] || { items: [] };
+        out = { avisoTipeo: cP.avisos.some(function(a){ return /\[FMOM\][^\n]*EMOM/.test(a); }), titulosCF: cX.map(function(x){ return x.titulo; }).join('|'), fasesCF: cX.map(function(x){ return x.category; }).join('|'), emomCF: cX[2].cfFmt || '',
+          fuerzaCF: it7(cX[1]), buildUp: /^Build up:/m.test(cc(cX[1]).tips || '') && !hay7(/build\s*-?\s*up/i), sinPrefijos: !hay7(/^[A-F]\.\s|^(?:ronda|round)\s*\d+\s*:/i),
+          anyNota: !hay7(/\(\s*any\s*\)/i) && /Cal Bike: a elección \(any\)/.test(cc(cX[2]).tips || ''),
+          forTime: cX[3].titulo + '|' + it7(cX[3]), cierreCF: /recepción estable/.test(cc(cX[1]).objetivo || '') && /30\/20 kg/.test(cc(cX[3]).escalado || '') && /12 \+ 9/.test(cc(cX[3]).tips || ''),
+          modalidadesSB: sX.map(function(x){ return x.modalidad; }).join('|'), complejoSB: sFz.items[0] === 'Hang Power Snatch + Overhead Squat' && sFz.items[1] === '5x1 | 60-70%' && /Complejo: 1 Hang Power Snatch \+ 1 Overhead Squat por serie/.test(sFz.tips || ''),
+          fuerzaPipesCF: it7(cQX[1]), emomPipesCF: it7(cQX[2]), sinDobleArroba: !hay7(/@\s*@/), sinRest0: !sQX.some(function(x){ return x.items.indexOf('Rest 0s') >= 0; }),
+          previaCF: cQB.map(win.impLbPrevia).join('|'), coreSB: sQX[4].modalidad, esquemaPipes: cQX[3].titulo === 'For Time 21-15-9' && it7(cQX[3]) === 'Thrusters @ 43/29 kg|Pull-ups' && !hay7(/^21-15-9$/) };
+        if(i.parte !== 'parser'){
+          var st7 = w.eval('state'), m70 = st7.mode, k70 = Object.keys(w.localStorage).sort().join('|'), cb7 = [];
+          try{
+            st7.mode = 'complete';
+            var h1 = w.jpVersionHtml({ blocks: [{ id: 'a', title: 'Fuerza' }, { id: 'b', title: 'Core', optional: true }] }), h3 = w.jpVersionHtml({ blocks: [{ id: 'a', title: 'Fuerza' }, { id: 'b', title: 'Core', optional: true }, { id: 'c', title: 'Cardio', optional: true }, { id: 'e', title: 'Zona 2', optional: true }] });
+            var CF7 = [{ id: 'tv117a', title: 'Snatch', category: 'strength', cfPizarra: true, objective: '', tips: '', items: ['5x(1+1) Hang Power Snatch + Overhead Squat @ 60-70%', '5x3 Back Squat @ 80%', 'Rest 2:00'] },
+              { id: 'tv117b', title: 'EMOM 12 min', category: 'metcon', cfPizarra: true, objective: '', tips: '', items: ['Min 1: 12 Cal Bike', 'Min 2: 10 Toes to Bar'] },
+              { id: 'tv117c', title: 'Accesorios', category: 'accessory', cfPizarra: true, objective: '', tips: '', items: ['3 Rounds', '12 DB Row @ 22kg', '15 GHD Sit-ups'] }];
+            CF7.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', x.id); b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.title + '</span></div><div class="block-body"></div>';
+              dv.querySelector('.blocks-stack').appendChild(b); cb7.push(b); w.jpPizarraCF(b, x, 0, 'dia1'); });
+            var bs7 = d.createElement('div'); bs7.className = 'block cat-accessory'; bs7.setAttribute('data-block-id', 'tv117d'); bs7.innerHTML = '<div class="block-header"><span class="block-header-text">Accesorios</span></div><div class="block-body"></div>';
+            dv.querySelector('.blocks-stack').appendChild(bs7); cb7.push(bs7);
+            w.jpPizarraSports(bs7, { id: 'tv117d', title: 'Accesorios', category: 'accessory', modalidad: 'accesorio', objective: '', tips: '', items: ['3 rondas:', '12 Remo con mancuerna @ 22kg', '15 GHD Sit-ups'] }, 0, 'dia1');
+            var est7 = $('.jp-sb-letra, .jp-sb-ex-id', bs7).map(tx).join(',');
+            F.poner('ficha'); F.pintar(); var M7 = F.filas(dv), H7 = cb7.slice(0, 3).map(function(b){ return M7.filter(function(h){ return h.el === b; })[0] || { filas: [] }; });
+            var ej7 = function(h){ return h.filas.filter(function(f){ return f.tipo === 'ej'; }); }, sr = function(f){ return f ? [f.sets, f.reps, String(f.carga || '').replace(/\s+/g, '')].join('|') : ''; };
+            var r7 = ej7(H7[2]);
+            Object.assign(out, {
+              marcas: w.jpSinMarcasDia('[FOCO DEL COACH] Velocidad bajo la barra.') === 'Velocidad bajo la barra.' && w.jpSinMarcasDia('[NOMBRE DEL DÍA- Snatch y metcon]') === 'Snatch y metcon' && w.jpSinMarcasDia('Sin marcas') === 'Sin marcas',
+              etiquetaDia: w.jpEtiquetaDia({ label: 'Sesión 1', title: '[NOMBRE DEL DÍA] Snatch, sentadilla y metcon' }) === 'Snatch, sentadilla y metcon' && w.jpEtiquetaDia({ label: 'Empuje', title: 'Otro' }) === 'Empuje',
+              tituloFoco: w.jpTituloFoco({ focusTitle: 'Foco Técnico del Día', title: 'Snatch y metcon' }) === 'Snatch y metcon' && w.jpTituloFoco({ focusTitle: 'Recepción', title: 'X' }) === 'Recepción',
+              hintVersion: /suma 1 bloque complementario a los principales/.test(h1) && /suma 3 bloques complementarios a los principales/.test(h3) && !/Seión|\buma\b/.test(h1 + h3),
+              tablaComplejo: sr(ej7(H7[0])[0]).replace(/%$/, '%'), tablaSentadilla: sr(ej7(H7[0])[1]), tablaEmom: ej7(H7[1]).map(function(f){ return f.cod; }).join(','),
+              tablaRondas: r7.map(function(f){ return f.sets; }).join(',') + '|' + ((r7[0] || {}).nombre || ''), estacionesCircuito: est7,
+              noGuarda: Object.keys(w.localStorage).sort().join('|') === k70 });
+          } finally { st7.mode = m70; cb7.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+        }
       } else if(i.caso === 'importadorDuplicado'){
         var TL = window.JP_V113_TEXTOS.lista, TS = window.JP_V113_TEXTOS.sesion, pi = function(t){ return win.parsearImportacion(t, true); };
         var rd = pi(TL + '\n\n' + TL), rc = pi(TS + '\n\n' + TL), cnt = function(r){ return r.dias.length + '|' + r.dias.reduce(function(n, x){ return n + x.bloques.length; }, 0); };
@@ -7231,7 +7275,9 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       var bl = function(b){ return d2.querySelector('#dayPanel textarea[data-bf="items"][data-b="' + b.id + '"]').closest('.block'); }, cel = function(b, f, i){ return bl(b).querySelectorAll('.jpl [data-jplf="' + f + '"]')[i || 0]; }, vis = function(x){ return !!x && x.getBoundingClientRect().height > 0; };
       var poner = function(x, v){ x.focus(); x.value = v; x.dispatchEvent(new w2.Event('change', { bubbles: true })); }, semana = async function(k){ S2.ui.week = k; w2.renderBuilder(); await espera(120); await quieto(); };
       var plegado = bl(b1).classList.contains('jp-col') || (bl(b1).querySelector('.jp-cv').click(), bl(b1).classList.contains('jp-col')), v1 = vis(cel(b1, 'reps')) && cel(b1, 'reps').value === '6-8' && !vis(bl(b1).querySelector('.block-body'));
-      bl(b1).querySelector('.jp-cv').click(); await espera(60); o.plegadoYAbierto = plegado && v1 && vis(cel(b1, 'reps')) && vis(bl(b1).querySelector('textarea[data-bf="items"]')); bl(b1).querySelector('.jp-cv').click();
+      bl(b1).querySelector('.jp-cv').click(); await espera(60); var tg82 = bl(b1).querySelector('.jpl-txt'), oc82 = !vis(bl(b1).querySelector('textarea[data-bf="items"]')); if(tg82) tg82.click(); await espera(30); var ab82 = vis(bl(b1).querySelector('textarea[data-bf="items"]')); if(tg82) tg82.click(); await espera(30);
+      /* v117: con la planilla a la vista, la redacción libre queda plegada detrás de «Editar como texto» y se abre a pedido */
+      o.plegadoYAbierto = plegado && v1 && vis(cel(b1, 'reps')) && !!tg82 && vis(tg82) && oc82 && ab82; bl(b1).querySelector('.jp-cv').click();
       var f0 = J(dia().bloques); for(var k = 0; k < 4; k++) await semana(k); await semana(0); L.aplicar(); w2.save(); o.mirarNoEscribe = J(dia().bloques) === f0;
       await semana(1); var s1 = J(b1.items); poner(cel(b1, 'rir'), '1');
       await espera(120); if(!bl(b1).querySelector('.jpl-h b')){ var cv82 = bl(b1).querySelector('.jp-cv'); if(cv82) cv82.click(); await espera(160); }      /* el bloque puede estar redibujándose o plegado */
@@ -8266,7 +8312,9 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     /* orden del editor: texto, dosis, herramientas y al final Objetivo + Tips / Notas (el botón de IA debajo de los dos) */
     var top = function(s){ var e = bl.querySelector(s); return e ? e.getBoundingClientRect().top : NaN; };
     var acc = bl.querySelector('.block-body > details.cf-acc');
-    o.editorOrdenado = top('textarea[data-bf="items"]') < top('.jpm-dosis') && top('.jpm-dosis') < top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') && top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') < top('.block-body > details.cf-acc');
+    /* v117: con la planilla a la vista el texto queda plegado («Editar como texto»): lo que encabeza el editor es la planilla */
+    var ta40 = bl.querySelector('textarea[data-bf="items"]'), txt40 = ta40 && !ta40.offsetParent && bl.querySelector(':scope > .jpl') ? ':scope > .jpl' : 'textarea[data-bf="items"]';
+    o.editorOrdenado = top(txt40) < top('.jpm-dosis') && top('.jpm-dosis') < top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') && top('.block-body > .cf-fmt-tools:not(.sb-quick-pills)') < top('.block-body > details.cf-acc');
     o.objetivoYTipsAbajo = !!acc && /Objetivo del bloque · Tips \/ Notas/.test(acc.querySelector('summary').textContent) && !!acc.lastElementChild.matches('button[data-btipssports]') && !!acc.querySelector('textarea[data-bf="objective"]') && !!acc.querySelector('textarea[data-bf="tips"]');
     o.pastillasEnRpe = [].map.call(bl.querySelectorAll('.sb-pill-rir'), function(x){ return x.textContent; }).join('|') === 'RPE 7 · RIR 3|RPE 8 · RIR 2|RPE 9 · RIR 1|RPE 10 · RIR 0';
     o.chipsEnRpe = !!bl.querySelector('.jpm-dosis [data-jpmd="p+"]') && /RPE\s*8-9/.test(bl.querySelector('.jpm-dosis').textContent);

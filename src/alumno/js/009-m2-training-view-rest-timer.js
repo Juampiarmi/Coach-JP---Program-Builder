@@ -2290,7 +2290,7 @@
        "Run" + "160-200m"): antes el regex arrancaba en mitad del rango y
        partía "Run 160-" de un badge "200m". Exige un espacio antes del número. */
     const m2 = l.match(/^(.*?)\s+((?:\d[\d.,]*(?:\s*[-–\/]\s*\d[\d.,]*)*)\s*(?:kg|kgs|lb|lbs|cm|cms|m|km|kms|mts?|cal|cals)\b.*)$/i);
-    if(m2 && m2[1].trim() && !/\s\/\s|\bmin(?:ute|uto)?s?\s*\d+\s*[:.\-]/i.test(m2[2])) return { nm: m2[1].trim(), val: m2[2].trim() };
+    if(m2 && m2[1].trim() && !/\s\/\s|\bmin(?:ute|uto)?s?\s*\d+\s*[:.\-]/i.test(m2[2]) && !/^min(?:ute|uto)?s?\s*\d+(?:\s*[-–]\s*\d+)?\s*[:.\-–—]?$/i.test(m2[1].trim())) return { nm: m2[1].trim(), val: m2[2].trim() };
     return { nm: l, val: '' };
   }
   /* directiva ("normalización lingüística del motor de 1RM") --
