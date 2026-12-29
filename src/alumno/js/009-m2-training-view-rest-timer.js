@@ -2406,8 +2406,34 @@
   }
   window.jpCfListaEjercicios = jpCfListaEjercicios;
   /* texto de estrategia/pautas/escalado pegado dentro de la prescripcion: sale de la tarjeta de trabajo y va al acordeon */
+  /* v115: notas y explicaciones del coach en CrossFit («NOTAS: …», «Notes: …» o un párrafo largo debajo de un movimiento) no son filas del
+     tablero: van al desplegable del foquito, igual que los tips de Bodybuilding, con el movimiento al que acompañan. Las líneas siguen en
+     «lineas» (registro de series, reloj y claves de carga se leen igual que antes); solo se marcan para no pintarlas como fila. */
+  var RX_NOTA_CF = /^[\s*_>\-\u2013\u2022\u00b7]*(?:[^A-Za-z0-9\u00c0-\u00ff\s\[]{1,6}\s*)?(?:\[\s*)?(notas?(?:\s+del\s+coach)?|notes?|coach(?:'s)?\s+notes?|aclaraci[o\u00f3]n|explicaci[o\u00f3]n)\s*(?:\]\s*:?|[:\-\u2013\u2014])\s*(.*)$/i;
+  var RX_FUNC_CF = /^(?:de|del|la|el|los|las|en|con|que|se|y|un|una|para|por|sin|cada|tu|tus|al|lo|es|no|the|and|on|of|to|a|an|with|each|your|you|is|are|this|that|in|for|it|be|as|at)$/i;
+  function jpCfEsExplicacion(t){
+    t = String(t || '').trim();
+    if(t.length < 40 || !/^[A-Za-z\u00c0-\u00ff\u00bf\u00a1]/.test(t) || /\d/.test(t.slice(0, 6)) || /@|\+|\d\s*[x\u00d7]\s*\d|:\s*$/.test(t)) return false;
+    if(/^(?:every|emom|e\d+mom|amrap|for\s*time|time\s*cap|cap|rest|descanso|then|luego|despu[e\u00e9]s|buy|cash|rounds?|rondas?|sets?|series|min(?:uto)?s?|todo|tabata|interval|intervalos?|complet[ae])\b/i.test(t)) return false;
+    var letras = t.replace(/[^A-Za-z\u00c0-\u00ff]/g, ''); if(letras && letras === letras.toUpperCase()) return false;      /* encabezado en mayúsculas */
+    var pal = t.split(/\s+/), func = pal.filter(function(w){ return RX_FUNC_CF.test(w.replace(/[^A-Za-z\u00c0-\u00ff']/g, '')); }).length;
+    return pal.length >= 8 && func >= 4;
+  }
+  function jpCfEtiquetaMov(l){
+    var t = String(l || '').trim(), cod = '', m = /^([A-F]\d{1,2})\s*[.):\u00b7\-]?\s+/i.exec(t);
+    if(m){ cod = m[1].toUpperCase(); t = t.slice(m[0].length); }
+    t = t.replace(/\s*@.*$/, '').replace(/^\d+(?:[.,]\d+)?\s*[x\u00d7]\s*(?:\d+(?:\s*[-\u2013]\s*\d+)?)?\s*/i, '').replace(/^\d+(?:\s*[-\u2013]\s*\d+)?\s*(?:m|mts?|s|seg|cal|cals|reps?|kg)?\s+(?=[A-Za-z\u00c0-\u00ff(])/i, '');
+    t = t.replace(/^\((.*)\)$/, '$1').replace(/\s+/g, ' ').trim();
+    if(t.length > 48) t = t.slice(0, 47).replace(/\s+\S*$/, '') + '\u2026';
+    return (cod ? cod + ' \u00b7 ' : '') + t;
+  }
   function jpCfSepararMeta(lineas){
-    var out = { lineas: [], objetivo: '', tips: '', pacing: '', escalado: '' }, campo = '';
+    var out = { lineas: [], objetivo: '', tips: '', pacing: '', escalado: '', esNota: [], notas: [] }, campo = '', ultMov = '', enNota = false, nMov = 0;
+    function nota(tx){
+      tx = String(tx || '').trim(); if(!tx) return;
+      var g = out.notas[out.notas.length - 1];
+      if(g && g.lb === ultMov && g.abierta) g.tx.push(tx); else out.notas.push({ lb: ultMov, tx: [tx], abierta: true, mov: nMov });
+    }
     (lineas || []).forEach(function(raw){
       var t = String(raw == null ? '' : raw).trim();
       var m = t.match(/^[\s*_>\-\u2013\u2022\u00b7]*\[\s*(objetivo[^\]]*|estrategia[^\]]*|pautas[^\]]*|coaching[^\]]*|tips?|pacing[^\]]*|escalado[^\]]*|rx\s+alternativo)\s*\]\s*:?\s*(.*)$/i);
@@ -2431,7 +2457,16 @@
         else { out[campo] += (out[campo] ? '\n' : '') + t; return; }
       }
       out.lineas.push(raw);
+      var mn = RX_NOTA_CF.exec(t);
+      if(mn || jpCfEsExplicacion(t) || (enNota && t.length > 25 && !/^\s*(?:[A-F]\d|\d|@|\[)/i.test(t) && !jpCfEsHeader(t))){
+        out.esNota.push(true); nota(mn ? mn[2] : t); enNota = !!mn || enNota; return;
+      }
+      out.esNota.push(false); enNota = false;
+      if(out.notas.length) out.notas[out.notas.length - 1].abierta = false;
+      if(!jpCfEsHeader(t) && jpCfEsMovimiento(t) && !jpCfParsearDescanso(t)){ ultMov = jpCfEtiquetaMov(t); nMov++; }
     });
+    /* la nota que cierra una lista de movimientos sin estación (AMRAP, For time) habla del bloque entero, no del último movimiento */
+    out.notas.forEach(function(g){ delete g.abierta; if(g.lb && nMov >= 2 && g.mov === nMov && !/^[A-F]\d/.test(g.lb)) g.lb = ''; delete g.mov; });
     return out;
   }
   function jpCfEsMovimiento(l){
@@ -3086,8 +3121,8 @@
     const f = formatoEstructurado(block) || formatoDe(block, lineas, weekIdx);
     const min = minutosDe(block, lineas);
     /* CrossFit: solo cuando una linea larga trae varias estaciones juntas (el caso que se amputaba); el formato multilinea ya tiene su pizarra propia */
-    const cont0 = lineas.length ? jpContinuoInfo(block, lineas) : null;
-    const cont = (cont0 && cont0.lineas.length > lineas.length) ? cont0 : null;
+    const cont0 = lineas.length ? jpContinuoInfo(block, lineas.filter(function(l, i){ return !metaTxt.esNota[i]; })) : null;
+    const cont = (cont0 && cont0.lineas.length > lineas.filter(function(l, i){ return !metaTxt.esNota[i]; }).length) ? cont0 : null;
     const skey = weekIdx + '|' + dayId + '|' + block.id;
     const guardado = state.scores[skey] || '';
     const ph = (block.scoreType && CF_SCORE_PH[block.scoreType]) ||
@@ -3100,7 +3135,9 @@
     const c0 = block.cierre || {};
     const unir = function(a, b){ return [a, b ? escSB(b).replace(/\n/g, '<br>') : ''].filter(Boolean).join('<br>'); };
     const c = { objetivo: unir(c0.objetivo, metaTxt.objetivo), tips: unir(c0.tips, metaTxt.tips), pacing: jpCfLimpiaPacing(unir(c0.pacing, metaTxt.pacing)), escalado: unir(c0.escalado, metaTxt.escalado) };
-    const tieneCierre = !!(c.objetivo || c.tips || c.pacing || c.escalado);
+    const notasCF = metaTxt.notas || [];      /* v115 */
+    const lineasVista = lineas.filter(function(l, i){ return !metaTxt.esNota[i]; });
+    const tieneCierre = !!(c.objetivo || c.tips || c.pacing || c.escalado || notasCF.length);
     /* directiva ("Rediseño y reubicación del texto colgado de Core") --
        block.subtitle ("Trabajo de core focalizado") ya NO se pinta como
        recuadro gris flotante antes de las filas -- pasa a ser una fila
@@ -3122,7 +3159,7 @@
        todavía no tiene prescripción propia (lineas vacío por semana > 1),
        nunca se deja el tablero con las filas en blanco sin explicación:
        un mensaje claro en vez del WOD de otra semana. */
-    const filas = cont ? (jpCfIntervaloCtx = true, jpContinuoPillHtml(cont) + jpContinuoListaHtml(cont)) : lineas.length ? (jpCfIntervaloCtx = lineas.some(function(l){ return /^[^A-Za-z0-9]*(?:every|e\d*mom|emom|cada)\b|^\s*\d+:\d{2}\s*(?:min\w*)?\s*(?:x|×)\s*\d/i.test(String(l)); }), jpCfRenderLineas(lineas, dayId))
+    const filas = cont ? (jpCfIntervaloCtx = true, jpContinuoPillHtml(cont) + jpContinuoListaHtml(cont)) : lineas.length ? (jpCfIntervaloCtx = lineas.some(function(l){ return /^[^A-Za-z0-9]*(?:every|e\d*mom|emom|cada)\b|^\s*\d+:\d{2}\s*(?:min\w*)?\s*(?:x|×)\s*\d/i.test(String(l)); }), jpCfRenderLineas(lineasVista.length ? lineasVista : lineas, dayId))
       : (weekIdx > 0 ? '<div class="jp-cf-row jp-cf-badge">Todavía no se cargó la prescripción de esta semana. Consultá con tu coach.</div>' : '');
     /* registro de series: un casillero IDENTIFICADO por ejercicio (A1 / A2 / triserie), nunca uno generico */
     let gridHtml = '';
@@ -3221,6 +3258,9 @@
           '<details class="jp-cf-acc"><summary><svg class="jp-pauta-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2v.2h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3z"/></svg><span>' + escSB(jpT('app.card.tips')) + '</span></summary>' +
             (subtituloVisible ? '<div class="jp-cf-accrow"><span class="lb">&#128270; FOCO DEL BLOQUE</span><p>' + subtituloVisible + '</p></div>' : '') +
             (c.objetivo ? '<div class="jp-cf-accrow"><span class="lb">&#127919; FOCO DEL EST&Iacute;MULO</span><p>' + jpCfSubLabels(c.objetivo) + '</p></div>' : '') +
+            (notasCF.length ? '<div class="jp-cf-accrow jp-cf-notas-acc"><span class="lb">NOTAS DEL COACH</span>' + notasCF.map(function(g){
+              return '<div class="jp-cf-mov jp-cf-nota"' + (g.lb ? ' data-nota-lb="' + escSB(g.lb) + '"' : '') + '>' + (g.lb ? '<div class="jp-cf-movh">' + escSB(g.lb) + '</div>' : '') + '<p>' + escSB(g.tx.join(' ')) + '</p></div>';
+            }).join('') + '</div>' : '') +
             (c.pacing ? '<div class="jp-cf-accrow"><span class="lb">&#9889; ESTRATEGIA DE PACING</span><p>' + jpCfSubLabels(c.pacing) + '</p></div>' : '') +
             (c.tips ? '<div class="jp-cf-accrow"><span class="lb">&#128736;&#65039; NOTA T&Eacute;CNICA / AJUSTE PERSONALIZADO</span>' + (formatTipsCF(c.tips) || '<p>' + jpCfSubLabels(c.tips) + '</p>') + '</div>' : '') +
             (c.escalado ? '<div class="jp-cf-accrow"><span class="lb">&#9878;&#65039; ESCALADO Y ADAPTACIONES</span><p>' + jpCfSubLabels(c.escalado) + '</p></div>' : '') +
@@ -3557,6 +3597,21 @@
       cuerpo.push(lineas[i]);
     }
     return { lineas: cuerpo, objective: obj.join('\n'), tips: tips.join('\n') };
+  }
+  /* v115: en un bloque de formato libre («A. AMRAP 3 min: …», EMOM, intervalos) el «[OBJETIVO FISIOLÓGICO]» y el «[COACHING TIPS & ESTRATEGIA]»
+     escritos dentro del texto quedaban como renglones del bloque: salen del texto que se dibuja y van al desplegable del foquito, como en un
+     bloque de series. El renglón en blanco o un ejercicio («- », «A.», «A1», un número) cierran el campo. Solo cambia lo que se dibuja. */
+  function quitarMetaLibreSB(crudas){
+    var out = [], obj = [], tips = [], modo = '';
+    (crudas || []).forEach(function(raw){
+      var l = String(raw == null ? '' : raw).trim();
+      if(!l){ modo = ''; out.push(raw); return; }
+      var mE = l.match(RX_META_ETIQ_SB);
+      if(mE){ modo = /^objetivo/i.test(mE[1]) ? 'obj' : 'tips'; if(mE[2]) (modo === 'obj' ? obj : tips).push(mE[2]); return; }
+      if(modo && !/^(?:[-\u2013\u2022*\u00b7]\s|[A-Z]\d{0,2}\s*[.)]\s|\d|\[)/.test(l) && !/:\s*$/.test(l)){ (modo === 'obj' ? obj : tips).push(l); return; }
+      modo = ''; out.push(raw);
+    });
+    return { lineas: out, objective: obj.join('\n'), tips: tips.join('\n'), hay: !!(obj.length || tips.length) };
   }
   /* la técnica suelta (Myo-Reps / Drop Set) pertenece a la estación que nombra; si no nombra ninguna, a la última escrita */
   function subPorNombreSB(entry, linea){
@@ -4984,6 +5039,7 @@
       (r3.length ? '<div class="jp-db-row jp-db-r3">' + r3.join('') + '</div>' : '') + filaUnilateralSB(uni) + '</div>';
   }
   window.jpDosisHtml = dosisCompletaSB;      /* público para las pruebas del runner (tests/parsers) */
+  window.jpPizarraCF = pizarra;      /* v115: el runner arma un bloque CrossFit y mira el foquito real */
   window.jpPizarraSports = pizarraSports;    /* idem: el runner arma un bloque y mira el DOM real de la tarjeta */
   /* directiva maestra ("Parser universal y tolerante para Sports &
      Bodybuilding") -- micro-chip táctico de soporte para modificadores de
@@ -5290,8 +5346,10 @@
     if(!body || body.querySelector('[data-sportsboard]')) return;
     const lineasBrutas = itemsDeSemana(block, weekIdx).filter(function(l){ return l != null && String(l).trim() !== ''; });
     /* v83 · el texto tal cual lo escribió el coach (con sus renglones en blanco, que separan las notas de los ejercicios) */
-    const lineasCrudas = itemsDeSemana(block, weekIdx), fLibre = window.jpLibre ? window.jpLibre.leer(lineasCrudas, block.title) : null;
-    const sepMeta = fLibre ? { lineas: lineasBrutas, objective: '', tips: '' } : separarMetaPizarraSB(lineasBrutas);
+    const lineasCrudas = itemsDeSemana(block, weekIdx), fLibre0 = window.jpLibre ? window.jpLibre.leer(lineasCrudas, block.title) : null;
+    const metaL = fLibre0 ? quitarMetaLibreSB(lineasCrudas) : null;      /* v115 */
+    const fLibre = (metaL && metaL.hay && window.jpLibre.leer(metaL.lineas, block.title)) || fLibre0;
+    const sepMeta = fLibre ? { lineas: lineasBrutas, objective: fLibre === fLibre0 ? '' : metaL.objective, tips: fLibre === fLibre0 ? '' : metaL.tips } : separarMetaPizarraSB(lineasBrutas);
     let lineas = sepMeta.lineas;
     /* el título del bloque ("Warm-Up Dinámico...") nunca se repite como primera viñeta de ejercicio */
     /* v113: salvo que sea el NOMBRE del ejercicio con su dosis debajo («Bici de aire» + «8x20s»): ese renglón es el ejercicio, no un título repetido */
