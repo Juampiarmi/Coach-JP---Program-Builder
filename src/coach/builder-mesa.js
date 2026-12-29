@@ -262,7 +262,8 @@
   function guardarYDibujar(){ try{ window.save(); }catch(e){} try{ window.renderBuilder(); }catch(e){} }
   /* v77 · el texto propio de S2–S4 acompaña a la estructura: se une o se separa igual que S1 (antes quedaba el texto viejo en esas semanas) */
   function propia(b, k){ return !!(b && b.weekItems && Array.isArray(b.weekItems[k]) && b.weekItems[k].length); }
-  function deSemana(b, k){ return propia(b, k) ? b.weekItems[k] : (b.items || []); }
+  function sinProg(b, k){ return !!(b && b.weekItems && b.weekItems[k] === false); }      /* v118: semana «sin programar» */
+  function deSemana(b, k){ return propia(b, k) ? b.weekItems[k] : sinProg(b, k) ? [] : (b.items || []); }
   function juntar(a, c, L){
     var ea = estaciones(a), eb = estaciones(c), items = [];
     ea.est.concat(eb.est).forEach(function(e, k){ items.push(L + (k + 1) + '. ' + e.nombre); e.lineas.forEach(function(x){ items.push(x); }); });
@@ -276,9 +277,9 @@
     if(todas.length < 2 || todas.length > 4){ aviso('Un biset / triset junta de 2 a 4 ejercicios (quedarían ' + todas.length + ')', 'warn'); return false; }
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Unir bloques en ' + (todas.length === 2 ? 'biset' : todas.length === 3 ? 'triset' : 'circuito'));
     var L = letraDe(b.items, i), items = juntar(b.items, s.items, L);
-    var sem = [null, 1, 2, 3].map(function(k){ return k && (propia(b, k) || propia(s, k)) ? juntar(deSemana(b, k), deSemana(s, k), L) : null; });
+    var sem = [null, 1, 2, 3].map(function(k){ return k && (propia(b, k) || propia(s, k)) ? juntar(deSemana(b, k), deSemana(s, k), L) : (k && sinProg(b, k) && sinProg(s, k) ? false : null); });
     ponerItems(b, items);
-    if(sem.some(Boolean)) b.weekItems = sem;
+    if(sem.some(function(x){ return x !== null; })) b.weekItems = sem;
     if(plano(s.tips)) b.tips = (plano(b.tips) ? String(b.tips).replace(/\s+$/, '') + '\n' : '') + String(s.tips).trim();
     d.bloques.splice(i + 1, 1);
     guardarYDibujar();
@@ -290,7 +291,7 @@
     var i = d.bloques.indexOf(b), ea = estaciones(b.items);
     if(ea.est.length < 2) return false;
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Separar ' + (b.titulo || 'bloque'));
-    var nuevos = [], N = ea.est.length, sem = ea.est.map(function(){ return [null, null, null, null]; }), haySem = false;
+    var nuevos = [], N = ea.est.length, sem = ea.est.map(function(){ return [null, 1, 2, 3].map(function(k){ return k && sinProg(b, k) ? false : null; }); }), haySem = [1, 2, 3].some(function(k){ return sinProg(b, k); });
     [1, 2, 3].forEach(function(k){
       if(!propia(b, k)) return;
       haySem = true;

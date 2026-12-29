@@ -480,6 +480,8 @@
   }
   function minutosDe(block, lineas){
     if(block.cardioMinutes) return parseInt(block.cardioMinutes, 10) || 0;
+    /* v118: trabajo / pausa por rondas o escalera: el lector de formatos suma las rondas («2 min work / 2 min rest x 5 rounds» = 20 min, no 2) */
+    try{ if(typeof jpFormatoBloque === 'function'){ const fx = jpFormatoBloque(lineas, block.title || ''); if(fx && fx.libre && fx.minutos && fx.secciones.some(function(s){ return s.fmt === 'onoff' || s.fmt === 'escalera'; })) return fx.minutos; } }catch(eM){}
     const m = ((block.subtitle||'') + ' ' + lineas.join(' ')).match(/(\d{1,2})\s*(?:min|minuto|')/i);
     return m ? parseInt(m[1], 10) : 0;
   }
@@ -2803,8 +2805,8 @@
     }
     const mOnOff = l.match(RX_CF_ONOFF);
     if(mOnOff){
-      const uni = function(u){ return /^min/i.test(u || '') ? 'min' : 's'; };
-      const resto = l.replace(mOnOff[0], ' ').replace(/^[\s\-–—:·|,;]+|[\s\-–—:·|,;]+$/g, '').trim();
+      const uni = function(u){ return /^min/i.test(u || '') ? ' min' : ' s'; };      /* v118: «2 min ON», no «2min ON» */
+      const resto = l.replace(mOnOff[0], ' ').replace(/^[\s\-–—:·|,;]+|[\s\-–—:·|,;]+$/g, '').trim().replace(/^(?:x|×)\s*(\d+)\s*(?:rounds?|rondas?|sets?|series)$/i, 'Intervalos · $1 rondas');      /* «x 5 rounds» → «Intervalos · 5 rondas» */
       return '<div class="jp-cf-row jp-cf-interval"><span class="jp-cf-rn">' + (resto ? jpCfHighlightNum(resto) : 'Intervalos') + '</span>' +
         '<span class="jp-cf-rv"><span class="jp-cf-time">' + mOnOff[1] + uni(mOnOff[2]) + ' ON &middot; ' + mOnOff[3] + uni(mOnOff[4]) + ' OFF</span></span></div>';
     }
@@ -2937,8 +2939,10 @@
     const esComplex = partes.nm.indexOf(' + ') >= 0 && partes.nm.length > 26;
     /* estación de EMOM / intervalos: celda táctil "[ MIN 1 ] Run" */
     const mMin = partes.nm.match(/^Min(?:uto)?s?\s*(\d+(?:\s*[-\u2013]\s*\d+)?)\s*(?:--|[-\u2013\u2014:])\s*(.+)$/i);
-    const nmHtml = mMin ? '<span class="jp-cf-min">[ MIN ' + mMin[1].replace(/\s+/g, '') + ' ]</span>' + jpCfHighlightNum(mMin[2]) : jpCfHighlightNum(partes.nm);
-    return '<div class="jp-cf-row' + (mMin ? ' jp-cf-cell' : '') + ((micro || /jp-cf-time/.test(valHtml)) ? ' jp-cf-row-chip' : '') + '">' +
+    /* v118: «Ronda 3: 20 Russian twists + 10 Toes to bar» = celda «[ RONDA 3 ]» + la cadena entera (la etiqueta de ronda nunca se lee como cabecera) */
+    const mRd = !mMin && partes.nm.match(/^(?:ronda|round|vuelta|rd)\s*(\d+)\s*[:.\-\u2013]\s*(\S.*)$/i);
+    const nmHtml = mMin ? '<span class="jp-cf-min">[ MIN ' + mMin[1].replace(/\s+/g, '') + ' ]</span>' + jpCfHighlightNum(mMin[2]) : mRd ? '<span class="jp-cf-min jp-cf-rd">[ RONDA ' + mRd[1] + ' ]</span>' + jpCfHighlightNum(mRd[2]) : jpCfHighlightNum(partes.nm);
+    return '<div class="jp-cf-row' + ((mMin || mRd) ? ' jp-cf-cell' : '') + ((micro || /jp-cf-time/.test(valHtml)) ? ' jp-cf-row-chip' : '') + '">' +
         '<span class="jp-cf-rn' + (esComplex ? ' jp-cf-rn-complex' : '') + '">' + nmHtml +
           (lado ? '&nbsp;<span class="jp-cf-side">(' + lado + ')</span>' : '') + '</span>' +
         ((partes.val || micro) ? '<span class="jp-cf-rv">' + valHtml + '</span>' : '') +

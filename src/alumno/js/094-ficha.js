@@ -45,6 +45,7 @@
     var f = { tipo: 'ej', cod: plano(head && head.querySelector('.jp-sb-ex-id, .jp-sb-letra')), nombre: corto || nombre, completo: nombre, sub: tempo ? 'Tempo ' + plano(tempo) : '',
       sets: sets, reps: reps, carga: carga, pausa: pausa, restBtn: rest, vidBtn: vid, reg: plano(reg).replace(/\s*series?$/i, ''), el: u };
     if(!reps && u.closest('section.jp-fl')){ cantFL(propio(u, '.jp-fl-q'), f); detFL(propio(u, '.jp-fl-det'), f); }      /* v112: ejercicio de un formato libre (cantidad y carga en el tablero .jp-fl) */
+    if(!f.reps){ var cx = cadenaDe(nombre); if(cx && cx.contados && !esWod(u)){ f.reps = cx.contados.reps; f.nombre = f.completo = cx.contados.nombre; if(cx.carga && !f.carga) f.carga = cx.carga; } }      /* v118: «2 Snatch Balance + 1 Overhead Squat» cada 90 s: REPS 2+1 */
     return sepCue(f);
   }
   /* v110: una indicación pegada al nombre con guion («Elevación lateral posterior … - Meñique arriba») va al subtítulo: el nombre queda corto */
@@ -55,12 +56,40 @@
     return f;
   }
   var RX_X = /^(.*?)\s+[x×]\s+(.+)$/i;
+  /* v118 · cadena de movimientos: dos o más tramos separados por « + » con su propia cantidad. contados = todos los tramos empiezan con un entero */
+  function cadenaDe(t){
+    var at = /^(.*?\S)\s*@\s*(.+)$/.exec(t), base = (at ? at[1] : t).replace(/^(?:ronda|round)\s*\d+\s*:\s*/i, '').trim(), tr = base.split(/\s+\+\s+/);
+    if(tr.length < 2 || !tr.every(function(x){ return /[A-Za-zÁÉÍÓÚáéíóúñ]{2,}/.test(x); }) || tr.filter(function(x){ return /\d/.test(x); }).length < 2) return null;
+    var r = { texto: base, carga: at ? at[2].trim() : '', contados: null };
+    if(tr.every(function(x){ return /^\d{1,2}\s+[A-Za-zÁÉÍÓÚáéíóúñ]/.test(x); })) r.contados = { reps: tr.map(function(x){ return parseInt(x, 10); }).join('+'), nombre: tr.map(function(x){ return x.replace(/^\d{1,2}\s+/, ''); }).join(' + ') };
+    return r;
+  }
+  /* el renglón está dentro de un trabajo contra reloj o por rondas (AMRAP, For Time, intervalos, escalera, warm up por rondas): ahí los tramos son trabajo, no un complejo */
+  function esWod(el){
+    var sec = el && el.closest ? el.closest('section.jp-fl') : null, fm = sec ? sec.getAttribute('data-fmt') : '';
+    if(sec) return !/^(?:every|emom|lista)?$/.test(fm || '');
+    var b = el && el.closest ? el.closest('.block') : null; if(!b) return false;
+    if(/cat-(?:warmup|metcon|accessory)/.test(b.className)) return true;
+    return /\b(?:amrap|for\s*time|rft|chipper|rounds?|rondas?|on\s*\/|work|intervalos?|tabata|escalera|ladder)\b/i.test(plano(b.querySelector('.jp-cf-fmtbadge')) + ' ' + plano(b.querySelector('.jp-ux-cab')) + ' ' + plano(b.querySelector('.jp-cf-header')));
+  }
   function filaTexto(el, nombreTxt){
     var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\s*🔍\s*$/, '').replace(/^\/\/\s*/, '').replace(/(\d)(reps?|cal|kg|mts?)\b/gi, '$1 $2').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\(/g, '$1 (').replace(/(\S)@/g, '$1 @').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
     /* v117: «5x3 Back Squat @ 80%», «Back Squat 5x3 @ 80%» y el complejo «5x(1+1) Hang Power Snatch + Overhead Squat»: series, reps y carga van a sus columnas */
     var sxr = /^(\d{1,2})\s*[x×]\s*(\(\s*\d{1,2}(?:\s*\+\s*\d{1,2})+\s*\)|\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:s|seg|m|cal)\b)?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(t);
     if(!sxr){ var sxq = /^([A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\s+(\d{1,2})\s*[x×]\s*(\(\s*\d{1,2}(?:\s*\+\s*\d{1,2})+\s*\)|\d+(?:\s*[-–]\s*\d+)?)(\s*@.*)?$/i.exec(t); if(sxq) sxr = [sxq[0], sxq[2], sxq[3], sxq[1] + (sxq[4] || '')]; }
     if(sxr){ f.sets = sxr[1]; f.reps = sxr[2].replace(/[()\s]/g, ''); f.nombre = sxr[3].trim(); var at0 = /^(.*?\S)\s*@\s*(.+)$/.exec(f.nombre); if(at0){ f.nombre = at0[1]; f.carga = at0[2]; } }
+    /* v118 · cadena con « + » y cantidades propias («20 Hollow rocks + 10 V-ups», «Ski erg 100m + 10 Plank down ups»): una sola fila legible, sin despegar
+       la primera cantidad a REPS. En un bloque de fuerza que no es WOD (Every, «15 min:», series) con todos los tramos contados («2 Snatch Balance + 1 Overhead Squat»)
+       es un complejo de barra: REPS «2+1» y el nombre de los movimientos */
+    var cad = sxr ? null : cadenaDe(t);
+    if(cad){
+      f.nombre = cad.texto; if(cad.carga) f.carga = cad.carga;
+      if(cad.contados && !esWod(el)){ f.reps = cad.contados.reps; f.nombre = cad.contados.nombre; }
+      f.cadena = true; f.completo = f.nombre; var rp0 = /^(?:ronda|round)\s*(\d+)\s*:/i.exec(t); if(rp0 && !f.cod) f.cod = 'Ronda ' + rp0[1];
+      if(window.jpEC && typeof window.jpEC.corto === 'function' && !/\s\+\s/.test(f.nombre)){ try{ f.nombre = window.jpEC.corto(f.nombre) || f.nombre; }catch(e){} }
+      var vid0 = el.querySelector('.jp-ux-vid[data-yt], [data-yt]'); if(vid0) f.vidBtn = vid0;
+      return sepCue(f);
+    }
     var m = sxr ? null : RX_X.exec(t); if(m && m[2].length < 40){ f.nombre = m[1]; f.reps = m[2]; }
     var q = /^(\d+(?:[.,]\d+)?(?:[\/–-]\d+(?:[.,]\d+)?)?\s*(?:cal|m|mts|reps?|s|seg|min)?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(f.nombre);
     if(!f.reps && q){ f.reps = q[1]; f.nombre = q[2]; }
@@ -82,6 +111,7 @@
       var rest = r.querySelector('.jp-cf-rest[data-rest-sec]');
       if(rest){ if(out.length && !out[out.length - 1].pausa){ out[out.length - 1].pausa = seg(rest.getAttribute('data-rest-sec')); out[out.length - 1].restBtn = rest; } else out.push({ tipo: 'pausa', nombre: 'Pausa', pausa: seg(rest.getAttribute('data-rest-sec')), restBtn: rest, el: r }); return; }
       if(r.matches('.jp-cf-micro-row')){ out.push({ tipo: 'nota', texto: plano(r), el: r }); return; }
+      if(r.matches('.jp-cf-interval')){ var rn0 = r.querySelector('.jp-cf-rn'), rnC = rn0 ? rn0.cloneNode(true) : null; if(rnC) $$('.jp-cf-rv', rnC).forEach(function(z){ z.remove(); }); out.push({ tipo: 'sub', texto: [plano(rnC), plano(r.querySelector('.jp-cf-rv'))].filter(Boolean).join(' · '), el: r }); return; }      /* v118: la consigna de intervalos es la cabecera de la parte, no un ejercicio («x 5 rounds2min ON») */
       /* v117: la cabecera «3 Rounds» que la tarjeta ya muestra arriba va a la columna SETS (no es un ejercicio); «[ MIN 2 ] 10 Toes to Bar» es la estación 2 */
       if(r.matches('.jp-cf-header')){ var mh = /^\W*(\d+(?:\s*[-–]\s*\d+)?)\s*(?:sets?|series|rounds?|rondas?)\b\s*:?\s*$/i.exec(plano(r)); if(mh){ if(!sets) sets = mh[1].replace(/\s+/g, ''); return; } if(r.matches('.jp-ux-oculto')) return; }
       var mn = r.querySelector('.jp-cf-min'), est = mn ? (/(\d+(?:\s*[-–]\s*\d+)?)/.exec(plano(mn)) || [])[1] : '';
@@ -89,9 +119,9 @@
       if(/:\s*$/.test(t) && t.length < 60){ out.push({ tipo: 'sub', texto: t.replace(/:\s*$/, ''), el: r }); return; }
       if(mn) t = t.replace(plano(mn), '').trim();
       var f = filaTexto(r, t);
-      if(est){ f.cod = 'MIN ' + est.replace(/\s+/g, ''); }
-      if(!f.reps && !f.carga && t.length > 38 && !/\d/.test(t.slice(0, 4))){ out.push({ tipo: 'nota', texto: t, el: r }); return; }
-      if(sets && !f.sets) f.sets = sets.replace(/\s+/g, ''); out.push(f);
+      if(est){ f.cod = (mn.classList.contains('jp-cf-rd') ? 'Ronda ' : 'MIN ') + est.replace(/\s+/g, ''); }      /* v118: «[ RONDA 3 ]» sigue siendo Ronda 3 */
+      if(!f.reps && !f.carga && !f.cadena && t.length > 38 && !/\d/.test(t.slice(0, 4))){ out.push({ tipo: 'nota', texto: t, el: r }); return; }      /* v118: una cadena «Ronda 2: 30s L-sit hold + 15 GHD sit-ups» es una fila, no una nota */
+      if(sets && !f.sets && !/^ronda\s*\d/i.test(f.cod || '')) f.sets = sets.replace(/\s+/g, ''); out.push(f);
     });
     notasCF(b, out);
     return out;
@@ -214,7 +244,7 @@
         out.push(filaSB(u, b));
       });
       var ejs = out.slice(desde).filter(function(f){ return f.tipo === 'ej'; });
-      if(sets) ejs.forEach(function(f){ if(!f.sets) f.sets = sets; });
+      if(sets) ejs.forEach(function(f){ if(!f.sets && !/^ronda\s*\d/i.test(f.cod || '')) f.sets = sets; });      /* v118: «Ronda 3: …» ya es UNA ronda: no lleva las 5 series del bloque */
       var rs = s.querySelector(':scope > .jp-fl-rest[data-rest-sec]');
       if(rs && ejs.length){ var ul = ejs[ejs.length - 1]; ul.pausa = seg(rs.getAttribute('data-rest-sec')); ul.restBtn = rs.querySelector('[data-rest-go]') || null; }
       var pz = s.querySelector(':scope > .jp-fl-pausa'), mp = pz && /^descanso de (.+?) después de cada ejercicio$/i.exec(plano(pz));
@@ -231,7 +261,7 @@
     var u = $$(UNIDAD, b);
     if(u.length) return u.map(function(x){ return filaSB(x, b); });
     var pl = $$('.jp-sb-plain-nombre', b);
-    if(pl.length) return pl.map(function(x){ return filaTexto(x.closest('.jp-sb-plain') || x, plano(x)); });
+    if(pl.length) return pl.map(function(x){ var row = x.closest('.jp-sb-plain') || x, pill = row.querySelector('.jp-sb-plain-pill'), f = filaTexto(row, plano(x)); if(!f.carga && pill && /^@/.test(plano(pill))) f.carga = plano(pill).replace(/^@\s*/, ''); return f; });      /* v118: la carga de la pastilla («@ 80% max hoy») va a CARGA / % */
     var wu = $$('.wu-list > .wu-item, .wu-list > .wu-fase', b);
     if(wu.length) return wu.map(function(x){
       if(x.matches('.wu-fase')) return { tipo: 'sub', texto: plano(x), el: x };

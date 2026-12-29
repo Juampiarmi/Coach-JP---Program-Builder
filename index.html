@@ -7135,6 +7135,8 @@ function impModalidadSB(b, tag){
   if(/calent|warm|activaci|entrada\s+en\s+calor|movilidad/.test(tit)) return 'calentamiento';
   if(esBloqueCorePrioSB(b.titulo, b.items)) return 'core';
   if(/finisher|cardio|cinta/.test(tit)) return 'metcon';
+  /* v118 · formato canónico CrossFit / híbrido: [SKILL / STRENGTH] es fuerza aunque la parte sea un AMRAP o un Every (nunca hipertrofia) */
+  if(/^\s*(?:skill|strength)\b/.test(tg)) return 'fuerza';
   /* v113: intervalos, acondicionamiento, EMOM, AMRAP, Tabata o HIIT (en el título, la etiqueta o el badge de modalidad) son trabajo metabólico, no hipertrofia; una etiqueta [FUERZA] explícita manda */
   if(!/fuerza|pir[aá]mide/.test(tg) && IMP_RX_ACOND.test(tit + ' ' + tg + ' ' + String(b.subtitulo || '').toLowerCase())) return 'metcon';
   if(/hipertrof/.test(tg)) return 'hipertrofia';
@@ -7148,6 +7150,7 @@ function impModalidadSB(b, tag){
   if(/core|estabilidad/.test(tg)) return 'core';
   if(/accesor|accessory|cool\s*-?\s*down|enfriamiento/.test(tg)) return esCoreEj ? 'core' : 'accesorio';      /* v117: «[ACCESSORY / COOLDOWN]» es Carga · Accesorio, no Hipertrofia */
   if(/2\s*[ºo°]?\s*turno|endurance/.test(tg)) return 'metcon';
+  if(/^\s*(?:wod|met\s*-?\s*con)\b/.test(tg)) return esCoreEj ? 'core' : 'metcon';      /* v118: [WOD / METCON] es trabajo metabólico */
   if(/calent|warm|activaci/.test(tg)) return 'calentamiento';
   const txt = (tg + ' ' + principal);
   if(!/hipertrof|fuerza/.test(tg) && esBloqueAcondSB(b.items)) return 'metcon';      /* v114 */
@@ -7295,7 +7298,9 @@ function impLineaV117(t, bloque, sports){
     s = mb[1].trim();
   }
   if(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/.test(s) && sports) bloque.numerado = true;      /* «A. … / B. …» bajo una misma etiqueta: un solo bloque con sus ejercicios */
-  s = s.replace(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/, '').replace(/^(?:ronda|round)\s*\d+\s*[:.\-–]\s+(?=\S*[A-Za-z])/i, '');
+  /* v118: «Ronda N: …» se conserva siempre (antes se quitaba solo cuando la cantidad traía unidad y la secuencia quedaba despareja): el lector de formatos lo usa
+     como rótulo de la fila y lo saca del nombre y del buscador de videos */
+  s = s.replace(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/, '');
   /* CrossFit: «3 rondas:» suelto es la estructura del bloque; la app del alumno la lee como «3 Rounds» (cabecera y columna SETS de la tabla), nunca como nota suelta */
   if(!sports){ const mr = /^(\d{1,2})\s*(?:rondas?|vueltas|rounds?)\s*:?$/i.exec(s.trim()); if(mr) return mr[1] + ' Rounds'; }
   if(IMP_RX_ESQUEMA.test(s.trim()) && (bloque.fase === 'metcon' || /for\s*time|\brft\b|chipper|rondas?/i.test(String(bloque.titulo || '') + ' ' + String(bloque.tag || '')))){
@@ -8021,6 +8026,10 @@ function previewImportacion(){
 }
 /* cada bloque parseado se instancia con la MISMA fábrica que el botón
    "+ AGREGAR BLOQUE DE PIZARRA" (ver nuevoBloquePizarra()) */
+/* v118 · formato canónico CrossFit / híbrido: alguna etiqueta del día usa el vocabulario de fases de CrossFit ([WARM-UP], [SKILL / STRENGTH], [WOD / METCON],
+   [ACCESSORY / COOLDOWN], [2º TURNO · ENDURANCE], [HYROX]). Las etiquetas de Sports en español ([FUERZA], [CORE], [HIPERTROFIA]…) no cuentan: Bodybuilding sigue igual */
+const IMP_RX_TAG_CANON = /^\s*(?:warm\s*-?\s*up|skill|strength|wod|met\s*-?\s*con|accessory|cool\s*-?\s*down|2\s*[ºo°]?\s*turno|endurance|hyrox)\b/i;
+function impEsCanonicoCF(dia){ return !!(dia && (dia.bloques || []).some(b => IMP_RX_TAG_CANON.test(String(b.tag || '')))); }
 function crearBloqueImportado(b, cf){
   /* sin título explícito, el bloque lleva el nombre real de su fase (no "Bloque") */
   const flb = cf ? ((CF_FASES.find(f => f.v === b.fase) || {}).lb || '') : '';
@@ -8151,6 +8160,9 @@ function ejecutarImportacion(texto, modo, opts){
        falla, el plan queda intacto en vez de a medias (título/foco sí,
        bloques no) */
     const lotes = asign.map(a => ({ a: a, bs: a.dia.bloques.map(b => crearBloqueImportado(b, cf)) }));
+    /* v118: un día pegado en formato canónico CrossFit / híbrido dentro de un plan Sports queda SOLO en S1: S2–S4 «sin programar» hasta copiarlo o proyectarlo */
+    const nSem = cf ? 1 : jpSemanasPlan();
+    if(nSem > 1) lotes.forEach(({ a, bs }) => { if(impEsCanonicoCF(a.dia)) bs.forEach(b => { b.weekItems = [null].concat(Array.from({ length: nSem - 1 }, () => false)); }); });
     lotes.forEach(({ a, bs }) => {
       const d = p.dias[a.idx], dia = a.dia;
       const porSemana = cf ? asegurarBloquesPorSemana(d) : null;   /* antes de pisar d.bloques: las otras semanas conservan su contenido */
@@ -9226,7 +9238,13 @@ function esBloqueEntradaCalorSB(b){
 }
 /* frases de prescripción que NO son ejercicios ("Cada uno", "Por lado", "Biset", "Descanso", "30 seg entre sets"...): nunca llegan a la videoteca */
 const RX_RESERVADA_SB = /^(?:(?:rest|descanso|pausa|tempo|rir|rpe|biset|bi set|triset|superserie|superset|super set|circuito|ambos|nota|notas|obs|observacion|observaciones|recuperacion)(?: \d.*)?|(?:cada un[oa]|c u|cada ejercicio|por lado|por pierna|por brazo|por mano|por costado|ambos lados|los dos|entre sets?|entre series|sin descanso|al final)(?: .*)?|\d+ ?(?:seg\w*|s|min\w*)(?: (?:entre|por|de descanso|cada|c u).*)?)$/;
-function esReservadaSB(nombre){ return RX_RESERVADA_SB.test(normSports(nombre)); }
+function esReservadaSB(nombre){ return RX_RESERVADA_SB.test(normSports(nombre)) || esSoloEsquemaSB(nombre); }
+/* v118 · un «nombre» hecho solo de vocabulario de esquema y unidades («work /», «reps», «rounds», «2 min rest», «x 5 sets») es la consigna del bloque, nunca un ejercicio */
+const JP_VOC_ESQUEMA = new Set('work rest reps rep repeticiones rounds round rondas ronda vueltas vuelta sets set series serie min mins minute minutes minuto minutos sec secs seg segs segundos s m km cal kcal on off x of de y and e trabajo pausa descanso amrap emom every cada for time tabata superset superserie biset triset intervals intervalos intervalo cap then luego buy in cash out total laps escalera ladder'.split(' '));
+function esSoloEsquemaSB(nombre){
+  const ws = String(nombre || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').replace(/\b\d+[a-z]*\b/g, function(w){ return w.replace(/^\d+/, ''); }).trim().split(/\s+/).filter(Boolean);
+  return !!ws.length && ws.every(function(w){ return JP_VOC_ESQUEMA.has(w); });
+}
 /* directiva ("Filtrado de estructuras y parseo de complexes"): el escaner de videos NUNCA toma como ejercicio la pauta del temporizador
    ("Every 1:30 x 6 sets", EMOM, AMRAP, For Time, Tabata, Rest, Rounds, Sets) ni una nota tactica ("🎯 ESTRATEGIA DE PROGRESIÓN: ...",
    COACHING, TIPS, OBJETIVO, CUE, ERROR, NOTA, o una linea que arranca con 🎯 ⚡ 🛑 ⏱). */
@@ -9260,9 +9278,10 @@ function partesComplexSB(linea){
   const out = [];
   for(let i = 0; i < partes.length; i++){
     let n = partes[i].trim()
-      .replace(/^\d+(?:\s*[-–]\s*\d+)?\s*(?:x|×|reps?)?\s+(?=[A-Za-z\u00c0-\u00ff])/, '')
+      .replace(/^\d+(?:\s*[-–]\s*\d+)?\s*(?:x|×|reps?|s|seg|secs?|segundos?|m|km|cal|kcal)?\s+(?=[A-Za-z\u00c0-\u00ff])/, '')      /* v118: también «10s HS hold», «30s L-sit hold» */
       .replace(/\s*\([^)]*\)\s*$/, '')
       .replace(/\s+\d+\s*(?:x|×)\s*\d.*$/i, '')
+      .replace(/\s+\d+(?:[.,]\d+)?\s*(?:m|km|cal|kcal|s|seg|secs?|reps?)$/i, '')      /* v118: «Ski erg 100m»: la distancia del final no es parte del nombre */
       .replace(/[\s,;.]+$/, '').trim();
     if(n.length < 3 || !/[A-Za-z\u00c0-\u00ff]{3}/.test(n)) return null;
     if(/^(?:\d+\s*)?(?:sets?|series?|myo|drop|rondas?|min|seg|reps?|rest|descanso)\b/i.test(n) || esReservadaSB(n) || RX_NOEJ_JERGA.test(n)) return null;
@@ -9288,6 +9307,7 @@ function detectarEjerciciosSports(texto, opts){
       if(!(parsearDosisSports(linea).sets || lineaSoloDosisSB(sigL))) return;
       enMeta = false;
     }
+    linea = linea.replace(/^(?:ronda|round|vuelta|rd)\s*\d+\s*[:.)\-–]\s*(?=\S)/i, '');      /* v118: «Ronda 3: 20 Russian twists + 10 Toes to bar»: la etiqueta de ronda no tapa la cadena */
     const dosis = parsearDosisSports(linea);
     const soloEsDosis = lineaSoloDosisSB(linea);
     if(soloEsDosis) return;
@@ -9420,19 +9440,23 @@ function jpSemanasPlan(){
   return (p && Array.isArray(p.meso) && p.meso.length) ? Math.min(4, p.meso.length) : 4;
 }
 function jpSemanaPropia(b, wk){ return !!(wk > 0 && b && b.weekItems && typeof b.weekItems === 'object' && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length); }
-function jpItemsSemana(b, wk){ return jpSemanaPropia(b, wk) ? b.weekItems[wk] : ((b && b.items) || []); }
+/* v118 · «sin programar»: weekItems[wk] === false. Lo pone solo el importador, en un bloque pegado en formato canónico CrossFit / híbrido dentro de un plan Sports:
+   S2–S4 NO heredan S1 en silencio (el alumno no ve ese bloque esas semanas) hasta que el coach lo copia o lo proyecta. null sigue siendo «igual que S1» */
+function jpSemanaSinProgramar(b, wk){ return !!(wk > 0 && b && b.weekItems && typeof b.weekItems === 'object' && b.weekItems[wk] === false); }
+function jpSoloS1(b){ return !!(b && b.weekItems && typeof b.weekItems === 'object' && [1, 2, 3].some(k => b.weekItems[k] === false)); }
+function jpItemsSemana(b, wk){ return jpSemanaPropia(b, wk) ? b.weekItems[wk] : jpSemanaSinProgramar(b, wk) ? [] : ((b && b.items) || []); }
 /* semana que edita la pizarra de ESTE bloque: la activa del Builder; sin texto en S1 todavía (o en CrossFit, que ya tiene sus bloques por semana) se escribe la base */
 function jpSemanaEdicion(b){
   if(!b || b.tipo !== 'list' || esPlanCFActivo(plan(S.activeId))) return 0;
   const wk = (S.ui && typeof S.ui.week === 'number') ? S.ui.week : 0;
   if(!(wk > 0 && wk < jpSemanasPlan())) return 0;
-  return ((b.items || []).some(l => String(l || '').trim()) || jpSemanaPropia(b, wk)) ? wk : 0;
+  return ((b.items || []).some(l => String(l || '').trim()) || jpSemanaPropia(b, wk) || jpSemanaSinProgramar(b, wk)) ? wk : 0;
 }
 function jpLineasSemana(v){ return (Array.isArray(v) ? v : String(v == null ? '' : v).split('\n')).map(s => String(s == null ? '' : s).trim()).filter(Boolean); }
-function jpFijarSemanas(b, texto){
+function jpFijarSemanas(b, texto, conSinProgramar){
   let n = 0;
   for(let k = 1; k < jpSemanasPlan(); k++){
-    if(jpSemanaPropia(b, k)) continue;
+    if(jpSemanaPropia(b, k) || (jpSemanaSinProgramar(b, k) && !conSinProgramar)) continue;      /* v118: una semana sin programar solo se llena con «Copiar S1» */
     if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
     b.weekItems[k] = texto.slice(); n++;
   }
@@ -9446,9 +9470,9 @@ function jpEscribirSemana(b, wk, val){
     if(cambia && base.length && !esPlanCFActivo(plan(S.activeId)) && [1, 2, 3].some(k => jpSemanaPropia(b, k))) jpFijarSemanas(b, base);
     b.items = lineas; return cambia;
   }
-  const propia = jpSemanaPropia(b, wk);
-  if(!lineas.length){ if(propia) b.weekItems[wk] = null; return propia; }                       /* semana vaciada: vuelve a seguir a S1 */
-  if(!propia && lineas.join('\n') === base.join('\n')) return false;                            /* un refresco sin cambios no crea una semana propia */
+  const propia = jpSemanaPropia(b, wk), sinProg = jpSemanaSinProgramar(b, wk);
+  if(!lineas.length){ if(propia) b.weekItems[wk] = jpSoloS1(b) ? false : null; return propia; }  /* semana vaciada: vuelve a seguir a S1 (o a «sin programar» en un bloque solo S1) */
+  if(!propia && !sinProg && lineas.join('\n') === base.join('\n')) return false;                /* un refresco sin cambios no crea una semana propia */
   if(!b.weekItems || typeof b.weekItems !== 'object') b.weekItems = [null, null, null, null];
   for(let k = 0; k < wk; k++) if(b.weekItems[k] === undefined) b.weekItems[k] = null;
   b.weekItems[wk] = lineas; return true;
@@ -9456,17 +9480,21 @@ function jpEscribirSemana(b, wk, val){
 /* franja sobre la pizarra: qué semana se está escribiendo y qué hacen las demás */
 function jpFranjaSemana(b, wk){
   const n = jpSemanasPlan(); if(n < 2 || esPlanCFActivo(plan(S.activeId))) return '';
-  const siguen = [], propias = [];
-  for(let k = 1; k < n; k++) (jpSemanaPropia(b, k) ? propias : siguen).push('S' + (k + 1));
+  const siguen = [], propias = [], sinProg = [];
+  for(let k = 1; k < n; k++) (jpSemanaPropia(b, k) ? propias : jpSemanaSinProgramar(b, k) ? sinProg : siguen).push('S' + (k + 1));
   const lista = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' y ' + a[a.length - 1] : (a[0] || '');
   const act = (S.ui && typeof S.ui.week === 'number' && S.ui.week > 0 && S.ui.week < n) ? S.ui.week : 0;
   let est, tx, bt = '';
-  if(wk > 0){
+  if(wk > 0 && jpSemanaSinProgramar(b, wk)){
+    est = 'sinprog'; tx = 'Sin programar: S' + (wk + 1) + ' no tiene este bloque. Escribilo acá o copiá el de S1';
+    if((b.items || []).length) bt = '<button type="button" data-semcopiar="' + b.id + '" data-semwk="' + wk + '" title="Copia el texto de S1 en esta semana; después cada una se edita por separado">Copiar S1 acá</button>';
+  } else if(wk > 0){
     const prop = jpSemanaPropia(b, wk);
     const der = prop && window.JPProg && JPProg.deriva(b, wk);
     est = prop ? 'propia' : 'sigue'; tx = der ? 'Ondulada desde S1: sigue los cambios de S1. Si la editás, queda como texto propio' : prop ? 'Texto propio: lo que cambies queda solo en esta semana' : 'Igual que S1: al editar se separa sola y no toca las demás';
     if(prop) bt = '<button type="button" data-semseguir="' + b.id + '" data-semwk="' + wk + '" title="Descarta el texto de esta semana y vuelve a usar el de S1">Volver a S1</button>';
   } else if(act > 0){ est = 'base'; tx = 'Bloque nuevo: lo que escribas es la base de las ' + n + ' semanas'; }
+  else if(sinProg.length){ est = 'sinprog'; tx = 'Solo S1: ' + lista(sinProg) + ' sin programar' + (propias.length ? '; ' + lista(propias) + ' con texto propio' : '') + (siguen.length ? '; ' + lista(siguen) + ' igual que S1' : ''); if((b.items || []).length) bt = '<button type="button" data-semcopiar="' + b.id + '" title="Copia el texto de S1 en las semanas sin programar; después cada una se edita por separado">Copiar a ' + lista(sinProg) + '</button>'; }
   else if(propias.length && window.JPProg && propias.every(x => JPProg.deriva(b, +x.slice(1) - 1))){ est = 'base'; tx = 'Base: ' + lista(propias) + ' se ondulan desde este texto' + (siguen.length ? ' y ' + lista(siguen) + ' lo repite' + (siguen.length > 1 ? 'n' : '') : ''); }
   else if(propias.length){ est = 'propia'; tx = 'Solo S1: ' + (siguen.length ? lista(propias) + (propias.length > 1 ? ' tienen' : ' tiene') + ' texto propio y ' + lista(siguen) + ' no se arrastra' + (siguen.length > 1 ? 'n' : '') : lista(propias) + ' ya tienen su texto'); }
   else { est = 'base'; tx = 'Base: ' + lista(siguen) + ' repiten este texto'; if((b.items || []).length) bt = '<button type="button" data-semfijar="' + b.id + '" title="Guarda este texto en cada semana: después, cambiar S1 no toca las demás">Separar semanas</button>'; }
@@ -9563,11 +9591,14 @@ function alertasChipsSports(bl, b){
     return { d: d, alertas: checkExercise(ath, d.ex).filter(function(a){ return a.level !== 'good'; }) };
   }).filter(function(x){ return x.alertas.length; });
   if(!conAlerta.length){ if(caja) caja.remove(); return; }
+  /* v118: una pastilla por ejercicio con sus zonas aparte («Australian pull ups · Hombro · Codo»); un prohibido va en su propia pastilla roja. Antes: un renglón corrido */
   const html = '<span class="vc-h">🛡️ Alertas biomecánicas</span>' +
     conAlerta.map(function(x){
-      return x.alertas.map(function(a){
-        return '<span class="sb-alert-chip sb-alert-' + a.level + '">' + (a.level === 'danger' ? '⛔' : '⚠️') + ' ' + esc(x.d.nombre) + ' — ' + esc(a.title.replace(/^[^A-Za-zÀ-ÿ]*/,'')) + '</span>';
-      }).join('');
+      const peor = x.alertas.some(function(a){ return a.level === 'danger'; }) ? 'danger' : 'warn';
+      const zonas = [], otras = [];
+      x.alertas.forEach(function(a){ if(a.zonaLb){ if(zonas.indexOf(a.zonaLb) < 0) zonas.push(a.zonaLb); } else otras.push(String(a.title || '').replace(/^[^A-Za-zÀ-ÿ]*/, '')); });
+      return '<span class="sb-alert-chip sb-alert-' + peor + '" title="' + esc(x.alertas.map(function(a){ return String(a.title || '').replace(/^[^A-Za-zÀ-ÿ]*/, ''); }).join(' · ')) + '"><b>' + esc(x.d.nombre) + '</b>' +
+        otras.map(function(t){ return '<span class="sb-az">' + esc(t) + '</span>'; }).join('') + zonas.map(function(z){ return '<span class="sb-az">' + esc(z) + '</span>'; }).join('') + '</span>';
     }).join('');
   if(caja){ if(caja.innerHTML !== html) caja.innerHTML = html; return; }
   caja = document.createElement('div');
@@ -12069,6 +12100,13 @@ function bindBuilder(){
       if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('S' + (wS + 1) + ' vuelve a S1');
       bS.weekItems[wS] = null; save(); renderBuilder(); toast('S' + (wS + 1) + ' vuelve a seguir a S1 en este bloque'); return;
     }
+    if(t.dataset.semcopiar){      /* v118: la única forma de llenar una semana «sin programar» con el texto de S1 (además de Proyectar / Ondular) */
+      const bC = findBlock(t.dataset.semcopiar), wC = parseInt(t.dataset.semwk, 10) || 0; if(!bC || !jpSoloS1(bC)) return;
+      if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Copiar S1 en semanas sin programar');
+      const txC = jpLineasSemana(bC.items || []); let nC = 0;
+      for(let k = 1; k < jpSemanasPlan(); k++){ if(jpSemanaSinProgramar(bC, k) && (!wC || k === wC)){ bC.weekItems[k] = txC.slice(); nC++; } }
+      save(); renderBuilder(); toast(nC === 1 ? 'S1 copiada en esa semana' : 'S1 copiada en ' + nC + ' semanas'); return;
+    }
     if(t.dataset.semfijar){
       const bF = findBlock(t.dataset.semfijar); if(!bF) return;
       if(window.CoachUndo && typeof CoachUndo.vigilar === 'function') CoachUndo.vigilar('Separar semanas');
@@ -12333,6 +12371,7 @@ JP_I18N.add('es', {
   'app.ver.t': 'Versión de la sesión', 'app.ver.std': 'ESTÁNDAR', 'app.ver.ext': 'EXTENDIDA', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',
   'app.ver.h.std': 'Solo los bloques principales de la sesión. Lo complementario ({n}) queda para la versión extendida.',
   'app.ver.h.ext': 'Sesión completa: suma {n} bloque(s) complementario(s) a los principales.',
+  'app.semana.sinprog': 'Tu coach todavía no cargó esta semana para este día.',
   'app.ver.h.igual': 'Sin bloques complementarios: las dos versiones son iguales.',
   'app.ver.est': 'Tiempos estimados: varían con tu energía, recuperación, nivel y ritmo del día.',
   'app.plan.t': 'PLAN DE CARGAS · según tu historial', 'app.plan.hecho': '✓ hecho', 'app.plan.desc': 'DESCARGA', 'app.plan.pico': 'PICO',
@@ -12378,6 +12417,7 @@ JP_I18N.add('en', {
   'app.ver.t': 'Session version', 'app.ver.std': 'STANDARD', 'app.ver.ext': 'EXTENDED', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',
   'app.ver.h.std': 'Main blocks only. The complementary work ({n}) is kept for the extended version.',
   'app.ver.h.ext': 'Full session: adds {n} complementary block(s) to the main ones.',
+  'app.semana.sinprog': 'Your coach has not loaded this week for this day yet.',
   'app.ver.h.igual': 'No complementary blocks: both versions are the same.',
   'app.ver.est': 'Time estimates: they vary with your energy, recovery, level and pace on the day.',
   'app.plan.t': 'LOAD PLAN · based on your history', 'app.plan.hecho': '✓ done', 'app.plan.desc': 'DELOAD', 'app.plan.pico': 'PEAK',
@@ -17120,8 +17160,11 @@ document.addEventListener('click', function(ev){
   const b = ev.target && ev.target.closest ? ev.target.closest('.jp-ver-b') : null;
   if(b) jpSetVersion(b.getAttribute('data-ver'));
 });
+/* v118 · un bloque pegado en formato CrossFit / híbrido en un plan Sports trae weekItems[semana] === false en S2–S4: esa semana no está programada y el bloque no se muestra */
+function jpSinProgramarSemana(block, weekIdx){ return !!(weekIdx > 0 && block && Array.isArray(block.weekItems) && block.weekItems[weekIdx] === false); }
 function visibleBlocks(day){
-  const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
+  const wv = (typeof state !== 'undefined' && state && typeof state.currentWeek === 'number') ? state.currentWeek : 0;
+  const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []).filter(function(b){ return !jpSinProgramarSemana(b, wv); });
   var conSelector = jpSelectorVersionVisible(day);      /* v47: sin selector a la vista, el día muestra todos sus bloques */
   return all.filter(function(b){ return state.mode === 'complete' || !b.optional || !conSelector; });
 }
@@ -17130,6 +17173,7 @@ function visibleBlocks(day){
    sesión. Sin este chequeo, ese texto se mostraba tal cual — como si el bloque
    estuviera roto o vacío por error — en vez de leerse como algo intencional. */
 function esBloqueSinSemana(block, weekIdx){
+  if(jpSinProgramarSemana(block, weekIdx)) return true;      /* v118 */
   if(block.weekName && block.weekName[weekIdx] === '— Sin bloque esta semana —') return true;
   const arr = (block.weekItems && block.weekItems[weekIdx]) ? block.weekItems[weekIdx] : null;
   if(arr && arr.length === 1 && String(arr[0]).indexOf('No hay bloque asignado para este') === 0) return true;
@@ -17428,6 +17472,7 @@ function itemsDeSemana(block, weekIdx){
   if(weekIdx > 0 && Array.isArray(block.weekItems) && Array.isArray(block.weekItems[weekIdx]) && block.weekItems[weekIdx].length){
     return block.weekItems[weekIdx];
   }
+  if(jpSinProgramarSemana(block, weekIdx)) return [];      /* v118: semana «sin programar» (false): nunca hereda la Semana 1 */
   return block.items || [];
 }
 /* datos para la Story Card exclusiva de CrossFit: kg clave del bloque de
@@ -17806,6 +17851,7 @@ function renderMain(){
   html += renderFocoTecnico(day);
   html += '<div class="blocks-stack">';
   blocks.forEach(function(b, idx){ html += renderBlock(b, day, weekIdx, idx); });
+  if(!blocks.length && (day.blocks || []).length) html += '<div class="info-card jp-sin-prog" style="margin-top:0;"><p>' + escHtmlSafe(jpT('app.semana.sinprog')) + '</p></div>';      /* v118: semana sin programar */
   html += '</div>';
   html += renderContextoSesion();
   /* directiva de emergencia (rediseño F): la tarjeta de nutrición de la
@@ -19211,7 +19257,10 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     if(s.fmt !== 'acumular' && e.every(function(y){ return /^(?:metros|cal)$/.test(y.tipo) && !RX_PESO.test(y.nombre.v + ' ' + (y.cargaTxt || '')); })) return 'wod';
     return 'serie';
   }
-  function pasos(s, y){ var t = s.esquema ? s.esquema.v : (y && y.tipo === 'escalera' && y.cant ? y.cant.v : ''), p = t.match(/\\d+/g) || []; return p.length >= 2 ? p : null; }
+  function pasos(s, y){ var t = s.esquema ? s.esquema.v : (y && y.tipo === 'escalera' && y.cant ? y.cant.v : ''), p = t.match(/\\d+/g) || [];
+    /* v118: una escalera de dos extremos («10-1 reps:») es cada número del medio: 10, 9, 8 … 1 */
+    if(p.length === 2 && s.esquema && s.fmt === 'escalera'){ var a = +p[0], b = +p[1], d = a > b ? -1 : 1; if(Math.abs(a - b) >= 2 && Math.abs(a - b) <= 15){ p = []; for(var v = a; v !== b + d; v += d) p.push(String(v)); } }
+    return p.length >= 2 ? p : null; }
   function rondasDe(s){
     var e = ejs(s), n = parseInt(s.rondas && s.rondas.v, 10) || 0;
     if(s.fmt === 'emom' && s.min){ var c = Math.max(1, s.filas.filter(function(y){ return /\\d|impar|par/i.test(y.et || ''); }).length); n = Math.max(1, Math.floor(num(s.min) * 60 / (s.cada || 60) / c)); }
@@ -19285,7 +19334,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     var dato = function(k, v){ if(v) d.push('<span class="jp-fl-d"><small>' + h(k) + '</small><b>' + h(v) + '</b></span>'); };
     if(s.fmt === 'every') dato('Series', s.rondas && s.rondas.v);
     var sub = s.tit ? s.tit.v : s.sub ? may(s.sub) : (s.fmt === 'emom' && m === 'serie' && rondasDe(s) > 1 && rondasDe(s) * (s.cada || 60) < num(s.min) * 60 ? rondasDe(s) + ' rondas de ' + Math.round(num(s.min) / rondasDe(s)) + ' minutos' : '');
-    if(s.fmt === 'onoff' || s.fmt === 'tabata'){ dato('Trabajo', (s.on || 20) + ' s'); dato('Pausa', (s.off || 10) + ' s'); dato('Rondas', r ? String(r) : ''); if(s.fmt === 'onoff') dato('Total', s.min ? Math.round(num(s.min)) + ' min' : ''); }
+    if(s.fmt === 'onoff' || s.fmt === 'tabata'){ var sgT = function(x){ return x >= 60 && x % 60 === 0 ? (x / 60) + ' min' : x + ' s'; }; dato('Trabajo', sgT(s.on || 20)); dato('Pausa', sgT(s.off || 10)); dato('Rondas', r ? String(r) : ''); if(s.fmt === 'onoff') dato('Total', s.min ? Math.round(num(s.min)) + ' min' : (r && s.on ? Math.round(r * (s.on + s.off) / 60) + ' min' : '')); }      /* v118: «2 min» en vez de «120 s» y el total de las rondas (5 × (2 + 2) = 20 min) */
     if(s.cap) dato('Tope', /[:a-z']/i.test(s.cap.v) ? s.cap.v : s.cap.v + ' min');
     if(s.meta) dato('Objetivo por ronda', s.meta.v);
     if(s.ritmo) dato('Ritmo', s.ritmo.v);
@@ -19345,7 +19394,7 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
             var nS = en.subs.length;
             cu += '<div class="jp-sb-biset jp-fl-bis"><div class="jp-sb-bracket">' + en.subs.map(function(sb, k){
               /* v117: A1 / A2 solo en un biset de verdad; las estaciones de unas rondas, un EMOM o un WOD se numeran 01, 02… */
-              var idS = s.cod ? s.cod + String.fromCharCode(97 + k) : ((s.rondas || /^(?:emom|every|amrap|fortime|chipper|tabata|onoff)$/.test(s.fmt || '')) ? ('0' + (++n)).slice(-2) : en.letra + (k + 1)), ult = k === nS - 1;
+              var idS = s.cod ? s.cod + String.fromCharCode(97 + k) : ((s.rondas || /^(?:emom|every|amrap|fortime|chipper|tabata|onoff|escalera|acumular|continuo)$/.test(s.fmt || '')) ? ('0' + (++n)).slice(-2) : en.letra + (k + 1)), ult = k === nS - 1;      /* v118: la escalera también numera 01, 02 */
               reg.push({ grp: 'b' + idx, gn: nS, idx: 'b' + idx + 's' + k, nombre: sb.nombre, sets: en.rondas, reps: sb.reps, rp: sb.rp && sb.rp.length === en.rondas ? sb.rp : undefined, carga: sb.carga, u: sb.unidad !== 'reps' ? sb.unidad : '', rir: sb.rir, r: ult ? (rest || -1) : -1, tec: '', uni: sb.uni, modo: sb.modo, lb: 'Ronda' });
               return '<div class="jp-sb-subex-resumen" data-rest-sec="' + (ult ? rest : 0) + '"><div class="jp-sb-subex-head"><span class="jp-sb-letra">' + h(idS) + '</span><span class="jp-sb-subex-tit">' + nom(sb.nombre) + '</span>' + cambio('b' + idx + 's' + k, sb.nombre, sb.cambio) + '</div>' +
                 (sb.y.cant && sb.y.cant.v && !(sb.rp && s.esquema) ? '<div class="jp-fl-q">' + cantHtml(sb.y) + '</div>' : '') + detalle(sb.y) + '</div>';
@@ -19359,14 +19408,14 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
           if(y.k === 'desc') return '<li class="jp-fl-r jp-fl-r0">' + (y.et ? '<em>' + h(y.et) + '</em>' : '') + '<div class="jp-fl-n"><span>Descanso' + (y.cant && y.cant.v ? ' ' + h(y.cant.v) : '') + '</span>' + (y.nota ? '<div class="jp-fl-det"><span>' + notaDesc(y) + '</span></div>' : '') + '</div></li>';
           if(!y.nombre) return '<li class="jp-fl-r"><div class="jp-fl-n"><span>' + h(f.lineas[y.l].trim()) + '</span></div></li>';
           var c = y.tipo === 'onoff' ? '' : cantHtml(y);
-          return '<li class="jp-fl-r">' + (y.et ? '<em>' + h(y.et) + '</em>' : '') + '<div class="jp-fl-n"><span>' + nom(may(y.nombre.v)) + '</span>' + detalle(y) + '</div>' + (c ? '<div class="jp-fl-q">' + c + '</div>' : '') + '</li>';
+          return '<li class="jp-fl-r' + (y.tipo === 'complejo' ? ' jp-fl-cx' : '') + '">' + (y.et ? '<em>' + h(y.et) + '</em>' : '') + '<div class="jp-fl-n"><span>' + nom(may(y.nombre.v)) + '</span>' + detalle(y) + '</div>' + (c ? '<div class="jp-fl-q">' + c + '</div>' : '') + '</li>';
         }).join('') + '</ol>';
       }
       if(s.rest && !s.rest.enTexto && s.rest.a) cu += '<div class="jp-fl-rest" data-rest-sec="' + s.rest.a + '"><span>' + h(s.restNota ? may(s.restNota.replace(/^e\\/\\s*sets?$/i, 'entre series').replace(/\\bsets\\b/i, 'series')) : 'Entre rondas') + '</span>' + (x.descanso ? x.descanso(s.rest.a, s.rest.t.v.replace(/\\s*segundos?/i, ' s').replace(/\\s*minutos?/i, ' min')) : '') + '</div>';
       out += '<section class="jp-fl" data-fmt="' + h(s.fmt || 'lista') + '">' + cabecera(s, md) + cu + textos(s, ['penal', 'nota'], f) + '</section>';
     });
     /* el nombre del bloque va arriba: acá no lo repite ningún ejercicio */
-    var tb = String((cx.block && cx.block.title) || '').replace(/\\s*\\([^()]*\\)\\s*$/, '').trim(); if(tb && !cx.calor) out = '<h3 class="jp-fl-tit">' + h(tb) + '</h3>' + out;
+    var tb = String((cx.block && cx.block.title) || '').replace(/\\s*\\((?!\\s*(?:opcional|optional)\\s*\\))[^()]*\\)\\s*$/i, '').trim();      /* v118: «(opcional)» se conserva en el título */ if(tb && !cx.calor) out = '<h3 class="jp-fl-tit">' + h(tb) + '</h3>' + out;
     if(wod && x.registroWod) out += x.registroWod(cx.block, cx.w, cx.d, f);
     out += cx.calor ? '' : previasHtml(cx.block, cx.w, cx.d);
     return { html: out, reg: reg };
@@ -20147,6 +20196,8 @@ var JP_NOMBRES_CORTOS = {
   }
   function minutosDe(block, lineas){
     if(block.cardioMinutes) return parseInt(block.cardioMinutes, 10) || 0;
+    /* v118: trabajo / pausa por rondas o escalera: el lector de formatos suma las rondas («2 min work / 2 min rest x 5 rounds» = 20 min, no 2) */
+    try{ if(typeof jpFormatoBloque === 'function'){ const fx = jpFormatoBloque(lineas, block.title || ''); if(fx && fx.libre && fx.minutos && fx.secciones.some(function(s){ return s.fmt === 'onoff' || s.fmt === 'escalera'; })) return fx.minutos; } }catch(eM){}
     const m = ((block.subtitle||'') + ' ' + lineas.join(' ')).match(/(\\d{1,2})\\s*(?:min|minuto|')/i);
     return m ? parseInt(m[1], 10) : 0;
   }
@@ -22470,8 +22521,8 @@ var JP_NOMBRES_CORTOS = {
     }
     const mOnOff = l.match(RX_CF_ONOFF);
     if(mOnOff){
-      const uni = function(u){ return /^min/i.test(u || '') ? 'min' : 's'; };
-      const resto = l.replace(mOnOff[0], ' ').replace(/^[\\s\\-–—:·|,;]+|[\\s\\-–—:·|,;]+$/g, '').trim();
+      const uni = function(u){ return /^min/i.test(u || '') ? ' min' : ' s'; };      /* v118: «2 min ON», no «2min ON» */
+      const resto = l.replace(mOnOff[0], ' ').replace(/^[\\s\\-–—:·|,;]+|[\\s\\-–—:·|,;]+$/g, '').trim().replace(/^(?:x|×)\\s*(\\d+)\\s*(?:rounds?|rondas?|sets?|series)$/i, 'Intervalos · $1 rondas');      /* «x 5 rounds» → «Intervalos · 5 rondas» */
       return '<div class="jp-cf-row jp-cf-interval"><span class="jp-cf-rn">' + (resto ? jpCfHighlightNum(resto) : 'Intervalos') + '</span>' +
         '<span class="jp-cf-rv"><span class="jp-cf-time">' + mOnOff[1] + uni(mOnOff[2]) + ' ON &middot; ' + mOnOff[3] + uni(mOnOff[4]) + ' OFF</span></span></div>';
     }
@@ -22604,8 +22655,10 @@ var JP_NOMBRES_CORTOS = {
     const esComplex = partes.nm.indexOf(' + ') >= 0 && partes.nm.length > 26;
     /* estación de EMOM / intervalos: celda táctil "[ MIN 1 ] Run" */
     const mMin = partes.nm.match(/^Min(?:uto)?s?\\s*(\\d+(?:\\s*[-\\u2013]\\s*\\d+)?)\\s*(?:--|[-\\u2013\\u2014:])\\s*(.+)$/i);
-    const nmHtml = mMin ? '<span class="jp-cf-min">[ MIN ' + mMin[1].replace(/\\s+/g, '') + ' ]</span>' + jpCfHighlightNum(mMin[2]) : jpCfHighlightNum(partes.nm);
-    return '<div class="jp-cf-row' + (mMin ? ' jp-cf-cell' : '') + ((micro || /jp-cf-time/.test(valHtml)) ? ' jp-cf-row-chip' : '') + '">' +
+    /* v118: «Ronda 3: 20 Russian twists + 10 Toes to bar» = celda «[ RONDA 3 ]» + la cadena entera (la etiqueta de ronda nunca se lee como cabecera) */
+    const mRd = !mMin && partes.nm.match(/^(?:ronda|round|vuelta|rd)\\s*(\\d+)\\s*[:.\\-\\u2013]\\s*(\\S.*)$/i);
+    const nmHtml = mMin ? '<span class="jp-cf-min">[ MIN ' + mMin[1].replace(/\\s+/g, '') + ' ]</span>' + jpCfHighlightNum(mMin[2]) : mRd ? '<span class="jp-cf-min jp-cf-rd">[ RONDA ' + mRd[1] + ' ]</span>' + jpCfHighlightNum(mRd[2]) : jpCfHighlightNum(partes.nm);
+    return '<div class="jp-cf-row' + ((mMin || mRd) ? ' jp-cf-cell' : '') + ((micro || /jp-cf-time/.test(valHtml)) ? ' jp-cf-row-chip' : '') + '">' +
         '<span class="jp-cf-rn' + (esComplex ? ' jp-cf-rn-complex' : '') + '">' + nmHtml +
           (lado ? '&nbsp;<span class="jp-cf-side">(' + lado + ')</span>' : '') + '</span>' +
         ((partes.val || micro) ? '<span class="jp-cf-rv">' + valHtml + '</span>' : '') +
@@ -48003,7 +48056,8 @@ body.jp-mission .hdc-chip-row .jp-status-pill{ padding:1px 6px !important; }
     var n = Math.max(4, (typeof WEEKS_META !== 'undefined' && WEEKS_META ? WEEKS_META.length : 4)), por = [];
     for(var w = 0; w < n; w++){
       var r = [];
-      (dia.blocks || []).forEach(function(b){ if(!b || b.modalidad === 'calentamiento' || b.category === 'warmup') return; var ls = (w > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length) ? b.weekItems[w] : b.items; r = r.concat(rirsDeLineas(ls)); });
+      (dia.blocks || []).forEach(function(b){ if(!b || b.modalidad === 'calentamiento' || b.category === 'warmup') return; if(w > 0 && Array.isArray(b.weekItems) && b.weekItems[w] === false) return;      /* v118: semana sin programar */
+        var ls = (w > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[w]) && b.weekItems[w].length) ? b.weekItems[w] : b.items; r = r.concat(rirsDeLineas(ls)); });
       por.push(r);
     }
     return jpRpeObjetivoSemana(por, state.currentWeek || 0, typeof WEEKS_META !== 'undefined' ? WEEKS_META : null);
@@ -52268,8 +52322,23 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var frag = D.createDocumentFragment(); frag.appendChild(D.createTextNode(m[1])); frag.appendChild(sp);
     el.replaceChild(frag, tn);
   }
+  /* v118 · un nombre con guion («bent-over-rows», «V-ups», «Sit-ups») no se parte en el guion: la palabra entera va en un span .jp-ng (white-space:nowrap, CSS 144).
+     El texto (textContent) no cambia, así que la Tabla, el registro y los tests leen lo mismo */
+  var RX_GUION = /[A-Za-z\\u00C0-\\u024F0-9]+(?:[-\\u2010\\u2011][A-Za-z\\u00C0-\\u024F0-9]+)+/g;
+  var SEL_NOMBRE = '.jp-fl-n, .jp-sb-subex-tit, .jp-sb-ex-nombre, .jp-sb-plain-nombre, .jp-cf-rn, .jp-fx-nom';
+  function guion(el){
+    var tw = D.createTreeWalker(el, 4, null), ns = [], n;
+    while((n = tw.nextNode())){ if(n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('jp-ng')) continue; RX_GUION.lastIndex = 0; if(RX_GUION.test(n.nodeValue)) ns.push(n); }
+    ns.forEach(function(tn){
+      var t = tn.nodeValue, frag = D.createDocumentFragment(), last = 0, m; RX_GUION.lastIndex = 0;
+      while((m = RX_GUION.exec(t))){ if(m.index > last) frag.appendChild(D.createTextNode(t.slice(last, m.index))); var s = D.createElement('span'); s.className = 'jp-ng'; s.textContent = m[0]; frag.appendChild(s); last = m.index + m[0].length; }
+      if(last < t.length) frag.appendChild(D.createTextNode(t.slice(last)));
+      tn.parentNode.replaceChild(frag, tn);
+    });
+  }
   function aplicar(raiz){
     var r = raiz || D;
+    Array.prototype.forEach.call(r.querySelectorAll(SEL_NOMBRE), guion);
     Array.prototype.forEach.call(r.querySelectorAll('.jp-sb-tag, .jp-cf-tag'), tag);
     Array.prototype.forEach.call(r.querySelectorAll('.jp-warm-lb'), warm);
   }
@@ -52277,7 +52346,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   function programar(){ if(pend) return; pend = setTimeout(function(){ pend = 0; try{ aplicar(); }catch(e){} }, 60); }
   try{ new MutationObserver(programar).observe(D.documentElement, { childList: true, subtree: true }); }catch(e){}
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', function(){ aplicar(); }); else aplicar();
-  window.jpRotulosSinCortes = { aplicar: aplicar, tag: tag, warm: warm };
+  window.jpRotulosSinCortes = { aplicar: aplicar, tag: tag, warm: warm, guion: guion };
 })();
 /* =========================================================
    VISTA «TABLA» de la sesión del alumno (v110: es la vista del día, sin selector; Imprimir como ícono discreto)
@@ -52326,6 +52395,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var f = { tipo: 'ej', cod: plano(head && head.querySelector('.jp-sb-ex-id, .jp-sb-letra')), nombre: corto || nombre, completo: nombre, sub: tempo ? 'Tempo ' + plano(tempo) : '',
       sets: sets, reps: reps, carga: carga, pausa: pausa, restBtn: rest, vidBtn: vid, reg: plano(reg).replace(/\\s*series?$/i, ''), el: u };
     if(!reps && u.closest('section.jp-fl')){ cantFL(propio(u, '.jp-fl-q'), f); detFL(propio(u, '.jp-fl-det'), f); }      /* v112: ejercicio de un formato libre (cantidad y carga en el tablero .jp-fl) */
+    if(!f.reps){ var cx = cadenaDe(nombre); if(cx && cx.contados && !esWod(u)){ f.reps = cx.contados.reps; f.nombre = f.completo = cx.contados.nombre; if(cx.carga && !f.carga) f.carga = cx.carga; } }      /* v118: «2 Snatch Balance + 1 Overhead Squat» cada 90 s: REPS 2+1 */
     return sepCue(f);
   }
   /* v110: una indicación pegada al nombre con guion («Elevación lateral posterior … - Meñique arriba») va al subtítulo: el nombre queda corto */
@@ -52336,12 +52406,40 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     return f;
   }
   var RX_X = /^(.*?)\\s+[x×]\\s+(.+)$/i;
+  /* v118 · cadena de movimientos: dos o más tramos separados por « + » con su propia cantidad. contados = todos los tramos empiezan con un entero */
+  function cadenaDe(t){
+    var at = /^(.*?\\S)\\s*@\\s*(.+)$/.exec(t), base = (at ? at[1] : t).replace(/^(?:ronda|round)\\s*\\d+\\s*:\\s*/i, '').trim(), tr = base.split(/\\s+\\+\\s+/);
+    if(tr.length < 2 || !tr.every(function(x){ return /[A-Za-zÁÉÍÓÚáéíóúñ]{2,}/.test(x); }) || tr.filter(function(x){ return /\\d/.test(x); }).length < 2) return null;
+    var r = { texto: base, carga: at ? at[2].trim() : '', contados: null };
+    if(tr.every(function(x){ return /^\\d{1,2}\\s+[A-Za-zÁÉÍÓÚáéíóúñ]/.test(x); })) r.contados = { reps: tr.map(function(x){ return parseInt(x, 10); }).join('+'), nombre: tr.map(function(x){ return x.replace(/^\\d{1,2}\\s+/, ''); }).join(' + ') };
+    return r;
+  }
+  /* el renglón está dentro de un trabajo contra reloj o por rondas (AMRAP, For Time, intervalos, escalera, warm up por rondas): ahí los tramos son trabajo, no un complejo */
+  function esWod(el){
+    var sec = el && el.closest ? el.closest('section.jp-fl') : null, fm = sec ? sec.getAttribute('data-fmt') : '';
+    if(sec) return !/^(?:every|emom|lista)?$/.test(fm || '');
+    var b = el && el.closest ? el.closest('.block') : null; if(!b) return false;
+    if(/cat-(?:warmup|metcon|accessory)/.test(b.className)) return true;
+    return /\\b(?:amrap|for\\s*time|rft|chipper|rounds?|rondas?|on\\s*\\/|work|intervalos?|tabata|escalera|ladder)\\b/i.test(plano(b.querySelector('.jp-cf-fmtbadge')) + ' ' + plano(b.querySelector('.jp-ux-cab')) + ' ' + plano(b.querySelector('.jp-cf-header')));
+  }
   function filaTexto(el, nombreTxt){
     var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\\s*🔍\\s*$/, '').replace(/^\\/\\/\\s*/, '').replace(/(\\d)(reps?|cal|kg|mts?)\\b/gi, '$1 $2').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\\(/g, '$1 (').replace(/(\\S)@/g, '$1 @').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
     /* v117: «5x3 Back Squat @ 80%», «Back Squat 5x3 @ 80%» y el complejo «5x(1+1) Hang Power Snatch + Overhead Squat»: series, reps y carga van a sus columnas */
     var sxr = /^(\\d{1,2})\\s*[x×]\\s*(\\(\\s*\\d{1,2}(?:\\s*\\+\\s*\\d{1,2})+\\s*\\)|\\d+(?:\\s*[-–]\\s*\\d+)?(?:\\s*(?:s|seg|m|cal)\\b)?)\\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(t);
     if(!sxr){ var sxq = /^([A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\\s+(\\d{1,2})\\s*[x×]\\s*(\\(\\s*\\d{1,2}(?:\\s*\\+\\s*\\d{1,2})+\\s*\\)|\\d+(?:\\s*[-–]\\s*\\d+)?)(\\s*@.*)?$/i.exec(t); if(sxq) sxr = [sxq[0], sxq[2], sxq[3], sxq[1] + (sxq[4] || '')]; }
     if(sxr){ f.sets = sxr[1]; f.reps = sxr[2].replace(/[()\\s]/g, ''); f.nombre = sxr[3].trim(); var at0 = /^(.*?\\S)\\s*@\\s*(.+)$/.exec(f.nombre); if(at0){ f.nombre = at0[1]; f.carga = at0[2]; } }
+    /* v118 · cadena con « + » y cantidades propias («20 Hollow rocks + 10 V-ups», «Ski erg 100m + 10 Plank down ups»): una sola fila legible, sin despegar
+       la primera cantidad a REPS. En un bloque de fuerza que no es WOD (Every, «15 min:», series) con todos los tramos contados («2 Snatch Balance + 1 Overhead Squat»)
+       es un complejo de barra: REPS «2+1» y el nombre de los movimientos */
+    var cad = sxr ? null : cadenaDe(t);
+    if(cad){
+      f.nombre = cad.texto; if(cad.carga) f.carga = cad.carga;
+      if(cad.contados && !esWod(el)){ f.reps = cad.contados.reps; f.nombre = cad.contados.nombre; }
+      f.cadena = true; f.completo = f.nombre; var rp0 = /^(?:ronda|round)\\s*(\\d+)\\s*:/i.exec(t); if(rp0 && !f.cod) f.cod = 'Ronda ' + rp0[1];
+      if(window.jpEC && typeof window.jpEC.corto === 'function' && !/\\s\\+\\s/.test(f.nombre)){ try{ f.nombre = window.jpEC.corto(f.nombre) || f.nombre; }catch(e){} }
+      var vid0 = el.querySelector('.jp-ux-vid[data-yt], [data-yt]'); if(vid0) f.vidBtn = vid0;
+      return sepCue(f);
+    }
     var m = sxr ? null : RX_X.exec(t); if(m && m[2].length < 40){ f.nombre = m[1]; f.reps = m[2]; }
     var q = /^(\\d+(?:[.,]\\d+)?(?:[\\/–-]\\d+(?:[.,]\\d+)?)?\\s*(?:cal|m|mts|reps?|s|seg|min)?)\\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(f.nombre);
     if(!f.reps && q){ f.reps = q[1]; f.nombre = q[2]; }
@@ -52363,6 +52461,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       var rest = r.querySelector('.jp-cf-rest[data-rest-sec]');
       if(rest){ if(out.length && !out[out.length - 1].pausa){ out[out.length - 1].pausa = seg(rest.getAttribute('data-rest-sec')); out[out.length - 1].restBtn = rest; } else out.push({ tipo: 'pausa', nombre: 'Pausa', pausa: seg(rest.getAttribute('data-rest-sec')), restBtn: rest, el: r }); return; }
       if(r.matches('.jp-cf-micro-row')){ out.push({ tipo: 'nota', texto: plano(r), el: r }); return; }
+      if(r.matches('.jp-cf-interval')){ var rn0 = r.querySelector('.jp-cf-rn'), rnC = rn0 ? rn0.cloneNode(true) : null; if(rnC) $$('.jp-cf-rv', rnC).forEach(function(z){ z.remove(); }); out.push({ tipo: 'sub', texto: [plano(rnC), plano(r.querySelector('.jp-cf-rv'))].filter(Boolean).join(' · '), el: r }); return; }      /* v118: la consigna de intervalos es la cabecera de la parte, no un ejercicio («x 5 rounds2min ON») */
       /* v117: la cabecera «3 Rounds» que la tarjeta ya muestra arriba va a la columna SETS (no es un ejercicio); «[ MIN 2 ] 10 Toes to Bar» es la estación 2 */
       if(r.matches('.jp-cf-header')){ var mh = /^\\W*(\\d+(?:\\s*[-–]\\s*\\d+)?)\\s*(?:sets?|series|rounds?|rondas?)\\b\\s*:?\\s*$/i.exec(plano(r)); if(mh){ if(!sets) sets = mh[1].replace(/\\s+/g, ''); return; } if(r.matches('.jp-ux-oculto')) return; }
       var mn = r.querySelector('.jp-cf-min'), est = mn ? (/(\\d+(?:\\s*[-–]\\s*\\d+)?)/.exec(plano(mn)) || [])[1] : '';
@@ -52370,9 +52469,9 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       if(/:\\s*$/.test(t) && t.length < 60){ out.push({ tipo: 'sub', texto: t.replace(/:\\s*$/, ''), el: r }); return; }
       if(mn) t = t.replace(plano(mn), '').trim();
       var f = filaTexto(r, t);
-      if(est){ f.cod = 'MIN ' + est.replace(/\\s+/g, ''); }
-      if(!f.reps && !f.carga && t.length > 38 && !/\\d/.test(t.slice(0, 4))){ out.push({ tipo: 'nota', texto: t, el: r }); return; }
-      if(sets && !f.sets) f.sets = sets.replace(/\\s+/g, ''); out.push(f);
+      if(est){ f.cod = (mn.classList.contains('jp-cf-rd') ? 'Ronda ' : 'MIN ') + est.replace(/\\s+/g, ''); }      /* v118: «[ RONDA 3 ]» sigue siendo Ronda 3 */
+      if(!f.reps && !f.carga && !f.cadena && t.length > 38 && !/\\d/.test(t.slice(0, 4))){ out.push({ tipo: 'nota', texto: t, el: r }); return; }      /* v118: una cadena «Ronda 2: 30s L-sit hold + 15 GHD sit-ups» es una fila, no una nota */
+      if(sets && !f.sets && !/^ronda\\s*\\d/i.test(f.cod || '')) f.sets = sets.replace(/\\s+/g, ''); out.push(f);
     });
     notasCF(b, out);
     return out;
@@ -52495,7 +52594,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
         out.push(filaSB(u, b));
       });
       var ejs = out.slice(desde).filter(function(f){ return f.tipo === 'ej'; });
-      if(sets) ejs.forEach(function(f){ if(!f.sets) f.sets = sets; });
+      if(sets) ejs.forEach(function(f){ if(!f.sets && !/^ronda\\s*\\d/i.test(f.cod || '')) f.sets = sets; });      /* v118: «Ronda 3: …» ya es UNA ronda: no lleva las 5 series del bloque */
       var rs = s.querySelector(':scope > .jp-fl-rest[data-rest-sec]');
       if(rs && ejs.length){ var ul = ejs[ejs.length - 1]; ul.pausa = seg(rs.getAttribute('data-rest-sec')); ul.restBtn = rs.querySelector('[data-rest-go]') || null; }
       var pz = s.querySelector(':scope > .jp-fl-pausa'), mp = pz && /^descanso de (.+?) después de cada ejercicio$/i.exec(plano(pz));
@@ -52512,7 +52611,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var u = $$(UNIDAD, b);
     if(u.length) return u.map(function(x){ return filaSB(x, b); });
     var pl = $$('.jp-sb-plain-nombre', b);
-    if(pl.length) return pl.map(function(x){ return filaTexto(x.closest('.jp-sb-plain') || x, plano(x)); });
+    if(pl.length) return pl.map(function(x){ var row = x.closest('.jp-sb-plain') || x, pill = row.querySelector('.jp-sb-plain-pill'), f = filaTexto(row, plano(x)); if(!f.carga && pill && /^@/.test(plano(pill))) f.carga = plano(pill).replace(/^@\\s*/, ''); return f; });      /* v118: la carga de la pastilla («@ 80% max hoy») va a CARGA / % */
     var wu = $$('.wu-list > .wu-item, .wu-list > .wu-fase', b);
     if(wu.length) return wu.map(function(x){
       if(x.matches('.wu-fase')) return { tipo: 'sub', texto: plano(x), el: x };
@@ -57723,6 +57822,18 @@ html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#__
 html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________) #jpMiniBar{ background:rgba(255,255,255,.97) !important; }
 /* estación de EMOM «[ MIN 2 ] 10 Toes to Bar»: el minuto no se pega a la cantidad */
 html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________) .jp-cf-rows .jp-cf-rn > .jp-cf-min{ display:inline-flex; margin-right:10px; }
+/* =========================================================
+   v118 · formato canónico CrossFit / híbrido en la vista del alumno
+   - nombre con guion entero («bent-over-rows», «V-ups»): el span .jp-ng (093) no se parte
+   - accesorio con carga cualitativa: «12 reps · heavy load» en un renglón, sin apilar
+   - semana sin programar: aviso sobrio
+   ========================================================= */
+.jp-ng{ white-space:nowrap; }
+html body:not(#_):not(#__):not(#___) .jp-sb-subex-resumen:has(> .jp-fl-q + .jp-fl-det){ display:flex; flex-wrap:wrap; align-items:baseline; column-gap:10px; }
+html body:not(#_):not(#__):not(#___) .jp-sb-subex-resumen:has(> .jp-fl-q + .jp-fl-det) > :not(.jp-fl-q):not(.jp-fl-det){ flex:1 0 100%; }
+html body:not(#_):not(#__):not(#___) .jp-sb-subex-resumen:has(> .jp-fl-q + .jp-fl-det) > .jp-fl-det{ margin-top:0; }
+html body:not(#_):not(#__):not(#___) .jp-sb-subex-resumen:has(> .jp-fl-q + .jp-fl-det) > .jp-fl-det::before{ content:'·'; margin-right:8px; opacity:.55; }
+.jp-sin-prog p{ margin:0; line-height:1.5; }
 </style>
 
 </body>
@@ -65688,7 +65799,7 @@ body{overflow-x:hidden}
     const tipo = m[2].match(/\b(?:bi-?set|tri-?set|bi-?serie|tri-?serie|super-?set|circuito|for time|amrap|emom)\b/i);
     return m[1].trim() + (tipo ? ' · ' + tipo[0] : '');
   }
-  const lineasFicha = (b, wk) => (wk > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length) ? b.weekItems[wk] : (b.items || []);
+  const lineasFicha = (b, wk) => (wk > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wk]) && b.weekItems[wk].length) ? b.weekItems[wk] : (wk > 0 && Array.isArray(b.weekItems) && b.weekItems[wk] === false) ? [] : (b.items || []);
   /* filas: { ej, tag, series, reps, rir, rest } · nota: { biset, rondas } */
   function filasBloque(b, wk){
     const nom = id => { const e = getEx(id); return e ? e.es : '—'; };
@@ -78267,7 +78378,7 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
                .replace(/\s+\d+\s*[x×]\s*\d.*$/i, '').replace(/\bx\s*\d+.*$/i, '')
                .replace(/\s{2,}/g, ' ').replace(/\s+\d+$/, '').trim();      /* "Double Unders 50": el conteo final no es parte del nombre */
       return s;
-    }).filter(s => s.length > 2 && s.length <= MAX_NOMBRE_EJ && /[a-záéíóúñ]/i.test(s));
+    }).filter(s => s.length > 2 && s.length <= MAX_NOMBRE_EJ && /[a-záéíóúñ]/i.test(s) && !(typeof esSoloEsquemaSB === 'function' && esSoloEsquemaSB(s)));      /* v118: «work», «rest», «rounds» no son ejercicios */
   }
   /* coincidencia 100% exacta: nunca se asigna un video por aproximación.
      overrides (directiva "rediseño de acceso a videos", 2026-09):
@@ -78302,6 +78413,7 @@ body.athlete-lock .sidebar .btn:not(.pwa-btn){display:none !important}
     return (typeof window.jpExPorIndice === 'function') ? window.jpExPorIndice(nombre) : null;
   }
   window.jpVideoExacto = function(nombre){ return exacto(nombre, indice()); };
+  window.jpVideoCandidatos = function(linea){ return candidatos(linea); };      /* v118: lo usan los tests */
   window.jpCandidatos = candidatos;
 
   /* =========================================================
@@ -92160,7 +92272,14 @@ function jpFormatoBloque(lineas, titulo){
   }
   function corto(t){ var s = t.replace(/\([^()]*\)/g, '').trim(); return s.length <= 64 && s.split(/\s+/).length <= 9 && !/[.;!?]\s+\S/.test(s) && !/[.;]$/.test(s.replace(/(?:reps|min|seg)\.$/i, '')) && s.replace(rx('[^' + A + ']', 'gi'), '').length >= 2; }
   /* último «:» fuera de paréntesis cuya derecha empieza con una cantidad */
-  function complejo(t){ var s = t.replace(/\([^()]*\)|@.*$/g, '').trim(); return s.length <= 120 && /^\d+\s+[A-Za-z].*\+\s*\d+\s+[A-Za-z]/.test(s) && !/[.;]\s+\S/.test(s); }
+  function complejo(t){ var s = t.replace(/\([^()]*\)|@.*$/g, '').trim(); return s.length <= 120 && (/^\d+\s+[A-Za-z].*\+\s*\d+\s+[A-Za-z]/.test(s) || cadena(s)) && !/[.;]\s+\S/.test(s); }
+  /* v118 · cadena de estaciones unidas con « + »: dos o más tramos con su propia cantidad («Ski erg 100m + 10 Plank down ups + 20 Band pull aparts»,
+     «30s L-sit hold + 15 GHD sit-ups»). Se lee entera, como un complejo: la cantidad de un tramo nunca pasa a ser la de toda la fila */
+  function cadena(s){
+    var tr2 = s.split(/\s+\+\s+/); if(tr2.length < 2) return false;
+    var A2 = rx('[' + A + ']{2,}'), conCant = tr2.filter(function(x){ return /\d/.test(x) && A2.test(x); }).length;
+    return tr2.every(function(x){ return A2.test(x); }) && conCant >= 2;
+  }
   function dosPuntos(t){
     var d = 0, p = -1; for(var k = 0; k < t.length; k++){ var c = t.charAt(k); if(c === '(') d++; else if(c === ')') d = Math.max(0, d - 1); else if(c === ':' && !d && !/^\d{2}(?!\d)/.test(t.slice(k + 1)) && cantidad(t.slice(k + 1).replace(/^\s+/, ''))) p = k; }
     return p;
@@ -92170,6 +92289,8 @@ function jpFormatoBloque(lineas, titulo){
     var f = { k: 'ej', l: l, et: '', cant: null, tipo: '', nombre: null, detalle: '', nota: '', lado: '' }, m, p = 0, t, q, c;
     m = /^(\s*(?:[-–—•*]\s+)?)/.exec(L0); p = m[0].length; t = L0.slice(p);
     if((m = /^((?:min(?:uto|ute)?s?\.?)\s*\d+(?:\s*(?:-|–|y|&|,|\/)\s*\d+)*|(?:minutos?\s+)?(?:impar(?:es)?|par(?:es)?|odd|even)|intervalo\s*\d+|en\s+\d{1,2}:\d{2}(?:\s*(?:y|,)\s*\d{1,2}:\d{2})*|(?:station|estaci[oó]n)\s*\d+)\s*[:.)\-–—]+\s*/i.exec(t))){ f.et = m[1].replace(/\s+/g, ' ').trim(); p += m[0].length; t = L0.slice(p); motivo('minutos'); }
+    /* v118 · «Ronda 3: 20 Russian twists + 10 Toes to bar»: «Ronda 3» es el rótulo de la fila (qué toca en esa ronda), nunca el nombre ni la cantidad */
+    else if((m = /^((?:ronda|round|vuelta|rd)\s*\d{1,2})\s*[:.)\-–—]+\s*(?=\S)/i.exec(t)) && /[A-Za-zÁÉÍÓÚáéíóúñ]{2,}/.test(t.slice(m[0].length))){ f.et = m[1].replace(/\s+/g, ' ').replace(/^(?:round|rd)\b/i, 'Ronda').replace(/^./, function(x){ return x.toUpperCase(); }); p += m[0].length; t = L0.slice(p); motivo('rondas-por-estacion'); }
     else if((m = /^(buy[\s-]*in|cash[\s-]*out|entrada|salida)\s*[:–-]\s*(?=\d)/i.exec(t))){ f.et = m[1]; p += m[0].length; t = L0.slice(p); }
     else if((m = /^([A-F]\d)\s*[.):\-]\s+/i.exec(t))){ f.cod = m[1].toUpperCase(); p += m[0].length; t = L0.slice(p); }
     f.p = p;
@@ -92260,8 +92381,12 @@ function jpFormatoBloque(lineas, titulo){
       s.cab = { l: l, t: t }; motivo(s.fmt); return true;
     }
     if((m = /^(escalera|ladder|pir[aá]mide)\b([^\d]{0,40}?)(\d+(?:\s*[-–—/]\s*\d+){2,})\s*(?:reps?|repeticiones)?\s*:?$/i.exec(t))){ s = cabecera(); s.fmt = 'escalera'; s.sub = (m[1] + m[2]).replace(/[\s:,(]+$/, ''); s.esquema = tr(l, p + m[1].length + m[2].length, m[3]); s.cab = { l: l, t: t }; motivo('escalera'); motivo('esquema'); return true; }
+    /* v118 · «10-1 reps:», «21-1:»: una escalera de dos extremos con «:» es la consigna del bloque (de 10 a 1), nunca la fila 01 */
+    if((m = /^(\d{1,3}\s*[-–]\s*\d{1,3})\s*(?:reps?|repeticiones)?\s*:$/i.exec(t)) && +m[1].split(/[-–]/)[0] !== +m[1].split(/[-–]/)[1]){ s = cabecera(); s.fmt = 'escalera'; s.esquema = tr(l, p, m[1].replace(/\s+/g, '')); s.cab = { l: l, t: t }; motivo('escalera'); motivo('esquema'); return true; }
     if((m = /^tabata\b\s*(.*)$/i.exec(t)) && t.length < 60){ s = cabecera(); s.fmt = 'tabata'; s.on = 20; s.off = 10; if((r = rondasDe(m[1]))) s.rondas = tr(l, p + t.length - m[1].length + r.i, r.t); else if(m[1].replace(/[\s:]+/g, '')) s.sub = m[1].replace(/^[\s:–—-]+|[\s:]+$/g, ''); s.cab = { l: l, t: t }; motivo('tabata'); return true; }
-    if((m = /^(?:(\d+)\s*(?:sets?|series?|rondas?|rounds?)\s*(?:de|of|x|:)?\s*)?(\d+)\s*(?:s|seg\w*|sec\w*|")?\s*(?:on|work|trabajo)\b\s*[:\/,\-–y]*\s*(\d+)\s*(?:s|seg\w*|sec\w*|")?\s*(?:off|rest|descanso|pausa)\b\s*(.*)$/i.exec(t))){
+    /* v118 · también en minutos: «2 min work / 2 min rest x 5 rounds» (on / off siempre en segundos) */
+    if((m = /^(?:(\d+)\s*(?:sets?|series?|rondas?|rounds?)\s*(?:de|of|x|:)?\s*)?(\d+)\s*(s|seg\w*|sec\w*|"|min\w*|')?\s*(?:on|work|trabajo)\b\s*[:\/,\-–y]*\s*(?:de\s+)?(\d+)\s*(s|seg\w*|sec\w*|"|min\w*|')?\s*(?:off|rest|descanso|pausa)\b\s*(.*)$/i.exec(t))){
+      m = [m[0], m[1], String(+m[2] * (/^(?:min|')/i.test(m[3] || '') ? 60 : 1)), String(+m[4] * (/^(?:min|')/i.test(m[5] || '') ? 60 : 1)), m[6]];
       s = cabecera(); s.fmt = 'onoff'; s.on = +m[2]; s.off = +m[3]; if(m[1]) s.rondas = tr(l, p, m[1]); else if((r = rondasDe(m[4])) || (r = /(?:x|×)\s*(\d+)/i.exec(m[4]) && { i: m[4].search(/\d/), t: /\d+/.exec(m[4])[0] })){ if(/^\s*(?:x|×)?\s*\d+\s*min/i.test(m[4])) s.min = tr(l, p + t.length - m[4].length + r.i, r.t); else s.rondas = tr(l, p + t.length - m[4].length + r.i, r.t); } else if((r = /(\d+)\s*min/i.exec(m[4]))) s.min = tr(l, p + t.length - m[4].length + r.index, r[1]);
       s.cab = { l: l, t: t }; motivo('trabajo-pausa'); return true;
     }
@@ -92374,11 +92499,13 @@ function jpFormatoBloque(lineas, titulo){
   out.minutos = 0;
   out.secciones.forEach(function(x){
     if(x.k === 'puente'){ out.minutos += x.rest.a / 60; return; }
-    var pas = x.esquema ? x.esquema.v.split(/[-–—\/]/).length : (x.filas[0] && x.filas[0].tipo === 'escalera' ? x.filas[0].cant.v.split(/[-–—\/]/).length : 0), rd = num(x.rondas, pas || 1), mn = num(x.min, 0);
+    var e2 = x.esquema && x.fmt === 'escalera' ? x.esquema.v.match(/\d+/g) || [] : [];      /* v118: «10-1» son 10 rondas, no 2 */
+    var pas = e2.length === 2 ? Math.abs(+e2[0] - +e2[1]) + 1 : x.esquema ? x.esquema.v.split(/[-–—\/]/).length : (x.filas[0] && x.filas[0].tipo === 'escalera' ? x.filas[0].cant.v.split(/[-–—\/]/).length : 0), rd = num(x.rondas, pas || 1), mn = num(x.min, 0);
     if(mn){ out.minutos += mn; return; }
     if(x.cada && x.rondas){ out.minutos += x.cada * rd / 60; return; }
     var cp = x.cap && (seg(x.cap.v) || { a: num(x.cap, 0) * 60 }).a; if(cp){ out.minutos += cp / 60; return; }
-    if(x.on){ out.minutos += (x.on + x.off) * rd * Math.max(1, x.filas.length) / 60; return; }
+    if(x.on){ var porRonda = x.filas.length > 1 && x.filas.every(function(y){ return /^ronda\s*\d/i.test(y.et || ''); });      /* v118: «Ronda 1 … Ronda 5» es una fila por ronda: 5 × (2 + 2) = 20 min, no 100 */
+      out.minutos += (x.on + x.off) * rd * (porRonda ? 1 : Math.max(1, x.filas.length)) / 60; return; }
     var tr0 = x.filas.reduce(function(a, y){ return a + dur(y, pas) * (y.sets ? num(y.sets, 1) : 1); }, 0), ds = x.rest ? (x.rest.b ? (x.rest.a + x.rest.b) / 2 : x.rest.a) : (x.ratio ? tr0 : (rd > 1 && x.fmt !== 'fortime' ? 45 : 0));
     out.minutos += x.fmt === 'acumular' ? tr0 / 60 : (tr0 * rd + ds * Math.max(0, rd - 1)) / 60;
   });
@@ -92411,7 +92538,7 @@ function jpFormatoPartes(f){
     else if(s.fmt === 'every') c.push('Cada ' + (v(s.cadaT) || s.cada + ' s') + (rd ? ', ' + rd + ' series' : ''));
     else if(s.fmt === 'amrap') c.push('AMRAP' + (s.min ? ' de ' + min(s.min) : ''));
     else if(s.fmt === 'fortime' || s.fmt === 'chipper') c.push(s.chipper ? 'Chipper por tiempo' : 'For Time', n);
-    else if(s.fmt === 'onoff') c.push(s.on + ' s de trabajo y ' + s.off + ' s de pausa', n);
+    else if(s.fmt === 'onoff') c.push(jpSegTexto(s.on) + ' de trabajo y ' + jpSegTexto(s.off) + ' de pausa', n);
     else if(s.fmt === 'tabata') c.push('Tabata', n);
     else if(s.fmt === 'continuo') c.push('Todo seguido, sin pausa', rd && rd !== '1' ? n : '');
     else if(s.fmt === 'acumular') c.push('Volumen acumulado', n);
@@ -92433,6 +92560,8 @@ function jpFormatoPartes(f){
     }) };
   });
 }
+/* v118 · segundos para leer: 120 → «2 min», 90 → «90 s» */
+function jpSegTexto(x){ x = +x || 0; return x >= 60 && x % 60 === 0 ? (x / 60) + ' min' : x + ' s'; }
 </script>
 <script>
 /* =========================================================
@@ -105856,7 +105985,7 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
       (b.movements || []).forEach(function(m){ h += fila('', String(m), null, '', true); });
     } else if(Array.isArray(b.items)){
       /* Pizarra: la semana activa sale de weekItems (igual que itemsDeSemana() del alumno) */
-      var it = (wi > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wi]) && b.weekItems[wi].length) ? b.weekItems[wi] : b.items;
+      var it = (wi > 0 && Array.isArray(b.weekItems) && Array.isArray(b.weekItems[wi]) && b.weekItems[wi].length) ? b.weekItems[wi] : (wi > 0 && Array.isArray(b.weekItems) && b.weekItems[wi] === false) ? [] : b.items;      /* v118: false = sin programar */
       var ps = { tipo: 'list', items: it, sportsPizarra: !!b.sportsPizarra, modalidad: b.modalidad, titulo: b.title, category: b.category, optional: b.optional, tips: b.tips, altNote: b.altNote };
       var html = bloque(ps, wi);
       return /biset|triset|superserie|super-?set/i.test(b.title || '') || /(^|\n)\s*[A-F][2-9][.)]/.test(it.join('\n')) ? html.replace('<div class="pz-blq">', '<div class="pz-blq pz-bis">') : html;
@@ -108350,7 +108479,8 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
   function guardarYDibujar(){ try{ window.save(); }catch(e){} try{ window.renderBuilder(); }catch(e){} }
   /* v77 · el texto propio de S2–S4 acompaña a la estructura: se une o se separa igual que S1 (antes quedaba el texto viejo en esas semanas) */
   function propia(b, k){ return !!(b && b.weekItems && Array.isArray(b.weekItems[k]) && b.weekItems[k].length); }
-  function deSemana(b, k){ return propia(b, k) ? b.weekItems[k] : (b.items || []); }
+  function sinProg(b, k){ return !!(b && b.weekItems && b.weekItems[k] === false); }      /* v118: semana «sin programar» */
+  function deSemana(b, k){ return propia(b, k) ? b.weekItems[k] : sinProg(b, k) ? [] : (b.items || []); }
   function juntar(a, c, L){
     var ea = estaciones(a), eb = estaciones(c), items = [];
     ea.est.concat(eb.est).forEach(function(e, k){ items.push(L + (k + 1) + '. ' + e.nombre); e.lineas.forEach(function(x){ items.push(x); }); });
@@ -108364,9 +108494,9 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
     if(todas.length < 2 || todas.length > 4){ aviso('Un biset / triset junta de 2 a 4 ejercicios (quedarían ' + todas.length + ')', 'warn'); return false; }
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Unir bloques en ' + (todas.length === 2 ? 'biset' : todas.length === 3 ? 'triset' : 'circuito'));
     var L = letraDe(b.items, i), items = juntar(b.items, s.items, L);
-    var sem = [null, 1, 2, 3].map(function(k){ return k && (propia(b, k) || propia(s, k)) ? juntar(deSemana(b, k), deSemana(s, k), L) : null; });
+    var sem = [null, 1, 2, 3].map(function(k){ return k && (propia(b, k) || propia(s, k)) ? juntar(deSemana(b, k), deSemana(s, k), L) : (k && sinProg(b, k) && sinProg(s, k) ? false : null); });
     ponerItems(b, items);
-    if(sem.some(Boolean)) b.weekItems = sem;
+    if(sem.some(function(x){ return x !== null; })) b.weekItems = sem;
     if(plano(s.tips)) b.tips = (plano(b.tips) ? String(b.tips).replace(/\s+$/, '') + '\n' : '') + String(s.tips).trim();
     d.bloques.splice(i + 1, 1);
     guardarYDibujar();
@@ -108378,7 +108508,7 @@ html body:not(#_):not(#__):not(#___):not(#____) .jpm-ej.jpm-ej-dosis{ color:#8FE
     var i = d.bloques.indexOf(b), ea = estaciones(b.items);
     if(ea.est.length < 2) return false;
     if(window.CoachUndo && typeof window.CoachUndo.vigilar === 'function') window.CoachUndo.vigilar('Separar ' + (b.titulo || 'bloque'));
-    var nuevos = [], N = ea.est.length, sem = ea.est.map(function(){ return [null, null, null, null]; }), haySem = false;
+    var nuevos = [], N = ea.est.length, sem = ea.est.map(function(){ return [null, 1, 2, 3].map(function(k){ return k && sinProg(b, k) ? false : null; }); }), haySem = [1, 2, 3].some(function(k){ return sinProg(b, k); });
     [1, 2, 3].forEach(function(k){
       if(!propia(b, k)) return;
       haySem = true;
@@ -111661,6 +111791,7 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-h > .jpvr-btn{ 
   function lineasSemana(bl, wk){
     var wi = bl && bl.weekItems;
     if(wk > 0 && wi && Array.isArray(wi[wk]) && wi[wk].length) return wi[wk];
+    if(wk > 0 && wi && wi[wk] === false) return [];      /* v118: semana sin programar */
     return Array.isArray(bl && bl.items) ? bl.items : [];
   }
   function tituloBloque(bl, n){
@@ -111982,7 +112113,7 @@ window.JP_PDF_FUENTE = {"base64":"AAEAAAALAIAAAwAwT1MvMl/wmyIAAAC8AAAAYGNtYXBM0l
     if(esCF(null, p) && Array.isArray(ps) && Array.isArray(ps[wk])) return ps[wk];
     return (d && d.bloques) || [];
   }
-  function lineasDe(b, wk){ var w = b && b.weekItems; return (wk > 0 && Array.isArray(w) && Array.isArray(w[wk]) && w[wk].length) ? w[wk] : ((b && b.items) || []); }
+  function lineasDe(b, wk){ var w = b && b.weekItems; return (wk > 0 && Array.isArray(w) && Array.isArray(w[wk]) && w[wk].length) ? w[wk] : (wk > 0 && Array.isArray(w) && w[wk] === false) ? [] : ((b && b.items) || []); }      /* v118: false = sin programar */
   function bloque(b, wk, p){
     if(b.tipo === 'list' && esCF(b, p)){
       var ls = lineasDe(b, wk).map(limpio).filter(Boolean); if(!ls.length) return null;
@@ -113137,6 +113268,39 @@ html body:not(#_):not(#__):not(#___):not(#____) #jpOrden .jp86-res{ flex:1; min-
 #alertsPanel .jp86-que > summary{ min-height:44px; display:flex; align-items:center; cursor:pointer; font-size:13.5px; }
 #v-builder:not(.jp86-mas) #dayPanel .block.jpl-on > .block-body:has(.jp86-mas-b) > :is(.jpm-dosis, .jps-row){ display:none !important; }
 @media (min-width:1300px){ html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa{ flex-wrap:nowrap; } html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-guard{ flex:0 1 auto; min-width:14px; overflow:hidden; white-space:nowrap; } html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa > :is(.jpm-b, .jpm-menu, .jpm-sem, .jpm-dia, .jpm-vol){ flex-shrink:0; } }
+/* ==========================================================================
+   v118 · Builder con formato canónico CrossFit / híbrido
+   - barra fija (alumno · S1–S4 · D1–D5) en UNA fila desde 1024 px: no tapa los bloques abiertos
+   - subtítulo del día entero en dos renglones (sin «interval…» cortado por abajo)
+   - alertas biomecánicas: una pastilla por ejercicio con sus zonas, separadas (antes un renglón corrido)
+   - bloque abierto más compacto: videos y Gemini con menos aire
+   ========================================================================== */
+@media (min-width:1024px){
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa{ flex-wrap:nowrap; column-gap:6px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa > .jpm-sp{ flex:1 1 0; min-width:0; }
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-alumno{ flex:0 1 165px; min-width:104px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa > :is(.jpm-b, .jpm-menu, .jpm-sem, .jpm-dia, .jpm-vol, .jpm-rpe){ flex-shrink:0; }
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-guard{ flex:0 1 auto; min-width:14px; overflow:hidden; white-space:nowrap; text-overflow:clip; }
+}
+/* entre 1024 y 1400 px el estado «Guardado / Guardando…» queda como punto de color (el texto sigue en el title) */
+@media (min-width:1024px) and (max-width:1399px){
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-guard{ font-size:0; width:14px; }
+  html body:not(#_):not(#__):not(#___):not(#____) #v-builder #jpbMesa .jpm-guard::before{ margin-right:0; }
+}
+html body:not(#_):not(#__):not(#___):not(#____) #dayTabs .tab{ height:auto; min-height:56px; max-height:none; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayTabs .tab .tab-label{ flex-shrink:0; display:-webkit-box !important; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-clamp:2; overflow:hidden; line-height:1.3; max-height:calc(2.6em + 2px); padding-bottom:1px; white-space:normal !important; overflow-wrap:anywhere; }
+
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-alerts{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:8px 0 2px; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-alerts > .vc-h{ flex-basis:100%; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-alert-chip{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px 6px; min-height:32px; padding:5px 10px; border-radius:999px; font-size:12px; line-height:1.3;
+  background:rgba(232,150,94,.10); border:1px solid rgba(232,150,94,.40); color:#F2C4A0; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-alert-chip.sb-alert-danger{ background:rgba(239,68,68,.12); border-color:rgba(239,68,68,.5); color:#FCA5A5; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-alert-chip b{ font-weight:700; color:inherit; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .sb-alert-chip .sb-az{ padding:1px 7px; border-radius:999px; background:rgba(0,0,0,.22); font-size:11px; font-weight:600; }
+
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body > .vid-chips{ margin-top:6px; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body > .jpg7{ margin-top:6px; }
+html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body > details.cf-acc{ margin-top:6px; }
 </style>
 <script>
 /* =========================================================

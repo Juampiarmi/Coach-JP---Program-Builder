@@ -72,7 +72,14 @@ function jpFormatoBloque(lineas, titulo){
   }
   function corto(t){ var s = t.replace(/\([^()]*\)/g, '').trim(); return s.length <= 64 && s.split(/\s+/).length <= 9 && !/[.;!?]\s+\S/.test(s) && !/[.;]$/.test(s.replace(/(?:reps|min|seg)\.$/i, '')) && s.replace(rx('[^' + A + ']', 'gi'), '').length >= 2; }
   /* último «:» fuera de paréntesis cuya derecha empieza con una cantidad */
-  function complejo(t){ var s = t.replace(/\([^()]*\)|@.*$/g, '').trim(); return s.length <= 120 && /^\d+\s+[A-Za-z].*\+\s*\d+\s+[A-Za-z]/.test(s) && !/[.;]\s+\S/.test(s); }
+  function complejo(t){ var s = t.replace(/\([^()]*\)|@.*$/g, '').trim(); return s.length <= 120 && (/^\d+\s+[A-Za-z].*\+\s*\d+\s+[A-Za-z]/.test(s) || cadena(s)) && !/[.;]\s+\S/.test(s); }
+  /* v118 · cadena de estaciones unidas con « + »: dos o más tramos con su propia cantidad («Ski erg 100m + 10 Plank down ups + 20 Band pull aparts»,
+     «30s L-sit hold + 15 GHD sit-ups»). Se lee entera, como un complejo: la cantidad de un tramo nunca pasa a ser la de toda la fila */
+  function cadena(s){
+    var tr2 = s.split(/\s+\+\s+/); if(tr2.length < 2) return false;
+    var A2 = rx('[' + A + ']{2,}'), conCant = tr2.filter(function(x){ return /\d/.test(x) && A2.test(x); }).length;
+    return tr2.every(function(x){ return A2.test(x); }) && conCant >= 2;
+  }
   function dosPuntos(t){
     var d = 0, p = -1; for(var k = 0; k < t.length; k++){ var c = t.charAt(k); if(c === '(') d++; else if(c === ')') d = Math.max(0, d - 1); else if(c === ':' && !d && !/^\d{2}(?!\d)/.test(t.slice(k + 1)) && cantidad(t.slice(k + 1).replace(/^\s+/, ''))) p = k; }
     return p;
@@ -82,6 +89,8 @@ function jpFormatoBloque(lineas, titulo){
     var f = { k: 'ej', l: l, et: '', cant: null, tipo: '', nombre: null, detalle: '', nota: '', lado: '' }, m, p = 0, t, q, c;
     m = /^(\s*(?:[-–—•*]\s+)?)/.exec(L0); p = m[0].length; t = L0.slice(p);
     if((m = /^((?:min(?:uto|ute)?s?\.?)\s*\d+(?:\s*(?:-|–|y|&|,|\/)\s*\d+)*|(?:minutos?\s+)?(?:impar(?:es)?|par(?:es)?|odd|even)|intervalo\s*\d+|en\s+\d{1,2}:\d{2}(?:\s*(?:y|,)\s*\d{1,2}:\d{2})*|(?:station|estaci[oó]n)\s*\d+)\s*[:.)\-–—]+\s*/i.exec(t))){ f.et = m[1].replace(/\s+/g, ' ').trim(); p += m[0].length; t = L0.slice(p); motivo('minutos'); }
+    /* v118 · «Ronda 3: 20 Russian twists + 10 Toes to bar»: «Ronda 3» es el rótulo de la fila (qué toca en esa ronda), nunca el nombre ni la cantidad */
+    else if((m = /^((?:ronda|round|vuelta|rd)\s*\d{1,2})\s*[:.)\-–—]+\s*(?=\S)/i.exec(t)) && /[A-Za-zÁÉÍÓÚáéíóúñ]{2,}/.test(t.slice(m[0].length))){ f.et = m[1].replace(/\s+/g, ' ').replace(/^(?:round|rd)\b/i, 'Ronda').replace(/^./, function(x){ return x.toUpperCase(); }); p += m[0].length; t = L0.slice(p); motivo('rondas-por-estacion'); }
     else if((m = /^(buy[\s-]*in|cash[\s-]*out|entrada|salida)\s*[:–-]\s*(?=\d)/i.exec(t))){ f.et = m[1]; p += m[0].length; t = L0.slice(p); }
     else if((m = /^([A-F]\d)\s*[.):\-]\s+/i.exec(t))){ f.cod = m[1].toUpperCase(); p += m[0].length; t = L0.slice(p); }
     f.p = p;
@@ -172,8 +181,12 @@ function jpFormatoBloque(lineas, titulo){
       s.cab = { l: l, t: t }; motivo(s.fmt); return true;
     }
     if((m = /^(escalera|ladder|pir[aá]mide)\b([^\d]{0,40}?)(\d+(?:\s*[-–—/]\s*\d+){2,})\s*(?:reps?|repeticiones)?\s*:?$/i.exec(t))){ s = cabecera(); s.fmt = 'escalera'; s.sub = (m[1] + m[2]).replace(/[\s:,(]+$/, ''); s.esquema = tr(l, p + m[1].length + m[2].length, m[3]); s.cab = { l: l, t: t }; motivo('escalera'); motivo('esquema'); return true; }
+    /* v118 · «10-1 reps:», «21-1:»: una escalera de dos extremos con «:» es la consigna del bloque (de 10 a 1), nunca la fila 01 */
+    if((m = /^(\d{1,3}\s*[-–]\s*\d{1,3})\s*(?:reps?|repeticiones)?\s*:$/i.exec(t)) && +m[1].split(/[-–]/)[0] !== +m[1].split(/[-–]/)[1]){ s = cabecera(); s.fmt = 'escalera'; s.esquema = tr(l, p, m[1].replace(/\s+/g, '')); s.cab = { l: l, t: t }; motivo('escalera'); motivo('esquema'); return true; }
     if((m = /^tabata\b\s*(.*)$/i.exec(t)) && t.length < 60){ s = cabecera(); s.fmt = 'tabata'; s.on = 20; s.off = 10; if((r = rondasDe(m[1]))) s.rondas = tr(l, p + t.length - m[1].length + r.i, r.t); else if(m[1].replace(/[\s:]+/g, '')) s.sub = m[1].replace(/^[\s:–—-]+|[\s:]+$/g, ''); s.cab = { l: l, t: t }; motivo('tabata'); return true; }
-    if((m = /^(?:(\d+)\s*(?:sets?|series?|rondas?|rounds?)\s*(?:de|of|x|:)?\s*)?(\d+)\s*(?:s|seg\w*|sec\w*|")?\s*(?:on|work|trabajo)\b\s*[:\/,\-–y]*\s*(\d+)\s*(?:s|seg\w*|sec\w*|")?\s*(?:off|rest|descanso|pausa)\b\s*(.*)$/i.exec(t))){
+    /* v118 · también en minutos: «2 min work / 2 min rest x 5 rounds» (on / off siempre en segundos) */
+    if((m = /^(?:(\d+)\s*(?:sets?|series?|rondas?|rounds?)\s*(?:de|of|x|:)?\s*)?(\d+)\s*(s|seg\w*|sec\w*|"|min\w*|')?\s*(?:on|work|trabajo)\b\s*[:\/,\-–y]*\s*(?:de\s+)?(\d+)\s*(s|seg\w*|sec\w*|"|min\w*|')?\s*(?:off|rest|descanso|pausa)\b\s*(.*)$/i.exec(t))){
+      m = [m[0], m[1], String(+m[2] * (/^(?:min|')/i.test(m[3] || '') ? 60 : 1)), String(+m[4] * (/^(?:min|')/i.test(m[5] || '') ? 60 : 1)), m[6]];
       s = cabecera(); s.fmt = 'onoff'; s.on = +m[2]; s.off = +m[3]; if(m[1]) s.rondas = tr(l, p, m[1]); else if((r = rondasDe(m[4])) || (r = /(?:x|×)\s*(\d+)/i.exec(m[4]) && { i: m[4].search(/\d/), t: /\d+/.exec(m[4])[0] })){ if(/^\s*(?:x|×)?\s*\d+\s*min/i.test(m[4])) s.min = tr(l, p + t.length - m[4].length + r.i, r.t); else s.rondas = tr(l, p + t.length - m[4].length + r.i, r.t); } else if((r = /(\d+)\s*min/i.exec(m[4]))) s.min = tr(l, p + t.length - m[4].length + r.index, r[1]);
       s.cab = { l: l, t: t }; motivo('trabajo-pausa'); return true;
     }
@@ -286,11 +299,13 @@ function jpFormatoBloque(lineas, titulo){
   out.minutos = 0;
   out.secciones.forEach(function(x){
     if(x.k === 'puente'){ out.minutos += x.rest.a / 60; return; }
-    var pas = x.esquema ? x.esquema.v.split(/[-–—\/]/).length : (x.filas[0] && x.filas[0].tipo === 'escalera' ? x.filas[0].cant.v.split(/[-–—\/]/).length : 0), rd = num(x.rondas, pas || 1), mn = num(x.min, 0);
+    var e2 = x.esquema && x.fmt === 'escalera' ? x.esquema.v.match(/\d+/g) || [] : [];      /* v118: «10-1» son 10 rondas, no 2 */
+    var pas = e2.length === 2 ? Math.abs(+e2[0] - +e2[1]) + 1 : x.esquema ? x.esquema.v.split(/[-–—\/]/).length : (x.filas[0] && x.filas[0].tipo === 'escalera' ? x.filas[0].cant.v.split(/[-–—\/]/).length : 0), rd = num(x.rondas, pas || 1), mn = num(x.min, 0);
     if(mn){ out.minutos += mn; return; }
     if(x.cada && x.rondas){ out.minutos += x.cada * rd / 60; return; }
     var cp = x.cap && (seg(x.cap.v) || { a: num(x.cap, 0) * 60 }).a; if(cp){ out.minutos += cp / 60; return; }
-    if(x.on){ out.minutos += (x.on + x.off) * rd * Math.max(1, x.filas.length) / 60; return; }
+    if(x.on){ var porRonda = x.filas.length > 1 && x.filas.every(function(y){ return /^ronda\s*\d/i.test(y.et || ''); });      /* v118: «Ronda 1 … Ronda 5» es una fila por ronda: 5 × (2 + 2) = 20 min, no 100 */
+      out.minutos += (x.on + x.off) * rd * (porRonda ? 1 : Math.max(1, x.filas.length)) / 60; return; }
     var tr0 = x.filas.reduce(function(a, y){ return a + dur(y, pas) * (y.sets ? num(y.sets, 1) : 1); }, 0), ds = x.rest ? (x.rest.b ? (x.rest.a + x.rest.b) / 2 : x.rest.a) : (x.ratio ? tr0 : (rd > 1 && x.fmt !== 'fortime' ? 45 : 0));
     out.minutos += x.fmt === 'acumular' ? tr0 / 60 : (tr0 * rd + ds * Math.max(0, rd - 1)) / 60;
   });
@@ -323,7 +338,7 @@ function jpFormatoPartes(f){
     else if(s.fmt === 'every') c.push('Cada ' + (v(s.cadaT) || s.cada + ' s') + (rd ? ', ' + rd + ' series' : ''));
     else if(s.fmt === 'amrap') c.push('AMRAP' + (s.min ? ' de ' + min(s.min) : ''));
     else if(s.fmt === 'fortime' || s.fmt === 'chipper') c.push(s.chipper ? 'Chipper por tiempo' : 'For Time', n);
-    else if(s.fmt === 'onoff') c.push(s.on + ' s de trabajo y ' + s.off + ' s de pausa', n);
+    else if(s.fmt === 'onoff') c.push(jpSegTexto(s.on) + ' de trabajo y ' + jpSegTexto(s.off) + ' de pausa', n);
     else if(s.fmt === 'tabata') c.push('Tabata', n);
     else if(s.fmt === 'continuo') c.push('Todo seguido, sin pausa', rd && rd !== '1' ? n : '');
     else if(s.fmt === 'acumular') c.push('Volumen acumulado', n);
@@ -345,3 +360,5 @@ function jpFormatoPartes(f){
     }) };
   });
 }
+/* v118 · segundos para leer: 120 → «2 min», 90 → «90 s» */
+function jpSegTexto(x){ x = +x || 0; return x >= 60 && x % 60 === 0 ? (x / 60) + ' min' : x + ' s'; }

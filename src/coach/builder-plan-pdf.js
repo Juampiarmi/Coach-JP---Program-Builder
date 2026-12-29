@@ -112,7 +112,7 @@
     if(esCF(null, p) && Array.isArray(ps) && Array.isArray(ps[wk])) return ps[wk];
     return (d && d.bloques) || [];
   }
-  function lineasDe(b, wk){ var w = b && b.weekItems; return (wk > 0 && Array.isArray(w) && Array.isArray(w[wk]) && w[wk].length) ? w[wk] : ((b && b.items) || []); }
+  function lineasDe(b, wk){ var w = b && b.weekItems; return (wk > 0 && Array.isArray(w) && Array.isArray(w[wk]) && w[wk].length) ? w[wk] : (wk > 0 && Array.isArray(w) && w[wk] === false) ? [] : ((b && b.items) || []); }      /* v118: false = sin programar */
   function bloque(b, wk, p){
     if(b.tipo === 'list' && esCF(b, p)){
       var ls = lineasDe(b, wk).map(limpio).filter(Boolean); if(!ls.length) return null;

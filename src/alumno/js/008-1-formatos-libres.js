@@ -99,7 +99,10 @@
     if(s.fmt !== 'acumular' && e.every(function(y){ return /^(?:metros|cal)$/.test(y.tipo) && !RX_PESO.test(y.nombre.v + ' ' + (y.cargaTxt || '')); })) return 'wod';
     return 'serie';
   }
-  function pasos(s, y){ var t = s.esquema ? s.esquema.v : (y && y.tipo === 'escalera' && y.cant ? y.cant.v : ''), p = t.match(/\d+/g) || []; return p.length >= 2 ? p : null; }
+  function pasos(s, y){ var t = s.esquema ? s.esquema.v : (y && y.tipo === 'escalera' && y.cant ? y.cant.v : ''), p = t.match(/\d+/g) || [];
+    /* v118: una escalera de dos extremos («10-1 reps:») es cada número del medio: 10, 9, 8 … 1 */
+    if(p.length === 2 && s.esquema && s.fmt === 'escalera'){ var a = +p[0], b = +p[1], d = a > b ? -1 : 1; if(Math.abs(a - b) >= 2 && Math.abs(a - b) <= 15){ p = []; for(var v = a; v !== b + d; v += d) p.push(String(v)); } }
+    return p.length >= 2 ? p : null; }
   function rondasDe(s){
     var e = ejs(s), n = parseInt(s.rondas && s.rondas.v, 10) || 0;
     if(s.fmt === 'emom' && s.min){ var c = Math.max(1, s.filas.filter(function(y){ return /\d|impar|par/i.test(y.et || ''); }).length); n = Math.max(1, Math.floor(num(s.min) * 60 / (s.cada || 60) / c)); }
@@ -173,7 +176,7 @@
     var dato = function(k, v){ if(v) d.push('<span class="jp-fl-d"><small>' + h(k) + '</small><b>' + h(v) + '</b></span>'); };
     if(s.fmt === 'every') dato('Series', s.rondas && s.rondas.v);
     var sub = s.tit ? s.tit.v : s.sub ? may(s.sub) : (s.fmt === 'emom' && m === 'serie' && rondasDe(s) > 1 && rondasDe(s) * (s.cada || 60) < num(s.min) * 60 ? rondasDe(s) + ' rondas de ' + Math.round(num(s.min) / rondasDe(s)) + ' minutos' : '');
-    if(s.fmt === 'onoff' || s.fmt === 'tabata'){ dato('Trabajo', (s.on || 20) + ' s'); dato('Pausa', (s.off || 10) + ' s'); dato('Rondas', r ? String(r) : ''); if(s.fmt === 'onoff') dato('Total', s.min ? Math.round(num(s.min)) + ' min' : ''); }
+    if(s.fmt === 'onoff' || s.fmt === 'tabata'){ var sgT = function(x){ return x >= 60 && x % 60 === 0 ? (x / 60) + ' min' : x + ' s'; }; dato('Trabajo', sgT(s.on || 20)); dato('Pausa', sgT(s.off || 10)); dato('Rondas', r ? String(r) : ''); if(s.fmt === 'onoff') dato('Total', s.min ? Math.round(num(s.min)) + ' min' : (r && s.on ? Math.round(r * (s.on + s.off) / 60) + ' min' : '')); }      /* v118: «2 min» en vez de «120 s» y el total de las rondas (5 × (2 + 2) = 20 min) */
     if(s.cap) dato('Tope', /[:a-z']/i.test(s.cap.v) ? s.cap.v : s.cap.v + ' min');
     if(s.meta) dato('Objetivo por ronda', s.meta.v);
     if(s.ritmo) dato('Ritmo', s.ritmo.v);
@@ -233,7 +236,7 @@
             var nS = en.subs.length;
             cu += '<div class="jp-sb-biset jp-fl-bis"><div class="jp-sb-bracket">' + en.subs.map(function(sb, k){
               /* v117: A1 / A2 solo en un biset de verdad; las estaciones de unas rondas, un EMOM o un WOD se numeran 01, 02… */
-              var idS = s.cod ? s.cod + String.fromCharCode(97 + k) : ((s.rondas || /^(?:emom|every|amrap|fortime|chipper|tabata|onoff)$/.test(s.fmt || '')) ? ('0' + (++n)).slice(-2) : en.letra + (k + 1)), ult = k === nS - 1;
+              var idS = s.cod ? s.cod + String.fromCharCode(97 + k) : ((s.rondas || /^(?:emom|every|amrap|fortime|chipper|tabata|onoff|escalera|acumular|continuo)$/.test(s.fmt || '')) ? ('0' + (++n)).slice(-2) : en.letra + (k + 1)), ult = k === nS - 1;      /* v118: la escalera también numera 01, 02 */
               reg.push({ grp: 'b' + idx, gn: nS, idx: 'b' + idx + 's' + k, nombre: sb.nombre, sets: en.rondas, reps: sb.reps, rp: sb.rp && sb.rp.length === en.rondas ? sb.rp : undefined, carga: sb.carga, u: sb.unidad !== 'reps' ? sb.unidad : '', rir: sb.rir, r: ult ? (rest || -1) : -1, tec: '', uni: sb.uni, modo: sb.modo, lb: 'Ronda' });
               return '<div class="jp-sb-subex-resumen" data-rest-sec="' + (ult ? rest : 0) + '"><div class="jp-sb-subex-head"><span class="jp-sb-letra">' + h(idS) + '</span><span class="jp-sb-subex-tit">' + nom(sb.nombre) + '</span>' + cambio('b' + idx + 's' + k, sb.nombre, sb.cambio) + '</div>' +
                 (sb.y.cant && sb.y.cant.v && !(sb.rp && s.esquema) ? '<div class="jp-fl-q">' + cantHtml(sb.y) + '</div>' : '') + detalle(sb.y) + '</div>';
@@ -247,14 +250,14 @@
           if(y.k === 'desc') return '<li class="jp-fl-r jp-fl-r0">' + (y.et ? '<em>' + h(y.et) + '</em>' : '') + '<div class="jp-fl-n"><span>Descanso' + (y.cant && y.cant.v ? ' ' + h(y.cant.v) : '') + '</span>' + (y.nota ? '<div class="jp-fl-det"><span>' + notaDesc(y) + '</span></div>' : '') + '</div></li>';
           if(!y.nombre) return '<li class="jp-fl-r"><div class="jp-fl-n"><span>' + h(f.lineas[y.l].trim()) + '</span></div></li>';
           var c = y.tipo === 'onoff' ? '' : cantHtml(y);
-          return '<li class="jp-fl-r">' + (y.et ? '<em>' + h(y.et) + '</em>' : '') + '<div class="jp-fl-n"><span>' + nom(may(y.nombre.v)) + '</span>' + detalle(y) + '</div>' + (c ? '<div class="jp-fl-q">' + c + '</div>' : '') + '</li>';
+          return '<li class="jp-fl-r' + (y.tipo === 'complejo' ? ' jp-fl-cx' : '') + '">' + (y.et ? '<em>' + h(y.et) + '</em>' : '') + '<div class="jp-fl-n"><span>' + nom(may(y.nombre.v)) + '</span>' + detalle(y) + '</div>' + (c ? '<div class="jp-fl-q">' + c + '</div>' : '') + '</li>';
         }).join('') + '</ol>';
       }
       if(s.rest && !s.rest.enTexto && s.rest.a) cu += '<div class="jp-fl-rest" data-rest-sec="' + s.rest.a + '"><span>' + h(s.restNota ? may(s.restNota.replace(/^e\/\s*sets?$/i, 'entre series').replace(/\bsets\b/i, 'series')) : 'Entre rondas') + '</span>' + (x.descanso ? x.descanso(s.rest.a, s.rest.t.v.replace(/\s*segundos?/i, ' s').replace(/\s*minutos?/i, ' min')) : '') + '</div>';
       out += '<section class="jp-fl" data-fmt="' + h(s.fmt || 'lista') + '">' + cabecera(s, md) + cu + textos(s, ['penal', 'nota'], f) + '</section>';
     });
     /* el nombre del bloque va arriba: acá no lo repite ningún ejercicio */
-    var tb = String((cx.block && cx.block.title) || '').replace(/\s*\([^()]*\)\s*$/, '').trim(); if(tb && !cx.calor) out = '<h3 class="jp-fl-tit">' + h(tb) + '</h3>' + out;
+    var tb = String((cx.block && cx.block.title) || '').replace(/\s*\((?!\s*(?:opcional|optional)\s*\))[^()]*\)\s*$/i, '').trim();      /* v118: «(opcional)» se conserva en el título */ if(tb && !cx.calor) out = '<h3 class="jp-fl-tit">' + h(tb) + '</h3>' + out;
     if(wod && x.registroWod) out += x.registroWod(cx.block, cx.w, cx.d, f);
     out += cx.calor ? '' : previasHtml(cx.block, cx.w, cx.d);
     return { html: out, reg: reg };

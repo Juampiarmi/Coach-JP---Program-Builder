@@ -13,6 +13,7 @@ JP_I18N.add('en', {
   'app.ver.t': 'Session version', 'app.ver.std': 'STANDARD', 'app.ver.ext': 'EXTENDED', 'app.ver.m60': '60 MIN', 'app.ver.m90': '90 MIN',
   'app.ver.h.std': 'Main blocks only. The complementary work ({n}) is kept for the extended version.',
   'app.ver.h.ext': 'Full session: adds {n} complementary block(s) to the main ones.',
+  'app.semana.sinprog': 'Your coach has not loaded this week for this day yet.',
   'app.ver.h.igual': 'No complementary blocks: both versions are the same.',
   'app.ver.est': 'Time estimates: they vary with your energy, recovery, level and pace on the day.',
   'app.plan.t': 'LOAD PLAN · based on your history', 'app.plan.hecho': '✓ done', 'app.plan.desc': 'DELOAD', 'app.plan.pico': 'PEAK',

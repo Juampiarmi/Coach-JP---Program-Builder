@@ -154,6 +154,7 @@
   function lineasSemana(bl, wk){
     var wi = bl && bl.weekItems;
     if(wk > 0 && wi && Array.isArray(wi[wk]) && wi[wk].length) return wi[wk];
+    if(wk > 0 && wi && wi[wk] === false) return [];      /* v118: semana sin programar */
     return Array.isArray(bl && bl.items) ? bl.items : [];
   }
   function tituloBloque(bl, n){

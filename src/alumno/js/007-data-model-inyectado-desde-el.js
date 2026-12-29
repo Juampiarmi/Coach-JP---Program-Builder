@@ -2414,8 +2414,11 @@ document.addEventListener('click', function(ev){
   const b = ev.target && ev.target.closest ? ev.target.closest('.jp-ver-b') : null;
   if(b) jpSetVersion(b.getAttribute('data-ver'));
 });
+/* v118 · un bloque pegado en formato CrossFit / híbrido en un plan Sports trae weekItems[semana] === false en S2–S4: esa semana no está programada y el bloque no se muestra */
+function jpSinProgramarSemana(block, weekIdx){ return !!(weekIdx > 0 && block && Array.isArray(block.weekItems) && block.weekItems[weekIdx] === false); }
 function visibleBlocks(day){
-  const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []);
+  const wv = (typeof state !== 'undefined' && state && typeof state.currentWeek === 'number') ? state.currentWeek : 0;
+  const all = day.blocks.concat(day.finisher ? [day.finisher] : [], day.hyrox ? [day.hyrox] : []).filter(function(b){ return !jpSinProgramarSemana(b, wv); });
   var conSelector = jpSelectorVersionVisible(day);      /* v47: sin selector a la vista, el día muestra todos sus bloques */
   return all.filter(function(b){ return state.mode === 'complete' || !b.optional || !conSelector; });
 }
@@ -2424,6 +2427,7 @@ function visibleBlocks(day){
    sesión. Sin este chequeo, ese texto se mostraba tal cual — como si el bloque
    estuviera roto o vacío por error — en vez de leerse como algo intencional. */
 function esBloqueSinSemana(block, weekIdx){
+  if(jpSinProgramarSemana(block, weekIdx)) return true;      /* v118 */
   if(block.weekName && block.weekName[weekIdx] === '— Sin bloque esta semana —') return true;
   const arr = (block.weekItems && block.weekItems[weekIdx]) ? block.weekItems[weekIdx] : null;
   if(arr && arr.length === 1 && String(arr[0]).indexOf('No hay bloque asignado para este') === 0) return true;
@@ -2722,6 +2726,7 @@ function itemsDeSemana(block, weekIdx){
   if(weekIdx > 0 && Array.isArray(block.weekItems) && Array.isArray(block.weekItems[weekIdx]) && block.weekItems[weekIdx].length){
     return block.weekItems[weekIdx];
   }
+  if(jpSinProgramarSemana(block, weekIdx)) return [];      /* v118: semana «sin programar» (false): nunca hereda la Semana 1 */
   return block.items || [];
 }
 /* datos para la Story Card exclusiva de CrossFit: kg clave del bloque de
@@ -3100,6 +3105,7 @@ function renderMain(){
   html += renderFocoTecnico(day);
   html += '<div class="blocks-stack">';
   blocks.forEach(function(b, idx){ html += renderBlock(b, day, weekIdx, idx); });
+  if(!blocks.length && (day.blocks || []).length) html += '<div class="info-card jp-sin-prog" style="margin-top:0;"><p>' + escHtmlSafe(jpT('app.semana.sinprog')) + '</p></div>';      /* v118: semana sin programar */
   html += '</div>';
   html += renderContextoSesion();
   /* directiva de emergencia (rediseño F): la tarjeta de nutrición de la
