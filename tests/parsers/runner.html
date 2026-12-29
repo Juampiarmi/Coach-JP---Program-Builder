@@ -232,6 +232,7 @@
     v107:         { run: function(i){ return v107Caso(i); }, valor: function(r){ return r; } },
     v108:         { run: function(i){ return v108Caso(i); }, valor: function(r){ return r; } },
     v109:         { run: function(i){ return v109Caso(i); }, valor: function(r){ return r; } },
+    v116:         { run: function(i){ return v116Caso(i); }, valor: function(r){ return r; } },
     tplVersion:   { run: function(i){ return tplVersionCaso(i); }, valor: function(r){ return r; } },
     generoTitulos: { run: function(i){ return generoTitulos(i); }, valor: function(r){ return r; } },
     eliteBB:      { run: function(i){ return eliteCaso(i); }, valor: function(r){ return r; } },
@@ -4650,6 +4651,19 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
   }
   /* v92 · encabezado corto: se dibuja el bloque en la app del alumno real, se mide y se saca */
   /* v109 (borrador): vista FICHA del alumno, sobre el día activo del alumno de prueba compilado */
+  /* v116 · «Estandarizar con IA» del Builder: reglas del prompt y salida canónica usada tal cual (el estandarizador local la volvía a partir) */
+  function v116Caso(i){
+    if(typeof win.jpCfSysIA !== 'function' || typeof win.jpCfResumenCanon !== 'function') throw new Error('el Builder no expone jpCfSysIA / jpCfResumenCanon');
+    var T = window.JP_V116_CANON, sys = win.jpCfSysIA();
+    if(i.caso === 'prompt') return { formatoDia: /=== DÍA N: Título corto del día ===/.test(sys), etiquetas: ['[WARM-UP]', '[SKILL / STRENGTH]', '[WOD / METCON]', '[ACCESSORY / COOLDOWN]', '[2º TURNO · ENDURANCE]'].every(function(e){ return sys.indexOf(e) >= 0; }),
+      sinDuplicados: /UNA sola vez/.test(sys), unEsquema: /Un solo esquema de series o rondas por bloque/.test(sys), rondas: /Ronda 1: \.\.\./.test(sys) && /Nunca empieces una línea con «A:»/.test(sys),
+      notasATips: /Notas, Notes, NOTES/.test(sys), cargasEnTips: /cargas por nivel van siempre en \[COACHING TIPS\]/i.test(sys), sinInventar: /No inventes ni borres nada/.test(sys),
+      letrasComunes: /letras comunes/.test(sys), estandarTips: /COACHING TIPS OBLIGATORIOS/.test(sys) && /FORMATOS DE CROSSFIT/.test(sys) };
+    var r = win.jpCfResumenCanon(T), pr = win.parsearImportacion(T, false), loc = win.jpCfEstandarizar(T);
+    var bl = pr.dias.reduce(function(a, d){ return a.concat(d.bloques); }, []);
+    return { yaCanonico: !win.jpCfNecesita(T), intacto: r.texto === T.trim(), dias: r.dias, bloques: r.bloques, coach: r.coach,
+      titulos: bl.map(function(b){ return b.titulo || b.nombre || ''; }).join(' | '), elLocalLaParte: loc.bloques > r.bloques };
+  }
   function v109Caso(i){
     var w = alumnoWin(), d = w.document, F = w.jpFicha; if(!F) throw new Error('la app del alumno no expone jpFicha');
     var $ = function(s, r){ return [].slice.call((r || d).querySelectorAll(s)); }, tx = function(e){ return String(e ? e.textContent : '').replace(/\s+/g, ' ').trim(); }, ve = function(e){ return !!e && e.getClientRects().length > 0; };
@@ -4974,6 +4988,16 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
             ejerciciosIguales: ejc(HC[0]).length === 2 && ejc(HC[1]).length === 3 };
           var btB = secC[1].querySelector('.jp-fx-notab .jp-fx-tip'); if(btB){ btB.click(); var pnB = d.getElementById('jpFxTips'); out.abreNotaBloque = !!pnB && /tiene que ser duro/.test(tx(pnB)); F.cerrarTips(); }
         } finally { cbs.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'arrobaCF'){
+        /* v116 · la Tabla separa el nombre de la carga: «Front squats @ 70/47.5 kg», no «Front squats@ 70/47.5 kg» */
+        var AB = { id: 'tv116a', title: 'Speed intervals', category: 'metcon', cfPizarra: true, objective: '', tips: '', items: ['Every 5:00 x 4 sets:', '90s AMRAP:', '10 Front squats @ 70/47.5kg', '10 Box jumps @ 60/50cm', 'Max cal Echo bike'] };
+        var abB = d.createElement('div'); abB.className = 'block cat-metcon'; abB.setAttribute('data-block-id', AB.id); abB.innerHTML = '<div class="block-header"><span class="block-header-text">' + AB.title + '</span></div><div class="block-body"></div>';
+        dv.querySelector('.blocks-stack').appendChild(abB); w.jpPizarraCF(abB, AB, 0, 'dia1');
+        try{
+          F.poner('ficha'); F.pintar(); var Ha = F.filas(dv).filter(function(h){ return h.el === abB; })[0], eja = Ha ? Ha.filas.filter(function(f){ return f.tipo === 'ej'; }) : [], sa = $('.jp-fx > .jp-fx-blk', dv).slice(-1)[0];
+          var nms = eja.map(function(f){ return f.nombre + (f.carga ? ' ' + f.carga : ''); });
+          out = { nombres: nms.join(' | '), sinPegado: !/\S@/.test(nms.join(' ') + ' ' + tx(sa)), conEspacio: / @ 70\/47\.5/.test(tx(sa)) };
+        } finally { abB.remove(); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'metaLibre'){
         /* v115 · un bloque de formato libre (intervalos A / B) con el objetivo y los tips escritos dentro del texto: van al foquito, no quedan como renglones */
         var LB = { id: 'tv115c', title: 'Intervalos alternados', subtitle: 'Intervalos', category: 'metcon', modalidad: 'metcon', objective: '', tips: '', items: ['[OBJETIVO FISIOLÓGICO] Potencia aeróbica y tolerancia al cambio de tarea.', '[COACHING TIPS & ESTRATEGIA] Alternar A y B con 2 min de descanso entre bloques.', 'A. AMRAP 3 min: Assault Bike', '4x180s', 'Rest 120s', 'B. AMRAP 3 min: 15 T2B + 10 Box jumps + 5 Burpees', '4x180s', 'Rest 120s'] };

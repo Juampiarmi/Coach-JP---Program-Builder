@@ -56,7 +56,7 @@
   }
   var RX_X = /^(.*?)\s+[x×]\s+(.+)$/i;
   function filaTexto(el, nombreTxt){
-    var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\s*🔍\s*$/, '').replace(/^\/\/\s*/, '').replace(/(\d)(reps?|cal|kg|mts?)\b/gi, '$1 $2').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\(/g, '$1 (').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
+    var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\s*🔍\s*$/, '').replace(/^\/\/\s*/, '').replace(/(\d)(reps?|cal|kg|mts?)\b/gi, '$1 $2').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\(/g, '$1 (').replace(/(\S)@/g, '$1 @').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
     var m = RX_X.exec(t); if(m && m[2].length < 40){ f.nombre = m[1]; f.reps = m[2]; }
     var q = /^(\d+(?:[.,]\d+)?(?:[\/–-]\d+(?:[.,]\d+)?)?\s*(?:cal|m|mts|reps?|s|seg|min)?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(f.nombre);
     if(!f.reps && q){ f.reps = q[1]; f.nombre = q[2]; }
