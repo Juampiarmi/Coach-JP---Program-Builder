@@ -140,6 +140,7 @@
 <script src="cases-v109.js"></script>
 <script src="cases-v117.js"></script>
 <script src="cases-v118.js"></script>
+<script src="cases-v119.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -5053,6 +5054,40 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
             out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k80;
           } finally { st8.currentWeek = wk8; sb8.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
         }
+      } else if(i.caso === 'tablaLimpia119'){
+        /* v119 · Tabla limpia fuera de Bodybuilding: micro-etiquetas sin franja, consigna en pastilla, descanso como separador, carga sin corte */
+        var T9 = window.JP_V119_TEXTOS, sb9 = [], st9 = w.eval('state'), k90 = Object.keys(w.localStorage).sort().join('|'), disc9 = w.COACH_DISCIPLINA;
+        var bq9 = function(t){ return win.parsearImportacion(t, true).dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, false); }); };
+        var X9 = [bq9(T9.amrapDoble)[0], bq9(T9.forTime)[0], bq9(T9.series)[0], bq9(T9.every)[0]];
+        try{
+          X9.forEach(function(x, k){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', 'tv119' + k);
+            b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.titulo + '</span></div><div class="block-body"></div>';
+            dv.querySelector('.blocks-stack').appendChild(b); sb9.push(b); w.jpPizarraSports(b, { id: 'tv119' + k, title: x.titulo, subtitle: x.subtitulo || '', category: x.category, modalidad: x.modalidad, objective: '', tips: x.tips || '', items: x.items }, 0, 'dia1'); });
+          F.poner('ficha'); F.pintar();
+          var secDe = function(b){ var M = F.filas(dv), n = M.map(function(h){ return h.el; }).indexOf(b); return $('.jp-fx > .jp-fx-blk', dv)[n]; };
+          var A = secDe(sb9[0]), B = secDe(sb9[1]), C = secDe(sb9[2]);
+          var sepA = A ? $('.jp-fx-sep', A) : [], sepB = B ? $('.jp-fx-sep', B) : [], nomB = B ? $('.jp-fx-nom', B).filter(function(n){ return /thrusters/i.test(tx(n)); })[0] : null;
+          out = { amrapMx: !!A && A.classList.contains('jp-fx-mx'), amrapSinFranja: !!A && !A.querySelector('.jp-fx-lb'),
+            amrapSep: sepA.map(function(s){ return tx(s.querySelector('b')); }).join(','), amrapEntrePartes: sepA.length === 1 && !!sepA[0].nextElementSibling && sepA[0].nextElementSibling.classList.contains('jp-fx-sub') && !sepA[0].classList.contains('jp-fx-sep-fin'),
+            amrapSinGuion: !!A && !$('.jp-fx-vals', A).some(function(v){ return /[–—]/.test(tx(v)) || v.querySelector('[data-col="pausa"]'); }),
+            amrapEtiquetas: A ? $('.jp-fx-ml', A).map(tx).join(',') : '', sinCajaTactica: !!A && !A.querySelector('.jp-fx-rest') && !!B && !B.querySelector('.jp-fx-rest'),
+            forTimeEsq: B ? tx(B.querySelector('.jp-fx-esq')) : '', forTimeRotulo: B ? !/21-15-9/.test(tx(B.querySelector('.jp-fx-bt small'))) : false,
+            forTimeCierre: sepB.length === 1 && sepB[0].classList.contains('jp-fx-sep-fin') ? tx(sepB[0].querySelector('b')) : '', forTimeSinNota: !!B && !$('.jp-fx-nota', B).some(function(n){ return /21-15-9/.test(tx(n)); }),
+            cargaEntera: F.sinCorte('8 DB Snatch @ 22,5 kg') + ' | ' + F.sinCorte('Thrusters 43/29 kg') + ' | ' + F.sinCorte('5 Barbell press'), textoNombre: nomB ? tx(nomB) : '',
+            cargaCelda: nomB ? tx(nomB.closest('.jp-fx-row').querySelector('[data-col="carga"]')).replace(/^CARGA \/ %/, '') : '',
+            seriesIgual: !!C && !C.classList.contains('jp-fx-mx') && !!C.querySelector('.jp-fx-lb') && !C.querySelector('.jp-fx-ml') };
+          var E = secDe(sb9[3]); out.every = !!E && E.classList.contains('jp-fx-mx') && !E.querySelector('.jp-fx-lb') && !$('.jp-fx-vals', E).some(function(v){ return /[–—]/.test(tx(v)); }) ? $('.jp-fx-ml', E).map(tx).join(',') : '';
+          out.cargaNombre = ['DB Snatch @ 22,5 kg', 'Thrusters @ 43/29 kg', '5 Barbell strict press + 10 Australian pull ups', 'Clean @ 80% max hoy'].map(function(n){ var r = F.cargaDelNombre(n); return r.nombre + '|' + r.carga; }).join(' ; ');
+          var marco = function(sec){ var r = sec && sec.querySelector('.jp-fx-row'); if(!r) return ''; r.classList.add('jp-fx-foco'); var o = w.getComputedStyle(r).outlineStyle, a = w.getComputedStyle(r, '::after').content; r.classList.remove('jp-fx-foco'); return o + '|' + (a && a !== 'none' ? 'marca' : 'sin'); };
+          out.filaActiva = marco(A) + ' / ' + marco(C);
+          var hoja9 = ''; var pr9 = w.print; w.print = function(){}; try{ var hj9 = F.imprimir(); hoja9 = hj9 ? tx(hj9) : ''; } finally { w.print = pr9; w.dispatchEvent(new w.Event('afterprint')); }
+          out.hojaConConsigna = /21-15-9/.test(hoja9);
+          w.COACH_DISCIPLINA = 'crossfit'; F.pintar(); var C2 = secDe(sb9[2]);
+          out.crossfitTodo = !!C2 && C2.classList.contains('jp-fx-mx') && !C2.querySelector('.jp-fx-lb');
+          w.COACH_DISCIPLINA = disc9; F.pintar();
+          out.vuelveSports = !!secDe(sb9[2]) && !secDe(sb9[2]).classList.contains('jp-fx-mx');
+          out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k90;
+        } finally { w.COACH_DISCIPLINA = disc9; sb9.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'importadorDuplicado'){
         var TL = window.JP_V113_TEXTOS.lista, TS = window.JP_V113_TEXTOS.sesion, pi = function(t){ return win.parsearImportacion(t, true); };
         var rd = pi(TL + '\n\n' + TL), rc = pi(TS + '\n\n' + TL), cnt = function(r){ return r.dias.length + '|' + r.dias.reduce(function(n, x){ return n + x.bloques.length; }, 0); };
