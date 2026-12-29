@@ -1045,9 +1045,24 @@ function readinessResumenTxt(sleepVal, stressVal, zonas){
    animación): [ 🎯 DIRECTIVA TÁCTICA · FOCO TÉCNICO ] ▾ + una línea de
    previsualización truncada en titanio -- el Bloque 1 queda visible de
    entrada sin tener que scrollear el foco completo. */
+/* v117 · las marcas del pegado («[NOMBRE DEL DÍA]», «[FOCO DEL COACH]») nunca llegan a la vista; el foco se titula con el nombre del día activo
+   y la pestaña muestra ese título cuando la etiqueta es la de fábrica («Sesión 1»). Solo lectura: el plan guardado no cambia. */
+function jpSinMarcasDia(s){
+  return String(s == null ? '' : s)
+    .replace(/\[\s*(?:nombre\s+del\s+d[ií]a|foco(?:\s+del\s+coach|\s+t[eé]cnico|\s+t[aá]ctico)?(?:\s+del\s+d[ií]a)?)\s*(?:[-–—:]\s*)?([^\]]*)\]\s*[:\-–—]?\s*/gi, '$1 ')
+    .replace(/^\s*(?:nombre\s+del\s+d[ií]a|foco\s+del\s+coach)\s*[:\-–—]\s*/i, '').replace(/[ \t]{2,}/g, ' ').trim();
+}
+function jpEtiquetaDia(d){
+  var l = String(d && d.label || '').trim(), t = jpSinMarcasDia(d && d.title);
+  return (/^sesi[oó]n\s+\d+$/i.test(l) && t) ? t : jpSinMarcasDia(l);
+}
+function jpTituloFoco(day){
+  var ft = String(day.focusTitle || '').trim();
+  return (!ft || /^foco\s+t[eé]cnico\s+del\s+d[ií]a$/i.test(ft)) ? (jpSinMarcasDia(day.title) || 'Foco técnico del día') : jpSinMarcasDia(ft);
+}
 function renderFocoTecnico(day){
   if(!day.focusText) return '';
-  var preview = String(day.focusText).replace(/\s+/g, ' ').trim();
+  var preview = jpSinMarcasDia(day.focusText).replace(/\s+/g, ' ').trim();
   if(preview.length > 72) preview = preview.slice(0, 72).trim() + '…';
   return '<details class="jp-foco-acc">' +
     '<summary class="jp-foco-acc-summary">' +
@@ -1059,8 +1074,8 @@ function renderFocoTecnico(day){
     '<div class="jp-foco-acc-body">' +
       '<div class="rdy-foco">' +
         '<div class="rdy-foco-badge">🎯 FOCO DEL DÍA</div>' +
-        '<div class="rdy-foco-title">' + (day.focusTitle||'Foco Técnico del Día') + '</div>' +
-        '<p class="rdy-foco-text">' + day.focusText + '</p>' +
+        '<div class="rdy-foco-title">' + jpTituloFoco(day) + '</div>' +
+        '<p class="rdy-foco-text">' + jpSinMarcasDia(day.focusText) + '</p>' +
       '</div>' +
     '</div>' +
   '</details>';
@@ -1092,8 +1107,8 @@ function renderReadinessCard(weekIdx, day){
   const focoHtml = day.focusText ? (
     '<div class="rdy-foco">' +
       '<div class="rdy-foco-badge">🎯 FOCO DEL DÍA</div>' +
-      '<div class="rdy-foco-title">' + (day.focusTitle||'Foco Técnico del Día') + '</div>' +
-      '<p class="rdy-foco-text">' + day.focusText + '</p>' +
+      '<div class="rdy-foco-title">' + jpTituloFoco(day) + '</div>' +
+      '<p class="rdy-foco-text">' + jpSinMarcasDia(day.focusText) + '</p>' +
     '</div>'
   ) : '';
   return '<details class="readiness-card' + (completo?' rdy-done':'') + '" id="readinessCard">' +
@@ -2290,11 +2305,12 @@ function dayBlockIds(day){
 }
 function renderDayTabs(){
   weekTabsEl.innerHTML = DAYS.map(function(d){
+    const lbDia = jpEtiquetaDia(d);
     const isActive = d.id === state.currentDay;
     const isDone = isDayDone(state.currentWeek, d.id);
-    return '<div class="day-tab' + (isActive?' active':'') + (isDone?' completed-day':'') + (d.optional?' is-optional':'') + '" data-day="' + d.id + '" title="' + escHtmlSafe(d.short + (d.label ? ' \u00b7 ' + d.label : '')) + '">' +
+    return '<div class="day-tab' + (isActive?' active':'') + (isDone?' completed-day':'') + (d.optional?' is-optional':'') + '" data-day="' + d.id + '" title="' + escHtmlSafe(d.short + (lbDia ? ' \u00b7 ' + lbDia : '')) + '">' +
       '<span class="tab-name">' + d.short + '</span>' +
-      '<span class="tab-label">' + d.label + '</span>' +
+      '<span class="tab-label">' + escHtmlSafe(lbDia) + '</span>' +
       '<span class="day-dot"></span>' +
     '</div>';
   }).join('');
@@ -2372,7 +2388,7 @@ function jpNombreBloqueCorto(b){
 function jpVersionHtml(day){
   const comp = jpBloquesComplementarios(day), ext = state.mode === 'complete';
   const hint = !comp.length ? jpT('app.ver.h.igual')
-    : (ext ? jpT('app.ver.h.ext', { n: comp.length }).replace(/(s)/g, comp.length === 1 ? '' : 's')
+    : (ext ? jpT('app.ver.h.ext', { n: comp.length }).replace(/\(s\)/g, comp.length === 1 ? '' : 's').replace(/\(es\)/g, comp.length === 1 ? '' : 'es')      /* v117: solo el «(s)» literal; antes /(s)/ borraba todas las «s» («Seión … uma») */
            : jpT('app.ver.h.std', { n: comp.map(jpNombreBloqueCorto).filter(Boolean).slice(0, 3).join(', ') || comp.length }));
   const btn = function(modo, tit, min, on){
     return '<button type="button" class="jp-ver-b' + (on ? ' on' : '') + '" data-ver="' + modo + '" aria-pressed="' + (on ? 'true' : 'false') + '"><b>' + tit + '</b> <i aria-hidden="true">·</i> <span>' + min + '</span></button>';
@@ -3039,7 +3055,7 @@ function renderMain(){
      escribió entre paréntesis) en su propia línea naranja táctico con
      prefijo "// ". CrossFit nunca ve esto (.day-header sigue oculto por
      completo vía body.cf-disc .day-header{display:none}, sin tocar). */
-  const partesTitulo = splitTituloSesionSports(day.title, day.dayNum);
+  const partesTitulo = splitTituloSesionSports(jpSinMarcasDia(day.title), day.dayNum);
   /* directiva maestra ("Homologación estricta Bodybuilding = CrossFit") --
      la barra táctica colapsable [ ⚡ BRIEFING DEL COACH ▾ ] ya no es sólo
      de CrossFit: queda unificada para ambas disciplinas, justo debajo de
@@ -3048,7 +3064,7 @@ function renderMain(){
   if(window.COACH_DISCIPLINA !== 'crossfit' && day.briefing){
     html += '<details class="tactical-briefing"><summary class="tb-summary">' +
       '<span class="tb-ic">⚡</span><span class="tb-label">Briefing del Coach</span><span class="tb-chev">▾</span>' +
-      '</summary><div class="tb-body">' + day.briefing + '</div></details>';
+      '</summary><div class="tb-body">' + jpSinMarcasDia(day.briefing) + '</div></details>';
   }
   html += '<div class="day-header">';
   html += '<div><div class="jp-session-pretag">' + day.short + ' · SEMANA ' + (weekIdx + 1) + '</div>';
@@ -3066,7 +3082,7 @@ function renderMain(){
   if(window.COACH_DISCIPLINA === 'crossfit' && day.briefing){
     html += '<details class="tactical-briefing"><summary class="tb-summary">' +
       '<span class="tb-ic">⚡</span><span class="tb-label">Briefing del Coach</span><span class="tb-chev">▾</span>' +
-      '</summary><div class="tb-body">' + day.briefing + '</div></details>';
+      '</summary><div class="tb-body">' + jpSinMarcasDia(day.briefing) + '</div></details>';
   }
   /* directiva (reajuste UI): el check-in de entrada vivía al fondo de la
      pantalla, después de las notas metodológicas, perdiendo su función de

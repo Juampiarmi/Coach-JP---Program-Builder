@@ -57,7 +57,11 @@
   var RX_X = /^(.*?)\s+[x×]\s+(.+)$/i;
   function filaTexto(el, nombreTxt){
     var t = String(nombreTxt != null ? nombreTxt : plano(el)).replace(/\s*🔍\s*$/, '').replace(/^\/\/\s*/, '').replace(/(\d)(reps?|cal|kg|mts?)\b/gi, '$1 $2').replace(/([A-Za-zÁÉÍÓÚáéíóúñ])\(/g, '$1 (').replace(/(\S)@/g, '$1 @').trim(), f = { tipo: 'ej', cod: '', nombre: t, sub: '', sets: '', reps: '', carga: '', pausa: '', el: el };
-    var m = RX_X.exec(t); if(m && m[2].length < 40){ f.nombre = m[1]; f.reps = m[2]; }
+    /* v117: «5x3 Back Squat @ 80%», «Back Squat 5x3 @ 80%» y el complejo «5x(1+1) Hang Power Snatch + Overhead Squat»: series, reps y carga van a sus columnas */
+    var sxr = /^(\d{1,2})\s*[x×]\s*(\(\s*\d{1,2}(?:\s*\+\s*\d{1,2})+\s*\)|\d+(?:\s*[-–]\s*\d+)?(?:\s*(?:s|seg|m|cal)\b)?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(t);
+    if(!sxr){ var sxq = /^([A-Za-zÁÉÍÓÚÑáéíóúñ].*?)\s+(\d{1,2})\s*[x×]\s*(\(\s*\d{1,2}(?:\s*\+\s*\d{1,2})+\s*\)|\d+(?:\s*[-–]\s*\d+)?)(\s*@.*)?$/i.exec(t); if(sxq) sxr = [sxq[0], sxq[2], sxq[3], sxq[1] + (sxq[4] || '')]; }
+    if(sxr){ f.sets = sxr[1]; f.reps = sxr[2].replace(/[()\s]/g, ''); f.nombre = sxr[3].trim(); var at0 = /^(.*?\S)\s*@\s*(.+)$/.exec(f.nombre); if(at0){ f.nombre = at0[1]; f.carga = at0[2]; } }
+    var m = sxr ? null : RX_X.exec(t); if(m && m[2].length < 40){ f.nombre = m[1]; f.reps = m[2]; }
     var q = /^(\d+(?:[.,]\d+)?(?:[\/–-]\d+(?:[.,]\d+)?)?\s*(?:cal|m|mts|reps?|s|seg|min)?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ].*)$/i.exec(f.nombre);
     if(!f.reps && q){ f.reps = q[1]; f.nombre = q[2]; }
     var at = /^(.*?)\s*@\s*(.+)$/.exec(f.reps || ''); if(at){ f.reps = at[1]; f.carga = at[2]; }
@@ -78,9 +82,14 @@
       var rest = r.querySelector('.jp-cf-rest[data-rest-sec]');
       if(rest){ if(out.length && !out[out.length - 1].pausa){ out[out.length - 1].pausa = seg(rest.getAttribute('data-rest-sec')); out[out.length - 1].restBtn = rest; } else out.push({ tipo: 'pausa', nombre: 'Pausa', pausa: seg(rest.getAttribute('data-rest-sec')), restBtn: rest, el: r }); return; }
       if(r.matches('.jp-cf-micro-row')){ out.push({ tipo: 'nota', texto: plano(r), el: r }); return; }
+      /* v117: la cabecera «3 Rounds» que la tarjeta ya muestra arriba va a la columna SETS (no es un ejercicio); «[ MIN 2 ] 10 Toes to Bar» es la estación 2 */
+      if(r.matches('.jp-cf-header')){ var mh = /^\W*(\d+(?:\s*[-–]\s*\d+)?)\s*(?:sets?|series|rounds?|rondas?)\b\s*:?\s*$/i.exec(plano(r)); if(mh){ if(!sets) sets = mh[1].replace(/\s+/g, ''); return; } if(r.matches('.jp-ux-oculto')) return; }
+      var mn = r.querySelector('.jp-cf-min'), est = mn ? (/(\d+(?:\s*[-–]\s*\d+)?)/.exec(plano(mn)) || [])[1] : '';
       var t = plano(r).replace(/\bINICIAR REST.*$/i, '').trim(); if(!t) return;
       if(/:\s*$/.test(t) && t.length < 60){ out.push({ tipo: 'sub', texto: t.replace(/:\s*$/, ''), el: r }); return; }
+      if(mn) t = t.replace(plano(mn), '').trim();
       var f = filaTexto(r, t);
+      if(est){ f.cod = 'MIN ' + est.replace(/\s+/g, ''); }
       if(!f.reps && !f.carga && t.length > 38 && !/\d/.test(t.slice(0, 4))){ out.push({ tipo: 'nota', texto: t, el: r }); return; }
       if(sets && !f.sets) f.sets = sets.replace(/\s+/g, ''); out.push(f);
     });

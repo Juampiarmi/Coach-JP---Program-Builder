@@ -232,7 +232,8 @@
           } else {
             var nS = en.subs.length;
             cu += '<div class="jp-sb-biset jp-fl-bis"><div class="jp-sb-bracket">' + en.subs.map(function(sb, k){
-              var idS = s.cod ? s.cod + String.fromCharCode(97 + k) : en.letra + (k + 1), ult = k === nS - 1;
+              /* v117: A1 / A2 solo en un biset de verdad; las estaciones de unas rondas, un EMOM o un WOD se numeran 01, 02… */
+              var idS = s.cod ? s.cod + String.fromCharCode(97 + k) : ((s.rondas || /^(?:emom|every|amrap|fortime|chipper|tabata|onoff)$/.test(s.fmt || '')) ? ('0' + (++n)).slice(-2) : en.letra + (k + 1)), ult = k === nS - 1;
               reg.push({ grp: 'b' + idx, gn: nS, idx: 'b' + idx + 's' + k, nombre: sb.nombre, sets: en.rondas, reps: sb.reps, rp: sb.rp && sb.rp.length === en.rondas ? sb.rp : undefined, carga: sb.carga, u: sb.unidad !== 'reps' ? sb.unidad : '', rir: sb.rir, r: ult ? (rest || -1) : -1, tec: '', uni: sb.uni, modo: sb.modo, lb: 'Ronda' });
               return '<div class="jp-sb-subex-resumen" data-rest-sec="' + (ult ? rest : 0) + '"><div class="jp-sb-subex-head"><span class="jp-sb-letra">' + h(idS) + '</span><span class="jp-sb-subex-tit">' + nom(sb.nombre) + '</span>' + cambio('b' + idx + 's' + k, sb.nombre, sb.cambio) + '</div>' +
                 (sb.y.cant && sb.y.cant.v && !(sb.rp && s.esquema) ? '<div class="jp-fl-q">' + cantHtml(sb.y) + '</div>' : '') + detalle(sb.y) + '</div>';

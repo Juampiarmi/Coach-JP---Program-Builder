@@ -259,8 +259,12 @@
   /* ---------- 7 · fila del bloque y del día ---------- */
   function estado(b){
     var c = esCF() ? (b.cfCierre || {}) : { objetivo: b.objective, tips: b.tips };
-    var t = String(c.tips || '').split('\n').filter(function(l){ return l.trim(); }).length;
-    return (String(c.objetivo || '').trim() ? 'Objetivo cargado' : 'Falta el objetivo') + ' · ' + (t ? t + (t === 1 ? ' tip' : ' tips') : 'sin tips');
+    var t = String(c.tips || '').split('\n').filter(function(l){ return l.trim(); }).length, p = [];
+    /* v117: dice lo que hay cargado (objetivo, tips, escalado), sin el aviso «Falta el objetivo · sin tips» */
+    if(String(c.objetivo || '').trim()) p.push('Con objetivo');
+    if(t) p.push(t + (t === 1 ? ' tip' : ' tips'));
+    if(String(c.escalado || '').trim()) p.push('escalado');
+    return p.length ? p.join(' · ') : 'Objetivo y tips: opcionales';
   }
   function filaBloque(b){ return editable(b) ? '<div class="jpg7" data-b7="' + esc(b.id) + '"><button type="button" data-jpg="copiar">Copiar para Gemini</button><button type="button" data-jpg="pegar">Pegar respuesta</button><small>' + esc(estado(b)) + '</small></div>' : ''; }
   function filaDia(){ return bloquesDia().some(conTexto) ? '<div class="jpg7 dia"><span>Objetivos y tips del día</span><button type="button" data-jpg="copiar-dia">Copiar día para Gemini</button><button type="button" data-jpg="pegar-dia">Pegar respuesta del día</button></div>' : ''; }

@@ -7146,7 +7146,8 @@ function impModalidadSB(b, tag){
   const principal = (tit + ' ' + primeraLinea).toLowerCase();
   const esCoreEj = esCoreExplicitoSB(principal);
   if(/core|estabilidad/.test(tg)) return 'core';
-  if(/accesor/.test(tg)) return esCoreEj ? 'core' : 'hipertrofia';
+  if(/accesor|accessory|cool\s*-?\s*down|enfriamiento/.test(tg)) return esCoreEj ? 'core' : 'accesorio';      /* v117: «[ACCESSORY / COOLDOWN]» es Carga · Accesorio, no Hipertrofia */
+  if(/2\s*[ºo°]?\s*turno|endurance/.test(tg)) return 'metcon';
   if(/calent|warm|activaci/.test(tg)) return 'calentamiento';
   const txt = (tg + ' ' + principal);
   if(!/hipertrof|fuerza/.test(tg) && esBloqueAcondSB(b.items)) return 'metcon';      /* v114 */
@@ -7214,7 +7215,7 @@ const IMP_SINONIMOS = [
   { rx:/^(?:warm ?up|calentamiento|entrada en calor|activacion|movilidad|prehab\w*|preparacion)$/, fase:'warmup' },
   { rx:/^(?:fuerza|strength|skill|principal|carga|hipertrofia|hypertrophy|piramide|pyramid|biset|superset|super serie|superserie|triset)$/, fase:'strength' },
   { rx:/^(?:wod|metcon|met con|amrap|emom|for time|chipper|tabata|finisher|finalizador|cierre|acondicionamiento(?: metabolico)?|conditioning|intervalos?|hiit)$/, fase:'metcon' },
-  { rx:/^(?:accesorios?|accessory|core|estabilidad|abdominales|abs|aislamiento|cool ?down|enfriamiento|vuelta a la calma|estiramientos?|flexibilidad)$/, fase:'accessory' },
+  { rx:/^(?:accesorios?|accessory|core|estabilidad|abdominales|abs|aislamiento|cool ?down|enfriamiento|vuelta a la calma|estiramientos?|flexibilidad|zona media|core \/ zona media|zona media \/ core)$/, fase:'accessory' },      /* v117: CORE / ZONA MEDIA */
   { rx:/^(?:cardio|zona 2|z2|running|bici|bike|cinta|hyrox|stations?)$/, fase:'cardio' },
   { rx:/^(?:endurance|2 ?turno.*)$/, fase:'endurance' }
 ];
@@ -7238,6 +7239,89 @@ function impSplitTag(tag){
     }
   }
   return { tag: t, titulo: '' };
+}
+/* ============================================================
+   v117 · LIMPIEZA DEL PEGADO (CrossFit y Sports, antes del parser de siempre)
+   - etiquetas con error de tipeo: «[FMOM]», «[EMON]», «[AMRPA]», «[METCOM]» se leen como la modalidad que se quiso escribir (con aviso)
+   - «[EMOM] 12 min» -> «[EMOM] EMOM 12 min»: el título dice la modalidad y el formato sale de ahí
+   - renglón a renglón dentro de un bloque (impLineaV117): prefijos «A.», «B.», «Ronda 1:» fuera del nombre; «Build up sets:» y «(any)» a los tips;
+     complejos «5x(1+1)» / «5x1+1» en una sola fila; un esquema suelto «21-15-9» de un WOD pasa al título
+   Solo texto: no se guarda nada ni se toca ningún plan. */
+const IMP_TAG_TYPO = [
+  { rx:/^(?:fmom|emon|enom|e\s+mom|emmo|eomm|emo|eom)$/i, ok:'EMOM' },
+  { rx:/^(?:amrpa|armap|amarp|amprap|amarap)$/i,          ok:'AMRAP' },
+  { rx:/^(?:metcom|mecton|metocn|metcno)$/i,              ok:'METCON' }
+];
+const IMP_RX_TAG_MODAL = /^(emom|e\d+mom|amrap|tabata|for\s*time)$/i;
+function impCorregirTags(texto){
+  const avisos = [];
+  const out = String(texto == null ? '' : texto).split(/\r?\n/).map(l => {
+    const m = /^(\s*[^\[\]\wÁÉÍÓÚáéíóúñÑ]*\[\s*)([^\]]+?)(\s*\])(.*)$/.exec(l);
+    if(!m) return l;
+    let tag = m[2].trim(), resto = m[4];
+    const ty = IMP_TAG_TYPO.find(x => x.rx.test(tag));
+    if(ty){ avisos.push('«[' + tag + ']» se leyó como [' + ty.ok + ']'); tag = ty.ok; }
+    const mm = IMP_RX_TAG_MODAL.exec(tag), r = resto.replace(/^[\s:.\-–—|]+/, '').trim();
+    if(mm && r && /^\d+(?:[.,]\d+)?\s*(?:min(?:utos?|utes?)?|mins?|'|rondas?|rounds?)\b/i.test(r) && !IMP_RX_TAG_MODAL.test(r.split(/\s+\d/)[0])) resto = ' ' + tag.toUpperCase().replace(/\s+/g, ' ') + ' ' + r;
+    return ty || resto !== m[4] ? m[1] + tag + m[3] + resto : l;
+  });
+  return { texto: out.join('\n'), avisos: avisos };
+}
+const IMP_RX_ESQUEMA = /^\d{1,3}(?:\s*[-–]\s*\d{1,3}){2,}$/;
+const IMP_RX_COMPLEJO = /(^|\s)(\d{1,2})\s*[x×]\s*\(?\s*(\d{1,2}(?:\s*\+\s*\d{1,2})+)\s*\)?(?=\s|$|@|\|)/i;
+const IMP_RX_ANY = /\s*\(\s*(?:any|cualquiera|a\s+elecci[oó]n)\s*\)/i;
+function impTipBloque(bloque, tx){
+  bloque.cierre = bloque.cierre || {};
+  const ya = String(bloque.cierre.tips || '');
+  if(ya.split('\n').indexOf(tx) < 0) bloque.cierre.tips = (ya ? ya + '\n' : '') + tx;
+}
+/* «Hang Power Snatch + Overhead Squat» con «1+1» -> «1 Hang Power Snatch + 1 Overhead Squat» */
+function impComplejoTexto(nombre, reps){
+  const ns = String(nombre || '').split(/\s*\+\s*/).map(x => x.trim()).filter(Boolean), rs = String(reps || '').split(/\s*\+\s*/);
+  return ns.length === rs.length && ns.length > 1 ? ns.map((n, k) => rs[k] + ' ' + n).join(' + ') : reps.replace(/\s+/g, '') + ' por serie';
+}
+function impNombreDeLinea(t){
+  return String(t || '').replace(/^min(?:uto)?s?\s*\d+\s*[:\-–]\s*/i, '').replace(/\s*@.*$/, '').replace(/\|.*$/, '')
+    .replace(/^\d+(?:[.,]\d+)?(?:\s*[x×]\s*\(?[\d+\s-]+\)?)?\s*(?:cal(?:or[ií]as)?(?!\s+(?:bike|row|ski|erg|assault|echo))|m|mts?|km|reps?|s|seg|min)?\s+/i, '').replace(/\s+\d+\s*[x×]\s*\S+\s*$/, '').trim();
+}
+/* un renglón de ejercicio dentro de un bloque: devuelve el renglón limpio, o null si era una marca que pasó a los tips */
+function impLineaV117(t, bloque, sports){
+  if(!bloque || !t || /^[^\[\]A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ]*\[/.test(t)) return t;
+  let s = t;
+  const mb = /^(?:[A-F][.)]\s*)?build[\s-]*ups?(?:\s+(?:sets?|series|to))?\b\s*:?\s*(.*)$/i.exec(s);
+  if(mb){
+    impTipBloque(bloque, 'Build up: subí la carga serie a serie hasta la indicada.');
+    if(!mb[1].trim()) return null;
+    s = mb[1].trim();
+  }
+  if(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/.test(s) && sports) bloque.numerado = true;      /* «A. … / B. …» bajo una misma etiqueta: un solo bloque con sus ejercicios */
+  s = s.replace(/^[A-F]\.\s+(?=[A-Za-zÁÉÍÓÚÑ(])/, '').replace(/^(?:ronda|round)\s*\d+\s*[:.\-–]\s+(?=\S*[A-Za-z])/i, '');
+  /* CrossFit: «3 rondas:» suelto es la estructura del bloque; la app del alumno la lee como «3 Rounds» (cabecera y columna SETS de la tabla), nunca como nota suelta */
+  if(!sports){ const mr = /^(\d{1,2})\s*(?:rondas?|vueltas|rounds?)\s*:?$/i.exec(s.trim()); if(mr) return mr[1] + ' Rounds'; }
+  if(IMP_RX_ESQUEMA.test(s.trim()) && (bloque.fase === 'metcon' || /for\s*time|\brft\b|chipper|rondas?/i.test(String(bloque.titulo || '') + ' ' + String(bloque.tag || '')))){
+    const esq = s.trim().replace(/\s*[-–]\s*/g, '-');
+    if(String(bloque.titulo || '').indexOf(esq) < 0) bloque.titulo = (String(bloque.titulo || '').trim() + ' ' + esq).trim();
+    return null;
+  }
+  if(IMP_RX_ANY.test(s)){
+    s = s.replace(IMP_RX_ANY, '').replace(/\s{2,}/g, ' ').trim();
+    const nm = impNombreDeLinea(s);
+    impTipBloque(bloque, (nm ? nm + ': ' : '') + 'a elección (any).');
+  }
+  const mc = IMP_RX_COMPLEJO.exec(s);
+  if(mc && sports && !/[A-Za-zÁÉÍÓÚáéíóúñ]{3,}/.test(s.replace(mc[0], '').replace(/@.*$|\|.*$/, ''))){      /* «5x(1+1) @ 60-70%» debajo del nombre */
+    const ult = bloque.items.filter(x => typeof x === 'string').pop() || '', rc = mc[3].replace(/\s+/g, '');
+    impTipBloque(bloque, 'Complejo: ' + (/\+/.test(ult) ? impComplejoTexto(ult, rc) : rc) + ' por serie.');
+    return s.replace(mc[0], mc[1] + mc[2] + 'x1').trim();
+  }
+  if(mc && /\+/.test(s.replace(mc[0], ''))){
+    const reps = mc[3].replace(/\s+/g, '');
+    if(sports){
+      s = s.replace(mc[0], mc[1] + mc[2] + 'x1').replace(/\s{2,}/g, ' ').trim();
+      impTipBloque(bloque, 'Complejo: ' + impComplejoTexto(impNombreDeLinea(s), reps) + ' por serie.');
+    } else s = s.replace(mc[0], mc[1] + mc[2] + 'x(' + reps + ')');
+  }
+  return s;
 }
 function impFaseDeTag(tag){
   const t = String(tag || '').replace(/\s+/g, ' ').trim();
@@ -7528,7 +7612,7 @@ function impNormalizarColumnas(texto, cf){
   const esEsf = q => /^(?:rpe|rir|tempo)\s*[:=]?\s*\d/i.test(q) || /^@\s*\S/.test(q) || /^\d+(?:[.,]\d+)?\s*(?:kg|lbs?|%)/i.test(q);
   const esRest = q => /^(?:rest|desc(?:anso)?|pausa|recuperaci[oó]n)\b\s*[:=]?\s*\d/i.test(q) || /^(?:\d+\s*:\s*\d\d|\d+(?:[.,]\d+)?\s*(?:s|seg(?:undos?)?|segs?|min(?:utos?)?|'|"))$/i.test(q);
   const esSinPausa = q => /^(?:sin\s+(?:pausa|descanso)|0\s*s?|no\s+rest)$/i.test(q);
-  let notas = [], rests = [];
+  let notas = [], rests = [], esqBloque = '';
   /* CrossFit (v114): la pausa no queda como renglón suelto entre ejercicios; la de cada estación, si difiere de la última, va a los tips del bloque; la última cierra el bloque como «Rest Ns» */
   const volcarRest = () => {
     if(!rests.length) return;
@@ -7541,13 +7625,27 @@ function impNormalizarColumnas(texto, cf){
   const volcar = () => { if(cf) volcarRest(); if(notas.length){ out.push('[COACHING TIPS & ESTRATEGIA]'); notas.forEach(n => out.push(n)); notas = []; } };
   src.split(/\r?\n/).forEach(l => {
     const t = String(l).trim(); let m;
-    if((m = RX_HEAD.exec(t))){ volcar(); out.push('[BLOQUE ' + m[1] + '] ' + m[2].trim() + (m[3].trim() ? ' ' + m[3].trim() : '')); return; }
-    if(/^[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ\[]*\[|^[\s#*_=>~-]*bloque\s*\d|^[\s#*_=>~-]*d[ií]a\s*\d|^[-=]{3,}/i.test(t)){ volcar(); out.push(l); return; }
+    if((m = RX_HEAD.exec(t))){ volcar(); esqBloque = ''; out.push('[BLOQUE ' + m[1] + '] ' + m[2].trim() + (m[3].trim() ? ' ' + m[3].trim() : '')); return; }
+    if(/^[^A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ\[]*\[|^[\s#*_=>~-]*bloque\s*\d|^[\s#*_=>~-]*d[ií]a\s*\d|^[-=]{3,}/i.test(t)){ volcar(); if(!/^[^\[]*\[\s*(?:objetivo|coaching|tips?|escalado|pacing|nota)/i.test(t)) esqBloque = ''; out.push(l); return; }
     m = t.indexOf('|') > 0 ? RX_EJ.exec(t) : null;
     if(!m || /^(?:rest|descanso|pausa|tempo|rpe|rir|nota|obs)\b/i.test(m[3])){ out.push(l); return; }
-    const nom = m[3].trim(), fs = m[4].split('|').map(x => x.trim()).filter(Boolean), pre = (m[1] || m[2] || '').replace(/\s+/g, '').replace(/^([A-F]\d+)[.)]?$/i, (q, a) => a.toUpperCase() + '. ');
+    let nom = m[3].trim(); const fs = m[4].split('|').map(x => x.trim()).filter(Boolean), pre = (m[1] || m[2] || '').replace(/\s+/g, '').replace(/^([A-F]\d+)[.)]?$/i, (q, a) => a.toUpperCase() + '. ');
     let dosis = '', k = 0;
-    if(fs[0] && esSxR(fs[0])){ dosis = fs[0].replace(/\s*[x×]\s*/i, 'x').replace(/^(\d+x)(.+)$/, (q, a, b) => a + UNI(b)); k = 1; }
+    if(IMP_RX_ANY.test(nom)){ nom = nom.replace(IMP_RX_ANY, '').trim(); notas.push(nom + ': a elección (any).'); }      /* v117 */
+    /* v117: «Thrusters | 21-15-9 | @ 43/29 kg»: el esquema va una sola vez arriba del bloque y el ejercicio queda con su carga */
+    if(fs[0] && /^\d{1,3}(?:\s*[-–]\s*\d{1,3}){2,}$/.test(fs[0])){
+      const esq = fs[0].replace(/\s*[-–]\s*/g, '-'), kg = [], ns2 = [];
+      fs.slice(1).forEach(x => { if(/^\d+(?:[.,]\d+)?(?:\s*\/\s*\d+(?:[.,]\d+)?)?\s*(?:kg|lbs?|%)/i.test(x) || /^@/.test(x)) kg.push(x.replace(/^@\s*/, '')); else if(!esRest(x) && !esSinPausa(x)) ns2.push(x); });
+      if(esqBloque !== esq){ out.push(esq); esqBloque = esq; }
+      out.push(pre + nom + (kg.length ? ' @ ' + kg.join(' / ') : '')); if(ns2.length) notas.push(nom + ': ' + ns2.join(' · ')); return;
+    }
+    /* v117: complejo «5 | 1+1» -> «5x(1+1)» */
+    if(fs[0] && fs[1] && esSeries(fs[0]) && /^\(?\s*\d{1,2}(?:\s*\+\s*\d{1,2})+\s*\)?$/.test(fs[1])){
+      const rc = fs[1].replace(/[()\s]/g, ''); k = 2;
+      if(cf) dosis = parseInt(fs[0], 10) + 'x(' + rc + ')';
+      else { dosis = parseInt(fs[0], 10) + 'x1'; notas.push('Complejo: ' + impComplejoTexto(nom, rc) + ' por serie.'); }      /* Sports: 1 repetición del complejo por serie */
+    }
+    else if(fs[0] && esSxR(fs[0])){ dosis = fs[0].replace(/\s*[x×]\s*/i, 'x').replace(/^(\d+x)(.+)$/, (q, a, b) => a + UNI(b)); k = 1; }
     else if(fs[0] && fs[1] && esSeries(fs[0]) && esCant(fs[1])){ dosis = parseInt(fs[0], 10) + 'x' + UNI(fs[1]); k = 2; }
     else if(fs[0] && esCant(fs[0]) && !esSeries(fs[0]) && !(fs[1] && esCant(fs[1]))){ dosis = UNI(fs[0]); k = 1; }
     else if(fs[0] && /^\d{1,3}$/.test(fs[0]) && !(fs[1] && esCant(fs[1]))){
@@ -7558,13 +7656,13 @@ function impNormalizarColumnas(texto, cf){
     if(!dosis){ out.push(l); return; }
     const esf = [], ns = []; let rest = null;
     fs.slice(k).forEach(x => {
-      if(esEsf(x)) esf.push(x.replace(/^(rpe|rir|tempo)\s*[:=]?\s*/i, (q, w) => (w.toUpperCase() === 'TEMPO' ? 'Tempo' : w.toUpperCase()) + ' '));
+      if(esEsf(x)) esf.push(x.replace(/^@\s*/, '').replace(/^(rpe|rir|tempo)\s*[:=]?\s*/i, (q, w) => (w.toUpperCase() === 'TEMPO' ? 'Tempo' : w.toUpperCase()) + ' '));
       else if(rest == null && esSinPausa(x)) rest = 0;
       else if(rest == null && esRest(x)){ const sg = impSegundosDeTexto(x.replace(/^[A-Za-zñóÓ]+\s*[:=]?\s*/, '')); if(sg != null) rest = sg; else ns.push(x); }
       else ns.push(x);
     });
-    if(cf){ const dz = /^(\S+)\s+(.+)$/.exec(dosis); out.push(pre + (dz ? dz[1] + ' ' + nom + ' ' + dz[2] : dosis + ' ' + nom) + (esf.length ? ' @ ' + esf.join(' ') : '')); if(rest != null) rests.push({ at: out.length - 1, rest: rest }); }
-    else { out.push(pre + nom); out.push([dosis].concat(esf).join(' | ')); if(rest != null) out.push('Rest ' + rest + 's'); }
+    if(cf){ const dz = /^(\S+)\s+(.+)$/.exec(dosis); out.push(pre + (dz ? dz[1] + ' ' + nom + (new RegExp('(^|\\s)' + dz[2].replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i').test(nom) ? '' : ' ' + dz[2]) : dosis + ' ' + nom) + (esf.length ? ' @ ' + esf.join(' ') : '')); if(rest != null) rests.push({ at: out.length - 1, rest: rest }); }
+    else { out.push(pre + nom); out.push([dosis].concat(esf).join(' | ')); if(rest != null && (rest > 0 || pre)) out.push('Rest ' + rest + 's'); }      /* v117: «sin pausa» suelto no deja un «Rest 0s» (sí dentro de un biset) */
     if(ns.length) notas.push(nom + ': ' + ns.join(' · '));
   });
   volcar();
@@ -7573,6 +7671,7 @@ function impNormalizarColumnas(texto, cf){
 function parsearImportacion(texto, sports, soloClasico){
   let avPipes = [];
   if(!soloClasico){ const dd = impDeduplicarPegado(texto); texto = dd.texto; avPipes = dd.avisos.slice(); }      /* v114 */
+  { const ct = impCorregirTags(texto); texto = ct.texto; avPipes = avPipes.concat(ct.avisos); }      /* v117 */
   if(sports){ texto = impNormalizarPipes(texto); avPipes = avPipes.concat(impNormalizarPipes.avisos || []); }      /* v101 */
   texto = impNormalizarColumnas(texto, !sports);      /* v113 · v114: también en CrossFit */
   if(sports || /^[\s#*_=>~-]*bloque\s*\d{1,2}\b|\[\s*objetivo\s+fisiol/im.test(texto)) texto = impNormalizarListaBloques(texto);      /* v100 · v114: CrossFit solo con «BLOQUE N» u objetivo fisiológico */
@@ -7644,6 +7743,8 @@ function parsearImportacion(texto, sports, soloClasico){
       }
       return;
     }
+    /* v117: prefijos, build up, (any), complejos y esquema 21-15-9 (fuera de un campo de coaching abierto) */
+    if(bloque && !campoAct){ const lv = impLineaV117(t, bloque, sports); if(lv == null) return; t = lv; }
     /* metadata suelta dentro de un bloque: "PAUTA DE DESCANSO: 2 min" -> "Rest 120s" (el motor de estructura ya lo entiende); si no trae un tiempo claro va a los tips como
        "DESCANSO: ..."; con emoji delante, "📌 NOTAS: ..." / "💡 CUES: ..." van al campo de coaching que corresponde. Nunca queda como texto plano en la caja de ejercicios. */
     if(bloque){
@@ -7821,6 +7922,7 @@ const IMP_LB_MODALIDAD = { fuerza:'FUERZA', hipertrofia:'HIPERTROFIA', core:'COR
 function impLbPrevia(b){
   const lb = String(b.lb || '');
   if(b.modalidad && IMP_LB_MODALIDAD[b.modalidad] && (!lb || /^bloque\s*\d*$/i.test(lb) || impModalidadEt(lb))) return IMP_LB_MODALIDAD[b.modalidad];
+  if(!b.modalidad && b.fase && (!lb || /^bloque\s*\d*$/i.test(lb))){ const f = IMP_FASES.find(x => x.fase === b.fase); if(f) return f.lb; }      /* v117: CrossFit dice la fase, no «BLOQUE N» */
   return lb;
 }
 const IMP_PLACEHOLDER = '=== DÍA 1: Oly Cycling, Press Den y Metcon ===\nFOCO: Velocidad de barra, salí agresivo los primeros 2 minutos.\n[WARM-UP]\n2 min Bike suave\n10 Air Squats\n[SKILL / STRENGTH] Power Snatch\n5x2 Power Snatch @ 60kg\nRest 90s\n[WOD / METCON] Cindy\nAMRAP 12 min:\n5 Pull-ups\n10 Push-ups\n15 Air Squats\n[ACCESSORY / COOLDOWN]\n3x12 DB Row @ 20kg\n\n=== DÍA 2: ... ===';
