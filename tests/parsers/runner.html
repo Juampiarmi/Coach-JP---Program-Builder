@@ -4937,6 +4937,29 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           fuerzaManda: win.crearBloqueImportado(bf, false).modalidad === 'fuerza' && bf.items.join('|') === 'Power clean|10x2',
           sesion: !!r4.libre && B4[4].titulo === 'Acondicionamiento' && B4[4].subtitulo === 'EMOM' && B4[4].modalidad === 'metcon' && B4[4].items.indexOf('Kettlebell swing x 15') >= 0,
           clasicoIgual: win.impNormalizarColumnas(cl0) === cl0 };
+      } else if(i.caso === 'importadorDuplicado'){
+        var TL = window.JP_V113_TEXTOS.lista, TS = window.JP_V113_TEXTOS.sesion, pi = function(t){ return win.parsearImportacion(t, true); };
+        var rd = pi(TL + '\n\n' + TL), rc = pi(TS + '\n\n' + TL), cnt = function(r){ return r.dias.length + '|' + r.dias.reduce(function(n, x){ return n + x.bloques.length; }, 0); };
+        var dist = '--- DÍA 1 ---\nSentadilla trasera | 4 | 5 | 180 s\nPeso muerto rumano | 3 | 8 | 120 s\n--- DÍA 1 ---\nPress de banca | 4 | 6 | 150 s\nDominadas pronas | 4 | 6 | 120 s';
+        var sem = 'SEMANA 1\n--- DÍA 1 ---\nSentadilla trasera 4x5\nPeso muerto rumano 3x8\nSEMANA 2\n--- DÍA 1 ---\nSentadilla trasera 4x5\nPeso muerto rumano 3x8';
+        var dos = win.impDeduplicarPegado('Sentadilla trasera 4x5\nPeso muerto rumano 3x8\n\nSentadilla trasera 4x5\nPeso muerto rumano 3x8');
+        out = { dosCopias: cnt(rd), avisoDos: rd.avisos.some(function(a){ return /una sola copia/.test(a); }), crudo: cnt(rc), avisoCrudo: rc.avisos.some(function(a){ return /una sola copia/.test(a); }),
+          quedaLaLimpia: rc.dias[0].bloques[0].titulo === 'Press de banca' && rc.dias[0].bloques[2].subtitulo === 'Intervalos',
+          unaCopiaIgual: (function(x){ return x.texto === TL && !x.avisos.length; })(win.impDeduplicarPegado(TL)),
+          distintosIguales: (function(x){ return x.texto === dist && !x.avisos.length; })(win.impDeduplicarPegado(dist)),
+          mismoTextoDosVeces: dos.texto.split('\n').filter(Boolean).length, conSemanaIgual: win.impDeduplicarPegado(sem).texto === sem,
+          etiquetasPrevia: rc.dias[0].bloques.map(function(b){ return win.impLbPrevia(b); }).join('|'), sinFilasDeTips: !rd.dias.concat(rc.dias).some(function(x){ return x.bloques.some(function(b){ return b.items.some(function(l){ return /\[|coaching|resto del minuto/i.test(l); }); }); }) };
+      } else if(i.caso === 'importadorCF'){
+        var rf = win.parsearImportacion(window.JP_V113_TEXTOS.lista, false), BF = rf.dias[0].bloques, XF = BF.map(function(b){ return win.crearBloqueImportado(b, true); });
+        var cfT = '=== DÍA 1: Prueba ===\n[WARM-UP]\n2 min Bike suave\n[SKILL / STRENGTH] Power Snatch\n5x2 Power Snatch @ 60kg\nRest 90s\n[WOD / METCON] Cindy\nAMRAP 12 min:\n5 Pull-ups\n10 Push-ups', rcf = win.parsearImportacion(cfT, false);
+        var sv = '--- DÍA 1 ---\nBLOQUE 1 [SUPERSET]: Pareja de cierre\n- Burpees | 4 | 10 | sin pausa\n- Kettlebell swing | 4 | 15 | 60 s\nBLOQUE 2 [SUPERSET]: Bloque medio\n- Plancha frontal | 3 | 40 s | sin pausa\n- Dead bug | 3 | 10 por lado | 45 s\nBLOQUE 3 [SUPERSET]: Espalda y pecho\n- Remo con barra | 4 | 8-10 | sin pausa\n- Press inclinado con mancuernas | 4 | 8-10 | 90 s';
+        out = { bloques: XF.length, sinPipes: !XF.some(function(x){ return x.items.some(function(l){ return /\|/.test(l); }); }), sinCorchetes: !XF.some(function(x){ return /[\[\]]/.test(x.titulo || ''); }),
+          titulos: XF.map(function(x){ return x.titulo; }).join('|'), fases: XF.map(function(x){ return x.category; }).join('|'), press: XF[0].items.join('|'), superset: XF[1].items.join('|'),
+          unRestPorBloque: XF.every(function(x){ return x.items.filter(function(l){ return /^rest\b/i.test(l); }).length <= 1 && x.items.indexOf('Rest 0s') < 0; }),
+          circuito: XF[3].items.join('|'), pausaEntre: /Pausa entre estaciones: 20 s/.test((XF[3].cfCierre || {}).tips || ''), emom: XF[4].cfFmt || '',
+          cierre: /empuje horizontal/.test((XF[0].cfCierre || {}).objetivo || '') && /Costillas/.test((XF[3].cfCierre || {}).tips || '') && /resto del minuto/.test((XF[4].cfCierre || {}).tips || ''),
+          sinAvisos: !rf.avisos.length, cfClasicoIgual: win.impNormalizarColumnas(cfT, true) === cfT && rcf.dias[0].bloques.length === 3 && rcf.dias[0].bloques[1].items.join('|') === '5x2 Power Snatch @ 60kg|Rest 90s',
+          superseries: win.parsearImportacion(sv, true).dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, false).modalidad; }).join('|') };
       } else if(i.caso === 'importadorTabla'){
         var BI = win.parsearImportacion(window.JP_V113_TEXTOS.clasico, true).dias[0].bloques.map(function(b, k){ var x = win.crearBloqueImportado(b, false);
           return { id: 'tv113' + k, title: x.titulo, subtitle: x.subtitulo || '', category: x.category, modalidad: x.modalidad, objective: x.objective || '', tips: x.tips || '', items: x.items }; }), ibs = [];

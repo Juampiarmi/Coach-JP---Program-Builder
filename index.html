@@ -7107,6 +7107,28 @@ function impEtiquetasTitulo(titulo){
   }).replace(/\s{2,}/g, ' ').replace(/^[\s:·|\-–—]+|[\s:·|\-–—]+$/g, '').trim();
   return r;
 }
+/* v114: fase CrossFit de un «[BLOQUE N] [ETIQUETA] Título»: fuerza manda; core / zona media y superseries de carga son accesorio; intervalos, EMOM, AMRAP y circuitos de acondicionamiento son metcon */
+function impFaseCFEtiqueta(et, titulo){
+  const cat = String(et.cat || '').toLowerCase(), mod = et.mod ? String(et.mod.tag || '').toLowerCase() : '', tit = String(titulo || '').toLowerCase();
+  if(/warm|calent|activaci|movilidad/.test(cat + ' ' + tit)) return 'warmup';
+  if(/fuerza|strength|skill|pir[aá]mide/.test(cat)) return 'strength';
+  if(/hyrox|estaci/.test(cat)) return 'cardio';
+  if(/core|zona media|abdom|estabilidad|accesor|access|cool|enfriamiento/.test(cat + ' ' + tit)) return 'accessory';
+  if(et.mod && et.mod.biset && !IMP_RX_ACOND.test(cat + ' ' + tit)) return /fuerza/.test(tit) ? 'strength' : 'accessory';
+  if(et.mod || IMP_RX_ACOND.test(cat + ' ' + tit)) return 'metcon';
+  return inferirFaseCF(cat + ' ' + tit);
+}
+/* v114: ejercicios de acondicionamiento (bici, remo ergómetro, burpees, swings, saltos, carrera...): una superserie de estos es metcon, no hipertrofia */
+const RX_EJ_ACOND = /burpee|kettlebell\s*swing|\bswings?\b|wall\s*balls?|\bbici\b|\bbike\b|assault|air\s*bike|remo\s*erg|erg[oó]metro|\browers?\b|ski\s*-?erg|\bsaltos?\b|box\s*jumps?|\bsoga\b|double\s*unders?|jumping\s*jacks?|mountain\s*climbers?|\bsprints?\b|\bcarrera\b|\btrote\b|\brun(?:ning)?\b|thrusters?|battle\s*ropes?|cuerdas?\s+de\s+batalla|\btrineo\b|\bsled\b/i;
+function esBloqueAcondSB(items){
+  const nombres = (items || []).map(function(l){
+    const q = String(l || '').trim();
+    if(!q || lineaSoloDosisSB(q) || IMP_RX_TIPHEAD.test(q) || /^(?:rest|descanso|nota|emom|amrap|for\s*time)\b/i.test(q)) return '';
+    return nombreEjercicioSB(q);
+  }).filter(Boolean);
+  if(!nombres.length) return false;
+  return nombres.filter(function(x){ return RX_EJ_ACOND.test(x); }).length >= Math.ceil(nombres.length / 2);
+}
 function impModalidadSB(b, tag){
   const tg = String(tag || '').toLowerCase();
   const tit = String(b.titulo || '').toLowerCase();
@@ -7127,6 +7149,7 @@ function impModalidadSB(b, tag){
   if(/accesor/.test(tg)) return esCoreEj ? 'core' : 'hipertrofia';
   if(/calent|warm|activaci/.test(tg)) return 'calentamiento';
   const txt = (tg + ' ' + principal);
+  if(!/hipertrof|fuerza/.test(tg) && esBloqueAcondSB(b.items)) return 'metcon';      /* v114 */
   if(/fuerza/.test(txt)) return 'fuerza';
   if(/hipertrof|bi-?set|drop-?set|myo/.test(txt)) return 'hipertrofia';
   if(esCoreEj) return 'core';
@@ -7439,7 +7462,59 @@ function impBisetsSB(b, avisos){
 /* v113 · COLUMNAS CON «|» (texto de una planilla o de otro asistente): «Press de banca | 4 | 6-8 | 150 s» = nombre | series | reps o tiempo | pausa o nota.
    Se reescribe en la sintaxis que el importador ya lee: el nombre en su renglón, «4x6-8» (con RPE / RIR / Tempo si los trae), «Rest 150s», y lo demás («escápulas atrás»,
    «resto del minuto») como tip «Nombre: nota» al final del bloque. «BLOQUE 1 [FUERZA]: Press» pasa a «[BLOQUE 1] [FUERZA] Press». Solo texto: no se guarda nada. */
-function impNormalizarColumnas(texto){
+/* v114: pegado duplicado. Si el texto trae la misma sesión dos veces (dos «--- DÍA 1 ---», o el texto crudo
+   seguido de la versión con encabezados), queda una sola copia: la que tiene el encabezado decorado, o la primera.
+   Dos días con el mismo número pero ejercicios distintos se dejan como están. Con «SEMANA N» no se toca nada. */
+function impNombresSesion(lineas){
+  const set = new Set();
+  lineas.forEach(l => {
+    let q = String(l || '').trim();
+    if(!q || /^\[(?!\s*bloque)/i.test(q)) return;
+    q = q.replace(/^(?:[A-F]\d+\s*[.)]\s*|[-–—•*·]\s+|\d+[.)]\s+)+/i, '').replace(/^\d+\s*[x×]\s*[\d\-–]+\S*\s*/i, '').split('|')[0];
+    q = q.replace(/\s\d+\s*[x×]\s*\d.*$/i, '').replace(/\s@.*$/, '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zñ ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    if(q.length < 5 || /^(?:bloque|dia|rest|descanso|pausa|objetivo|coaching|foco|nombre|semana|tips?|nota)\b/.test(q)) return;
+    set.add(q);
+  });
+  return set;
+}
+function impDeduplicarPegado(texto){
+  const src = String(texto == null ? '' : texto), avisos = [];
+  const lineas = src.split(/\r?\n/);
+  const llenas = lineas.map(l => l.trim()).filter(Boolean);
+  /* el mismo texto pegado dos veces sin encabezados de día */
+  if(llenas.length >= 4 && llenas.length % 2 === 0 && llenas.slice(0, llenas.length / 2).join('\n') === llenas.slice(llenas.length / 2).join('\n')){
+    let vistas = 0, corte = lineas.length;
+    for(let i = 0; i < lineas.length; i++){ if(lineas[i].trim()) vistas++; if(vistas === llenas.length / 2){ corte = i + 1; break; } }
+    avisos.push('El texto pegado traía la misma sesión dos veces: se importa una sola copia');
+    return { texto: lineas.slice(0, corte).join('\n').replace(/\s+$/, ''), avisos: avisos };
+  }
+  if(lineas.some(l => /^[\s#=*_~\-]*semana\s*\d/i.test(l))) return { texto: src, avisos: avisos };
+  const marcas = [];
+  lineas.forEach((l, i) => { const t = impSinEmojiInicial(l.trim()).trim(); const m = t && impMatchDia(t); if(m && m.num) marcas.push({ i: i, num: m.num, deco: /^[\s]*(?:[-=#*_~]{2,}|#)/.test(t) || /(?:[-=#*_~]{2,})\s*$/.test(t) }); });
+  if(!marcas.length) return { texto: src, avisos: avisos };
+  const secs = marcas.map((m, k) => ({ num: m.num, deco: m.deco, desde: m.i, hasta: k + 1 < marcas.length ? marcas[k + 1].i : lineas.length }));
+  secs.forEach(x => { x.nombres = impNombresSesion(lineas.slice(x.desde + 1, x.hasta)); });
+  const iguales = (a, b) => { if(a.size < 2 || b.size < 2) return false; let c = 0; a.forEach(n => { if(b.has(n)) c++; }); return c >= Math.ceil(Math.min(a.size, b.size) * 0.6); };
+  const fuera = new Set();
+  secs.forEach((x, k) => {
+    if(fuera.has(k)) return;
+    const grupo = [k]; secs.forEach((y, j) => { if(j > k && !fuera.has(j) && y.num === x.num && iguales(x.nombres, y.nombres)) grupo.push(j); });
+    if(grupo.length < 2) return;
+    const queda = grupo.find(j => secs[j].deco) != null ? grupo.find(j => secs[j].deco) : grupo[0];
+    grupo.forEach(j => { if(j !== queda) fuera.add(j); });
+    avisos.push('El Día ' + x.num + ' venía ' + grupo.length + ' veces en el texto pegado: se importa una sola copia');
+  });
+  /* texto crudo antes del primer encabezado que repite la misma sesión */
+  let sinPre = false;
+  const pre = impNombresSesion(lineas.slice(0, marcas[0].i));
+  if(pre.size >= 2 && secs.some((x, k) => !fuera.has(k) && iguales(pre, x.nombres))){ sinPre = true; avisos.push('Se descartó el texto anterior al primer «DÍA», que repetía la misma sesión'); }
+  if(!fuera.size && !sinPre) return { texto: src, avisos: avisos };
+  const out = [];
+  if(!sinPre) out.push.apply(out, lineas.slice(0, marcas[0].i));
+  secs.forEach((x, k) => { if(!fuera.has(k)) out.push.apply(out, lineas.slice(x.desde, x.hasta)); });
+  return { texto: out.join('\n').replace(/^\s+/, '').replace(/\s+$/, ''), avisos: avisos };
+}
+function impNormalizarColumnas(texto, cf){
   const src = String(texto == null ? '' : texto);
   if(src.indexOf('|') < 0 && !/^[\s#*_=>~-]*bloque\s*\d{1,2}\s*\[/im.test(src)) return src;
   const out = [], RX_HEAD = /^[\s#*_=>~-]*bloque\s*(\d{1,2})\s*((?:\[[^\]]*\]\s*)+)[:.\-–—·]?\s*(.*)$/i;
@@ -7453,8 +7528,17 @@ function impNormalizarColumnas(texto){
   const esEsf = q => /^(?:rpe|rir|tempo)\s*[:=]?\s*\d/i.test(q) || /^@\s*\S/.test(q) || /^\d+(?:[.,]\d+)?\s*(?:kg|lbs?|%)/i.test(q);
   const esRest = q => /^(?:rest|desc(?:anso)?|pausa|recuperaci[oó]n)\b\s*[:=]?\s*\d/i.test(q) || /^(?:\d+\s*:\s*\d\d|\d+(?:[.,]\d+)?\s*(?:s|seg(?:undos?)?|segs?|min(?:utos?)?|'|"))$/i.test(q);
   const esSinPausa = q => /^(?:sin\s+(?:pausa|descanso)|0\s*s?|no\s+rest)$/i.test(q);
-  let notas = [];
-  const volcar = () => { if(notas.length){ out.push('[COACHING TIPS & ESTRATEGIA]'); notas.forEach(n => out.push(n)); notas = []; } };
+  let notas = [], rests = [];
+  /* CrossFit (v114): la pausa no queda como renglón suelto entre ejercicios; la de cada estación, si difiere de la última, va a los tips del bloque; la última cierra el bloque como «Rest Ns» */
+  const volcarRest = () => {
+    if(!rests.length) return;
+    const ult = rests[rests.length - 1].rest;
+    const entre = []; rests.forEach((r, k) => { if(k < rests.length - 1 && r.rest > 0 && r.rest !== ult && entre.indexOf(r.rest) < 0) entre.push(r.rest); });
+    if(entre.length) notas.push('Pausa entre estaciones: ' + entre.join(' / ') + ' s');      /* en el renglón, la app del alumno lo leería como el descanso del bloque */
+    if(ult > 0) out.push('Rest ' + ult + 's');
+    rests = [];
+  };
+  const volcar = () => { if(cf) volcarRest(); if(notas.length){ out.push('[COACHING TIPS & ESTRATEGIA]'); notas.forEach(n => out.push(n)); notas = []; } };
   src.split(/\r?\n/).forEach(l => {
     const t = String(l).trim(); let m;
     if((m = RX_HEAD.exec(t))){ volcar(); out.push('[BLOQUE ' + m[1] + '] ' + m[2].trim() + (m[3].trim() ? ' ' + m[3].trim() : '')); return; }
@@ -7469,7 +7553,7 @@ function impNormalizarColumnas(texto){
     else if(fs[0] && /^\d{1,3}$/.test(fs[0]) && !(fs[1] && esCant(fs[1]))){
       /* una sola cantidad («Kettlebell swing | 15» dentro de un EMOM o un circuito): «Kettlebell swing x 15»; la carga va con «@», lo demás a los tips */
       const kg = [], ns1 = []; fs.slice(1).forEach(x => { if(/^\d+(?:[.,]\d+)?\s*(?:kg|lbs?|%)/i.test(x) || /^@/.test(x)) kg.push(x.replace(/^@\s*/, '')); else ns1.push(x); });
-      out.push(pre + nom + ' x ' + fs[0] + (kg.length ? ' @ ' + kg.join(' / ') : '')); if(ns1.length) notas.push(nom + ': ' + ns1.join(' · ')); return;
+      out.push(cf ? pre + fs[0] + ' ' + nom + (kg.length ? ' @ ' + kg.join(' / ') : '') : pre + nom + ' x ' + fs[0] + (kg.length ? ' @ ' + kg.join(' / ') : '')); if(ns1.length) notas.push(nom + ': ' + ns1.join(' · ')); return;
     }
     if(!dosis){ out.push(l); return; }
     const esf = [], ns = []; let rest = null;
@@ -7479,8 +7563,8 @@ function impNormalizarColumnas(texto){
       else if(rest == null && esRest(x)){ const sg = impSegundosDeTexto(x.replace(/^[A-Za-zñóÓ]+\s*[:=]?\s*/, '')); if(sg != null) rest = sg; else ns.push(x); }
       else ns.push(x);
     });
-    out.push(pre + nom); out.push([dosis].concat(esf).join(' | '));
-    if(rest != null) out.push('Rest ' + rest + 's');
+    if(cf){ const dz = /^(\S+)\s+(.+)$/.exec(dosis); out.push(pre + (dz ? dz[1] + ' ' + nom + ' ' + dz[2] : dosis + ' ' + nom) + (esf.length ? ' @ ' + esf.join(' ') : '')); if(rest != null) rests.push({ at: out.length - 1, rest: rest }); }
+    else { out.push(pre + nom); out.push([dosis].concat(esf).join(' | ')); if(rest != null) out.push('Rest ' + rest + 's'); }
     if(ns.length) notas.push(nom + ': ' + ns.join(' · '));
   });
   volcar();
@@ -7488,9 +7572,10 @@ function impNormalizarColumnas(texto){
 }
 function parsearImportacion(texto, sports, soloClasico){
   let avPipes = [];
-  if(sports){ texto = impNormalizarPipes(texto); avPipes = impNormalizarPipes.avisos || []; }      /* v101 */
-  if(sports) texto = impNormalizarColumnas(texto);      /* v113 */
-  if(sports) texto = impNormalizarListaBloques(texto);      /* v100 */
+  if(!soloClasico){ const dd = impDeduplicarPegado(texto); texto = dd.texto; avPipes = dd.avisos.slice(); }      /* v114 */
+  if(sports){ texto = impNormalizarPipes(texto); avPipes = avPipes.concat(impNormalizarPipes.avisos || []); }      /* v101 */
+  texto = impNormalizarColumnas(texto, !sports);      /* v113 · v114: también en CrossFit */
+  if(sports || /^[\s#*_=>~-]*bloque\s*\d{1,2}\b|\[\s*objetivo\s+fisiol/im.test(texto)) texto = impNormalizarListaBloques(texto);      /* v100 · v114: CrossFit solo con «BLOQUE N» u objetivo fisiológico */
   /* v83: sesión pegada con encabezados libres («BLOQUE 1: ...», «A:», «WARM UP:») y formatos que no son series x reps; si no aplica, devuelve null y sigue el importador de siempre */
   if(sports && !soloClasico && typeof window.jpImportarLibre === 'function'){
     try{ const libre = window.jpImportarLibre(texto); if(libre){ if(avPipes.length) libre.avisos = avPipes.concat(libre.avisos || []); return libre; } }catch(eLb){ console.warn('importar formatos', eLb); }
@@ -7629,6 +7714,12 @@ function parsearImportacion(texto, sports, soloClasico){
           if(et.cat && /^bloque\s*\d*$/i.test(tagB)){ tagB = et.cat; const fc = impFaseDeTag(et.cat); faseB = fc || inferirFaseSports(et.cat + ' ' + tituloB); }
           if(et.mod && /^bloque\s*\d*$/i.test(tagB)){ const fm = impFaseDeTag(et.mod.tag); if(fm && !et.mod.biset) faseB = fm; }
         }
+        /* v114: lo mismo en CrossFit: «[FUERZA] Press de banca» o «Zona media [CIRCUITO]» dejan el título limpio y la etiqueta decide la fase */
+        if(!sports && tituloB.indexOf('[') >= 0){
+          const et = impEtiquetasTitulo(tituloB);
+          tituloB = et.titulo;
+          if(/^bloque\s*\d*$/i.test(tagB)) faseB = impFaseCFEtiqueta(et, tituloB);
+        }
         if(/^\[/.test(tituloB)) tituloB = tituloB.replace(/^\[\s*|\s*\]$/g, '').trim();
         /* v101: «[BISET]» / «[SUPERSERIE]» suelto justo debajo de «BLOQUE N»: marca ese bloque como biset (no abre otro) */
         const marcaBis = sports && IMP_RX_MARCA_BISET.test(impClaveTag(tagB));
@@ -7724,6 +7815,14 @@ function parsearImportacion(texto, sports, soloClasico){
   return { dias: dias.filter(d => d.bloques.length || d.num || d.titulo), avisos: avisos };
 }
 let _impModo = 'dia', _impTexto = '';
+let _impAvisoPegado = null;      /* v114: lo que se quitó al pegar (sesión repetida) sigue avisado mientras el texto no cambie */
+/* v114: la vista previa nombra la categoría del bloque (la que va a mostrar el Builder), no la etiqueta de modalidad o «BLOQUE N» */
+const IMP_LB_MODALIDAD = { fuerza:'FUERZA', hipertrofia:'HIPERTROFIA', core:'CORE', metcon:'ACONDICIONAMIENTO', calentamiento:'CALENTAMIENTO', accesorio:'ACCESORIO' };
+function impLbPrevia(b){
+  const lb = String(b.lb || '');
+  if(b.modalidad && IMP_LB_MODALIDAD[b.modalidad] && (!lb || /^bloque\s*\d*$/i.test(lb) || impModalidadEt(lb))) return IMP_LB_MODALIDAD[b.modalidad];
+  return lb;
+}
 const IMP_PLACEHOLDER = '=== DÍA 1: Oly Cycling, Press Den y Metcon ===\nFOCO: Velocidad de barra, salí agresivo los primeros 2 minutos.\n[WARM-UP]\n2 min Bike suave\n10 Air Squats\n[SKILL / STRENGTH] Power Snatch\n5x2 Power Snatch @ 60kg\nRest 90s\n[WOD / METCON] Cindy\nAMRAP 12 min:\n5 Pull-ups\n10 Push-ups\n15 Air Squats\n[ACCESSORY / COOLDOWN]\n3x12 DB Row @ 20kg\n\n=== DÍA 2: ... ===';
 const IMP_PLACEHOLDER_SB = 'Pegá la sesión como la escribís:\n\nFuerza\nSentadilla 5x5 75% descanso 3 min\nPress de banca 4x6-8 RPE 8\n\nBiset\nCurl con barra 3x12 RPE 9\nExtensión de tríceps en polea 3x12 RPE 9\nDescanso 90 s\n\nCore\nPlancha 3x30s';
 /* sports: true -> modalidad Sports & Bodybuilding (vocabulario de hipertrofia) */
@@ -7801,6 +7900,7 @@ function previewImportacion(){
   if(!ta.value.trim()){ box.innerHTML = ''; try{ impRefrescarBotones(null); }catch(eB){} return; }
   const sp = impEsSports();
   const r = parsearImportacion(ta.value, sp);
+  if(_impAvisoPegado && _impAvisoPegado.texto === ta.value) r.avisos = _impAvisoPegado.avisos.concat(r.avisos); else _impAvisoPegado = null;
   /* varios "=== DÍA X" pegados: el modo pasa solo a "Semana completa" */
   if(r.dias.length > 1 && _impModo === 'dia'){
     _impModo = 'semana';
@@ -7810,7 +7910,7 @@ function previewImportacion(){
   const nB = r.dias.reduce((s, d) => s + d.bloques.length, 0);
   const nT = r.dias.reduce((s, d) => s + d.bloques.reduce((x, b) => x + Object.keys(b.cierre || {}).length, 0), 0);
   const semaforo = b => '<span style="color:' + (!b.items.length ? '#ff5d5d' : (b.estado === 'warn' ? '#FFB703' : '#3ecf7a')) + '" title="' + (!b.items.length ? 'sin prescripción' : (b.estado === 'warn' ? 'inferido: revisá fase y nombre' : 'reconocido')) + '">●</span> ';
-  const lbBloque = b => semaforo(b) + ((sp ? (b.lb || '') + (' ' + esc((b.titulo || b.items[0] || '').slice(0, 60))) + (b.subtitulo ? ' · ' + esc(b.subtitulo) : '') : ((IMP_FASES.find(f => f.fase === b.fase) || {}).lb)) || (IMP_FASES.find(f => f.fase === b.fase) || {}).lb);
+  const lbBloque = b => semaforo(b) + ((sp ? impLbPrevia(b) + (' ' + esc((b.titulo || b.items[0] || '').slice(0, 60))) + (b.subtitulo ? ' · ' + esc(b.subtitulo) : '') : ((IMP_FASES.find(f => f.fase === b.fase) || {}).lb)) || (IMP_FASES.find(f => f.fase === b.fase) || {}).lb);
   const det = r.dias.map(d => (d.num ? 'Día ' + d.num : 'Día') + (d.titulo ? ' «' + esc(d.titulo.slice(0, 30)) + '»' : '') + ': ' +
     (d.bloques.map(lbBloque).join(' · ') || 'sin bloques')).join('<br>');
   box.innerHTML = '<b style="color:var(--txt-2)">Detectado: ' + r.dias.length + ' día' + (r.dias.length === 1 ? '' : 's') + ', ' + nB + ' bloque' + (nB === 1 ? '' : 's') +
@@ -7827,7 +7927,11 @@ function crearBloqueImportado(b, cf){
      bloque; el que lee el alumno es el "Rest Ns" de la línea de dosis */
   if(!cf && b.rest !== undefined) bl.restSeconds = b.rest;      /* 0 es un descanso válido ("Rest 0s") */
   if(!cf && b.modalidad){ bl.modalidad = b.modalidad; bl.category = IMP_CAT_DE_MODALIDAD[b.modalidad] || bl.category; }
-  if(!cf && b.subtitulo && !bl.subtitulo) bl.subtitulo = b.subtitulo;      /* v113: badge de modalidad («Circuito», «EMOM», «Intervalos») */
+  if(!cf && b.subtitulo && !bl.subtitulo) bl.subtitulo = b.subtitulo;
+  /* v114: CrossFit con el formato en el título («EMOM 10 min», «AMRAP 12») y los ejercicios abajo: el formato del bloque sale del título */
+  if(cf && !bl.cfFmt && /\b(?:e\d*mom|amrap|for\s*time|tabata)\b/i.test(b.titulo || '') && typeof detectarFormatoCF === 'function'){
+    try{ const det = detectarFormatoCF(b.titulo + '\n' + (b.items || []).join('\n')); if(det){ bl.cfFmt = det.fmt; if(!bl.cfScore) bl.cfScore = det.score; } }catch(eFmt){}
+  }      /* v113: badge de modalidad («Circuito», «EMOM», «Intervalos») */
   if(!cf) bl.optional = b.libre ? false : jpEsBloqueComplementario(bl);      /* versión de la sesión: core / cardio / finisher = solo extendida; una sesión pegada entera se ve entera (v83) */
   return bl;
 }
@@ -8003,6 +8107,13 @@ function ejecutarImportacion(texto, modo, opts){
   return true;
 }
 document.addEventListener('input', e => { if(e.target && e.target.id === 'cfPegarTxt') previewImportacion(); });
+/* v114: si lo pegado trae la sesión repetida, el cuadro queda con una sola copia (la vista previa avisa qué se quitó) */
+document.addEventListener('paste', e => {
+  const ta = e.target; if(!ta || ta.id !== 'cfPegarTxt') return;
+  setTimeout(() => {
+    try{ const dd = impDeduplicarPegado(ta.value); if(dd.avisos.length && dd.texto !== ta.value){ ta.value = dd.texto; _impTexto = dd.texto; _impAvisoPegado = { texto: dd.texto, avisos: dd.avisos }; previewImportacion(); } }catch(eDd){}
+  }, 0);
+});
 /* ============================================================
    MODO PIZARRA LIBRE (Sports & Bodybuilding) -- directiva
    "Pizarra Libre & Parser Táctico": redactar la sesión en texto
