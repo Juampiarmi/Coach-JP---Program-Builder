@@ -17,7 +17,8 @@ Una sola base para todos los locales. Cada local es un *tenant* y nadie ve ni to
 
 | | owner | manager | staff |
 | --- | --- | --- | --- |
-| Pedidos, cobros, cancelar, sumar o restar stock | ✓ | ✓ | ✓ |
+| Pedidos, cobros, cancelar sin pagar, sumar o restar stock | ✓ | ✓ | ✓ |
+| Cancelar un pedido pagado o volverlo a "Debe" (devolución) | ✓ | ✓ | |
 | Editar catálogo e insumos | ✓ | ✓ | |
 | Sueldos, adelantos, liquidación y caja | ✓ | ✓ | |
 | Ver los usuarios del equipo | ✓ | | |

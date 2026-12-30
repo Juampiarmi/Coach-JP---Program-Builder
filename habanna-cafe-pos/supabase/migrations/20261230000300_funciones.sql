@@ -156,12 +156,13 @@ begin
   return v_order;
 end $$;
 
-/** Vuelve a "Debe". La devolución entra en la caja abierta ahora, no en la del cobro original. */
+/** Vuelve a "Debe". Es una devolución: solo owner y manager, o el staff podría así cancelar un pagado.
+    La devolución entra en la caja abierta ahora, no en la del cobro original. */
 create function public.unpay_order(p_tenant uuid, p_order uuid)
 returns public.orders language plpgsql security definer set search_path = '' as $$
 declare v_order public.orders;
 begin
-  perform private.require_role(p_tenant);
+  perform private.require_role(p_tenant, array['owner', 'manager']);
   v_order := private.lock_order(p_tenant, p_order);
   if v_order.paid_at is null then return v_order; end if;
   perform private.record_payment(p_tenant, p_order, v_order.payment_method, -v_order.total);
@@ -189,7 +190,8 @@ begin
   return v_order;
 end $$;
 
-/** No borra: queda quién y cuándo. Devuelve el cobro y, si no se había empezado, los descartables. */
+/** No borra: queda quién y cuándo. Devuelve el cobro y, si no se había empezado, los descartables.
+    El staff solo cancela pedidos sin pagar. */
 create function public.cancel_order(p_tenant uuid, p_order uuid)
 returns public.orders language plpgsql security definer set search_path = '' as $$
 declare
@@ -199,6 +201,11 @@ begin
   perform private.require_role(p_tenant);
   v_order := private.lock_order(p_tenant, p_order);
   if v_order.canceled_at is not null then return v_order; end if;
+  -- Se mira con el pedido ya bloqueado: un cobro simultáneo no se puede colar.
+  if v_order.paid_at is not null
+    and not exists (select 1 from private.my_tenants(array['owner', 'manager']) t where t = p_tenant) then
+    raise exception 'El pedido está pagado. Solo el encargado o el dueño puede cancelarlo.' using errcode = '42501';
+  end if;
   if v_order.status = 'pendiente' then
     for v_used in
       select stock_item_id, qty from public.order_consumption
