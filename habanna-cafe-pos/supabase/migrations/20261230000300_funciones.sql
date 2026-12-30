@@ -171,7 +171,8 @@ begin
   return v_order;
 end $$;
 
-/** Corrige el medio de pago. Si ya estaba cobrado, pasa el importe de un medio al otro. */
+/** Corrige el medio de pago. Si ya estaba cobrado, pasa el importe de un medio al otro,
+    y eso es solo de owner y manager: cambia el efectivo que tiene que haber en la caja. */
 create function public.set_payment_method(p_tenant uuid, p_order uuid, p_method text)
 returns public.orders language plpgsql security definer set search_path = '' as $$
 declare v_order public.orders;
@@ -181,6 +182,9 @@ begin
   if v_order.canceled_at is not null then raise exception 'El pedido está cancelado.'; end if;
   if v_order.payment_method is not distinct from p_method then return v_order; end if;
   if v_order.paid_at is not null then
+    if not exists (select 1 from private.my_tenants(array['owner', 'manager']) t where t = p_tenant) then
+      raise exception 'El pedido está pagado. Solo el encargado o el dueño puede cambiar el medio de pago.' using errcode = '42501';
+    end if;
     if p_method is null then raise exception 'El pedido está pagado. Marcalo como Debe para dejarlo sin medio de pago.'; end if;
     perform private.record_payment(p_tenant, p_order, v_order.payment_method, -v_order.total);
     perform private.record_payment(p_tenant, p_order, p_method, v_order.total);

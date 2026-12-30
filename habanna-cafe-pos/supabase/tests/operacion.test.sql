@@ -59,6 +59,9 @@ select throws_ok($$select public.pay_order(pg_temp.t(), pg_temp.id(42), 'qr')$$,
 select public.create_order(pg_temp.t(), pg_temp.id(45), 'delivery', 'Pagado', pg_temp.items(20, 1), '', 'qr', true);
 select throws_ok($$select public.cancel_order(pg_temp.t(), pg_temp.id(45))$$, '42501', 'El pedido está pagado. Solo el encargado o el dueño puede cancelarlo.', 'staff no cancela un pedido pagado');
 select throws_ok($$select public.unpay_order(pg_temp.t(), pg_temp.id(45))$$, '42501', null, 'staff no lo vuelve a Debe para después cancelarlo');
+select throws_ok($$select public.set_payment_method(pg_temp.t(), pg_temp.id(45), 'efectivo')$$, '42501', 'El pedido está pagado. Solo el encargado o el dueño puede cambiar el medio de pago.', 'staff no cambia el medio de un pedido cobrado');
+select is((select payment_method from public.orders where id = pg_temp.id(45)), 'qr', 'y el medio sigue igual');
+select is((public.set_payment_method(pg_temp.t(), pg_temp.id(41), 'transferencia')).payment_method, 'transferencia', 'staff sí lo cambia si todavía no se cobró');
 select ok(paid_at is not null and canceled_at is null, 'el pedido sigue pagado y activo') from public.orders where id = pg_temp.id(45);
 select is(pg_temp.stock(10), 7.00, 'y el stock no se devolvió');
 select pg_temp.soy(3);
