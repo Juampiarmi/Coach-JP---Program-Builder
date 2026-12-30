@@ -5141,7 +5141,20 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           w.COACH_DISCIPLINA = 'crossfit'; F.pintar(); fx = dv.querySelector('.jp-fx'); M0 = F.filas(dv);
           var A2 = secDe(sb0[3]), G2 = secDe(sb0[0]);
           out.crossfitIgual = !!A2 && A2.classList.contains('jp-fx-mx') && !A2.querySelector('.jp-fx-lb') && tx(A2.querySelector('.jp-fx-tipo')) === 'Superset' && !!G2 && G2 === secDe(sb0[1]);
-          w.COACH_DISCIPLINA = disc0; F.pintar();
+          w.COACH_DISCIPLINA = disc0; F.pintar(); fx = dv.querySelector('.jp-fx'); M0 = F.filas(dv); G = secDe(sb0[0]); Z = secDe(sb0[2]); A = secDe(sb0[3]); BB = secDe(sb0[4]);
+          /* v120 · cierre: INICIAR al pie, cola encadenada, cabecera limpia y cajas tácticas */
+          var pies = G ? $('.jp-fx-pie [data-fxgo]', G) : [], g0 = pies[0] ? F.go(pies[0].getAttribute('data-fxgo')) : null, trs = function(t){ return t ? t.map(function(x){ return x.w + '/' + x.r; }).join(',') : 'null'; };
+          out.unPie = pies.length; out.cola = g0 && g0.c && g0.c.tramos ? trs(g0.c.tramos) : ''; out.resumen = G ? tx(G.querySelector('.jp-fx-bh .jp-fx-tc')) : ''; out.pieUnaLinea = !!pies[0] && !pies[0].querySelector('small');
+          var TW = w.CoachWodTimer, wa0 = w.__jpWodActivo;
+          if(pies[0] && TW){ pies[0].click(); var cw = d.getElementById('cwtWrap'); out.timerCola = (cw && cw.dataset.modo) + '|' + trs(TW.tramos()) + '|' + tx(d.getElementById('cwtRound'));
+            var cc = d.getElementById('cwtCfg'); if(cc){ cc.dispatchEvent(new w.Event('input', { bubbles: true })); out.aMano = trs(TW.tramos()); } TW.cerrar(); w.__jpWodActivo = wa0; }
+          var pz = Z ? Z.querySelector('.jp-fx-pie [data-fxgo]') : null, gz = pz ? F.go(pz.getAttribute('data-fxgo')) : null;
+          out.coreSinIniciarArriba = !!Z && !Z.querySelector('.jp-fx-bh .jp-fx-reloj'); out.coreCajas = !!Z && $('.jp-fx-bh .jp-fx-tc', Z).length > 0 && !!Z.querySelector('.jp-fx-bh .jp-fx-tc-t svg');
+          out.coreCajasTx = Z ? Array.prototype.map.call(Z.querySelectorAll('.jp-fx-bh .jp-fx-tc'), function(e){ return tx(e); }).join(' | ') : ''; out.sepCompacto = !!G && G.querySelector('.jp-fx-sepb').getBoundingClientRect().width < G.querySelector('.jp-fx-sep').getBoundingClientRect().width * 0.7 && w.getComputedStyle(G.querySelector('.jp-fx-sep-l')).display !== 'none';
+          out.coreReloj = gz && gz.c ? [gz.c.modo, gz.c.work + '/' + gz.c.rest, gz.c.rondas].join('|') : '';
+          var sbx = (A || G) ? (A && A.querySelector('.jp-fx-sepb')) || G.querySelector('.jp-fx-sepb') : null, cp = function(e){ var s = e ? w.getComputedStyle(e) : null; return !!s && (s.clipPath || s.webkitClipPath || 'none') !== 'none'; };
+          out.sepCaja = !!sbx && (w.getComputedStyle(sbx, '::before').clipPath || 'none') !== 'none'; out.tipoCaja = cp(A && A.querySelector('.jp-fx-tipo'));
+          out.bbSinPie = !!BB && !BB.querySelector('.jp-fx-pie, .jp-fx-tcs, .jp-fx-go');
           out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k00;
         } finally { w.COACH_DISCIPLINA = disc0; fal.forEach(function(e){ var a = DY[0].blocks, q = a.indexOf(e); if(q >= 0) a.splice(q, 1); }); sb0.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'importadorDuplicado'){

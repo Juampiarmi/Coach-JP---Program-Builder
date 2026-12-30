@@ -538,6 +538,8 @@
       '<div class="jp-fx-vals">' + COLS.map(function(c){ return h.cols.indexOf(c[0]) >= 0 ? celda(f, c[0], id) : '<span class="jp-fx-gap" aria-hidden="true"></span>'; }).join('') + '</div></div>';
   }
   function cabHtml(h, bi, imp){
+    /* v120 · bloque limpio: arriba solo la categoría; tiempos y consigna en cajas debajo del título; INICIAR va al pie (botonPie) */
+    if(h.mx && !imp) return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (h.cat ? '<small>' + esc(h.cat) + '</small>' : '') + '<span>' + esc(h.titulo) + '</span>' + chipsHtml(h) + '</span></div>';
     var arriba = [h.cat, h.fmt, imp && h.esq ? h.esq : '', h.min ? h.min + ' min' : ''].filter(Boolean).join(' · ');      /* v119: en papel la consigna sigue en el rótulo */
     return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (arriba ? '<small>' + esc(arriba) + '</small>' : '') + '<span>' + esc(imp && h.tipoEsq ? h.titulo + ' · ' + h.tipoEsq : h.titulo) + '</span>' + (imp ? '' : pastillas(h)) + '</span>' +
       (h.reloj && !imp ? botonReloj(h, bi) : '') + '</div>';
@@ -546,6 +548,72 @@
   function pastillas(h){
     var p = (h.tipoEsq ? '<em class="jp-fx-esq jp-fx-tipo">' + esc(h.tipoEsq) + '</em>' : '') + (h.esq ? '<em class="jp-fx-esq">' + esc(h.esq) + '</em>' : '');
     return h.tipoEsq && h.esq ? '<span class="jp-fx-pills">' + p + '</span>' : p;
+  }
+  /* ---------- v120 · reloj del bloque al pie (bloques limpios y trabajos en partes) ----------
+     Un solo INICIAR al final. En un trabajo en partes lanza la cola encadenada del timer: el trabajo de cada parte y el descanso de transición escrito entre
+     ellas («5 min ON · 3 min REST · 5 min ON»), con el modo intervalos por tramos del motor (016). Todo sale de la estructura: la configuración del reloj de
+     cada parte (data-wodcfg) o, sin botón, la consigna «N work / N rest × N» del bloque; el descanso, del renglón de pausa de la parte. */
+  var GO = {};
+  function segDe(t){
+    t = String(t || '').trim(); var m = /(\d+):(\d{2})/.exec(t); if(m) return +m[1] * 60 + +m[2];
+    if((m = /(\d+(?:[.,]\d+)?)\s*(?:min|m\b|')/i.exec(t))) return Math.round(parseFloat(m[1].replace(',', '.')) * 60);
+    m = /(\d+)\s*(?:s\b|seg|")?/i.exec(t); return m ? +m[1] : 0;
+  }
+  function cfgBoton(h){ try{ var a = h.reloj && h.reloj.getAttribute('data-wodcfg'); return a ? JSON.parse(decodeURIComponent(a)) : null; }catch(e){ return null; } }
+  var RX_ONOFF = /(\d+(?:[.,]\d+)?\s*(?:min|m|s|seg|"|')?)\s*(?:work|on|trabajo)\s*[\/,·|]\s*(\d+(?:[.,]\d+)?\s*(?:min|m|s|seg|"|')?)\s*(?:rest|off|descanso|pausa)\b/i;
+  function cfgTexto(h){
+    var tx = plano(h.el), m = RX_ONOFF.exec(tx); if(!m) return null;
+    var w = segDe(m[1]), r = segDe(m[2]), cola = tx.slice(m.index + m[0].length, m.index + m[0].length + 40);
+    var mr = /^\s*[x×]\s*(\d+)/i.exec(cola) || /(\d+)\s*(?:rounds?|rondas?|sets?|series)\b/i.exec(cola) || /(?:rounds?|rondas?)\s*(\d+)/i.exec(h.fmt || '');
+    var porRonda = h.filas.filter(function(f){ return f.tipo === 'ej'; }), n = mr ? +mr[1] : (porRonda.length > 1 && porRonda.every(function(f){ return /^ronda\s*\d/i.test(f.cod || ''); }) ? porRonda.length : 0);
+    return w > 0 && n > 0 ? { modo: 'intervalos', work: w, rest: r, rondas: n } : null;
+  }
+  function cfgDe(h){ return cfgBoton(h) || (h.mx ? cfgTexto(h) : null); }
+  function trabajoDe(c){ return !c ? 0 : c.modo === 'amrap' ? (+c.total || 0) * 60 : (c.modo === 'fortime' && c.cap) ? Math.round(c.cap * 60) : 0; }      /* un tramo = un trabajo continuo */
+  function descansoParte(h){ var fs = h.filas.filter(function(f){ return f.pausa && /\d/.test(f.pausa); }), f = fs[fs.length - 1]; if(!f) return 0; var s = f.restBtn && (f.restBtn.getAttribute('data-rest-sec') || ((f.restBtn.querySelector('[data-rest-sec]') || {}).getAttribute ? f.restBtn.querySelector('[data-rest-sec]').getAttribute('data-rest-sec') : '')); return +s || segDe(f.pausa); }
+  function tSec(x){ return x % 60 === 0 ? (x / 60) + ' min' : Math.floor(x / 60) + ':' + ('0' + x % 60).slice(-2); }
+  function secuencia(hs){
+    var tr = hs.map(function(h, k){ return { w: trabajoDe(cfgDe(h)), r: k < hs.length - 1 ? descansoParte(h) : 0 }; });
+    return tr.every(function(t){ return t.w > 0; }) ? { modo: 'intervalos', tramos: tr } : null;
+  }
+  function resumenCfg(c){
+    if(!c) return '';
+    if(c.tramos) return c.tramos.map(function(t){ return tSec(t.w) + ' ON' + (t.r ? ' · ' + tSec(t.r) + ' REST' : ''); }).join(' · ');
+    if(c.modo === 'intervalos' || c.modo === 'tabata') return tSec(c.work) + ' ON · ' + tSec(c.rest) + ' REST × ' + c.rondas;
+    if(c.modo === 'amrap') return 'AMRAP ' + c.total + ' min';
+    if(c.modo === 'emom') return 'EMOM ' + c.rondas + ' × ' + tSec(c.intervalo || 60);
+    if(c.modo === 'fortime') return c.cap ? 'For Time · tope ' + c.cap + ' min' : 'For Time';
+    return '';
+  }
+  /* bis: los índices del modelo de la unidad (uno, o las partes). Devuelve el botón del pie o '' si no hay reloj */
+  function botonPie(bis){
+    var hs = bis.map(function(bi){ return MODELO[bi]; }), h0 = hs[0], c = null, bi = bis[0];
+    if(hs.length > 1){ c = secuencia(hs); if(!c){ var k = hs.map(function(h){ return !!h.reloj; }).indexOf(true); if(k < 0) return ''; bi = bis[k]; c = cfgBoton(hs[k]); } }      /* partes sin un trabajo continuo (EMOM, intervalos): arranca el reloj de la primera */
+    else c = cfgDe(h0);
+    if(!c && !h0.reloj) return '';
+    GO[bis[0]] = { c: c, bi: bi };
+    var rs = resumenCfg(c), nom = hs.length > 1 ? h0.grp.base : h0.titulo;
+    return '<div class="jp-fx-pie"><button type="button" class="jp-fx-reloj jp-fx-go" data-fxgo="' + bis[0] + '" aria-label="Iniciar el reloj de ' + esc(nom) + (rs ? ': ' + esc(rs) : '') + '">' + IC.play + '<span>Iniciar</span></button></div>';      /* una línea: la cola se lee en la cabecera (grupo) o en sus cajas (bloque) */
+  }
+  /* tocar el INICIAR del pie: con el botón de la tarjeta pasa por su manejador de siempre (mismo reproductor, mismo registro del WOD) con la cola de la Tabla */
+  function irGo(key){
+    var g = GO[key]; if(!g) return;
+    var h = MODELO && MODELO[g.bi], rb = h && h.reloj;
+    if(rb){ var a = rb.getAttribute('data-wodcfg'); if(g.c && a !== null) rb.setAttribute('data-wodcfg', encodeURIComponent(JSON.stringify(g.c))); try{ rb.click(); } finally { if(a !== null) rb.setAttribute('data-wodcfg', a); } return; }
+    if(g.c && window.CoachWodTimer && typeof window.CoachWodTimer.configurar === 'function') window.CoachWodTimer.configurar(g.c);
+  }
+  /* cabecera limpia: los tiempos y la consigna del formato en cajas tácticas debajo del título */
+  function tChip(p){ var t = /\d\s*(?:min|s|seg)\b|\d:\d{2}/i.test(p); return '<span class="jp-fx-tc' + (t ? ' jp-fx-tc-t' : '') + '">' + (t ? IC.reloj : '') + '<b>' + esc(p) + '</b></span>'; }
+  function chipsHtml(h){
+    /* «RONDAS 5» se lee «5 RONDAS», igual en CrossFit y en Sports */
+    var ps = String(h.fmt || '').split(/\s+·\s+/).filter(Boolean).map(function(p){ return p.replace(/^(rondas?|rounds?|vueltas?)\s+(\d+)$/i, '$2 $1'); });
+    /* consigna on/off escrita en el bloque («2 min work / 2 min rest x 5») y no en su formato: la misma caja INTERVALOS que arma Sports */
+    var cf = cfgDe(h);
+    if(cf && cf.modo === 'intervalos' && !cf.tramos && !ps.some(function(p){ return /intervalo|interval|\bon\b|work|trabajo/i.test(p); })) ps.unshift('Intervalos ' + tSec(cf.work) + (cf.rest ? ' / ' + tSec(cf.rest) : ''));
+    if(h.min && !ps.some(function(p){ return new RegExp('\\b' + h.min + '\\s*min', 'i').test(p); })) ps.push(h.min + ' min');
+    var c = ps.map(tChip).join('');
+    var p = pastillas(h);
+    return c || p ? '<span class="jp-fx-tcs">' + c + p + '</span>' : '';
   }
   function botonReloj(h, bi){ return '<button type="button" class="jp-fx-reloj" data-fxreloj="' + bi + '" aria-label="' + esc(plano(h.reloj).replace(/^\s*INICIAR\s+/i, 'Iniciar el reloj del ').replace(/\s*\d+\s*min.*$/i, '')) + '">' + IC.play + '<span>Iniciar</span></button>'; }
   function conTiempo(h){ return h.filas.some(function(f){ return f.tipo === 'ej' && /\d\s*(s|seg|segundos?|min|minutos?|m|mts|km|cal)\b|["']/i.test(f.reps || ''); }); }
@@ -562,26 +630,27 @@
   }
   function bloqueHtml(h, bi){
     h.conT = conTiempo(h);
-    return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + (h.mx ? ' jp-fx-mx' : '') + '" data-fxbi="' + bi + '">' + cabHtml(h, bi) + cuerpoHtml(h, bi) + '</section>';
+    return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + (h.mx ? ' jp-fx-mx' : '') + '" data-fxbi="' + bi + '">' + cabHtml(h, bi) + cuerpoHtml(h, bi) + (h.mx ? botonPie([bi]) : '') + '</section>';
   }
   /* v120 · un trabajo en partes: una sola sección con el número, la categoría y el nombre del trabajo, y cada parte con su pastilla («Parte 1»), su formato
-     («5 min AMRAP») y su propio INICIAR; el descanso de transición queda una vez, entre las partes */
+     («5 min AMRAP»); el descanso de transición queda una vez, entre las partes, y un solo INICIAR al pie lanza la cola encadenada */
   function grupoHtml(bis){
     var hs = bis.map(function(bi){ return MODELO[bi]; }), h0 = hs[0];
     var cl = 'jp-fx-blk jp-fx-grp jp-fx-' + h0.cl + (hs.every(function(h){ return h.hecho; }) ? ' jp-fx-hecho' : '') + (hs.some(function(h){ return h.mx; }) ? ' jp-fx-mx' : '');
-    var arriba = [h0.cat, hs.length + ' partes'].filter(Boolean).join(' · ');
-    var html = '<section class="' + cl + '" data-fxbi="' + bis[0] + '"><div class="jp-fx-bh"><b class="jp-fx-n">' + h0.n + '</b><span class="jp-fx-bt"><small>' + esc(arriba) + '</small><span>' + esc(h0.grp.base) + '</span></span></div>';
+    var arriba = [h0.cat, hs.length + ' partes'].filter(Boolean).join(' · '), sq = secuencia(hs);      /* la cola encadenada, en una caja cian bajo el título */
+    var html = '<section class="' + cl + '" data-fxbi="' + bis[0] + '"><div class="jp-fx-bh"><b class="jp-fx-n">' + h0.n + '</b><span class="jp-fx-bt"><small>' + esc(arriba) + '</small><span>' + esc(h0.grp.base) + '</span>' +
+      (sq ? '<span class="jp-fx-tcs">' + tChip(resumenCfg(sq)) + '</span>' : '') + '</span></div>';
     hs.forEach(function(h, k){
       var bi = bis[k]; h.conT = conTiempo(h);
       /* el formato de la parte: el de la cabecera del bloque o su primer subtítulo antes del primer ejercicio («5 MIN AMRAP»), que entonces no se repite abajo */
       var fis = h.filas.map(function(f, fi){ return fi; }), pf = h.fmt || '', s0 = h.filas.filter(function(f){ return f.tipo === 'sub' || f.tipo === 'ej'; })[0];
       if(s0 && s0.tipo === 'sub'){ var i0 = h.filas.indexOf(s0); if(!pf || nrm(s0.texto).indexOf(nrm(pf)) >= 0){ pf = s0.texto; fis.splice(fis.indexOf(i0), 1); } }
       pf = [pf, h.min && !/\bmin\b/i.test(pf) ? h.min + ' min' : ''].filter(Boolean).join(' · ');
-      /* v120 · sub-cabecera en grilla: a la izquierda la parte y la pauta de trabajo (chip con reloj cian), alineadas con los ejercicios; a la derecha INICIAR */
+      /* v120 · sub-cabecera: la parte y la pauta de trabajo (chip con reloj cian), alineadas con los ejercicios */
       html += '<div class="jp-fx-parte' + (h.mx ? ' jp-fx-mx' : '') + (h.linea ? ' jp-fx-linea' : '') + '" data-fxparte="' + bi + '"><div class="jp-fx-ph"><span class="jp-fx-phl"><em class="jp-fx-esq jp-fx-pp">' + esc(h.grp.et) + '</em>' +
-        (pf ? '<span class="jp-fx-pf">' + IC.reloj + '<b>' + esc(pf) + '</b></span>' : '') + pastillas(h) + '</span>' + (h.reloj ? botonReloj(h, bi) : '') + '</div>' + cuerpoHtml(h, bi, fis) + '</div>';
+        (pf ? '<span class="jp-fx-pf">' + IC.reloj + '<b>' + esc(pf) + '</b></span>' : '') + pastillas(h) + '</span></div>' + cuerpoHtml(h, bi, fis) + '</div>';
     });
-    return html + '</section>';
+    return html + botonPie(bis) + '</section>';      /* un solo INICIAR al pie: la cola encadenada de las partes */
   }
   /* hoja impresa: siempre las cuatro columnas, un solo encabezado arriba */
   function bloqueImp(h, bi){
@@ -610,7 +679,7 @@
     if(bar.getAttribute('data-fxsig') !== bh){ bar.outerHTML = bh; bar = dv.querySelector('.jp-fx-bar'); bar.setAttribute('data-fxsig', bh); }      /* solo se rehace si cambió */
     D.documentElement.classList.toggle('jp-fx-on', MODO === 'ficha');
     if(MODO !== 'ficha'){ if(fx) fx.remove(); MODELO = null; return; }
-    MODELO = filas(dv);
+    MODELO = filas(dv); GO = {};
     var partes = unidades(MODELO).map(function(u){ return u.length > 1 ? grupoHtml(u) : bloqueHtml(MODELO[u[0]], u[0]); }), html = '<div class="jp-fx" aria-label="Sesión en tabla">' + partes.join('') + '</div>';
     if(fx && fx.__fxHtml === html) return;
     var mini = function(r){ if(r && window.jpMiniatura) $$('.jp-fx-vth[data-yt]', r).forEach(function(th){ try{ window.jpMiniatura(th, th.getAttribute('data-yt')); }catch(e){} }); };      /* misma miniatura que la tarjeta; si no carga, queda el ícono */
@@ -801,6 +870,7 @@
     var tp = t.closest('[data-fxtip]'); if(tp){ tips(tp.getAttribute('data-fxtip')); return; }
     var v = t.closest('[data-fxvid]'); if(v){ var fv = filaDe(v.getAttribute('data-fxvid')); if(fv && fv.vidBtn) fv.vidBtn.click(); return; }
     var r = t.closest('[data-fxrest]'); if(r){ var fr = filaDe(r.getAttribute('data-fxrest')); if(fr && fr.restBtn) botonDe(fr.restBtn).click(); return; }
+    var go = t.closest('[data-fxgo]'); if(go){ irGo(go.getAttribute('data-fxgo')); return; }
     var w = t.closest('[data-fxreloj]'); if(w){ var h = MODELO && MODELO[+w.getAttribute('data-fxreloj')]; if(h && h.reloj) h.reloj.click(); return; }
     var i = t.closest('[data-fxir]'); if(i){ tocar(i.getAttribute('data-fxir')); return; }
   });
@@ -816,6 +886,6 @@
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', arrancar); else arrancar();
 
   D.addEventListener('keydown', function(e){ if(e.key === 'Escape' && D.getElementById('jpFxVista')){ e.stopPropagation(); cerrarVista(); } }, true);
-  window.jpFicha = { modo: function(){ return MODO; }, poner: poner, filas: filas, imprimir: imprimir, vista: vista, cerrarVista: cerrarVista, pintar: pintar, tocar: tocar, irA: irA, volver: volver, tips: tips, cerrarTips: cerrarTips, sinCorte: sinCorte, cargaDelNombre: cargaDelNombre,
+  window.jpFicha = { modo: function(){ return MODO; }, poner: poner, filas: filas, imprimir: imprimir, vista: vista, cerrarVista: cerrarVista, pintar: pintar, tocar: tocar, irA: irA, volver: volver, tips: tips, cerrarTips: cerrarTips, sinCorte: sinCorte, cargaDelNombre: cargaDelNombre, go: function(k){ return GO[k] || null; },
     siguienteDe: siguienteDe, irSiguiente: irSiguiente, unidades: function(){ return MODELO ? unidades(MODELO) : []; } };
 })();

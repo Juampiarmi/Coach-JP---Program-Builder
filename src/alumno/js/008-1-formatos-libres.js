@@ -165,7 +165,9 @@
     var m = num(s.min), r = parseInt(s.rondas && s.rondas.v, 10) || 0;
     if(s.fmt === 'emom' || s.fmt === 'every') return { modo: 'emom', intervalo: s.cada || 60, rondas: s.fmt === 'every' && r ? r : Math.max(1, Math.round(m * 60 / (s.cada || 60)) || r || 10) };
     if(s.fmt === 'amrap') return { modo: 'amrap', total: m || 12 };
-    if(s.fmt === 'onoff') return { modo: 'intervalos', work: s.on, rest: s.off, rondas: (r || (m ? Math.round(m * 60 / (s.on + s.off)) : 8)) * (m ? 1 : Math.max(1, ejs(s).length)) };
+    /* v120 · «Ronda 1 … Ronda N» es una fila por ronda (la misma regla de v118 para el total): N rondas, no N × estaciones */
+    var porRonda = ejs(s).length > 1 && ejs(s).every(function(y){ return /^(?:ronda|round|vuelta|rd)\s*\d/i.test(y.et || ''); });
+    if(s.fmt === 'onoff') return { modo: 'intervalos', work: s.on, rest: s.off, rondas: (r || (m ? Math.round(m * 60 / (s.on + s.off)) : 8)) * (m || porRonda ? 1 : Math.max(1, ejs(s).length)) };
     if(s.fmt === 'tabata') return { modo: 'tabata', work: s.on || 20, rest: s.off || 10, rondas: r || 8 };
     if(/^(?:fortime|chipper)$/.test(s.fmt) || s.meta || s.ratio) return { modo: 'fortime', cap: s.cap ? (segs(s.cap.v) || num(s.cap) * 60) / 60 : 0 };
     return null;

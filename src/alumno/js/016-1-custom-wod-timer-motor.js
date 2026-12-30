@@ -26,6 +26,12 @@
      pantalla, al volver seguía sumando/restando de a 1 por segundo real
      desde el valor viejo, sin reflejar el tiempo real que pasó bloqueado. */
   var faseTargetEnd = 0, transcurridoBase = 0, transcurridoStart = 0;
+  /* v120 · TRAMOS: cola encadenada de un trabajo en partes (la Tabla manda { modo:'intervalos', tramos:[{w, r}, …] }: «5 ON / 3 REST / 5 ON»). Cada tramo con su
+     trabajo y el descanso que lo sigue; el último sin descanso. Sin tramos, W/R devuelven work/rest de siempre (tabata e intervalos no cambian). Se descarta
+     al tocar a mano un modo o un campo de la configuración. */
+  var TRAMOS = null;
+  function W(c, r){ return TRAMOS && modo === 'intervalos' && TRAMOS[r - 1] ? TRAMOS[r - 1].w : c.work; }
+  function R(c, r){ return TRAMOS && modo === 'intervalos' ? (TRAMOS[r - 1] ? TRAMOS[r - 1].r : 0) : c.rest; }
 
   /* El botón "AUDIO: ON/OFF" del HUD se quitó: el HUD solo tiene el chip VOZ (088-voz-del-timer.js) y el silencio general vive en Ajustes ("Sonido & Haptic", clave jp_audio_muted). */
   /* un solo AudioContext para toda la app (ensureAudioCtx): el timer de WOD ya no abre uno propio */
@@ -101,7 +107,7 @@
   function estadoInicial(){
     var c = cfg();
     vueltas = []; ronda = 1; transcurrido = 0; ultimoBeep = -1; mitadAvisada = false;
-    if(modo === 'tabata' || modo === 'intervalos'){ fase = 'work'; restante = c.work; rondas = c.rounds; }
+    if(modo === 'tabata' || modo === 'intervalos'){ fase = 'work'; restante = W(c, 1); rondas = TRAMOS && modo === 'intervalos' ? TRAMOS.length : c.rounds; }
     else if(modo === 'emom'){ fase = 'work'; restante = c.intervalo; rondas = Math.max(1, Math.round(c.total * 60 / c.intervalo)); }
     else if(modo === 'amrap'){ fase = 'amrap'; restante = c.total * 60; rondas = 1; }
     else { fase = 'up'; restante = 0; rondas = 1; }
@@ -135,12 +141,12 @@
     if(htmlFase){ if(f.getAttribute('data-ph') !== txtFase || !f.querySelector('.cwt-ph-ic')){ f.innerHTML = htmlFase; f.setAttribute('data-ph', txtFase); } }
     else { if(f.textContent !== txtFase || f.firstElementChild) f.textContent = txtFase; f.removeAttribute('data-ph'); }
     f.className = 'cwt-phase' + (corriendo ? (fase === 'rest' ? ' rest' : ' work') : '');
-    if(modo === 'tabata' || modo === 'intervalos' || modo === 'emom') r.innerHTML = 'Ronda <b>' + ronda + '</b> de <b>' + rondas + '</b>';
+    if(modo === 'tabata' || modo === 'intervalos' || modo === 'emom') r.innerHTML = (TRAMOS && modo === 'intervalos' ? 'Parte' : 'Ronda') + ' <b>' + ronda + '</b> de <b>' + rondas + '</b>';
     else if(modo === 'amrap') r.innerHTML = 'Tiempo total <b>' + mmss(cfg().total * 60) + '</b>';
     else r.innerHTML = cfg().cap ? 'Time cap <b>' + cfg().cap + ' min</b>' : 'Cronómetro <b>libre</b>';
     var c = cfg(), pct = 0;
     if(fase === 'prep') pct = c.prep ? 1 - restante / c.prep : 0;
-    else if(modo === 'tabata' || modo === 'intervalos') pct = 1 - restante / (fase === 'work' ? c.work : Math.max(1, c.rest));
+    else if(modo === 'tabata' || modo === 'intervalos') pct = 1 - restante / (fase === 'work' ? W(c, ronda) : Math.max(1, R(c, ronda)));
     else if(modo === 'emom') pct = 1 - restante / c.intervalo;
     else if(modo === 'amrap') pct = 1 - restante / (c.total * 60);
     else if(c.cap) pct = transcurrido / (c.cap * 60);
@@ -211,7 +217,7 @@
      20/10 sonaría sin parar). */
   function duracionFase(c){
     if(fase === 'prep') return c.prep;
-    if(modo === 'tabata' || modo === 'intervalos') return fase === 'work' ? c.work : c.rest;
+    if(modo === 'tabata' || modo === 'intervalos') return fase === 'work' ? W(c, ronda) : R(c, ronda);
     if(modo === 'emom') return c.intervalo;
     if(modo === 'amrap') return c.total * 60;
     return 0;
@@ -220,7 +226,7 @@
      FOR TIME sin time cap): base del hito de "mitad del trabajo" y del fin
      que se agenda para la notificación en segundo plano. */
   function duracionTotal(c){
-    if(modo === 'tabata' || modo === 'intervalos') return c.rounds * (c.work + c.rest);
+    if(modo === 'tabata' || modo === 'intervalos'){ if(TRAMOS && modo === 'intervalos'){ var sT = 0; TRAMOS.forEach(function(t){ sT += t.w + t.r; }); return sT; } return c.rounds * (c.work + c.rest); }
     if(modo === 'emom') return Math.max(1, Math.round(c.total * 60 / c.intervalo)) * c.intervalo;
     if(modo === 'amrap') return c.total * 60;
     return c.cap ? c.cap * 60 : 0;
@@ -239,7 +245,7 @@
     if(fase === 'prep') return true;
     if(modo === 'amrap' || modo === 'fortime') return false;
     if(modo === 'emom') return ronda < rondas;
-    if(fase === 'work' && c.rest > 0) return true;
+    if(fase === 'work' && R(c, ronda) > 0) return true;
     return ronda < rondas;
   }
   /* Frase que corresponde a la transición que está por pasar: 'go' (arranca la fase de trabajo o un intervalo nuevo), 'rest' (empieza el descanso), 'last_round' (arranca la
@@ -249,7 +255,7 @@
     var c = cfg();
     if(fase === 'prep') return 'go';
     if(!hayProximo()) return 'done';
-    if(fase === 'work' && c.rest > 0 && modo !== 'emom') return 'rest';
+    if(fase === 'work' && R(c, ronda) > 0 && modo !== 'emom') return 'rest';
     return (ronda + 1 >= rondas) ? 'last_round' : 'go';
   }
   function avisar(seg){
@@ -331,14 +337,14 @@
       var over = -falta;
       if(modo === 'amrap'){ finalizar('AMRAP completo', over > 8000); return; }
       if(modo === 'tabata' || modo === 'intervalos'){
-        if(fase === 'work' && c.rest > 0){
-          fase = 'rest'; restante = c.rest; faseTargetEnd = now + c.rest * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;    /* si la fase nueva dura 3 s o menos, su cuenta arranca con la frase de la transición: no se dice el número que coincide con ella */
+        if(fase === 'work' && R(c, ronda) > 0){
+          fase = 'rest'; restante = R(c, ronda); faseTargetEnd = now + R(c, ronda) * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;    /* si la fase nueva dura 3 s o menos, su cuenta arranca con la frase de la transición: no se dice el número que coincide con ella */
           cueTrans = { p: 'rest', over: over };
           continue;
         }
-        vueltas.push(c.work + (fase === 'rest' ? c.rest : 0));
+        vueltas.push(W(c, ronda) + (fase === 'rest' ? R(c, ronda) : 0));
         if(ronda >= rondas){ finalizar((modo === 'intervalos' ? 'Intervalos' : 'Tabata') + ' completo', over > 8000); return; }
-        ronda++; fase = 'work'; restante = c.work; faseTargetEnd = now + c.work * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;
+        ronda++; fase = 'work'; restante = W(c, ronda); faseTargetEnd = now + W(c, ronda) * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;
         cueTrans = { p: ronda >= rondas ? 'last_round' : 'go', over: over };
         continue;
       }
@@ -370,9 +376,9 @@
     var g = 0;
     if(modo === 'tabata' || modo === 'intervalos'){
       while(g++ < 600){
-        if(f === 'work' && c.rest > 0){ push(t, 'rest', r); f = 'rest'; t += c.rest * 1000; continue; }
+        if(f === 'work' && R(c, r) > 0){ push(t, 'rest', r); f = 'rest'; t += R(c, r) * 1000; continue; }
         if(r >= rondas){ push(t, 'done', r); break; }
-        r++; f = 'work'; push(t, 'work', r); t += c.work * 1000;
+        r++; f = 'work'; push(t, 'work', r); t += W(c, r) * 1000;
       }
       return ev;
     }
@@ -533,6 +539,8 @@
     var set = function(id, v){ var e = document.getElementById(id); if(e && v != null && v !== '') e.value = v; };
     var mmssTxt = function(s){ s = Math.max(1, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
     modo = c.modo;
+    TRAMOS = c.modo === 'intervalos' && Array.isArray(c.tramos) && c.tramos.length ? c.tramos.map(function(t, i, a){ return { w: Math.max(1, Math.round(+t.w || 0)), r: i < a.length - 1 ? Math.max(0, Math.round(+t.r || 0)) : 0 }; }) : null;
+    if(TRAMOS){ c = { modo: c.modo, work: TRAMOS[0].w, rest: TRAMOS[0].r, rondas: TRAMOS.length }; }
     if(c.modo === 'amrap') set('cwtTotal', c.total);
     else if(c.modo === 'fortime') set('cwtCap', c.cap || 0);
     else if(c.modo === 'emom'){ set('cwtInt', mmssTxt(c.intervalo || 60)); set('cwtEmomRondas', c.rondas); }
@@ -599,13 +607,13 @@
        cambia su estilo (ver CSS). */
     document.querySelector('.cwt-modes').addEventListener('click', function(e){
       var b = e.target.closest('[data-cwt]'); if(!b) return;
-      modo = b.dataset.cwt;
+      modo = b.dataset.cwt; TRAMOS = null;
       document.querySelectorAll('.cwt-mode, .cwt-mode-extra').forEach(function(x){ x.classList.toggle('on', x === b); });
       vibrar([15]);
       pintarCampos();
       mostrarPantalla('config');
     });
-    document.getElementById('cwtCfg').addEventListener('input', function(){ if(!corriendo) reset(); });
+    document.getElementById('cwtCfg').addEventListener('input', function(){ TRAMOS = null; if(!corriendo) reset(); });
     /* directiva ("Pantallas de Configuración Específica") -- arranca
        desde la pantalla de config: arrancar() es el MISMO gatillo que ya
        usa #cwtGo (nunca se duplica la lógica de start/pause), sólo se le
@@ -667,7 +675,7 @@
     window.addEventListener('pageshow', sincronizarWodActivo);
     window.addEventListener('focus', sincronizarWodActivo);
   }
-  window.CoachWodTimer = { abrir: abrirTimer, cerrar: cerrarTimer, configurar: configurar, modo: function(m){ modo = m; pintarCampos(); },
+  window.CoachWodTimer = { abrir: abrirTimer, cerrar: cerrarTimer, configurar: configurar, tramos: function(){ return TRAMOS ? TRAMOS.map(function(t){ return { w: t.w, r: t.r }; }) : null; }, modo: function(m){ modo = m; pintarCampos(); },
                            prep: function(){ return fase === 'prep'; },
                            estado: function(){ return { modo: modo, corriendo: corriendo, restante: restante,
                                                         transcurrido: transcurrido, ronda: ronda, rondas: rondas, fase: fase }; },

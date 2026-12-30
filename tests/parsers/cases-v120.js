@@ -15,8 +15,8 @@
   window.JP_PARSER_CASES = window.JP_PARSER_CASES.concat([
     c('v120.pp.01', {
       de: 'Push and pull|Parte 1 ; Engine|Parte A ; Snatch|Parte 2 ; Fuerza|Parte 1 ; Push and pull|Parte 3 ; - ; - ; - ; -',
-      unaSeccion: true, dosPartes: 'Parte 1,Parte 2', numeros: '1,2,3', contador: 3, placas: '1|Parte 1,1|Parte 2,2|,3|', descansoEntrePartes: '3:00', iniciarPorParte: 2, formatoParte: true
-    }, 'v120 · partes: «· parte 1» / «· parte 2» correlativos (o «Part A», «(pt. 2)») son un solo trabajo: una sección con dos subsecciones, cada una con su INICIAR; numeración, contador del día y placas cuentan 3 bloques; «Bloque parte» o «Partes del cuerpo» no son partes'),
+      unaSeccion: true, dosPartes: 'Parte 1,Parte 2', numeros: '1,2,3', contador: 3, placas: '1|Parte 1,1|Parte 2,2|,3|', descansoEntrePartes: '3:00', iniciarPorParte: 0, formatoParte: true
+    }, 'v120 · partes: «· parte 1» / «· parte 2» correlativos (o «Part A», «(pt. 2)») son un solo trabajo: una sección con dos subsecciones, sin INICIAR por parte; numeración, contador del día y placas cuentan 3 bloques; «Bloque parte» o «Partes del cuerpo» no son partes'),
     c('v120.pp.02', {
       sigueParte1: 'Parte 2 · 5 min AMRAP · Push press · 4 reps', sigueParte2: 'Zona media', sigueUltimo: 'Cierre del día: FINALIZAR DÍA Y ENVIAR REPORTE',
       restSigue: 'Parte 2 · 5 min AMRAP · Push press · 4 reps', restFinSalta: true, sinOrigenNoSalta: false
@@ -29,6 +29,10 @@
     }, 'v120 · accesorios importados (Superset): micro-etiquetas sin franja ni «–», «heavy load» como carga en un renglón, el tipo en una pastilla; igual en Sports (importado canónico) y en CrossFit'),
     c('v120.pp.05', {
       bbIgual: true, bbSinGrupo: true, bbSinPastillas: true, noGuarda: true
-    }, 'v120 · Bodybuilding: un bloque por series sigue con su franja de columnas, sin agrupar ni pastillas nuevas; no se guarda nada')
+    }, 'v120 · Bodybuilding: un bloque por series sigue con su franja de columnas, sin agrupar ni pastillas nuevas; no se guarda nada'),
+    c('v120.pp.06', {
+      unPie: 1, pieUnaLinea: true, cola: '300/180,300/0', resumen: '5 min ON · 3 min REST · 5 min ON', sepCompacto: true, coreCajasTx: 'Intervalos 2 min / 2 min | 3 rondas | 12 min', timerCola: 'intervalos|300/180,300/0|Parte 1 de 2', aMano: 'null',
+      coreSinIniciarArriba: true, coreCajas: true, coreReloj: 'intervalos|120/120|3', sepCaja: true, tipoCaja: true, bbSinPie: true, noGuarda: true
+    }, 'v120 · cierre: un solo INICIAR al pie del trabajo en partes lanza la cola encadenada (5 ON / 3 REST / 5 ON, el último sin descanso) en el timer; tocar un campo a mano la descarta; el Core sin INICIAR arriba, tiempos en cajas y su reloj con 3 rondas (una fila por ronda, no 3 × 3); DESCANSO y SUPERSET en caja táctica; Bodybuilding sin pie')
   ]);
 })();
