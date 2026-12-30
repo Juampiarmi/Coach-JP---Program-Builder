@@ -1,0 +1,150 @@
+'use client';
+
+import { BookOpen, ClipboardList, Coffee, Package, TriangleAlert, Users } from 'lucide-react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState, type ReactNode } from 'react';
+import { clearActivity, EMPTY_DB, stockLevel, useDb, useSaveFailed } from '@/lib/store';
+import { hideToast, showToast, useToast } from '@/lib/toast';
+import { ConfirmModal } from './ui';
+
+const TABS = [
+  { href: '/', label: 'Comandas', Icon: ClipboardList },
+  { href: '/catalogo', label: 'Catálogo', Icon: BookOpen },
+  { href: '/stock', label: 'Stock', Icon: Package },
+  { href: '/personal', label: 'Personal', Icon: Users },
+];
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const db = useDb();
+  const saveFailed = useSaveFailed();
+  const [clearing, setClearing] = useState(false);
+  const ready = db !== EMPTY_DB;
+
+  return (
+    <>
+      {/* Sin backdrop-blur ni transform: harían que la barra inferior fija se ancle al header. */}
+      <header className="sticky top-0 z-20 border-b border-line bg-ink pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
+          <Coffee aria-hidden className="size-7 shrink-0 text-gold" strokeWidth={1.75} />
+          <p className="font-display text-base font-bold whitespace-nowrap text-white min-[360px]:text-lg sm:text-xl">La Habanna Cafe</p>
+          <span className="ml-auto rounded border border-gold/30 px-2 py-0.5 text-[11px] whitespace-nowrap text-gold md:ml-0">
+            Powered by ZIRKEL
+          </span>
+          <Navigation />
+        </div>
+      </header>
+
+      {saveFailed && (
+        <p role="alert" className="flex items-center justify-center gap-2 bg-stop px-4 py-2 text-center font-semibold text-ink">
+          <TriangleAlert aria-hidden className="size-5 shrink-0" />
+          No se pudo guardar en este dispositivo. Los últimos cambios se pierden si cerrás la página.
+        </p>
+      )}
+
+      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
+        {ready ? children : <p className="py-24 text-center text-slate-400">Cargando…</p>}
+      </main>
+
+      <footer className="mx-auto max-w-7xl px-4 pt-4 pb-44 text-center text-xs text-slate-500 sm:px-6 md:pb-8">
+        Los datos se guardan solo en este dispositivo.{' '}
+        <button type="button" className="py-2 underline underline-offset-2 hover:text-white" onClick={() => setClearing(true)}>
+          Borrar movimientos y empezar de cero
+        </button>
+      </footer>
+
+      <ToastBar />
+
+      {clearing && (
+        <ConfirmModal
+          title="Empezar de cero"
+          confirmLabel="Borrar movimientos"
+          onClose={() => setClearing(false)}
+          onConfirm={() => {
+            clearActivity();
+            showToast('Movimientos borrados');
+          }}
+        >
+          <p>Se borran todos los pedidos, adelantos y liquidaciones guardadas. No se puede deshacer.</p>
+          <p>El catálogo, el stock y los empleados quedan como están.</p>
+        </ConfirmModal>
+      )}
+    </>
+  );
+}
+
+function Navigation() {
+  const pathname = usePathname();
+  const db = useDb();
+  const levels = db.stock.map(stockLevel).filter((level) => level !== 'ok');
+  const open = db.orders.filter((o) => o.status !== 'entregado').length;
+  const badges: Record<string, { count: number; tone: string; text: string }> = {
+    '/': { count: open, tone: 'bg-white', text: 'pedidos sin entregar' },
+    '/stock': {
+      count: levels.length,
+      tone: levels.includes('critical') ? 'bg-stop' : 'bg-wait',
+      text: 'insumos para reponer',
+    },
+  };
+
+  return (
+    <nav
+      aria-label="Secciones"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:static md:ml-auto md:gap-1 md:border-0 md:bg-transparent md:pb-0"
+    >
+      {TABS.map(({ href, label, Icon }) => {
+        const active = pathname === href;
+        const badge = badges[href];
+        return (
+          <Link
+            key={href}
+            href={href}
+            aria-current={active ? 'page' : undefined}
+            className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition md:min-h-11 md:flex-none md:flex-row md:gap-2 md:rounded-lg md:px-4 md:text-sm ${
+              active ? 'text-gold md:bg-raised' : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <Icon aria-hidden className="size-6 md:size-5" />
+            {label}
+            {badge?.count > 0 && (
+              <span
+                className={`absolute top-1.5 left-1/2 ml-2 min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-bold text-ink md:static md:ml-0 ${badge.tone}`}
+              >
+                {badge.count}
+                <span className="sr-only"> {badge.text}</span>
+              </span>
+            )}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+function ToastBar() {
+  const toast = useToast();
+  return (
+    <div
+      role="status"
+      className="pointer-events-none fixed inset-x-4 bottom-40 z-30 flex justify-center md:bottom-6"
+    >
+      {toast && (
+        <div className="pointer-events-auto flex min-h-12 items-center gap-4 rounded-lg bg-white px-4 font-semibold text-ink shadow-xl">
+          {toast.text}
+          {toast.undo && (
+            <button
+              type="button"
+              className="min-h-12 px-1 underline underline-offset-4"
+              onClick={() => {
+                toast.undo?.();
+                hideToast();
+              }}
+            >
+              Deshacer
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
