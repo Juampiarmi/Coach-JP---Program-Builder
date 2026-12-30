@@ -1,4 +1,5 @@
 import {
+  EXTRAS_FIELD,
   RUBROS,
   RUBRO_FIELD_ID,
   STEPS,
@@ -16,7 +17,13 @@ export function getRubro(answers: Answers): Rubro | undefined {
 }
 
 export function getStepFields(step: Step, answers: Answers): Field[] {
-  return step.fields === 'rubro' ? (getRubro(answers)?.fields ?? []) : step.fields;
+  const rubro = getRubro(answers);
+  const fields = step.fields === 'rubro' ? [...(rubro?.fields ?? []), EXTRAS_FIELD] : step.fields;
+  return fields
+    .filter(({ showIf }) => !showIf || [answers[showIf.fieldId]].flat().includes(showIf.optionId))
+    .map((field) =>
+      'options' in field ? { ...field, options: field.options.filter((o) => !rubro || !o.hideFor?.includes(rubro.id)) } : field,
+    );
 }
 
 export function validateField(field: Field, value: AnswerValue | undefined): string | null {
@@ -32,7 +39,7 @@ export function validateField(field: Field, value: AnswerValue | undefined): str
     case 'textarea':
       return text ? null : 'Completá este dato para continuar.';
     case 'multi':
-      return Array.isArray(value) && value.length > 0 ? null : 'Elegí al menos una opción.';
+      return Array.isArray(value) && field.options.some((o) => value.includes(o.id)) ? null : 'Elegí al menos una opción.';
     case 'single':
     case 'cards':
       return text ? null : 'Elegí una opción.';
@@ -62,7 +69,7 @@ export function getMaxStep(answers: Answers): number {
 export function sanitizeAnswers(raw: unknown): Answers {
   if (typeof raw !== 'object' || raw === null) return {};
   const source = raw as Record<string, unknown>;
-  const allFields = [...STEPS.flatMap((s) => (s.fields === 'rubro' ? [] : s.fields)), ...RUBROS.flatMap((r) => r.fields)];
+  const allFields = [...STEPS.flatMap((s) => (s.fields === 'rubro' ? [] : s.fields)), ...RUBROS.flatMap((r) => r.fields), EXTRAS_FIELD];
   const clean: Answers = {};
   for (const field of allFields) {
     const value = source[field.id];
@@ -91,7 +98,7 @@ export function sanitizeAnswers(raw: unknown): Answers {
 /** Valor listo para exportar: textos sin espacios sobrantes y casillas sin marcar como `false`. */
 function normalizeValue(field: Field, value: AnswerValue | undefined): AnswerValue | null {
   if (field.type === 'checkbox') return value === true;
-  if (field.type === 'multi') return Array.isArray(value) ? value : [];
+  if (field.type === 'multi') return Array.isArray(value) ? field.options.filter((o) => value.includes(o.id)).map((o) => o.id) : [];
   if (typeof value === 'string') return value.trim() || null;
   return value ?? null;
 }
