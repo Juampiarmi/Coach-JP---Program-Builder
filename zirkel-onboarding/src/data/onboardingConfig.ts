@@ -2,7 +2,9 @@
  * Preguntas y rubros del onboarding. La UI, el resumen, el JSON y el Blueprint salen de acá.
  *
  * - Agregar una pregunta: sumá un campo al paso (o al rubro) que corresponda, con un `id` único.
- * - Agregar un rubro: sumá una entrada a RUBROS con sus `fields`.
+ * - Agregar un rubro: sumá una entrada a RUBROS con sus `fields`. EXTRAS_FIELD se agrega solo al final.
+ * - Opciones: `exclusive` desmarca al resto ("Nada de esto"); `hideFor` la oculta en esos rubros.
+ * - Preguntas: `showIf` las muestra solo si se eligió cierta opción de otra pregunta del mismo paso.
  * - Para que una respuesta active módulos o tablas del Blueprint: src/data/blueprintRules.ts
  */
 import { BedDouble, CalendarCheck, Shapes, ShoppingBag, UtensilsCrossed, type LucideIcon } from 'lucide-react';
@@ -15,6 +17,10 @@ export interface Option {
   label: string;
   description?: string;
   icon?: LucideIcon;
+  /** En preguntas múltiples: al elegirla se desmarcan las demás, y viceversa. */
+  exclusive?: boolean;
+  /** Rubros en los que esta opción no se ofrece. */
+  hideFor?: string[];
 }
 
 interface FieldBase {
@@ -25,6 +31,7 @@ interface FieldBase {
   summaryLabel?: string;
   hint?: string;
   required?: boolean;
+  showIf?: { fieldId: string; optionId: string };
 }
 
 export interface TextField extends FieldBase {
@@ -59,9 +66,11 @@ export interface Step {
   name: string;
   title: string;
   description: string;
-  /** 'rubro' = usa las preguntas del rubro elegido. */
+  /** 'rubro' = usa las preguntas del rubro elegido más EXTRAS_FIELD. */
   fields: Field[] | 'rubro';
 }
+
+const NONE: Option = { id: 'ninguna', label: 'Nada de esto', exclusive: true };
 
 export const RUBROS: Rubro[] = [
   {
@@ -88,6 +97,7 @@ export const RUBROS: Rubro[] = [
         label: '¿Cuántas mesas y sectores tienen, aproximadamente?',
         summaryLabel: 'Mesas y sectores',
         placeholder: 'Ej: 18 mesas en salón, 6 en vereda y barra',
+        showIf: { fieldId: 'gastronomia_modalidad', optionId: 'mesas' },
         maxLength: 150,
       },
       {
@@ -99,7 +109,7 @@ export const RUBROS: Rubro[] = [
         options: [
           { id: 'papel', label: 'Papel' },
           { id: 'verbal', label: 'Verbal' },
-          { id: 'kds', label: 'Pantalla de cocina/barra (KDS)' },
+          { id: 'kds', label: 'Pantalla en cocina o barra' },
         ],
       },
       {
@@ -115,8 +125,9 @@ export const RUBROS: Rubro[] = [
         summaryLabel: 'Control de stock',
         required: true,
         options: [
-          { id: 'receta', label: 'Stock exacto por unidad/receta (escandallo)' },
           { id: 'solo_ventas', label: 'Solo registrar ventas' },
+          { id: 'unidad', label: 'Contar unidades', description: 'Botellas, latas, porciones' },
+          { id: 'receta', label: 'Unidades e ingredientes por receta', description: 'Cada plato o trago descuenta lo que lleva' },
         ],
       },
     ],
@@ -127,20 +138,6 @@ export const RUBROS: Rubro[] = [
     description: 'Retail, tienda de ropa, almacén, e-commerce',
     icon: ShoppingBag,
     fields: [
-      {
-        id: 'comercio_variantes',
-        type: 'boolean',
-        label: '¿Manejan variantes de producto (talle, color, medida)?',
-        summaryLabel: 'Variantes de producto',
-        required: true,
-      },
-      {
-        id: 'comercio_codigo_barras',
-        type: 'boolean',
-        label: '¿Usan o quieren usar lector de código de barras?',
-        summaryLabel: 'Lector de código de barras',
-        required: true,
-      },
       {
         id: 'comercio_listas_precios',
         type: 'multi',
@@ -154,11 +151,18 @@ export const RUBROS: Rubro[] = [
         ],
       },
       {
-        id: 'comercio_stock_minimo',
-        type: 'boolean',
-        label: '¿Necesitan alertas automáticas de stock mínimo?',
-        summaryLabel: 'Alertas de stock mínimo',
+        id: 'comercio_funciones',
+        type: 'multi',
+        label: '¿Qué de esto necesitan manejar?',
+        summaryLabel: 'Necesidades del comercio',
         required: true,
+        options: [
+          { id: 'variantes', label: 'Talles, colores o medidas' },
+          { id: 'codigo_barras', label: 'Lector de código de barras' },
+          { id: 'stock_minimo', label: 'Aviso cuando queda poco stock' },
+          { id: 'devoluciones', label: 'Cambios y devoluciones' },
+          NONE,
+        ],
       },
     ],
   },
@@ -169,26 +173,20 @@ export const RUBROS: Rubro[] = [
     icon: CalendarCheck,
     fields: [
       {
-        id: 'servicios_agenda',
-        type: 'boolean',
-        label: '¿Trabajan con agenda/turnos?',
-        summaryLabel: 'Agenda/turnos',
+        id: 'servicios_funciones',
+        type: 'multi',
+        label: '¿Qué de esto necesitan manejar?',
+        summaryLabel: 'Necesidades del servicio',
         required: true,
-      },
-      {
-        id: 'servicios_recurrentes',
-        type: 'boolean',
-        label: '¿Manejan cobro de señas o cuotas/membresías recurrentes?',
-        summaryLabel: 'Señas, cuotas o membresías',
-        required: true,
-      },
-      {
-        id: 'servicios_ficha',
-        type: 'boolean',
-        label: '¿Necesitan historial o ficha técnica por cliente?',
-        summaryLabel: 'Historial o ficha por cliente',
-        hint: 'Por ejemplo: evolución, vehículo o historia clínica.',
-        required: true,
+        options: [
+          { id: 'agenda', label: 'Agenda de citas o turnos' },
+          { id: 'senas', label: 'Cobro de señas' },
+          { id: 'cuotas', label: 'Cuotas o membresías', description: 'Pagos que se repiten' },
+          { id: 'ordenes', label: 'Presupuestos y órdenes de trabajo', description: 'Reparaciones, repuestos, "ya está listo"' },
+          { id: 'ficha', label: 'Ficha o historial del cliente', description: 'Rutinas, preferencias, trabajos anteriores' },
+          { id: 'ficha_salud', label: 'Historia clínica o datos de salud' },
+          NONE,
+        ],
       },
     ],
   },
@@ -199,30 +197,42 @@ export const RUBROS: Rubro[] = [
     icon: BedDouble,
     fields: [
       {
+        id: 'hoteleria_que',
+        type: 'multi',
+        label: '¿Qué alquilan?',
+        summaryLabel: 'Qué alquilan',
+        required: true,
+        options: [
+          { id: 'alojamiento', label: 'Habitaciones o propiedades' },
+          { id: 'vehiculos', label: 'Vehículos' },
+          { id: 'otros', label: 'Otra cosa', description: 'Equipos, salones, canchas' },
+        ],
+      },
+      {
         id: 'hoteleria_unidad',
         type: 'multi',
-        label: '¿Por qué unidad de tiempo alquilan?',
+        label: '¿Por cuánto tiempo alquilan?',
         summaryLabel: 'Unidad de alquiler',
         required: true,
         options: [
           { id: 'noche', label: 'Por noche' },
-          { id: 'hora', label: 'Por hora/turno' },
-          { id: 'dia_semana', label: 'Por día/semana (vehículos)' },
+          { id: 'hora', label: 'Por hora o por turno' },
+          { id: 'dia_semana', label: 'Por día o por semana' },
         ],
       },
       {
-        id: 'hoteleria_limpieza',
-        type: 'boolean',
-        label: '¿Necesitan panel de estado de limpieza / mantenimiento por unidad?',
-        summaryLabel: 'Panel de limpieza / mantenimiento',
+        id: 'hoteleria_funciones',
+        type: 'multi',
+        label: '¿Qué de esto necesitan manejar?',
+        summaryLabel: 'Necesidades del alquiler',
         required: true,
-      },
-      {
-        id: 'hoteleria_tarifas_dinamicas',
-        type: 'boolean',
-        label: '¿Manejan tarifas dinámicas (fin de semana, temporada alta)?',
-        summaryLabel: 'Tarifas dinámicas',
-        required: true,
+        options: [
+          { id: 'limpieza', label: 'Estado de limpieza y mantenimiento' },
+          { id: 'tarifas_dinamicas', label: 'Precios según fecha', description: 'Fin de semana, temporada alta' },
+          { id: 'senas', label: 'Cobro de señas para reservar' },
+          { id: 'garantia', label: 'Depósito de garantía' },
+          NONE,
+        ],
       },
     ],
   },
@@ -244,6 +254,22 @@ export const RUBROS: Rubro[] = [
     ],
   },
 ];
+
+/** Negocios que combinan rubros: se pregunta al final del paso del rubro y reutiliza módulos de los demás. */
+export const EXTRAS_FIELD: ChoiceField = {
+  id: 'extras',
+  type: 'multi',
+  label: 'Además de lo anterior, ¿hacen algo de esto?',
+  summaryLabel: 'También hacen',
+  required: true,
+  options: [
+    { id: 'productos', label: 'Vender productos con stock', hideFor: ['comercio'] },
+    { id: 'turnos', label: 'Dar citas o turnos', hideFor: ['servicios'] },
+    { id: 'cuotas', label: 'Cobrar cuotas o membresías', hideFor: ['servicios'] },
+    { id: 'mesas', label: 'Atender mesas o tomar pedidos de comida', hideFor: ['gastronomia'] },
+    NONE,
+  ],
+};
 
 export const RUBRO_FIELD_ID = 'rubro';
 
@@ -292,7 +318,7 @@ export const STEPS: Step[] = [
           { id: 'cajero', label: 'Cajero' },
           { id: 'vendedor', label: 'Vendedor/Mozo' },
           { id: 'operativo', label: 'Operativo/Cocina/Taller' },
-          { id: 'contador', label: 'Contador/Auditor' },
+          { id: 'contador', label: 'Contador' },
         ],
       },
       {
@@ -328,11 +354,25 @@ export const STEPS: Step[] = [
         summaryLabel: 'Caja y finanzas',
         hint: 'Si todavía no lo tenés claro, podés dejarlo sin marcar.',
         options: [
-          { id: 'caja_turnos', label: 'Apertura y cierre de caja por turno' },
+          { id: 'caja_turnos', label: 'Apertura y cierre de caja' },
           { id: 'gastos', label: 'Registro de gastos diarios/proveedores' },
           { id: 'adelantos', label: 'Control de adelantos a empleados' },
           { id: 'ganancia_neta', label: 'Reportes de ganancia neta' },
           { id: 'precios_masivos', label: 'Actualización masiva de precios (%)' },
+        ],
+      },
+      {
+        id: 'alcance',
+        type: 'multi',
+        label: '¿Algo de esto aplica a tu negocio?',
+        summaryLabel: 'Alcance',
+        required: true,
+        options: [
+          { id: 'sucursales', label: 'Más de un local o sucursal' },
+          { id: 'factura', label: 'Emitir factura electrónica', description: 'En Argentina, ARCA (ex AFIP)' },
+          { id: 'migracion', label: 'Pasar datos de otro sistema o Excel' },
+          { id: 'venta_online', label: 'Ventas o reservas por internet' },
+          NONE,
         ],
       },
     ],

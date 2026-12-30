@@ -12,6 +12,6 @@ npm run build    # build de producción
 | --- | --- |
 | Número de WhatsApp que recibe los resúmenes | `src/config.ts` → `CONSULTANT_WHATSAPP` |
 | Preguntas y rubros | `src/data/onboardingConfig.ts` |
-| Módulos y tablas que recomienda el Blueprint | `src/data/blueprintRules.ts` |
+| Módulos, tablas, permisos por rol, preguntas pendientes y notas del Blueprint | `src/data/blueprintRules.ts` |
 
 **Vercel:** importá el repositorio y elegí `zirkel-onboarding` como *Root Directory*. No necesita variables de entorno.

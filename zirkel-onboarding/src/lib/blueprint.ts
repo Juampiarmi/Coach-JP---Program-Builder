@@ -1,14 +1,18 @@
 import { BRAND, CONSULTANT_WHATSAPP } from '@/config';
 import {
   MODULES,
+  PENDING_QUESTIONS,
+  ROLES,
   TABLES,
   TECH_NOTES,
+  URGENCY_NOTES,
   type AnswerReader,
   type ModuleRule,
+  type Note,
   type TableDef,
   type TableName,
 } from '@/data/blueprintRules';
-import type { Answers } from '@/data/onboardingConfig';
+import { STEPS, type Answers } from '@/data/onboardingConfig';
 import { EMPTY_TEXT, getRubro, getSections, type SummaryItem } from '@/lib/answers';
 
 function createReader(answers: Answers): AnswerReader {
@@ -20,6 +24,7 @@ function createReader(answers: Answers): AnswerReader {
       return Array.isArray(value) ? value.includes(optionId) : value === optionId;
     },
     yes: (fieldId) => active.get(fieldId) === true,
+    filled: (fieldId) => !!active.get(fieldId),
   };
 }
 
@@ -61,6 +66,28 @@ function itemToMarkdown(item: SummaryItem): string {
   return `- **${item.label}:**\n\n${quote}\n`;
 }
 
+const itemsToMarkdown = (items: SummaryItem[]) => items.map(itemToMarkdown).join('\n').trimEnd();
+
+const notesToMarkdown = (notes: Note[], reader: AnswerReader) =>
+  notes.filter((n) => !n.when || n.when(reader)).map((n) => `- ${n.text}`).join('\n');
+
+/** Solo nombra módulos recomendados; si a un rol no le queda ninguno, se marca para definir. */
+function rolesToMarkdown(modules: ModuleRule[], reader: AnswerReader): string {
+  const roles = [STEPS.flatMap((s) => (s.fields === 'rubro' ? [] : s.fields)).find((f) => f.id === 'roles')]
+    .flatMap((f) => (f && 'options' in f ? f.options : []))
+    .filter((o) => reader.has('roles', o.id));
+  const names = (ids: string[] = []) => modules.filter((m) => ids.includes(m.id)).map((m) => m.name).join(', ');
+  return roles
+    .map((option) => {
+      const rule = ROLES.find((r) => r.id === option.id);
+      const edits = names(rule?.edits);
+      const reads = names(rule?.reads);
+      const scope = rule?.scope ?? [edits && `Opera: ${edits}.`, reads && `Solo consulta: ${reads}.`].filter(Boolean).join(' ');
+      return `- **${option.label}** (\`${option.id}\`): ${scope || 'Permisos a definir.'}`;
+    })
+    .join('\n');
+}
+
 export function buildMarkdown(answers: Answers, completedAt: string): string {
   const sections = getSections(answers);
   const modules = getActiveModules(answers);
@@ -71,21 +98,28 @@ export function buildMarkdown(answers: Answers, completedAt: string): string {
   const blocks = [
     `# Blueprint Técnico ${BRAND.name}: ${text('negocio_nombre')}`,
     `> ${BRAND.slogan}\n> Rubro: ${getRubro(answers)?.label ?? EMPTY_TEXT} | Urgencia: ${text('urgencia')} | Fecha: ${formatDate(completedAt)}`,
-    '## 1. Relevamiento',
-    ...sections.map((s) => `### ${s.title}\n\n${s.items.map(itemToMarkdown).join('\n').trimEnd()}`),
-    '## 2. Módulos del sistema',
+    '## 1. Prioridad del cliente',
+    itemsToMarkdown(sections.filter((s) => s.id === 'prioridades').flatMap((s) => s.items)),
+    `**Enfoque sugerido**\n\n${notesToMarkdown(URGENCY_NOTES, reader)}`,
+    '## 2. A definir antes de presupuestar',
+    notesToMarkdown(PENDING_QUESTIONS, reader).replace(/^- /gm, '- [ ] '),
+    '## 3. Relevamiento',
+    ...sections.filter((s) => s.id !== 'prioridades').map((s) => `### ${s.title}\n\n${itemsToMarkdown(s.items)}`),
+    '## 4. Módulos del sistema',
     modules.map((m) => `- [x] **${m.name}:** ${m.detail}`).join('\n'),
-    '## 3. Tablas base para Supabase',
+    '## 5. Roles y permisos',
+    rolesToMarkdown(modules, reader),
+    '## 6. Tablas base para Supabase',
     ...tables.map(
       (t) => `### \`${t.name}\`${t.isView ? ' (vista)' : ''}\n\n${t.purpose}.\n\n${t.columns.map((c) => `- \`${c}\``).join('\n')}`,
     ),
-    '## 4. Recomendaciones técnicas',
-    TECH_NOTES.filter((n) => !n.when || n.when(reader)).map((n) => `- ${n.text}`).join('\n'),
-    '## 5. Instrucciones de desarrollo',
+    '## 7. Recomendaciones técnicas',
+    notesToMarkdown(TECH_NOTES, reader),
+    '## 8. Instrucciones de desarrollo',
     [
-      '1. Tomá este documento como especificación inicial y señalá las dudas antes de programar.',
-      '2. Proponé un MVP que resuelva primero el dolor principal indicado en el relevamiento.',
-      '3. Escribí las migraciones SQL de las tablas de la sección 3, con claves foráneas, índices y políticas RLS por rol.',
+      '1. Tomá este documento como especificación inicial. Si quedan preguntas sin responder en la sección 2, plantealas antes de programar.',
+      '2. Proponé una primera entrega que resuelva el dolor principal de la sección 1.',
+      '3. Escribí las migraciones SQL de las tablas de la sección 6, con claves foráneas, índices y las políticas RLS que surgen de la sección 5.',
       '4. Desarrollá los módulos de a uno, empezando por usuarios y permisos, y verificá cada uno antes de seguir.',
     ].join('\n'),
   ];
@@ -96,7 +130,7 @@ export function buildJson(answers: Answers, completedAt: string): string {
   const respuestas = Object.fromEntries(
     getSections(answers).map((s) => [s.id, Object.fromEntries(s.items.map((i) => [i.id, i.value]))]),
   );
-  return JSON.stringify({ version: 1, generado_el: completedAt, respuestas }, null, 2);
+  return JSON.stringify({ version: 2, generado_el: completedAt, respuestas }, null, 2);
 }
 
 export function buildWhatsAppUrl(answers: Answers): string {

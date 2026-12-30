@@ -15,7 +15,12 @@ interface Props {
 export function ChoiceGroup({ name, options, selected, multiple = false, cards = false, onChange }: Props) {
   const toggle = (id: string) => {
     if (!multiple) return onChange([id]);
-    onChange(options.map((o) => o.id).filter((o) => (o === id ? !selected.includes(o) : selected.includes(o))));
+    const exclusive = options.find((o) => o.id === id)?.exclusive ?? false;
+    onChange(
+      options
+        .filter((o) => (o.id === id ? !selected.includes(id) : selected.includes(o.id) && !exclusive && !o.exclusive))
+        .map((o) => o.id),
+    );
   };
 
   return (
