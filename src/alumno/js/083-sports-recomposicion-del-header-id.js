@@ -183,7 +183,8 @@
   }
   function brief(){
     var dh = $('.day-view .day-header'); if(!dh) return;
-    var nB = document.querySelectorAll('.day-view .blocks-stack > .block').length;
+    var bls = Array.prototype.slice.call(document.querySelectorAll('.day-view .blocks-stack > .block'));
+    var nB = window.jpPartes ? window.jpPartes.deBloques(bls).total : bls.length;      /* v120: un trabajo en partes («· parte 1» / «· parte 2») cuenta como un bloque, igual que en la Tabla */
     var kgN = 0; try{ kgN = calcularTonelajeSesion(); }catch(eT){}          /* total real calculado, no el texto del HUD (que puede estar a mitad de la animación) */
     var kg = kgN.toLocaleString('es-AR');
     var rir = 'RIR OBJ';

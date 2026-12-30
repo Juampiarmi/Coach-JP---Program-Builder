@@ -422,11 +422,12 @@
     var dias = document.querySelectorAll('#mainContent .blocks-stack');
     Array.prototype.forEach.call(dias, function(stack){
       var bls = Array.prototype.filter.call(stack.children, function(b){ return b.classList && b.classList.contains('block'); });
-      var vis = bls.filter(function(b){ return getComputedStyle(b).display !== 'none'; }), tot = vis.length;
+      var vis = bls.filter(function(b){ return getComputedStyle(b).display !== 'none'; }), pv = window.jpPartes ? window.jpPartes.deBloques(vis) : null, tot = pv ? pv.total : vis.length;      /* v120: las partes de un mismo trabajo llevan el mismo número */
       bls.forEach(function(b){
         var n = vis.indexOf(b), tag = q('.jp-blk-pos', b);
         if(n < 0 || tot < 2){ if(tag) tag.remove(); return; }
-        var txt = (n + 1 < 10 ? '0' : '') + (n + 1) + ' / ' + (tot < 10 ? '0' : '') + tot, lb = 'Bloque ' + (n + 1) + ' de ' + tot;
+        var nu = pv && n >= 0 ? pv.num[n].n : n + 1, et = pv && n >= 0 ? pv.num[n].et : '';
+        var txt = (nu < 10 ? '0' : '') + nu + ' / ' + (tot < 10 ? '0' : '') + tot, lb = 'Bloque ' + nu + ' de ' + tot + (et ? ', ' + et.toLowerCase() : '');
         if(!tag){ tag = document.createElement('span'); tag.className = 'jp-blk-pos'; b.appendChild(tag); }
         if(tag.textContent !== txt) tag.textContent = txt;
         if(tag.getAttribute('aria-label') !== lb) tag.setAttribute('aria-label', lb);

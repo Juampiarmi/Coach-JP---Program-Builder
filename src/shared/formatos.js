@@ -77,7 +77,8 @@ function jpFormatoBloque(lineas, titulo){
      «30s L-sit hold + 15 GHD sit-ups»). Se lee entera, como un complejo: la cantidad de un tramo nunca pasa a ser la de toda la fila */
   function cadena(s){
     var tr2 = s.split(/\s+\+\s+/); if(tr2.length < 2) return false;
-    var A2 = rx('[' + A + ']{2,}'), conCant = tr2.filter(function(x){ return /\d/.test(x) && A2.test(x); }).length;
+    /* v120 · cantidad = número suelto («20», «100m», «10/7 cal») o «Max reps»; un dígito dentro de una palabra («T2B», «C2 Bike») no cuenta */
+    var A2 = rx('[' + A + ']{2,}'), conCant = tr2.filter(function(x){ return /(?:^|[\s(])(?:[x×]?\d+(?:[.,\/]\d+)*[a-z"']{0,4}|max)(?=[\s,)]|$)/i.test(x) && A2.test(x); }).length;
     return tr2.every(function(x){ return A2.test(x); }) && conCant >= 2;
   }
   function dosPuntos(t){
