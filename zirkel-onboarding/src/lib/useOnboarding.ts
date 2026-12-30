@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { STEPS, type Answers, type AnswerValue } from '@/data/onboardingConfig';
 import { getMaxStep, sanitizeAnswers } from '@/lib/answers';
 
+/** Conserva el nombre anterior a propósito: cambiarlo borraría los formularios a medio completar. */
 const STORAGE_KEY = 'zirkel:onboarding:v1';
 
 export interface OnboardingState {

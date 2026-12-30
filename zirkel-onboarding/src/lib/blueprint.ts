@@ -150,5 +150,5 @@ export function getFileName(answers: Answers): string {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '');
-  return `zirkel-onboarding-${slug || 'negocio'}.json`;
+  return `seven-tangos-onboarding-${slug || 'negocio'}.json`;
 }

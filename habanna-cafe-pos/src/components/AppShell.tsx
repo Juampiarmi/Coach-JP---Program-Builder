@@ -1,9 +1,11 @@
 'use client';
 
 import { BookOpen, CircleHelp, ClipboardList, Package, TriangleAlert, Users } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
+import { DEVELOPER } from '@/config';
 import { clearActivity, EMPTY_DB, stockLevel, useDb, useSaveFailed } from '@/lib/store';
 import { hideToast, showToast, useToast } from '@/lib/toast';
 import { Ambient, Logo } from './brand';
@@ -38,9 +40,13 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/" className="shrink-0 rounded transition-opacity hover:opacity-85">
             <Logo className="h-12 md:h-14" />
           </Link>
-          <span className="ml-auto rounded border border-gold/25 bg-gold/5 px-2 py-0.5 text-[11px] whitespace-nowrap text-gold md:ml-0">
-            Powered by ZIRKEL
-          </span>
+          <p className="ml-auto flex items-center gap-2 rounded-lg border border-gold/25 bg-gold/5 px-2 py-1 leading-tight whitespace-nowrap md:ml-0">
+            <Image src="/seven-tangos-mark.svg" alt="" width={96} height={80} className="h-5 w-auto" />
+            <span>
+              <span className="block text-[10px] text-slate-400">Powered by</span>
+              <span className="block text-xs font-semibold text-gold">{DEVELOPER}</span>
+            </span>
+          </p>
           <Navigation onHelp={() => setHelping(true)} />
         </div>
       </header>
