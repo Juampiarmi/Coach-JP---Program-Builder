@@ -2373,14 +2373,24 @@ function jpDiaTieneCardio(day){
   if(day.finisher || day.hyrox) return true;
   return (day.blocks || []).some(jpEsBloqueCardio);
 }
+/* v121 · SIN ESTÁNDAR / EXTENDIDA EN CROSSFIT E HÍBRIDO: un día pegado en formato canónico (CrossFit / híbrido: el importador deja sus semanas sin programar
+   en false, cosa que un plan de Bodybuilding nunca tiene) o un día CrossFit sin bloques complementarios no tiene versión corta: el selector, su leyenda y su
+   fila del menú no se muestran y el día muestra todos sus bloques. Bodybuilding (Sports sin marca canónica) sigue igual. La preferencia guardada (state.mode) no se toca. */
+function jpDiaCanonico(day){ return !!day && (day.blocks || []).some(function(b){ return b && Array.isArray(b.weekItems) && b.weekItems.indexOf(false) >= 0; }); }
+function jpVersionQuitada(day){
+  if(!day) return false;
+  if(jpDiaCanonico(day)) return true;
+  return window.COACH_DISCIPLINA === 'crossfit' && !(day.blocks || []).some(function(b){ return b && b.optional; });
+}
 function jpSelectorVersionVisible(day){
+  if(jpVersionQuitada(day)) return false;      /* v121 */
   if(window.COACH_DISCIPLINA !== 'sports') return true;      /* CrossFit / Hyrox de box: sin cambios */
   var pref = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.selectorVersion) || 'auto';
   if(pref === 'ocultar') return false;
   if(pref === 'mostrar') return true;
   return jpDiaTieneCardio(day);
 }
-window.jpEsBloqueCardio = jpEsBloqueCardio; window.jpDiaTieneCardio = jpDiaTieneCardio; window.jpSelectorVersionVisible = jpSelectorVersionVisible;
+window.jpEsBloqueCardio = jpEsBloqueCardio; window.jpDiaTieneCardio = jpDiaTieneCardio; window.jpSelectorVersionVisible = jpSelectorVersionVisible; window.jpVersionQuitada = jpVersionQuitada;
 function jpNombreBloqueCorto(b){
   const t = String(b.title || b.label || '').replace(/^\s*(?:bloque\s*\d+\s*[|:–-]?\s*|block\s*[a-z0-9]+\s*[:–-]\s*)/i, '').replace(/\s*[·–—:|(-].*$/, '').trim();
   return t.length > 24 ? t.slice(0, 23).trim() + '…' : t;
@@ -3102,6 +3112,7 @@ function renderMain(){
      bloque. Sólo sobrevive el Foco Técnico, como banner fijo siempre
      visible (ver renderFocoTecnico() más arriba). */
   if(window.COACH_DISCIPLINA === 'sports' && jpSelectorVersionVisible(day)) html += jpVersionHtml(day);
+  try{ document.body.classList.toggle('jp-sin-version', jpVersionQuitada(day)); }catch(eV){}      /* v121: sin la fila 60 / 90 del menú */
   html += renderFocoTecnico(day);
   html += '<div class="blocks-stack">';
   blocks.forEach(function(b, idx){ html += renderBlock(b, day, weekIdx, idx); });

@@ -142,6 +142,7 @@
 <script src="cases-v118.js"></script>
 <script src="cases-v119.js"></script>
 <script src="cases-v120.js"></script>
+<script src="cases-v121.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -5157,6 +5158,99 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           out.bbSinPie = !!BB && !BB.querySelector('.jp-fx-pie, .jp-fx-tcs, .jp-fx-go');
           out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k00;
         } finally { w.COACH_DISCIPLINA = disc0; fal.forEach(function(e){ var a = DY[0].blocks, q = a.indexOf(e); if(q >= 0) a.splice(q, 1); }); sb0.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'cierre121'){
+        /* v121 · sin Estándar / Extendida en días canónicos o CrossFit, Warm up compacto, fuerza sin «01» ni PAUSA repetida, accesorios encadenados; Bodybuilding igual */
+        var T1 = window.JP_V121_TEXTOS, sb1 = [], k01 = Object.keys(w.localStorage).sort().join('|'), disc1 = w.COACH_DISCIPLINA, DY1 = w.eval('DAYS'), fal1 = [], cls1 = d.body.className;
+        var bq1 = function(t){ return win.parsearImportacion(t, true).dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, false); }); };
+        var X1 = bq1(T1.dia).concat(bq1(T1.series));
+        try{
+          /* (a) selector 60 / 90 */
+          var dCan = { blocks: [{ id: 'x1', weekItems: [null, false] }, { id: 'x2', optional: true }] }, dOpt = { blocks: [{ id: 'x3' }, { id: 'x4', optional: true }] }, dSin = { blocks: [{ id: 'x5' }, { id: 'x6' }] };
+          w.COACH_DISCIPLINA = 'sports';
+          out = { canonicoSinVersion: w.jpVersionQuitada(dCan), canonicoSelector: w.jpSelectorVersionVisible(dCan), bbConVersion: w.jpVersionQuitada(dOpt) || w.jpVersionQuitada(dSin) };
+          w.COACH_DISCIPLINA = 'crossfit'; out.cfSinOpcionales = w.jpVersionQuitada(dSin); out.cfConOpcional = w.jpVersionQuitada(dOpt); w.COACH_DISCIPLINA = disc1;
+          var fila = d.createElement('div'); fila.className = 'hdp-row hdp-row-mode'; d.body.appendChild(fila); d.body.classList.add('jp-sin-version');
+          out.menuOculto = w.getComputedStyle(fila).display === 'none'; fila.remove(); d.body.className = cls1; out.claseLimpia = d.body.className === cls1;
+          X1.forEach(function(x, k){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', 'tv121' + k);
+            b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.titulo + '</span></div><div class="block-body"></div>';
+            dv.querySelector('.blocks-stack').appendChild(b); sb1.push(b); w.jpPizarraSports(b, { id: 'tv121' + k, title: x.titulo, subtitle: x.subtitulo || '', category: x.category, modalidad: x.modalidad, objective: '', tips: x.tips || '', items: x.items }, 0, 'dia1');
+            /* importado canónico (semanas sin programar) solo en memoria y solo los del texto CrossFit / híbrido; el de Bodybuilding queda como un plan del Builder */
+            if(k >= 1 && k <= 3 && !b.querySelector('.jp-sb-tag .jp-cat')){ var tg = d.createElement('div'); tg.className = 'jp-sb-tag'; tg.hidden = true; tg.innerHTML = '<span class="jp-cat">Fuerza</span>'; b.querySelector('.block-body').appendChild(tg); }      /* la categoría que dibuja la tarjeta completa */
+            if(k < 8){ var e1 = { id: 'tv121' + k, items: x.items, weekItems: [null, false, false, false] }; DY1[0].blocks.push(e1); fal1.push(e1); } });
+          F.poner('ficha'); F.pintar();
+          var fx1 = dv.querySelector('.jp-fx'), M1 = F.filas(dv), ix1 = function(b){ return M1.map(function(h){ return h.el; }).indexOf(b); };
+          var sec1 = function(b){ var n = ix1(b), s = fx1.querySelector('[data-fxbi="' + n + '"]'); if(s) return s; var p = fx1.querySelector('[data-fxparte="' + n + '"]'); return p ? p.closest('.jp-fx-blk') : null; };
+          var ejs1 = function(b){ return M1[ix1(b)].filas.filter(function(f){ return f.tipo === 'ej'; }); }, celdas = function(s, k){ return $('.jp-fx-vals [data-col="' + k + '"]', s).map(function(c){ var z = c.cloneNode(true); $('small', z).forEach(function(x){ x.remove(); }); return tx(z); }).join(','); };
+          /* (b) Warm up */
+          var W = sec1(sb1[0]), eW = ejs1(sb1[0]), hW = M1[ix1(sb1[0])], filasW = W ? $('.jp-fx-row', W) : [];
+          out.sets = eW.map(function(f){ return f.sets; }).join(','); out.reps = eW.map(function(f){ return f.reps; }).join(','); out.nombres = eW.map(function(f){ return f.nombre; }).join('|');
+          out.porLado = eW.map(function(f, k){ return /por lado/i.test(f.sub || '') ? k + 1 : 0; }).filter(Boolean).join(',');
+          out.cabecera = hW.fmt; out.pausaFinal = (hW.filas.filter(function(f){ return f.tipo === 'pausa'; }).pop() || {}).pausa || '';
+          var caja = function(r, s){ var e = r.querySelector(s); return e ? e.getBoundingClientRect() : null; }, r0 = filasW[0], rL = filasW[4];
+          var t0 = r0 && caja(r0, '.jp-fx-top'), v0 = r0 && caja(r0, '.jp-fx-vals'), tL = rL && caja(rL, '.jp-fx-top'), vL = rL && caja(rL, '.jp-fx-vals');
+          out.unaFila = !!t0 && !!v0 && v0.top < t0.bottom - 4 && v0.left >= t0.right - 1;
+          var vr = filasW.map(function(r){ return caja(r, '.jp-fx-vals'); }).filter(Boolean);
+          out.mismoEje = vr.length >= 5 && vr.every(function(v){ return Math.abs(v.right - vr[0].right) <= 1; });
+          out.sinHueco = filasW.every(function(r){ var t = caja(r, '.jp-fx-top'), v = caja(r, '.jp-fx-vals'); return !t || !v || v.top < t.bottom - 2; });
+          out.pausaReloj = !!W && !!W.querySelector('.jp-fx-row-l [data-fxrest]');
+          out.sinCorte = !!W && $('.jp-fx-vals .jp-fx-c', W).every(function(c){ return c.scrollWidth <= c.clientWidth + 1; }) && filasW.every(function(r){ var t = caja(r, '.jp-fx-top'), v = caja(r, '.jp-fx-vals'); return !t || !v || v.right <= r.getBoundingClientRect().right + 1; });
+          w.COACH_DISCIPLINA = 'crossfit'; F.pintar(); fx1 = dv.querySelector('.jp-fx'); M1 = F.filas(dv);
+          out.crossfitIgual = ejs1(sb1[0]).map(function(f){ return f.sets + '|' + f.reps; }).join(',') === eW.map(function(f){ return f.sets + '|' + f.reps; }).join(',');
+          var L2 = sec1(sb1[4]); out.crossfitUnBloque = !!L2 && L2 === sec1(sb1[5]) && L2.classList.contains('jp-fx-cadena');
+          var S2 = sec1(sb1[1]); out.cfSinDescansoRepetido = !!S2 && !S2.querySelector('[data-col="pausa"], .jp-fx-sep') && !/descanso|rest/i.test(tx(S2.querySelector('.jp-fx-bh')) + ' ' + $('.jp-fx-pf', S2).map(tx).join(' '));
+          out.cfSetsSnatch = celdas(S2, 'sets'); out.cfCada = S2 ? $('.jp-fx-pf b', S2).map(tx).join(',') : '';
+          w.COACH_DISCIPLINA = disc1; F.pintar(); fx1 = dv.querySelector('.jp-fx'); M1 = F.filas(dv);
+          /* (c) accesorios encadenados */
+          var L = sec1(sb1[4]), U = sec1(sb1[6]), pv1 = w.jpPartes.deBloques(sb1.slice(0, 8));
+          out.unBloque = !!L && L === sec1(sb1[5]) && L.classList.contains('jp-fx-cadena') && !L.classList.contains('jp-fx-grp');
+          out.cods = L ? $('.jp-fx-cod', L).map(tx).join(',') : ''; out.setsCadena = celdas(L, 'sets'); out.sinPastillaSuperset2 = !!L && !L.querySelector('.jp-fx-pp');
+          out.sinBloqueSuelto = !fx1.querySelector('[data-fxbi="' + ix1(sb1[5]) + '"]') && $(':scope > .jp-fx-blk', fx1).filter(function(s){ return /superset 2/i.test(tx(s.querySelector('.jp-fx-bh'))); }).length === 0;
+          out.contador = pv1.total; out.placas = pv1.num.map(function(x){ return x.n + '|' + x.et; }).join(',');
+          out.conPausaSigueEnPartes = U && U.classList.contains('jp-fx-grp') ? $('.jp-fx-pp', U).map(tx).join(',') : '';
+          out.tipCadena = !!L && !!L.querySelector('.jp-fx-eslabon .jp-fx-tip');
+          var rot = L ? $('.jp-fx-reps > .jp-fx-ml', L).map(tx) : []; out.rotuloIgual = rot.length >= 2 && rot.every(function(x){ return x === rot[0]; });
+          var anc = L ? $('.jp-fx-cod', L).map(function(c){ return c.getBoundingClientRect().width; }) : []; out.codAncho = anc.length >= 2 && anc.every(function(x){ return Math.abs(x - anc[0]) < 0.6; });
+          /* fuerza */
+          var S = sec1(sb1[1]), Q = sec1(sb1[3]), eQ = ejs1(sb1[3])[0] || {};
+          out.snatchSinCod = !!S && !S.querySelector('.jp-fx-cod'); out.snatchSinPausa = !!S && !S.querySelector('[data-col="pausa"], .jp-fx-sep'); out.snatchSets = celdas(S, 'sets');
+          var bq = Q && Q.querySelector('.jp-fx-tip'); if(bq){ bq.click(); var pq = d.getElementById('jpFxTips'); out.squatModal = pq ? tx(pq.querySelector('.jp-fx-tips-t small')) : ''; F.cerrarTips(); }
+          var tq = Q && Q.querySelector(':scope > .jp-fx-bh > .jp-fx-tcs'), nq = Q && Q.querySelector(':scope > .jp-fx-bh > .jp-fx-n'); out.chipsIzq = !!tq && !!nq && Math.abs(tq.getBoundingClientRect().left - nq.getBoundingClientRect().left) <= 1;
+          out.sbCada = S ? $('.jp-fx-pf b', S).map(tx).join(',') : '';
+          out.squatCat = M1[ix1(sb1[3])].cat; out.squatSinCod = !!Q && !Q.querySelector('.jp-fx-cod'); out.squatSinPausa = !!Q && !Q.querySelector('[data-col="pausa"], .jp-fx-sep'); out.squatCarga = eQ.carga;
+          /* Bodybuilding, barra y miniaturas */
+          var B = sec1(sb1[8]);
+          out.bbIgual = !!B && !B.classList.contains('jp-fx-mx') && !!B.querySelector('.jp-fx-lb'); out.bbConCod = ejs1(sb1[8]).every(function(f){ return !f.codUno; });
+          out.bbSinCadena = !!B && !B.classList.contains('jp-fx-cadena') && !M1[ix1(sb1[8])].grp;
+          out.barraFondo = d.body.classList.contains('jp-dia-mx');
+          var mv = d.createElement('div'); mv.className = 'jp-fx-mx'; mv.innerHTML = '<span class="jp-fx-acc"><button type="button" class="jp-fx-ic jp-fx-tip"></button><button type="button" class="jp-fx-ic jp-fx-vid"><span class="jp-fx-vth"></span></button></span>'; fx1.appendChild(mv);
+          var ac = w.getComputedStyle(mv.querySelector('.jp-fx-acc')), vt = w.getComputedStyle(mv.querySelector('.jp-fx-vth'));
+          out.miniaturaVidrio = /gradient/.test(ac.backgroundImage) && parseFloat(ac.borderTopWidth) > 0 && /brightness/.test(vt.filter || vt.webkitFilter || ''); mv.remove();
+          var mb1 = d.getElementById('jpMiniBar'), mbT = !mb1, dk1 = d.getElementById('hdDock'), dkT = !dk1, scr1 = d.body.classList.contains('jp-scrolled');
+          if(mbT){ mb1 = d.createElement('div'); mb1.id = 'jpMiniBar'; d.body.appendChild(mb1); } if(dkT){ dk1 = d.createElement('nav'); dk1.id = 'hdDock'; d.body.appendChild(dk1); }
+          d.body.classList.add('jp-scrolled'); var cmb = w.getComputedStyle(mb1), cdk = w.getComputedStyle(dk1);
+          out.barraOpaca = /^rgb\(/.test(cmb.backgroundColor) && /64px 0px 64px/.test(cmb.boxShadow); out.pieFranja = /121px 0px 60px/.test(cdk.boxShadow);
+          if(!scr1) d.body.classList.remove('jp-scrolled'); if(mbT) mb1.remove(); if(dkT) dk1.remove();
+          F.poner('tarjetas'); out.barraSoloMx = !d.body.classList.contains('jp-dia-mx'); F.poner('ficha');
+          out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k01;
+        } finally { w.COACH_DISCIPLINA = disc1; fal1.forEach(function(e){ var a = DY1[0].blocks, q = a.indexOf(e); if(q >= 0) a.splice(q, 1); }); sb1.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'tipsCF121'){
+        /* v121 · CrossFit: la nota técnica del tablero va al foquito del único ejercicio; un descanso suelto no es un tip; «Cada 1:30» */
+        var CF6 = [{ id: 'tv121a', title: 'Snatch', category: 'strength', cfPizarra: true, pizarra: true, boardFmt: 'emom', scoreType: 'reps', objective: '', tips: '', items: ['Every 90s x 5 sets:', '2 Snatch Balance + 1 Overhead Squat @ 60%', 'Rest 1:30'], cierre: { tips: 'Trabajá la velocidad con cargas livianas.' } },
+          { id: 'tv121b', title: 'Back squat', category: 'strength', cfPizarra: true, pizarra: true, boardFmt: 'emom', scoreType: 'reps', objective: '', tips: '', items: ['Every 2:00 x 6 sets:', '3 Back squat @ 75-90%', 'Rest 2:00'], cierre: { tips: 'Rest 2:00' } }], c6 = [], disc6 = w.COACH_DISCIPLINA, DY6 = w.eval('DAYS'), cur6 = w.eval('state.currentDay'), dia6 = DY6.filter(function(x){ return x.id === cur6; })[0] || DY6[0];
+        CF6.forEach(function(x){ dia6.blocks.push(x); });      /* la cabecera del tablero (Every 90s…) lee el bloque del día: solo en memoria, se saca al final */
+        CF6.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', x.id); b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.title + '</span></div><div class="block-body"></div>';
+          dv.querySelector('.blocks-stack').appendChild(b); c6.push(b); w.jpPizarraCF(b, x, 0, 'dia1'); });
+        try{
+          w.COACH_DISCIPLINA = 'crossfit'; var cfc6 = d.body.classList.contains('cf-disc'); d.body.classList.add('cf-disc'); if(w.__jpUxPasada) w.__jpUxPasada(); if(!cfc6) d.body.classList.remove('cf-disc'); F.poner('ficha'); F.pintar();
+          var M6 = F.filas(dv), H6 = c6.map(function(b){ return M6.filter(function(h){ return h.el === b; })[0]; }), e6 = function(h){ return h ? h.filas.filter(function(f){ return f.tipo === 'ej'; }) : []; };
+          var s6 = c6.map(function(b){ var k = M6.map(function(h){ return h.el; }).indexOf(b); return dv.querySelector('.jp-fx [data-fxbi="' + k + '"]'); });
+          var ta = e6(H6[0])[0] || {};
+          out = { tipA: (ta.tips || []).map(function(t){ return t.lb + '|' + t.tx; }).join(' / '), sinTipB: !((e6(H6[1])[0] || {}).tips || []).length && !!s6[1] && !s6[1].querySelector('.jp-fx-tip'),
+            sinNotasRest: s6.every(function(s){ return !!s && !/\b(rest|descanso)\b/i.test(tx(s)); }), chips: s6.map(function(s){ return s ? $('.jp-fx-tcs .jp-fx-tc b', s).map(tx).join(',') : ''; }).join('|') };
+          var bt6 = s6[0] && s6[0].querySelector('.jp-fx-tip'); if(bt6){ bt6.click(); var pn6 = d.getElementById('jpFxTips'); out.abreTip = !!pn6 && /velocidad con cargas livianas/.test(tx(pn6)); F.cerrarTips(); }
+          w.COACH_DISCIPLINA = 'sports'; F.pintar(); var M7 = F.filas(dv);
+          out.bbSinTips = c6.every(function(b){ var h = M7.filter(function(x){ return x.el === b; })[0]; return !h || e6(h).every(function(f){ return !(f.tips || []).some(function(t){ return /velocidad/.test(t.tx); }); }); });
+        } finally { w.COACH_DISCIPLINA = disc6; CF6.forEach(function(x){ var q = dia6.blocks.indexOf(x); if(q >= 0) dia6.blocks.splice(q, 1); }); c6.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'importadorDuplicado'){
         var TL = window.JP_V113_TEXTOS.lista, TS = window.JP_V113_TEXTOS.sesion, pi = function(t){ return win.parsearImportacion(t, true); };
         var rd = pi(TL + '\n\n' + TL), rc = pi(TS + '\n\n' + TL), cnt = function(r){ return r.dias.length + '|' + r.dias.reduce(function(n, x){ return n + x.bloques.length; }, 0); };
