@@ -4,4 +4,4 @@
  * Formato internacional, solo dígitos. Argentina: 549 + área sin 0 + número sin 15 (ej. '5491122334455').
  * Mientras esté vacío, la guía muestra el texto sin enlace.
  */
-export const SUPPORT_WHATSAPP = '';
+export const SUPPORT_WHATSAPP = '4915231631001';
