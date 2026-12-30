@@ -152,7 +152,7 @@
       window.pulsoVisual && pulsoVisual(true);
       mostrarNotifDescanso();
       hudLb.textContent = '¡A la próxima serie!';
-      setTimeout(cerrarRest, 3200);
+      setTimeout(function(){ cerrarRest(); restFin(); }, 3200);
     }
     pintarRest();
   }
@@ -244,7 +244,9 @@
   function sincronizarRestActivo(){ if(restRun) tick(); }
   function cerrarRest(){ restActive = false; restJustFinished = false; pararRest(); hud.classList.remove('on'); }
   document.getElementById('rhX').addEventListener('click', cerrarRest);
-  document.getElementById('rhSkip').addEventListener('click', cerrarRest);
+  /* v120 · al saltar o al terminar el descanso, la Tabla lleva a lo que decía «Sigue» (la parte o el bloque siguiente); cerrar con la X no mueve nada */
+  function restFin(){ try{ if(window.jpRestFin) window.jpRestFin(); }catch(eF){} }
+  document.getElementById('rhSkip').addEventListener('click', function(){ cerrarRest(); restFin(); });
   /* 10/09 -- toggle vista expandida: puramente visual (agrega/quita una
      clase), no interfiere con tick()/restRun/restInt. */
   const rhExpandBtn = document.getElementById('rhExpand');

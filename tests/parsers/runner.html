@@ -141,6 +141,7 @@
 <script src="cases-v117.js"></script>
 <script src="cases-v118.js"></script>
 <script src="cases-v119.js"></script>
+<script src="cases-v120.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -5088,6 +5089,74 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           out.vuelveSports = !!secDe(sb9[2]) && !secDe(sb9[2]).classList.contains('jp-fx-mx');
           out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k90;
         } finally { w.COACH_DISCIPLINA = disc9; sb9.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'partes120'){
+        /* v120 · partes en una unidad, «Sigue» del descanso, rondas sin número suelto, accesorios con micro-etiquetas; Bodybuilding igual */
+        var T0 = window.JP_V120_TEXTOS, sb0 = [], k00 = Object.keys(w.localStorage).sort().join('|'), disc0 = w.COACH_DISCIPLINA, DY = w.eval('DAYS'), fal = [];
+        var bq0 = function(t){ return win.parsearImportacion(t, true).dias[0].bloques.map(function(b){ return win.crearBloqueImportado(b, false); }); };
+        var X0 = bq0(T0.dia).concat(bq0(T0.series));
+        try{
+          X0.forEach(function(x, k){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', 'tv120' + k);
+            b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.titulo + '</span></div><div class="block-body"></div>';
+            dv.querySelector('.blocks-stack').appendChild(b); sb0.push(b); w.jpPizarraSports(b, { id: 'tv120' + k, title: x.titulo, subtitle: x.subtitulo || '', category: x.category, modalidad: x.modalidad, objective: '', tips: x.tips || '', items: x.items }, 0, 'dia1');
+            /* importado canónico (v118: semanas sin programar) solo en memoria y solo los del texto CrossFit/híbrido; el de Bodybuilding queda como un plan del Builder */
+            if(k < 4){ var e0 = { id: 'tv120' + k, weekItems: [null, false, false, false] }; DY[0].blocks.push(e0); fal.push(e0); } });
+          F.poner('ficha'); F.pintar();
+          var fx = dv.querySelector('.jp-fx'), M0 = F.filas(dv), ix = function(b){ return M0.map(function(h){ return h.el; }).indexOf(b); };
+          var secDe = function(b){ var n = ix(b), s = fx.querySelector('[data-fxbi="' + n + '"]'); if(s) return s; var p = fx.querySelector('[data-fxparte="' + n + '"]'); return p ? p.closest('.jp-fx-blk') : null; };
+          var G = secDe(sb0[0]), Z = secDe(sb0[2]), A = secDe(sb0[3]), BB = secDe(sb0[4]);
+          var nn = function(s){ return s ? +tx(s.querySelector('.jp-fx-n')) : 0; }, base = nn(G) - 1, pv = w.jpPartes.deBloques(sb0.slice(0, 4));
+          var sepG = G ? $('.jp-fx-sep', G) : [];
+          out = { de: ['Push and pull · parte 1', 'Engine - Part A', 'Snatch (pt. 2)', 'Fuerza · parte 1 de 2', 'Push and pull parte 3', 'Bloque parte', 'Partes del cuerpo', 'Upper strength', 'Core conditioning'].map(function(t){ var r = w.jpPartes.de(t); return r ? r.base + '|' + r.et : '-'; }).join(' ; '),
+            unaSeccion: !!G && G === secDe(sb0[1]) && G.classList.contains('jp-fx-grp'), dosPartes: G ? $('.jp-fx-pp', G).map(tx).join(',') : '',
+            numeros: [G, Z, A].map(function(s){ return nn(s) - base; }).join(','), contador: pv.total, placas: pv.num.map(function(x){ return x.n + '|' + x.et; }).join(','),
+            descansoEntrePartes: sepG.length === 1 && !sepG[0].classList.contains('jp-fx-sep-fin') && !!sepG[0].closest('[data-fxparte="' + ix(sb0[0]) + '"]') ? tx(sepG[0].querySelector('b')) : '',
+            iniciarPorParte: G ? $('.jp-fx-ph .jp-fx-reloj', G).length : 0, formatoParte: !!G && $('.jp-fx-pf', G).length === 2 && $('.jp-fx-pf', G).every(function(e){ return /amrap/i.test(tx(e)); }) };
+          /* «Sigue» */
+          var h1 = M0[ix(sb0[0])], rb1 = (h1.filas.filter(function(f){ return f.restBtn; })[0] || {}).restBtn, s1 = rb1 ? F.siguienteDe(sb0[0], rb1).texto : '';
+          var ok1 = /^Parte 2 · [^·]*AMRAP[^·]* · [^·]*Push Press[^·]* · 4 reps$/i.test(s1);
+          out.sigueParte1 = ok1 ? 'Parte 2 · 5 min AMRAP · Push press · 4 reps' : s1;
+          out.sigueParte2 = (F.siguienteDe(sb0[1], null).texto || '').split(' · ')[0];
+          var hU = M0[ix(sb0[4])], rbU = (hU.filas.filter(function(f){ return f.restBtn; }).pop() || {}).restBtn; out.sigueUltimo = F.siguienteDe(sb0[4], rbU || null).texto;
+          var box = d.getElementById('rhNext'), toque = function(el){ el.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true })); };
+          var sp = d.createElement('span'); sb0[0].appendChild(sp); toque(sp); sp.remove();
+          var rs = w.jpRestSigue(); out.restSigue = /^Parte 2 · [^·]*AMRAP[^·]* · [^·]*Push Press[^·]* · 4 reps$/i.test(rs) ? 'Parte 2 · 5 min AMRAP · Push press · 4 reps' : rs;
+          out.restFinSalta = w.jpRestFin() === true && !!fx.querySelector('[data-fxparte="' + ix(sb0[1]) + '"] .jp-fx-foco');
+          toque(d.body); w.jpRestSigue(); out.sinOrigenNoSalta = w.jpRestFin();
+          if(box) box.hidden = true;
+          /* rondas */
+          var hZ = M0[ix(sb0[2])], ejZ = hZ.filas.filter(function(f){ return f.tipo === 'ej'; });
+          out.rondas = ejZ.map(function(f){ return f.cod; }).join(','); out.rondasSinReps = ejZ.every(function(f){ return !f.reps; });
+          out.rondasSinGuion = !!Z && Z.classList.contains('jp-fx-mx') && !$('.jp-fx-row', Z).some(function(r){ return /[–—]/.test(tx(r)) || /(?:^|\s)20\s*$/.test(tx(r)); });
+          out.rondasTexto = ejZ[0] ? ejZ[0].nombre : '';
+          var cod = Z && Z.querySelector('.jp-fx-cod'), cs = cod ? w.getComputedStyle(cod) : null;
+          out.pastillaVidrio = !!cs && /blur/.test(cs.backdropFilter || cs.webkitBackdropFilter || '') && /gradient/.test(cs.backgroundImage) && parseFloat(cs.borderTopWidth) <= 1;
+          /* accesorios */
+          var hA = M0[ix(sb0[3])], e1 = hA.filas.filter(function(f){ return f.tipo === 'ej'; })[0] || {}, cg = A && A.querySelector('.jp-fx-row [data-col="carga"]');
+          out.accMx = !!A && A.classList.contains('jp-fx-mx'); out.accSinFranja = !!A && !A.querySelector('.jp-fx-lb');
+          out.cargaPesada = e1.nombre + '|' + e1.carga; out.cargaSinCorte = !!cg && !!cg.querySelector('.jp-fx-nw') && /heavy load/.test(tx(cg.querySelector('.jp-fx-nw')));
+          out.tipo = A ? tx(A.querySelector('.jp-fx-tipo')) : ''; out.accSinGuion = !!A && !$('.jp-fx-vals', A).some(function(v){ return /[–—]/.test(tx(v)); });
+          /* Bodybuilding */
+          out.bbIgual = !!BB && !BB.classList.contains('jp-fx-mx') && !!BB.querySelector('.jp-fx-lb') && !BB.querySelector('.jp-fx-ml');
+          out.bbSinGrupo = !!BB && !BB.classList.contains('jp-fx-grp') && !M0[ix(sb0[4])].grp; out.bbSinPastillas = !!BB && !BB.querySelector('.jp-fx-esq, .jp-fx-pp');
+          w.COACH_DISCIPLINA = 'crossfit'; F.pintar(); fx = dv.querySelector('.jp-fx'); M0 = F.filas(dv);
+          var A2 = secDe(sb0[3]), G2 = secDe(sb0[0]);
+          out.crossfitIgual = !!A2 && A2.classList.contains('jp-fx-mx') && !A2.querySelector('.jp-fx-lb') && tx(A2.querySelector('.jp-fx-tipo')) === 'Superset' && !!G2 && G2 === secDe(sb0[1]);
+          w.COACH_DISCIPLINA = disc0; F.pintar(); fx = dv.querySelector('.jp-fx'); M0 = F.filas(dv); G = secDe(sb0[0]); Z = secDe(sb0[2]); A = secDe(sb0[3]); BB = secDe(sb0[4]);
+          /* v120 · cierre: INICIAR al pie, cola encadenada, cabecera limpia y cajas tácticas */
+          var pies = G ? $('.jp-fx-pie [data-fxgo]', G) : [], g0 = pies[0] ? F.go(pies[0].getAttribute('data-fxgo')) : null, trs = function(t){ return t ? t.map(function(x){ return x.w + '/' + x.r; }).join(',') : 'null'; };
+          out.unPie = pies.length; out.cola = g0 && g0.c && g0.c.tramos ? trs(g0.c.tramos) : ''; out.resumen = G ? tx(G.querySelector('.jp-fx-bh .jp-fx-tc')) : ''; out.pieUnaLinea = !!pies[0] && !pies[0].querySelector('small');
+          var TW = w.CoachWodTimer, wa0 = w.__jpWodActivo;
+          if(pies[0] && TW){ pies[0].click(); var cw = d.getElementById('cwtWrap'); out.timerCola = (cw && cw.dataset.modo) + '|' + trs(TW.tramos()) + '|' + tx(d.getElementById('cwtRound'));
+            var cc = d.getElementById('cwtCfg'); if(cc){ cc.dispatchEvent(new w.Event('input', { bubbles: true })); out.aMano = trs(TW.tramos()); } TW.cerrar(); w.__jpWodActivo = wa0; }
+          var pz = Z ? Z.querySelector('.jp-fx-pie [data-fxgo]') : null, gz = pz ? F.go(pz.getAttribute('data-fxgo')) : null;
+          out.coreSinIniciarArriba = !!Z && !Z.querySelector('.jp-fx-bh .jp-fx-reloj'); out.coreCajas = !!Z && $('.jp-fx-bh .jp-fx-tc', Z).length > 0 && !!Z.querySelector('.jp-fx-bh .jp-fx-tc-t svg');
+          out.coreCajasTx = Z ? Array.prototype.map.call(Z.querySelectorAll('.jp-fx-bh .jp-fx-tc'), function(e){ return tx(e); }).join(' | ') : ''; out.sepCompacto = !!G && G.querySelector('.jp-fx-sepb').getBoundingClientRect().width < G.querySelector('.jp-fx-sep').getBoundingClientRect().width * 0.7 && w.getComputedStyle(G.querySelector('.jp-fx-sep-l')).display !== 'none';
+          out.coreReloj = gz && gz.c ? [gz.c.modo, gz.c.work + '/' + gz.c.rest, gz.c.rondas].join('|') : '';
+          var sbx = (A || G) ? (A && A.querySelector('.jp-fx-sepb')) || G.querySelector('.jp-fx-sepb') : null, cp = function(e){ var s = e ? w.getComputedStyle(e) : null; return !!s && (s.clipPath || s.webkitClipPath || 'none') !== 'none'; };
+          out.sepCaja = !!sbx && (w.getComputedStyle(sbx, '::before').clipPath || 'none') !== 'none'; out.tipoCaja = cp(A && A.querySelector('.jp-fx-tipo'));
+          out.bbSinPie = !!BB && !BB.querySelector('.jp-fx-pie, .jp-fx-tcs, .jp-fx-go');
+          out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k00;
+        } finally { w.COACH_DISCIPLINA = disc0; fal.forEach(function(e){ var a = DY[0].blocks, q = a.indexOf(e); if(q >= 0) a.splice(q, 1); }); sb0.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'importadorDuplicado'){
         var TL = window.JP_V113_TEXTOS.lista, TS = window.JP_V113_TEXTOS.sesion, pi = function(t){ return win.parsearImportacion(t, true); };
         var rd = pi(TL + '\n\n' + TL), rc = pi(TS + '\n\n' + TL), cnt = function(r){ return r.dias.length + '|' + r.dias.reduce(function(n, x){ return n + x.bloques.length; }, 0); };

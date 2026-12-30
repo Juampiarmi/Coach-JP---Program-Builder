@@ -19323,7 +19323,9 @@ body.nav-stuck .week-selector-wrap,body.nav-stuck .week-tabs-wrap{box-shadow:0 6
     var m = num(s.min), r = parseInt(s.rondas && s.rondas.v, 10) || 0;
     if(s.fmt === 'emom' || s.fmt === 'every') return { modo: 'emom', intervalo: s.cada || 60, rondas: s.fmt === 'every' && r ? r : Math.max(1, Math.round(m * 60 / (s.cada || 60)) || r || 10) };
     if(s.fmt === 'amrap') return { modo: 'amrap', total: m || 12 };
-    if(s.fmt === 'onoff') return { modo: 'intervalos', work: s.on, rest: s.off, rondas: (r || (m ? Math.round(m * 60 / (s.on + s.off)) : 8)) * (m ? 1 : Math.max(1, ejs(s).length)) };
+    /* v120 · «Ronda 1 … Ronda N» es una fila por ronda (la misma regla de v118 para el total): N rondas, no N × estaciones */
+    var porRonda = ejs(s).length > 1 && ejs(s).every(function(y){ return /^(?:ronda|round|vuelta|rd)\\s*\\d/i.test(y.et || ''); });
+    if(s.fmt === 'onoff') return { modo: 'intervalos', work: s.on, rest: s.off, rondas: (r || (m ? Math.round(m * 60 / (s.on + s.off)) : 8)) * (m || porRonda ? 1 : Math.max(1, ejs(s).length)) };
     if(s.fmt === 'tabata') return { modo: 'tabata', work: s.on || 20, rest: s.off || 10, rondas: r || 8 };
     if(/^(?:fortime|chipper)$/.test(s.fmt) || s.meta || s.ratio) return { modo: 'fortime', cap: s.cap ? (segs(s.cap.v) || num(s.cap) * 60) / 60 : 0 };
     return null;
@@ -19712,6 +19714,48 @@ var JP_NOMBRES_CORTOS = {
   }
   window.jpEC = { aparte: aparte, aplicar: aplicar, corto: corto };
 })();
+/* =========================================================
+   v120 · TRABAJOS EN PARTES
+   Un trabajo que el coach (o el formateador) parte en bloques seguidos con el mismo nombre y un sufijo de parte
+   («Push and pull · parte 1» / «· parte 2», «Engine - Part A» / «- Part B», «Snatch (pt. 2)») es UNA unidad del día:
+   la Tabla lo muestra como un solo bloque con sus partes, y el contador de bloques, la placa «02 / 04» y el «Sigue» del descanso
+   cuentan lo mismo. Regla estructural: sufijo de parte al final del título + mismo nombre base + bloques consecutivos (2 o más).
+   Solo lee títulos: no guarda nada ni toca el plan.
+   API: window.jpPartes = { de(titulo), grupos(titulos), titulo(blockEl), deBloques(blockEls) }
+========================================================= */
+(function(){
+  'use strict';
+  var RX = /^(.*?[^\\s·:|,–—(-])(?:\\s*[·:|,–—-]\\s*|\\s*\\(\\s*|\\s+)(?:parte|part|pt\\.?)(?![a-záéíóúñ])\\s*(\\d{1,2}|[A-Za-z])(?:\\s*(?:de|of|\\/)\\s*\\d{1,2})?\\s*\\)?\\s*$/i;
+  function nrm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+  /* «Push and pull · parte 2» -> { base: 'Push and pull', et: 'Parte 2' }; sin sufijo de parte -> null */
+  function de(titulo){
+    var m = RX.exec(String(titulo || '').replace(/\\s+/g, ' ').trim()); if(!m) return null;
+    var base = m[1].trim(); if(!/[A-Za-zÁÉÍÓÚÑáéíóúñ]{2,}/.test(base)) return null;
+    return { base: base, clave: nrm(base), et: 'Parte ' + m[2].toUpperCase() };
+  }
+  /* una entrada por unidad del día, en orden: { ini, fin, base, partes: [{ i, et }] } (las unidades de un solo bloque llevan base null) */
+  function grupos(titulos){
+    var out = [], k = 0, ps = (titulos || []).map(de);
+    while(k < ps.length){
+      var p = ps[k], j = k + 1;
+      if(p) while(j < ps.length && ps[j] && ps[j].clave === p.clave) j++;
+      if(p && j - k >= 2){ var g = { ini: k, fin: j - 1, base: p.base, partes: [] }; for(var x = k; x < j; x++) g.partes.push({ i: x, et: ps[x].et }); out.push(g); }
+      else { j = k + 1; out.push({ ini: k, fin: k, base: null, partes: [] }); }
+      k = j;
+    }
+    return out;
+  }
+  function plano(el){ return String(el ? el.textContent : '').replace(/\\s+/g, ' ').trim(); }
+  /* título visible del bloque en la tarjeta (Pizarra Sports o tablero CrossFit) */
+  function titulo(b){ return b && b.querySelector ? plano(b.querySelector('.jp-sb-title, .jp-cf-title')) : ''; }
+  /* para cada bloque: su número de unidad (1, 2…) y el total de unidades */
+  function deBloques(bls){
+    var gs = grupos((bls || []).map(titulo)), num = [];
+    gs.forEach(function(g, n){ for(var x = g.ini; x <= g.fin; x++) num[x] = { n: n + 1, et: g.base ? g.partes[x - g.ini].et : '' }; });
+    return { total: gs.length, num: num, grupos: gs };
+  }
+  window.jpPartes = { de: de, grupos: grupos, titulo: titulo, deBloques: deBloques };
+})();
 <\/script>
 <script>
 /* =========================================================
@@ -19868,7 +19912,7 @@ var JP_NOMBRES_CORTOS = {
       window.pulsoVisual && pulsoVisual(true);
       mostrarNotifDescanso();
       hudLb.textContent = '¡A la próxima serie!';
-      setTimeout(cerrarRest, 3200);
+      setTimeout(function(){ cerrarRest(); restFin(); }, 3200);
     }
     pintarRest();
   }
@@ -19960,7 +20004,9 @@ var JP_NOMBRES_CORTOS = {
   function sincronizarRestActivo(){ if(restRun) tick(); }
   function cerrarRest(){ restActive = false; restJustFinished = false; pararRest(); hud.classList.remove('on'); }
   document.getElementById('rhX').addEventListener('click', cerrarRest);
-  document.getElementById('rhSkip').addEventListener('click', cerrarRest);
+  /* v120 · al saltar o al terminar el descanso, la Tabla lleva a lo que decía «Sigue» (la parte o el bloque siguiente); cerrar con la X no mueve nada */
+  function restFin(){ try{ if(window.jpRestFin) window.jpRestFin(); }catch(eF){} }
+  document.getElementById('rhSkip').addEventListener('click', function(){ cerrarRest(); restFin(); });
   /* 10/09 -- toggle vista expandida: puramente visual (agrega/quita una
      clase), no interfiere con tick()/restRun/restInt. */
   const rhExpandBtn = document.getElementById('rhExpand');
@@ -30268,6 +30314,12 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
      pantalla, al volver seguía sumando/restando de a 1 por segundo real
      desde el valor viejo, sin reflejar el tiempo real que pasó bloqueado. */
   var faseTargetEnd = 0, transcurridoBase = 0, transcurridoStart = 0;
+  /* v120 · TRAMOS: cola encadenada de un trabajo en partes (la Tabla manda { modo:'intervalos', tramos:[{w, r}, …] }: «5 ON / 3 REST / 5 ON»). Cada tramo con su
+     trabajo y el descanso que lo sigue; el último sin descanso. Sin tramos, W/R devuelven work/rest de siempre (tabata e intervalos no cambian). Se descarta
+     al tocar a mano un modo o un campo de la configuración. */
+  var TRAMOS = null;
+  function W(c, r){ return TRAMOS && modo === 'intervalos' && TRAMOS[r - 1] ? TRAMOS[r - 1].w : c.work; }
+  function R(c, r){ return TRAMOS && modo === 'intervalos' ? (TRAMOS[r - 1] ? TRAMOS[r - 1].r : 0) : c.rest; }
 
   /* El botón "AUDIO: ON/OFF" del HUD se quitó: el HUD solo tiene el chip VOZ (088-voz-del-timer.js) y el silencio general vive en Ajustes ("Sonido & Haptic", clave jp_audio_muted). */
   /* un solo AudioContext para toda la app (ensureAudioCtx): el timer de WOD ya no abre uno propio */
@@ -30343,7 +30395,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
   function estadoInicial(){
     var c = cfg();
     vueltas = []; ronda = 1; transcurrido = 0; ultimoBeep = -1; mitadAvisada = false;
-    if(modo === 'tabata' || modo === 'intervalos'){ fase = 'work'; restante = c.work; rondas = c.rounds; }
+    if(modo === 'tabata' || modo === 'intervalos'){ fase = 'work'; restante = W(c, 1); rondas = TRAMOS && modo === 'intervalos' ? TRAMOS.length : c.rounds; }
     else if(modo === 'emom'){ fase = 'work'; restante = c.intervalo; rondas = Math.max(1, Math.round(c.total * 60 / c.intervalo)); }
     else if(modo === 'amrap'){ fase = 'amrap'; restante = c.total * 60; rondas = 1; }
     else { fase = 'up'; restante = 0; rondas = 1; }
@@ -30377,12 +30429,12 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     if(htmlFase){ if(f.getAttribute('data-ph') !== txtFase || !f.querySelector('.cwt-ph-ic')){ f.innerHTML = htmlFase; f.setAttribute('data-ph', txtFase); } }
     else { if(f.textContent !== txtFase || f.firstElementChild) f.textContent = txtFase; f.removeAttribute('data-ph'); }
     f.className = 'cwt-phase' + (corriendo ? (fase === 'rest' ? ' rest' : ' work') : '');
-    if(modo === 'tabata' || modo === 'intervalos' || modo === 'emom') r.innerHTML = 'Ronda <b>' + ronda + '</b> de <b>' + rondas + '</b>';
+    if(modo === 'tabata' || modo === 'intervalos' || modo === 'emom') r.innerHTML = (TRAMOS && modo === 'intervalos' ? 'Parte' : 'Ronda') + ' <b>' + ronda + '</b> de <b>' + rondas + '</b>';
     else if(modo === 'amrap') r.innerHTML = 'Tiempo total <b>' + mmss(cfg().total * 60) + '</b>';
     else r.innerHTML = cfg().cap ? 'Time cap <b>' + cfg().cap + ' min</b>' : 'Cronómetro <b>libre</b>';
     var c = cfg(), pct = 0;
     if(fase === 'prep') pct = c.prep ? 1 - restante / c.prep : 0;
-    else if(modo === 'tabata' || modo === 'intervalos') pct = 1 - restante / (fase === 'work' ? c.work : Math.max(1, c.rest));
+    else if(modo === 'tabata' || modo === 'intervalos') pct = 1 - restante / (fase === 'work' ? W(c, ronda) : Math.max(1, R(c, ronda)));
     else if(modo === 'emom') pct = 1 - restante / c.intervalo;
     else if(modo === 'amrap') pct = 1 - restante / (c.total * 60);
     else if(c.cap) pct = transcurrido / (c.cap * 60);
@@ -30453,7 +30505,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
      20/10 sonaría sin parar). */
   function duracionFase(c){
     if(fase === 'prep') return c.prep;
-    if(modo === 'tabata' || modo === 'intervalos') return fase === 'work' ? c.work : c.rest;
+    if(modo === 'tabata' || modo === 'intervalos') return fase === 'work' ? W(c, ronda) : R(c, ronda);
     if(modo === 'emom') return c.intervalo;
     if(modo === 'amrap') return c.total * 60;
     return 0;
@@ -30462,7 +30514,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
      FOR TIME sin time cap): base del hito de "mitad del trabajo" y del fin
      que se agenda para la notificación en segundo plano. */
   function duracionTotal(c){
-    if(modo === 'tabata' || modo === 'intervalos') return c.rounds * (c.work + c.rest);
+    if(modo === 'tabata' || modo === 'intervalos'){ if(TRAMOS && modo === 'intervalos'){ var sT = 0; TRAMOS.forEach(function(t){ sT += t.w + t.r; }); return sT; } return c.rounds * (c.work + c.rest); }
     if(modo === 'emom') return Math.max(1, Math.round(c.total * 60 / c.intervalo)) * c.intervalo;
     if(modo === 'amrap') return c.total * 60;
     return c.cap ? c.cap * 60 : 0;
@@ -30481,7 +30533,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     if(fase === 'prep') return true;
     if(modo === 'amrap' || modo === 'fortime') return false;
     if(modo === 'emom') return ronda < rondas;
-    if(fase === 'work' && c.rest > 0) return true;
+    if(fase === 'work' && R(c, ronda) > 0) return true;
     return ronda < rondas;
   }
   /* Frase que corresponde a la transición que está por pasar: 'go' (arranca la fase de trabajo o un intervalo nuevo), 'rest' (empieza el descanso), 'last_round' (arranca la
@@ -30491,7 +30543,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     var c = cfg();
     if(fase === 'prep') return 'go';
     if(!hayProximo()) return 'done';
-    if(fase === 'work' && c.rest > 0 && modo !== 'emom') return 'rest';
+    if(fase === 'work' && R(c, ronda) > 0 && modo !== 'emom') return 'rest';
     return (ronda + 1 >= rondas) ? 'last_round' : 'go';
   }
   function avisar(seg){
@@ -30573,14 +30625,14 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
       var over = -falta;
       if(modo === 'amrap'){ finalizar('AMRAP completo', over > 8000); return; }
       if(modo === 'tabata' || modo === 'intervalos'){
-        if(fase === 'work' && c.rest > 0){
-          fase = 'rest'; restante = c.rest; faseTargetEnd = now + c.rest * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;    /* si la fase nueva dura 3 s o menos, su cuenta arranca con la frase de la transición: no se dice el número que coincide con ella */
+        if(fase === 'work' && R(c, ronda) > 0){
+          fase = 'rest'; restante = R(c, ronda); faseTargetEnd = now + R(c, ronda) * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;    /* si la fase nueva dura 3 s o menos, su cuenta arranca con la frase de la transición: no se dice el número que coincide con ella */
           cueTrans = { p: 'rest', over: over };
           continue;
         }
-        vueltas.push(c.work + (fase === 'rest' ? c.rest : 0));
+        vueltas.push(W(c, ronda) + (fase === 'rest' ? R(c, ronda) : 0));
         if(ronda >= rondas){ finalizar((modo === 'intervalos' ? 'Intervalos' : 'Tabata') + ' completo', over > 8000); return; }
-        ronda++; fase = 'work'; restante = c.work; faseTargetEnd = now + c.work * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;
+        ronda++; fase = 'work'; restante = W(c, ronda); faseTargetEnd = now + W(c, ronda) * 1000 - over; ultimoBeep = (restante <= 3) ? restante : -1;
         cueTrans = { p: ronda >= rondas ? 'last_round' : 'go', over: over };
         continue;
       }
@@ -30612,9 +30664,9 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     var g = 0;
     if(modo === 'tabata' || modo === 'intervalos'){
       while(g++ < 600){
-        if(f === 'work' && c.rest > 0){ push(t, 'rest', r); f = 'rest'; t += c.rest * 1000; continue; }
+        if(f === 'work' && R(c, r) > 0){ push(t, 'rest', r); f = 'rest'; t += R(c, r) * 1000; continue; }
         if(r >= rondas){ push(t, 'done', r); break; }
-        r++; f = 'work'; push(t, 'work', r); t += c.work * 1000;
+        r++; f = 'work'; push(t, 'work', r); t += W(c, r) * 1000;
       }
       return ev;
     }
@@ -30775,6 +30827,8 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     var set = function(id, v){ var e = document.getElementById(id); if(e && v != null && v !== '') e.value = v; };
     var mmssTxt = function(s){ s = Math.max(1, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); };
     modo = c.modo;
+    TRAMOS = c.modo === 'intervalos' && Array.isArray(c.tramos) && c.tramos.length ? c.tramos.map(function(t, i, a){ return { w: Math.max(1, Math.round(+t.w || 0)), r: i < a.length - 1 ? Math.max(0, Math.round(+t.r || 0)) : 0 }; }) : null;
+    if(TRAMOS){ c = { modo: c.modo, work: TRAMOS[0].w, rest: TRAMOS[0].r, rondas: TRAMOS.length }; }
     if(c.modo === 'amrap') set('cwtTotal', c.total);
     else if(c.modo === 'fortime') set('cwtCap', c.cap || 0);
     else if(c.modo === 'emom'){ set('cwtInt', mmssTxt(c.intervalo || 60)); set('cwtEmomRondas', c.rondas); }
@@ -30841,13 +30895,13 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
        cambia su estilo (ver CSS). */
     document.querySelector('.cwt-modes').addEventListener('click', function(e){
       var b = e.target.closest('[data-cwt]'); if(!b) return;
-      modo = b.dataset.cwt;
+      modo = b.dataset.cwt; TRAMOS = null;
       document.querySelectorAll('.cwt-mode, .cwt-mode-extra').forEach(function(x){ x.classList.toggle('on', x === b); });
       vibrar([15]);
       pintarCampos();
       mostrarPantalla('config');
     });
-    document.getElementById('cwtCfg').addEventListener('input', function(){ if(!corriendo) reset(); });
+    document.getElementById('cwtCfg').addEventListener('input', function(){ TRAMOS = null; if(!corriendo) reset(); });
     /* directiva ("Pantallas de Configuración Específica") -- arranca
        desde la pantalla de config: arrancar() es el MISMO gatillo que ya
        usa #cwtGo (nunca se duplica la lógica de start/pause), sólo se le
@@ -30909,7 +30963,7 @@ body.cf-disc .week-pill.wpc-cf::after{content:none !important}
     window.addEventListener('pageshow', sincronizarWodActivo);
     window.addEventListener('focus', sincronizarWodActivo);
   }
-  window.CoachWodTimer = { abrir: abrirTimer, cerrar: cerrarTimer, configurar: configurar, modo: function(m){ modo = m; pintarCampos(); },
+  window.CoachWodTimer = { abrir: abrirTimer, cerrar: cerrarTimer, configurar: configurar, tramos: function(){ return TRAMOS ? TRAMOS.map(function(t){ return { w: t.w, r: t.r }; }) : null; }, modo: function(m){ modo = m; pintarCampos(); },
                            prep: function(){ return fase === 'prep'; },
                            estado: function(){ return { modo: modo, corriendo: corriendo, restante: restante,
                                                         transcurrido: transcurrido, ronda: ronda, rondas: rondas, fase: fase }; },
@@ -48076,7 +48130,8 @@ body.jp-mission .hdc-chip-row .jp-status-pill{ padding:1px 6px !important; }
   }
   function brief(){
     var dh = $('.day-view .day-header'); if(!dh) return;
-    var nB = document.querySelectorAll('.day-view .blocks-stack > .block').length;
+    var bls = Array.prototype.slice.call(document.querySelectorAll('.day-view .blocks-stack > .block'));
+    var nB = window.jpPartes ? window.jpPartes.deBloques(bls).total : bls.length;      /* v120: un trabajo en partes («· parte 1» / «· parte 2») cuenta como un bloque, igual que en la Tabla */
     var kgN = 0; try{ kgN = calcularTonelajeSesion(); }catch(eT){}          /* total real calculado, no el texto del HUD (que puede estar a mitad de la animación) */
     var kg = kgN.toLocaleString('es-AR');
     var rir = 'RIR OBJ';
@@ -50056,11 +50111,12 @@ html body.cf-disc .jp-cfboard .wod-score + .jp-cf-notas{ border-top:0; margin-to
     var dias = document.querySelectorAll('#mainContent .blocks-stack');
     Array.prototype.forEach.call(dias, function(stack){
       var bls = Array.prototype.filter.call(stack.children, function(b){ return b.classList && b.classList.contains('block'); });
-      var vis = bls.filter(function(b){ return getComputedStyle(b).display !== 'none'; }), tot = vis.length;
+      var vis = bls.filter(function(b){ return getComputedStyle(b).display !== 'none'; }), pv = window.jpPartes ? window.jpPartes.deBloques(vis) : null, tot = pv ? pv.total : vis.length;      /* v120: las partes de un mismo trabajo llevan el mismo número */
       bls.forEach(function(b){
         var n = vis.indexOf(b), tag = q('.jp-blk-pos', b);
         if(n < 0 || tot < 2){ if(tag) tag.remove(); return; }
-        var txt = (n + 1 < 10 ? '0' : '') + (n + 1) + ' / ' + (tot < 10 ? '0' : '') + tot, lb = 'Bloque ' + (n + 1) + ' de ' + tot;
+        var nu = pv && n >= 0 ? pv.num[n].n : n + 1, et = pv && n >= 0 ? pv.num[n].et : '';
+        var txt = (nu < 10 ? '0' : '') + nu + ' / ' + (tot < 10 ? '0' : '') + tot, lb = 'Bloque ' + nu + ' de ' + tot + (et ? ', ' + et.toLowerCase() : '');
         if(!tag){ tag = document.createElement('span'); tag.className = 'jp-blk-pos'; b.appendChild(tag); }
         if(tag.textContent !== txt) tag.textContent = txt;
         if(tag.getAttribute('aria-label') !== lb) tag.setAttribute('aria-label', lb);
@@ -52216,9 +52272,14 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var cont = el.closest('.jp-sb-ex, .jp-sb-biset, .jp-sb-board, .block');
     return cont ? cont.querySelector('.jp-qc') : null;
   }
+  /* v120 · ORIGEN = el bloque desde el que se tocó algo sin tarjeta de registro (el descanso de un AMRAP, de una parte o de un bloque CrossFit, tocado en la
+     tarjeta o desde la Tabla): ahí «Sigue» es lo que viene en el orden real del día. Con tarjeta de registro (Bodybuilding, series) sigue el camino de siempre */
+  var ORIGEN = null, SIG = null;
   D.addEventListener('click', function(e){
     var c = tarjetaDe(e.target);
-    if(c) ULT = { qk: c.getAttribute('data-qk'), qi: c.getAttribute('data-qi'), blk: (c.closest('.block') || {}).getAttribute ? c.closest('.block').getAttribute('data-block-id') : '' };
+    if(c){ ULT = { qk: c.getAttribute('data-qk'), qi: c.getAttribute('data-qi'), blk: (c.closest('.block') || {}).getAttribute ? c.closest('.block').getAttribute('data-block-id') : '' }; ORIGEN = null; return; }
+    var bl = e.target && e.target.closest ? e.target.closest('.block') : null;
+    ORIGEN = bl ? { blk: bl, el: e.target, t: Date.now() } : null;      /* un toque fuera de los bloques (la hoja de registro, el menú) no deja un origen viejo */
   }, true);
   function nombreDe(card){
     var g = card.querySelector('.jp-tb'), a = g ? g.getAttribute('aria-label') || '' : '';
@@ -52236,6 +52297,11 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     return m ? 'Ronda ' + m[1] + (rt.closest('.jp-sb-biset') && /triset/i.test(rt.closest('.jp-sb-biset').textContent.slice(0, 60)) ? ' del triset' : ' del biset') : '';
   }
   function siguiente(){
+    SIG = null;
+    if(ORIGEN && ORIGEN.blk.isConnected && Date.now() - ORIGEN.t < 2000 && window.jpFicha && typeof window.jpFicha.siguienteDe === 'function'){
+      var s = null; try{ s = window.jpFicha.siguienteDe(ORIGEN.blk, ORIGEN.el); }catch(eS){ s = null; }
+      if(s && s.texto){ SIG = s; return s.texto; }
+    }
     var cards = Array.prototype.slice.call(D.querySelectorAll('.jp-qc')).filter(function(c){ return c.offsetParent !== null || c.closest('.jp-tb-cerrado'); });
     var ix = -1;
     if(ULT){ cards.some(function(c, i){ if(c.getAttribute('data-qk') === ULT.qk && c.getAttribute('data-qi') === ULT.qi){ ix = i; return true; } return false; }); }
@@ -52257,6 +52323,12 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     return s;
   }
   window.jpRestSigue = restSigue;
+  /* v120 · al terminar o saltar ese descanso: la Tabla lleva a lo que decía «Sigue» (solo con ORIGEN; el flujo con tarjeta de registro no cambia) */
+  window.jpRestFin = function(){
+    var s = SIG; SIG = null;
+    if(s && window.jpFicha && typeof window.jpFicha.irSiguiente === 'function'){ try{ return window.jpFicha.irSiguiente(s); }catch(e){} }
+    return false;
+  };
 
   /* ---------- 3 · menú del encabezado: «Cargas de RM y %» ---------- */
   D.addEventListener('click', function(e){
@@ -52406,10 +52478,12 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     return f;
   }
   var RX_X = /^(.*?)\\s+[x×]\\s+(.+)$/i;
+  /* v120 · la cantidad de un tramo es un número suelto («20», «100m», «10/7 cal», «30s») o «Max reps»: un dígito dentro de una palabra («T2B», «C2 Bike») no es una cantidad */
+  var RX_CANT = /(?:^|[\\s(])(?:[x×]?\\d+(?:[.,\\/]\\d+)*[a-z"']{0,4}|max)(?=[\\s,)]|$)/i;
   /* v118 · cadena de movimientos: dos o más tramos separados por « + » con su propia cantidad. contados = todos los tramos empiezan con un entero */
   function cadenaDe(t){
     var at = /^(.*?\\S)\\s*@\\s*(.+)$/.exec(t), base = (at ? at[1] : t).replace(/^(?:ronda|round)\\s*\\d+\\s*:\\s*/i, '').trim(), tr = base.split(/\\s+\\+\\s+/);
-    if(tr.length < 2 || !tr.every(function(x){ return /[A-Za-zÁÉÍÓÚáéíóúñ]{2,}/.test(x); }) || tr.filter(function(x){ return /\\d/.test(x); }).length < 2) return null;
+    if(tr.length < 2 || !tr.every(function(x){ return /[A-Za-zÁÉÍÓÚáéíóúñ]{2,}/.test(x); }) || tr.filter(function(x){ return RX_CANT.test(x); }).length < 2) return null;
     var r = { texto: base, carga: at ? at[2].trim() : '', contados: null };
     if(tr.every(function(x){ return /^\\d{1,2}\\s+[A-Za-zÁÉÍÓÚáéíóúñ]/.test(x); })) r.contados = { reps: tr.map(function(x){ return parseInt(x, 10); }).join('+'), nombre: tr.map(function(x){ return x.replace(/^\\d{1,2}\\s+/, ''); }).join(' + ') };
     return r;
@@ -52466,6 +52540,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       if(r.matches('.jp-cf-header')){ var mh = /^\\W*(\\d+(?:\\s*[-–]\\s*\\d+)?)\\s*(?:sets?|series|rounds?|rondas?)\\b\\s*:?\\s*$/i.exec(plano(r)); if(mh){ if(!sets) sets = mh[1].replace(/\\s+/g, ''); return; } if(r.matches('.jp-ux-oculto')){ var to = plano(r); if(/:\\s*$/.test(to) && to.length < 60) out.push({ tipo: 'sub', texto: to.replace(/:\\s*$/, ''), oculto: true, el: r }); return; } }      /* v119: el encabezado oculto de la 1.ª parte cuenta para el AMRAP doble */
       var mn = r.querySelector('.jp-cf-min'), est = mn ? (/(\\d+(?:\\s*[-–]\\s*\\d+)?)/.exec(plano(mn)) || [])[1] : '';
       var t = plano(r).replace(/\\bINICIAR REST.*$/i, '').trim(); if(!t) return;
+      var ms0 = !mn && /^(\\d+(?:\\s*[-–]\\s*\\d+)?)\\s*(?:sets?|series|rounds?|rondas?)\\s*:?$/i.exec(t); if(ms0){ if(!sets) sets = ms0[1].replace(/\\s+/g, ''); return; }      /* v120: «2 Rounds» suelto es la cantidad de rondas, no un ejercicio */
       if(/:\\s*$/.test(t) && t.length < 60){ out.push({ tipo: 'sub', texto: t.replace(/:\\s*$/, ''), el: r }); return; }
       if(mn) t = t.replace(plano(mn), '').trim();
       var f = filaTexto(r, t);
@@ -52606,6 +52681,16 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     out.fmtFL = secs.length === 1 ? cabs[0] : '';
     return out;
   }
+  /* v120 · «2 Rounds» suelto en una entrada en calor CrossFit / canónica es la cantidad de rondas de lo que sigue (SETS), no un ejercicio «Rounds» */
+  function rondasWU(b, out){
+    if(!(cfDisc() || canonico(b))) return out;
+    var sets = '';
+    return out.filter(function(f){
+      if(f.tipo === 'ej' && /^(?:sets?|series|rounds?|rondas?)$/i.test(String(f.nombre || '').trim()) && /^\\d+(?:\\s*[-–]\\s*\\d+)?$/.test(String(f.reps || '').trim())){ sets = f.reps.replace(/\\s+/g, ''); return false; }
+      if(f.tipo === 'ej' && sets && !f.sets) f.sets = sets;
+      return true;
+    });
+  }
   function filasBloque(b){
     if(b.querySelector('section.jp-fl')) return filasFL(b);
     var u = $$(UNIDAD, b);
@@ -52613,7 +52698,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var pl = $$('.jp-sb-plain-nombre', b);
     if(pl.length) return pl.map(function(x){ var row = x.closest('.jp-sb-plain') || x, pill = row.querySelector('.jp-sb-plain-pill'), f = filaTexto(row, plano(x)); if(!f.carga && pill && /^@/.test(plano(pill))) f.carga = plano(pill).replace(/^@\\s*/, ''); return f; });      /* v118: la carga de la pastilla («@ 80% max hoy») va a CARGA / % */
     var wu = $$('.wu-list > .wu-item, .wu-list > .wu-fase', b);
-    if(wu.length) return wu.map(function(x){
+    if(wu.length) return rondasWU(b, wu.map(function(x){
       if(x.matches('.wu-fase')) return { tipo: 'sub', texto: plano(x), el: x };
       var c = x.cloneNode(true); $$('.wu-tag, .wu-badge, [class*="badge"], button', c).forEach(function(z){ z.remove(); });
       var dz = x.querySelector('.wu-dose'), nm = x.querySelector('.wu-name');
@@ -52621,7 +52706,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       if(dz && nm && /^\\d+\\s*s$/i.test(plano(dz)) && /\\son\\s*:/i.test(plano(nm))) return filaTexto(x, plano(nm).replace(/\\s+on\\s*:\\s*/i, ' ' + plano(dz) + ' on / '));      /* «5 min» + «de práctica de …» es una sola frase */
       if(dz && nm){ var g = filaTexto(x, plano(nm)); if(!/^(MOB|ACT|CAL)$/i.test(plano(dz))){ if(g.reps && g.reps !== plano(nm)) g.nombre = plano(nm); g.reps = plano(dz).replace(/(\\d)\\s*segundos?\\b/gi, '$1 s').replace(/(\\d)\\s*minutos?\\b/gi, '$1 min'); } return g; }
       return filaTexto(x, plano(c));
-    });
+    }));
     var cf = filasCF(b); if(cf.length) return cf;
     if(b.querySelector('.ex-row .ex-name')) return filasCircuito(b);
     return filasLibres(b);
@@ -52689,10 +52774,22 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   }
   var COLS = [['sets', 'SETS'], ['reps', 'REPS / TIEMPO'], ['carga', 'CARGA / %'], ['pausa', 'PAUSA']];
   function cfDisc(){ return !!window.COACH_DISCIPLINA && window.COACH_DISCIPLINA !== 'sports'; }
+  /* v120 · los datos del bloque (por su data-block-id) y la marca del importador canónico de v118: alguna semana en false (sin programar) */
+  function datosBloque(b){
+    var id = b && b.getAttribute ? b.getAttribute('data-block-id') : ''; if(!id) return null;
+    try{ var ds = typeof DAYS !== 'undefined' ? DAYS : []; for(var i = 0; i < ds.length; i++){ var bs = (ds[i] && ds[i].blocks) || []; for(var j = 0; j < bs.length; j++) if(bs[j] && bs[j].id === id) return bs[j]; } }catch(e){}
+    return null;
+  }
+  function canonico(b){ var x = datosBloque(b); return !!(x && Array.isArray(x.weekItems) && x.weekItems.indexOf(false) >= 0); }
   var RX_TIEMPO = /\\b(?:cada|every|e\\d*mom|amrap|for\\s*time|intervalos?|intervals?|tabata|rft|chipper)\\b/i;      /* formatos con reloj: no son Bodybuilding */
   /* v119 · «DB Snatch @ 22,5 kg» -> nombre «DB Snatch» + carga «22,5 kg» (solo una carga con unidad al final del nombre) */
   var RX_CARGA_FIN = /\\s*@\\s*(\\d+(?:[.,]\\d+)?(?:\\s*\\/\\s*\\d+(?:[.,]\\d+)?)?\\s*(?:kg|lbs?|%)(?:\\s*(?:rm|max(?:\\s+hoy)?))?)\\s*$/i;
-  function cargaDelNombre(n){ n = String(n || ''); var m = RX_CARGA_FIN.exec(n); return m && m.index > 0 ? { nombre: n.slice(0, m.index).trim(), carga: m[1].replace(/\\s+/g, ' ').trim() } : { nombre: n, carga: '' }; }
+  /* v120 · también una carga descriptiva corta al final («@ heavy load», «@ moderada»): hasta 3 palabras sin números; el asterisco de una llamada al pie se quita */
+  var RX_CARGA_TX = /\\s*@\\s*([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ'-]*(?:\\s+[A-Za-zÁÉÍÓÚÑáéíóúñ'-]+){0,2})\\s*\\**\\s*$/;
+  function cargaDelNombre(n){
+    n = String(n || ''); var m = RX_CARGA_FIN.exec(n) || RX_CARGA_TX.exec(n);
+    return m && m.index > 0 ? { nombre: n.slice(0, m.index).trim(), carga: m[1].replace(/\\s+/g, ' ').trim() } : { nombre: n, carga: '' };
+  }
   /* v119 · consigna del bloque. Una nota que es solo el renglón del esquema («For Time 21-15-9:») sube al encabezado (regla: corta, sin
      oraciones, termina en «:»), y una escalera de 3 o más números («21-15-9», «10-8-6-4») sale del rótulo chico a una pastilla junto al título */
   var RX_ESQ = /(?:^|[\\s·])(\\d+(?:\\s*[-–]\\s*\\d+){2,})(?=$|[\\s·:])/;
@@ -52705,7 +52802,17 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     });
     var m = RX_ESQ.exec(h.fmt || '');
     if(m){ h.esq = m[1].replace(/\\s*[-–]\\s*/g, '-'); h.fmt = h.fmt.replace(m[1], '').split('·').map(function(x){ return x.trim(); }).filter(Boolean).join(' · '); }
+    /* v120 · el tipo de agrupamiento («Superset 4 rounds», la ficha «Superset» del formato libre) va en su pastilla junto al título; las rondas quedan en el rótulo */
+    var mt = RX_TIPO.exec(h.fmt || '');
+    if(mt){ h.tipoEsq = tipoEsq(mt[1]); h.fmt = h.fmt.slice(mt[0].length).replace(/^[\\s·:–-]+/, '').trim(); }
+    h.filas = h.filas.filter(function(f){
+      if(f.tipo !== 'meta' || f.datos.length !== 1 || f.datos[0][0]) return true;
+      var mm = RX_TIPO.exec(f.datos[0][1]); if(!mm || f.datos[0][1].slice(mm[0].length).trim()) return true;
+      if(!h.tipoEsq) h.tipoEsq = tipoEsq(mm[1]); return false;
+    });
   }
+  var RX_TIPO = /^(super\\s*-?\\s*sets?|superseries?|bi-?sets?|tri-?sets?|tri-?series?|giant\\s*sets?|circuitos?|circuits?)\\b\\s*/i;
+  function tipoEsq(t){ var k = String(t).toLowerCase().replace(/[\\s-]+/g, ''); return /^super/.test(k) ? 'Superset' : /^bi/.test(k) ? 'Biset' : /^tri/.test(k) ? 'Triset' : /^giant/.test(k) ? 'Giant set' : 'Circuito'; }
   /* v119 · una carga con su unidad («@ 22,5 kg», «43/29 kg», «60%») no se corta en dos renglones (sobre el texto ya escapado; el texto no cambia) */
   var RX_NW = /(^|[^\\w.,\\/])((?:@\\s?)?\\d+(?:[.,]\\d+)?(?:\\s?\\/\\s?\\d+(?:[.,]\\d+)?)?\\s?(?:kg|lbs?|cal|km|m|%))(?![a-zA-Z])/g;
   function sinCorte(html){ return String(html).replace(RX_NW, '$1<span class="jp-fx-nw">$2</span>'); }
@@ -52735,7 +52842,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   function filas(dv){
     dv = dv || dvActiva(); if(!dv) return [];
     var regs = []; try{ regs = window.jpRegDia && dvActiva() === dv ? window.jpRegDia.modelo() : []; }catch(eR){}
-    return sinRepetir($$('.blocks-stack > .block', dv).map(function(b, i){
+    return agrupar(sinRepetir($$('.blocks-stack > .block', dv).map(function(b, i){
       var h = cabeceraBloque(b, i); h.filas = filasBloque(b); h.tipsB = (h.filas.tipsB || []).map(function(t){ return { lb: '', tx: t }; });      /* v115 */
       if(h.filas.fmtFL != null && h.cat && nrm(h.cat) === nrm(h.titulo)) h.cat = '';      /* «Core» arriba y «Core» de título: una vez */
       if(h.filas.fmtFL){ h.fmt = h.filas.fmtFL; if(h.min && new RegExp('\\\\b' + h.min + '\\\\s*min', 'i').test(h.fmt)) h.min = '';
@@ -52744,7 +52851,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
         if(/\\d+:\\d\\d|\\d\\s*(?:min|s)\\b/.test(h.fmt)) h.min = '';      /* el formato ya dice cuánto dura */
         var tl = nrm(h.titulo); if(tl && h.fmt && (nrm(h.fmt).indexOf(tl) === 0 || (tl === nrm(h.cat) && !/^\\d+(?:-\\d+)?\\s*(?:series|rondas?|sets?)$/i.test(h.fmt)))){ h.titulo = h.fmt; h.fmt = ''; } }      /* «EMOM» + «EMOM 9 min»: el título ya es el formato */      /* v112: cabecera compacta del formato libre */
       var ej = h.filas.filter(function(f){ return f.tipo === 'ej'; });
-      if(cfDisc()) ej.forEach(function(f){ if(f.carga) return; var c = cargaDelNombre(f.nombre); if(c.carga){ f.completo = f.completo || f.nombre; f.nombre = c.nombre; f.carga = c.carga; } });      /* v119 */
+      h.canon = canonico(b);
+      if(cfDisc() || h.canon) ej.forEach(function(f){ if(f.carga) return; var c = cargaDelNombre(f.nombre); if(c.carga){ f.completo = f.completo || f.nombre; f.nombre = c.nombre; f.carga = c.carga; } });      /* v119 */
       /* v113: un superset de zona media (A1 / A2 / A3) sigue el criterio de los bisets: naranja, igual que en la tarjeta; el core en serie recta sigue cian */
       if(h.cl === 'ac' && ej.filter(function(f){ return /^[A-F]\\d+$/i.test(f.cod || ''); }).length >= 2) h.cl = 'st';
       /* «C1 · Prone Barbell Row» con un solo ejercicio del mismo nombre: el código pasa al renglón y el título queda en la categoría */
@@ -52768,7 +52876,10 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       h.linea = !h.cols.length || (h.cols.length === 1 && h.cols[0] === 'reps');      /* activación y listas: nombre y reps en un renglón */
       /* v119 · Tabla limpia fuera de Bodybuilding: en CrossFit todos los bloques; en Sports solo los que no van por series (AMRAP, For Time,
          EMOM, metcon con carga, tiempo o pausa). Los bloques por series de Sports (fuerza, hipertrofia, bisets) quedan con su encabezado de columnas. */
-      h.mx = !!ej.length && (cfDisc() || (!h.linea && (h.cols.indexOf('sets') < 0 || RX_TIEMPO.test(h.fmt || ''))));
+      /* v120 · también en Sports: los bloques pegados en formato canónico (CrossFit / híbrido: el importador deja sus semanas sin programar en false,
+         cosa que un plan de Bodybuilding nunca tiene) y los bloques por rondas («Ronda 1 … Ronda 5»), que no existen en Bodybuilding */
+      var porRonda = ej.length >= 2 && ej.every(function(f){ return /^ronda\\s*\\d/i.test(f.cod || ''); });
+      h.mx = !!ej.length && (cfDisc() || h.canon || porRonda || (!h.linea && (h.cols.indexOf('sets') < 0 || RX_TIEMPO.test(h.fmt || ''))));
       if(h.mx) ej.forEach(function(f){      /* mismo rótulo en Sports y CrossFit: «MIN 1» = «Min 1», «12 Cal» = «12 cal» */
         if(f.cod) f.cod = String(f.cod).replace(/^([A-Za-zÁÉÍÓÚáéíóúÑñ]{3,})(\\s*\\d+)$/, function(_, a, n){ return cap(a) + n; });
         if(f.reps) f.reps = String(f.reps).replace(/(\\d)\\s*(k?cal)\\b/gi, function(_, d, u){ return d + ' ' + u.toLowerCase(); });
@@ -52778,7 +52889,16 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       h.conVid = ej.some(function(f){ return f.vidBtn; });
       enlazarRegistro(h, regs);
       return h;
-    }));
+    })));
+  }
+  /* v120 · trabajo en partes («Push and pull · parte 1» + «· parte 2»): una sola unidad numerada; cada bloque guarda su parte (jpPartes, mismo criterio que el
+     contador de bloques y la placa «02 / 04»). Los bloques sin título de Pizarra / tablero (Bodybuilding) nunca se agrupan */
+  function agrupar(M){
+    var P = window.jpPartes; if(!P || !M.length) return M;
+    P.grupos(M.map(function(h){ return P.titulo(h.el); })).forEach(function(g, k){
+      for(var x = g.ini; x <= g.fin; x++){ M[x].n = k + 1; if(g.base) M[x].grp = { base: g.base, et: g.partes[x - g.ini].et, pos: x - g.ini, total: g.fin - g.ini + 1, ini: g.ini }; }
+    });
+    return M;
   }
 
   /* ---------- pintado ---------- */
@@ -52806,6 +52926,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   }
   function celdaMx(f, k, id, h){      /* v119: solo el valor que hay, con su micro-etiqueta encima */
     var v = k === 'pausa' ? pausaLimpia(f, id) : esc(f[k]), lb = k === 'reps' && !h.conT ? 'REPS' : COLS.filter(function(c){ return c[0] === k; })[0][1];
+    if(k === 'carga' && String(f[k]).length <= 18) v = '<span class="jp-fx-nw">' + v + '</span>';      /* v120: una carga corta («heavy load», «80% max hoy») en un renglón */
     return '<span class="jp-fx-c jp-fx-' + k + '" data-col="' + k + '"><small class="jp-fx-ml" aria-hidden="true">' + lb + '</small>' + v + '</span>';
   }
   function celda(f, k, id){
@@ -52816,7 +52937,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     if(f.tipo === 'sub') return '<div class="jp-fx-sub">' + esc(f.texto) + '</div>';
     if(f.tipo === 'nota') return '<div class="jp-fx-sub jp-fx-sub-n">' + esc(f.texto) + '</div>';
     if(f.tipo === 'meta') return '<div class="jp-fx-meta">' + f.datos.map(function(x){ return '<span>' + (x[0] ? '<small>' + esc(x[0]) + '</small> ' : '') + '<b>' + esc(x[1]) + '</b></span>'; }).join('') + '</div>';      /* v112: descanso 1:1, tope, objetivo */
-    var id = bi + ':' + fi, fin = !h.filas.slice(fi + 1).some(function(x){ return x.tipo === 'ej'; });
+    var id = bi + ':' + fi, fin = !h.filas.slice(fi + 1).some(function(x){ return x.tipo === 'ej'; }) && !(h.grp && h.grp.pos < h.grp.total - 1);      /* v120: al final de una parte que no es la última, el descanso es la transición a la parte siguiente */
     if(f.tipo === 'pausa' && h.sep) return separador(f, id, fin);
     if(f.tipo === 'pausa') return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '"><span class="jp-fx-ej jp-fx-ej-p">Pausa</span><span class="jp-fx-c jp-fx-pausa">' + pausaHtml(f, id) + '</span></div>';
     var acc = (f.tips && f.tips.length ? '<button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + id + '" aria-label="Tips de coaching de ' + esc(f.nombre) + '" aria-haspopup="dialog">' + IC.tip + '</button>' : '') +
@@ -52833,28 +52954,125 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
         (ks.length ? '<div class="jp-fx-vals">' + ks.map(function(k){ return celdaMx(f, k, id, h); }).join('') + '</div>' : '') + '</div>' +
         (h.sep && f.pausa ? separador(f, id, fin) : '');
     }
+    if(h.linea && h.mx) return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '">' + nom + (f.reps ? '<span class="jp-fx-c jp-fx-reps" data-col="reps">' + sinCorte(esc(f.reps)) + '</span>' : '<span></span>') + '<span class="jp-fx-acc">' + acc + '</span></div>' + (h.sep && f.pausa ? separador(f, id, fin) : '');      /* v120: sin «–» en una fila sin cantidad («Ronda 1: 20 Box jump overs + Max reps T2B» se lee entera) */
     if(h.linea) return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '">' + nom + (h.cols.length ? celda(f, 'reps', id) : '<span></span>') + '<span class="jp-fx-acc">' + acc + '</span></div>';
     return '<div class="jp-fx-row" data-fxrow="' + id + '"><div class="jp-fx-top">' + nom + reg + '<span class="jp-fx-acc">' + acc + '</span></div>' +
       '<div class="jp-fx-vals">' + COLS.map(function(c){ return h.cols.indexOf(c[0]) >= 0 ? celda(f, c[0], id) : '<span class="jp-fx-gap" aria-hidden="true"></span>'; }).join('') + '</div></div>';
   }
   function cabHtml(h, bi, imp){
+    /* v120 · bloque limpio: arriba solo la categoría; tiempos y consigna en cajas debajo del título; INICIAR va al pie (botonPie) */
+    if(h.mx && !imp) return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (h.cat ? '<small>' + esc(h.cat) + '</small>' : '') + '<span>' + esc(h.titulo) + '</span>' + chipsHtml(h) + '</span></div>';
     var arriba = [h.cat, h.fmt, imp && h.esq ? h.esq : '', h.min ? h.min + ' min' : ''].filter(Boolean).join(' · ');      /* v119: en papel la consigna sigue en el rótulo */
-    return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (arriba ? '<small>' + esc(arriba) + '</small>' : '') + '<span>' + esc(h.titulo) + '</span>' + (h.esq && !imp ? '<em class="jp-fx-esq">' + esc(h.esq) + '</em>' : '') + '</span>' +
-      (h.reloj && !imp ? '<button type="button" class="jp-fx-reloj" data-fxreloj="' + bi + '" aria-label="' + esc(plano(h.reloj).replace(/^\\s*INICIAR\\s+/i, 'Iniciar el reloj del ').replace(/\\s*\\d+\\s*min.*$/i, '')) + '">' + IC.play + '<span>Iniciar</span></button>' : '') + '</div>';
+    return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (arriba ? '<small>' + esc(arriba) + '</small>' : '') + '<span>' + esc(imp && h.tipoEsq ? h.titulo + ' · ' + h.tipoEsq : h.titulo) + '</span>' + (imp ? '' : pastillas(h)) + '</span>' +
+      (h.reloj && !imp ? botonReloj(h, bi) : '') + '</div>';
   }
+  /* v120 · pastillas vidriadas de la consigna: el tipo («Superset») y el esquema («21-15-9») */
+  function pastillas(h){
+    var p = (h.tipoEsq ? '<em class="jp-fx-esq jp-fx-tipo">' + esc(h.tipoEsq) + '</em>' : '') + (h.esq ? '<em class="jp-fx-esq">' + esc(h.esq) + '</em>' : '');
+    return h.tipoEsq && h.esq ? '<span class="jp-fx-pills">' + p + '</span>' : p;
+  }
+  /* ---------- v120 · reloj del bloque al pie (bloques limpios y trabajos en partes) ----------
+     Un solo INICIAR al final. En un trabajo en partes lanza la cola encadenada del timer: el trabajo de cada parte y el descanso de transición escrito entre
+     ellas («5 min ON · 3 min REST · 5 min ON»), con el modo intervalos por tramos del motor (016). Todo sale de la estructura: la configuración del reloj de
+     cada parte (data-wodcfg) o, sin botón, la consigna «N work / N rest × N» del bloque; el descanso, del renglón de pausa de la parte. */
+  var GO = {};
+  function segDe(t){
+    t = String(t || '').trim(); var m = /(\\d+):(\\d{2})/.exec(t); if(m) return +m[1] * 60 + +m[2];
+    if((m = /(\\d+(?:[.,]\\d+)?)\\s*(?:min|m\\b|')/i.exec(t))) return Math.round(parseFloat(m[1].replace(',', '.')) * 60);
+    m = /(\\d+)\\s*(?:s\\b|seg|")?/i.exec(t); return m ? +m[1] : 0;
+  }
+  function cfgBoton(h){ try{ var a = h.reloj && h.reloj.getAttribute('data-wodcfg'); return a ? JSON.parse(decodeURIComponent(a)) : null; }catch(e){ return null; } }
+  var RX_ONOFF = /(\\d+(?:[.,]\\d+)?\\s*(?:min|m|s|seg|"|')?)\\s*(?:work|on|trabajo)\\s*[\\/,·|]\\s*(\\d+(?:[.,]\\d+)?\\s*(?:min|m|s|seg|"|')?)\\s*(?:rest|off|descanso|pausa)\\b/i;
+  function cfgTexto(h){
+    var tx = plano(h.el), m = RX_ONOFF.exec(tx); if(!m) return null;
+    var w = segDe(m[1]), r = segDe(m[2]), cola = tx.slice(m.index + m[0].length, m.index + m[0].length + 40);
+    var mr = /^\\s*[x×]\\s*(\\d+)/i.exec(cola) || /(\\d+)\\s*(?:rounds?|rondas?|sets?|series)\\b/i.exec(cola) || /(?:rounds?|rondas?)\\s*(\\d+)/i.exec(h.fmt || '');
+    var porRonda = h.filas.filter(function(f){ return f.tipo === 'ej'; }), n = mr ? +mr[1] : (porRonda.length > 1 && porRonda.every(function(f){ return /^ronda\\s*\\d/i.test(f.cod || ''); }) ? porRonda.length : 0);
+    return w > 0 && n > 0 ? { modo: 'intervalos', work: w, rest: r, rondas: n } : null;
+  }
+  function cfgDe(h){ return cfgBoton(h) || (h.mx ? cfgTexto(h) : null); }
+  function trabajoDe(c){ return !c ? 0 : c.modo === 'amrap' ? (+c.total || 0) * 60 : (c.modo === 'fortime' && c.cap) ? Math.round(c.cap * 60) : 0; }      /* un tramo = un trabajo continuo */
+  function descansoParte(h){ var fs = h.filas.filter(function(f){ return f.pausa && /\\d/.test(f.pausa); }), f = fs[fs.length - 1]; if(!f) return 0; var s = f.restBtn && (f.restBtn.getAttribute('data-rest-sec') || ((f.restBtn.querySelector('[data-rest-sec]') || {}).getAttribute ? f.restBtn.querySelector('[data-rest-sec]').getAttribute('data-rest-sec') : '')); return +s || segDe(f.pausa); }
+  function tSec(x){ return x % 60 === 0 ? (x / 60) + ' min' : Math.floor(x / 60) + ':' + ('0' + x % 60).slice(-2); }
+  function secuencia(hs){
+    var tr = hs.map(function(h, k){ return { w: trabajoDe(cfgDe(h)), r: k < hs.length - 1 ? descansoParte(h) : 0 }; });
+    return tr.every(function(t){ return t.w > 0; }) ? { modo: 'intervalos', tramos: tr } : null;
+  }
+  function resumenCfg(c){
+    if(!c) return '';
+    if(c.tramos) return c.tramos.map(function(t){ return tSec(t.w) + ' ON' + (t.r ? ' · ' + tSec(t.r) + ' REST' : ''); }).join(' · ');
+    if(c.modo === 'intervalos' || c.modo === 'tabata') return tSec(c.work) + ' ON · ' + tSec(c.rest) + ' REST × ' + c.rondas;
+    if(c.modo === 'amrap') return 'AMRAP ' + c.total + ' min';
+    if(c.modo === 'emom') return 'EMOM ' + c.rondas + ' × ' + tSec(c.intervalo || 60);
+    if(c.modo === 'fortime') return c.cap ? 'For Time · tope ' + c.cap + ' min' : 'For Time';
+    return '';
+  }
+  /* bis: los índices del modelo de la unidad (uno, o las partes). Devuelve el botón del pie o '' si no hay reloj */
+  function botonPie(bis){
+    var hs = bis.map(function(bi){ return MODELO[bi]; }), h0 = hs[0], c = null, bi = bis[0];
+    if(hs.length > 1){ c = secuencia(hs); if(!c){ var k = hs.map(function(h){ return !!h.reloj; }).indexOf(true); if(k < 0) return ''; bi = bis[k]; c = cfgBoton(hs[k]); } }      /* partes sin un trabajo continuo (EMOM, intervalos): arranca el reloj de la primera */
+    else c = cfgDe(h0);
+    if(!c && !h0.reloj) return '';
+    GO[bis[0]] = { c: c, bi: bi };
+    var rs = resumenCfg(c), nom = hs.length > 1 ? h0.grp.base : h0.titulo;
+    return '<div class="jp-fx-pie"><button type="button" class="jp-fx-reloj jp-fx-go" data-fxgo="' + bis[0] + '" aria-label="Iniciar el reloj de ' + esc(nom) + (rs ? ': ' + esc(rs) : '') + '">' + IC.play + '<span>Iniciar</span></button></div>';      /* una línea: la cola se lee en la cabecera (grupo) o en sus cajas (bloque) */
+  }
+  /* tocar el INICIAR del pie: con el botón de la tarjeta pasa por su manejador de siempre (mismo reproductor, mismo registro del WOD) con la cola de la Tabla */
+  function irGo(key){
+    var g = GO[key]; if(!g) return;
+    var h = MODELO && MODELO[g.bi], rb = h && h.reloj;
+    if(rb){ var a = rb.getAttribute('data-wodcfg'); if(g.c && a !== null) rb.setAttribute('data-wodcfg', encodeURIComponent(JSON.stringify(g.c))); try{ rb.click(); } finally { if(a !== null) rb.setAttribute('data-wodcfg', a); } return; }
+    if(g.c && window.CoachWodTimer && typeof window.CoachWodTimer.configurar === 'function') window.CoachWodTimer.configurar(g.c);
+  }
+  /* cabecera limpia: los tiempos y la consigna del formato en cajas tácticas debajo del título */
+  function tChip(p){ var t = /\\d\\s*(?:min|s|seg)\\b|\\d:\\d{2}/i.test(p); return '<span class="jp-fx-tc' + (t ? ' jp-fx-tc-t' : '') + '">' + (t ? IC.reloj : '') + '<b>' + esc(p) + '</b></span>'; }
+  function chipsHtml(h){
+    /* «RONDAS 5» se lee «5 RONDAS», igual en CrossFit y en Sports */
+    var ps = String(h.fmt || '').split(/\\s+·\\s+/).filter(Boolean).map(function(p){ return p.replace(/^(rondas?|rounds?|vueltas?)\\s+(\\d+)$/i, '$2 $1'); });
+    /* consigna on/off escrita en el bloque («2 min work / 2 min rest x 5») y no en su formato: la misma caja INTERVALOS que arma Sports */
+    var cf = cfgDe(h);
+    if(cf && cf.modo === 'intervalos' && !cf.tramos && !ps.some(function(p){ return /intervalo|interval|\\bon\\b|work|trabajo/i.test(p); })) ps.unshift('Intervalos ' + tSec(cf.work) + (cf.rest ? ' / ' + tSec(cf.rest) : ''));
+    if(h.min && !ps.some(function(p){ return new RegExp('\\\\b' + h.min + '\\\\s*min', 'i').test(p); })) ps.push(h.min + ' min');
+    var c = ps.map(tChip).join('');
+    var p = pastillas(h);
+    return c || p ? '<span class="jp-fx-tcs">' + c + p + '</span>' : '';
+  }
+  function botonReloj(h, bi){ return '<button type="button" class="jp-fx-reloj" data-fxreloj="' + bi + '" aria-label="' + esc(plano(h.reloj).replace(/^\\s*INICIAR\\s+/i, 'Iniciar el reloj del ').replace(/\\s*\\d+\\s*min.*$/i, '')) + '">' + IC.play + '<span>Iniciar</span></button>'; }
   function conTiempo(h){ return h.filas.some(function(f){ return f.tipo === 'ej' && /\\d\\s*(s|seg|segundos?|min|minutos?|m|mts|km|cal)\\b|["']/i.test(f.reps || ''); }); }
-  function bloqueHtml(h, bi){
+  function cuerpoHtml(h, bi, filasH){
     var ej = h.filas.some(function(f){ return f.tipo === 'ej'; });
-    h.conT = conTiempo(h);
     var lb = !h.linea && ej && !h.mx ? '<div class="jp-fx-lb jp-fx-vals" aria-hidden="true">' + COLS.map(function(c){ var k = c[0]; return h.cols.indexOf(k) < 0 ? '<span class="jp-fx-gap"></span>' : '<span data-col="' + k + '">' + (k === 'reps' && !conTiempo(h) ? 'REPS' : c[1]) + '</span>'; }).join('') + '</div>' : '';
     /* el encabezado de columnas va pegado al primer ejercicio (nunca solo, arriba de un subtítulo) */
     var cuerpo = '', puesto = !lb;
-    h.filas.forEach(function(f, fi){ if(!puesto && f.tipo === 'ej'){ cuerpo += lb; puesto = true; } cuerpo += filaHtml(f, h, bi, fi); });
+    h.filas.forEach(function(f, fi){ if(filasH && filasH.indexOf(fi) < 0) return; if(!puesto && f.tipo === 'ej'){ cuerpo += lb; puesto = true; } cuerpo += filaHtml(f, h, bi, fi); });
     /* v115: notas del coach de todo el bloque (CrossFit): un renglón al pie con el mismo foquito que abre los tips */
     if(h.tipsB && h.tipsB.length) cuerpo += '<div class="jp-fx-row jp-fx-row-l jp-fx-notab"><button type="button" class="jp-fx-ej jp-fx-ej-p" data-fxtip="' + bi + ':b" aria-haspopup="dialog">Notas del coach</button><span class="jp-fx-acc"><button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + bi + ':b" aria-label="Notas del coach del bloque ' + esc(h.titulo) + '" aria-haspopup="dialog">' + IC.tip + '</button></span></div>';
-    return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + (h.mx ? ' jp-fx-mx' : '') + '">' + cabHtml(h, bi) +
-      (h.filas.length ? cuerpo : (h.notas.length ? '' : '<div class="jp-fx-sub jp-fx-sub-n jp-fx-vacio">El coach no cargó ejercicios en este bloque.</div>')) +      /* v111: sin cartel bloqueado; solo si el origen no trae nada */
-      h.notas.map(function(t){ return '<p class="jp-fx-nota"><b>Nota</b>' + esc(t) + '</p>'; }).join('') + '</section>';
+    return (h.filas.length ? cuerpo : (h.notas.length ? '' : '<div class="jp-fx-sub jp-fx-sub-n jp-fx-vacio">El coach no cargó ejercicios en este bloque.</div>')) +      /* v111: sin cartel bloqueado; solo si el origen no trae nada */
+      h.notas.map(function(t){ return '<p class="jp-fx-nota"><b>Nota</b>' + esc(t) + '</p>'; }).join('');
+  }
+  function bloqueHtml(h, bi){
+    h.conT = conTiempo(h);
+    return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + (h.mx ? ' jp-fx-mx' : '') + '" data-fxbi="' + bi + '">' + cabHtml(h, bi) + cuerpoHtml(h, bi) + (h.mx ? botonPie([bi]) : '') + '</section>';
+  }
+  /* v120 · un trabajo en partes: una sola sección con el número, la categoría y el nombre del trabajo, y cada parte con su pastilla («Parte 1»), su formato
+     («5 min AMRAP»); el descanso de transición queda una vez, entre las partes, y un solo INICIAR al pie lanza la cola encadenada */
+  function grupoHtml(bis){
+    var hs = bis.map(function(bi){ return MODELO[bi]; }), h0 = hs[0];
+    var cl = 'jp-fx-blk jp-fx-grp jp-fx-' + h0.cl + (hs.every(function(h){ return h.hecho; }) ? ' jp-fx-hecho' : '') + (hs.some(function(h){ return h.mx; }) ? ' jp-fx-mx' : '');
+    var arriba = [h0.cat, hs.length + ' partes'].filter(Boolean).join(' · '), sq = secuencia(hs);      /* la cola encadenada, en una caja cian bajo el título */
+    var html = '<section class="' + cl + '" data-fxbi="' + bis[0] + '"><div class="jp-fx-bh"><b class="jp-fx-n">' + h0.n + '</b><span class="jp-fx-bt"><small>' + esc(arriba) + '</small><span>' + esc(h0.grp.base) + '</span>' +
+      (sq ? '<span class="jp-fx-tcs">' + tChip(resumenCfg(sq)) + '</span>' : '') + '</span></div>';
+    hs.forEach(function(h, k){
+      var bi = bis[k]; h.conT = conTiempo(h);
+      /* el formato de la parte: el de la cabecera del bloque o su primer subtítulo antes del primer ejercicio («5 MIN AMRAP»), que entonces no se repite abajo */
+      var fis = h.filas.map(function(f, fi){ return fi; }), pf = h.fmt || '', s0 = h.filas.filter(function(f){ return f.tipo === 'sub' || f.tipo === 'ej'; })[0];
+      if(s0 && s0.tipo === 'sub'){ var i0 = h.filas.indexOf(s0); if(!pf || nrm(s0.texto).indexOf(nrm(pf)) >= 0){ pf = s0.texto; fis.splice(fis.indexOf(i0), 1); } }
+      pf = [pf, h.min && !/\\bmin\\b/i.test(pf) ? h.min + ' min' : ''].filter(Boolean).join(' · ');
+      /* v120 · sub-cabecera: la parte y la pauta de trabajo (chip con reloj cian), alineadas con los ejercicios */
+      html += '<div class="jp-fx-parte' + (h.mx ? ' jp-fx-mx' : '') + (h.linea ? ' jp-fx-linea' : '') + '" data-fxparte="' + bi + '"><div class="jp-fx-ph"><span class="jp-fx-phl"><em class="jp-fx-esq jp-fx-pp">' + esc(h.grp.et) + '</em>' +
+        (pf ? '<span class="jp-fx-pf">' + IC.reloj + '<b>' + esc(pf) + '</b></span>' : '') + pastillas(h) + '</span></div>' + cuerpoHtml(h, bi, fis) + '</div>';
+    });
+    return html + botonPie(bis) + '</section>';      /* un solo INICIAR al pie: la cola encadenada de las partes */
   }
   /* hoja impresa: siempre las cuatro columnas, un solo encabezado arriba */
   function bloqueImp(h, bi){
@@ -52883,8 +53101,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     if(bar.getAttribute('data-fxsig') !== bh){ bar.outerHTML = bh; bar = dv.querySelector('.jp-fx-bar'); bar.setAttribute('data-fxsig', bh); }      /* solo se rehace si cambió */
     D.documentElement.classList.toggle('jp-fx-on', MODO === 'ficha');
     if(MODO !== 'ficha'){ if(fx) fx.remove(); MODELO = null; return; }
-    MODELO = filas(dv);
-    var partes = MODELO.map(bloqueHtml), html = '<div class="jp-fx" aria-label="Sesión en tabla">' + partes.join('') + '</div>';
+    MODELO = filas(dv); GO = {};
+    var partes = unidades(MODELO).map(function(u){ return u.length > 1 ? grupoHtml(u) : bloqueHtml(MODELO[u[0]], u[0]); }), html = '<div class="jp-fx" aria-label="Sesión en tabla">' + partes.join('') + '</div>';
     if(fx && fx.__fxHtml === html) return;
     var mini = function(r){ if(r && window.jpMiniatura) $$('.jp-fx-vth[data-yt]', r).forEach(function(th){ try{ window.jpMiniatura(th, th.getAttribute('data-yt')); }catch(e){} }); };      /* misma miniatura que la tarjeta; si no carga, queda el ícono */
     var secs = fx ? $$(':scope > .jp-fx-blk', fx) : [];
@@ -52899,6 +53117,49 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     }
     if(fx){ fx.__fxHtml = html; fx.__fxPartes = partes; }
     if(window.jpFabRevisar) setTimeout(window.jpFabRevisar, 0);      /* el botón flotante se corre si quedaría encima de un chip o un ícono de la tabla */
+  }
+  /* v120 · índices del modelo agrupados por unidad: [[0], [1, 2], [3]] (las partes de un mismo trabajo van juntas) */
+  function unidades(M){
+    var out = [];
+    M.forEach(function(h, bi){ if(h.grp && h.grp.pos > 0 && out.length && mismoGrupo(M, out[out.length - 1][0], h)) out[out.length - 1].push(bi); else out.push([bi]); });
+    return out;
+  }
+  function mismoGrupo(M, bi0, h){ var a = M[bi0]; return !!(a && a.grp && a.grp.ini === h.grp.ini); }
+  /* v120 · lo que sigue después de un descanso, en el orden real del día: el próximo ejercicio del mismo bloque (la parte siguiente de un AMRAP doble),
+     la parte siguiente del trabajo o el bloque siguiente que se ve. el = el botón de descanso tocado (o su tarjeta). → { texto, bi, fi } */
+  function visible(el){ try{ return !!el && getComputedStyle(el).display !== 'none'; }catch(e){ return true; } }
+  function nombreFila(f){
+    var r = f.reps ? String(f.reps) : '', n = f.nombre || f.texto || '';
+    return (f.cod && /^(?:ronda|min)\\b/i.test(f.cod) ? f.cod + ' · ' : '') + n + (r ? ' · ' + r + (/^\\d+(?:\\s*[-–]\\s*\\d+)?$/.test(r) ? ' reps' : '') : '');
+  }
+  function siguienteDe(b, el){
+    var dv = dvActiva(); if(!dv || !b) return null;
+    var M = filas(dv), k = -1; M.some(function(h, i){ if(h.el === b){ k = i; return true; } return false; }); if(k < 0) return null;
+    var h = M[k], fi = -1;
+    h.filas.forEach(function(f, i){ var rb = f.restBtn; if(rb && el && (rb === el || rb.contains(el) || el.contains(rb))) fi = i; });
+    if(fi >= 0){
+      var sub = '', resto = h.filas.slice(fi + 1);
+      for(var x = 0; x < resto.length; x++){ var f = resto[x]; if(f.tipo === 'sub') sub = f.texto; if(f.tipo === 'ej') return { texto: [sub, nombreFila(f)].filter(Boolean).join(' · '), bi: k, fi: fi + 1 + x }; }
+    }
+    for(var j = k + 1; j < M.length; j++){
+      var n = M[j]; if(!visible(n.el)) continue;
+      var e1 = n.filas.filter(function(f){ return f.tipo === 'ej'; })[0], misma = n.grp && h.grp && n.grp.ini === h.grp.ini;
+      var pref = n.grp ? (misma ? n.grp.et : n.grp.base + ' · ' + n.grp.et) : n.titulo;
+      var fm = n.fmt || ((n.filas.filter(function(f){ return f.tipo === 'sub' || f.tipo === 'ej'; })[0] || {}).tipo === 'sub' ? n.filas.filter(function(f){ return f.tipo === 'sub'; })[0].texto : '');
+      return { texto: [pref, fm, e1 ? nombreFila(e1) : ''].filter(Boolean).join(' · '), bi: j, fi: e1 ? n.filas.indexOf(e1) : -1 };
+    }
+    return { texto: 'Cierre del día: FINALIZAR DÍA Y ENVIAR REPORTE', bi: -1, fi: -1 };
+  }
+  /* al terminar (o saltar) ese descanso, la Tabla muestra lo que sigue y lo marca con el acento oro un momento */
+  function irSiguiente(s){
+    if(!s || s.bi < 0 || MODO !== 'ficha') return false;
+    var dv = dvActiva(), fx = dv && dv.querySelector('.jp-fx'); if(!fx) return false;
+    var dest = (s.fi >= 0 && fx.querySelector('[data-fxrow="' + s.bi + ':' + s.fi + '"]')) || fx.querySelector('[data-fxparte="' + s.bi + '"]') || fx.querySelector('[data-fxbi="' + s.bi + '"]');
+    if(!dest) return false;
+    var ancla = dest.closest('[data-fxparte]') || dest.closest('.jp-fx-blk') || dest;
+    try{ ancla.scrollIntoView({ block: 'start', behavior: 'smooth' }); }catch(e){ ancla.scrollIntoView(); }
+    if(dest.classList.contains('jp-fx-row')){ dest.classList.add('jp-fx-foco'); setTimeout(function(){ dest.classList.remove('jp-fx-foco'); }, 2400); }
+    return true;
   }
   function pedir(){ if(pend) return; pend = setTimeout(pintar, 120); }
   function poner(m){
@@ -53018,6 +53279,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var b = D.querySelector('.day-view.active .jp-fx-print'); if(b) b.focus();
   }
 
+  /* v120 · el descanso de un tablero CrossFit es un contenedor (.jp-cf-rest) con su botón adentro: la Tabla toca el botón (tocar el contenedor no arrancaba el reloj) */
+  function botonDe(el){ return el.matches('button, [data-rest-go]') ? el : (el.querySelector('.jp-cf-rest-main, button') || el); }
   /* ---------- eventos ---------- */
   D.addEventListener('click', function(e){
     var t = e.target; if(!t || !t.closest) return;
@@ -53028,7 +53291,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     if(t.closest('[data-fxtipx]') || t.id === 'jpFxTips'){ cerrarTips(); return; }
     var tp = t.closest('[data-fxtip]'); if(tp){ tips(tp.getAttribute('data-fxtip')); return; }
     var v = t.closest('[data-fxvid]'); if(v){ var fv = filaDe(v.getAttribute('data-fxvid')); if(fv && fv.vidBtn) fv.vidBtn.click(); return; }
-    var r = t.closest('[data-fxrest]'); if(r){ var fr = filaDe(r.getAttribute('data-fxrest')); if(fr && fr.restBtn) fr.restBtn.click(); return; }
+    var r = t.closest('[data-fxrest]'); if(r){ var fr = filaDe(r.getAttribute('data-fxrest')); if(fr && fr.restBtn) botonDe(fr.restBtn).click(); return; }
+    var go = t.closest('[data-fxgo]'); if(go){ irGo(go.getAttribute('data-fxgo')); return; }
     var w = t.closest('[data-fxreloj]'); if(w){ var h = MODELO && MODELO[+w.getAttribute('data-fxreloj')]; if(h && h.reloj) h.reloj.click(); return; }
     var i = t.closest('[data-fxir]'); if(i){ tocar(i.getAttribute('data-fxir')); return; }
   });
@@ -53044,7 +53308,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   if(D.readyState === 'loading') D.addEventListener('DOMContentLoaded', arrancar); else arrancar();
 
   D.addEventListener('keydown', function(e){ if(e.key === 'Escape' && D.getElementById('jpFxVista')){ e.stopPropagation(); cerrarVista(); } }, true);
-  window.jpFicha = { modo: function(){ return MODO; }, poner: poner, filas: filas, imprimir: imprimir, vista: vista, cerrarVista: cerrarVista, pintar: pintar, tocar: tocar, irA: irA, volver: volver, tips: tips, cerrarTips: cerrarTips, sinCorte: sinCorte, cargaDelNombre: cargaDelNombre };
+  window.jpFicha = { modo: function(){ return MODO; }, poner: poner, filas: filas, imprimir: imprimir, vista: vista, cerrarVista: cerrarVista, pintar: pintar, tocar: tocar, irA: irA, volver: volver, tips: tips, cerrarTips: cerrarTips, sinCorte: sinCorte, cargaDelNombre: cargaDelNombre, go: function(k){ return GO[k] || null; },
+    siguienteDe: siguienteDe, irSiguiente: irSiguiente, unidades: function(){ return MODELO ? unidades(MODELO) : []; } };
 })();
 /* =========================================================
    v110 · REGISTRO DEL DÍA: botón «+» en la cabecera, en la fila Semana | Día (y en la barra fija del día al desplazarse)
@@ -57950,6 +58215,161 @@ html.jp-claro .jp-fx-mx .jp-fx-row:focus-within::after, html.jp-claro .jp-fx-mx 
 
 @media print{
   .jp-fx-mx > .jp-fx-bh::after, .jp-fx-mx .jp-fx-row::after{ display:none !important; }
+}
+/* =========================================================
+   v120 · TRABAJOS EN PARTES + PASTILLAS VIDRIADAS (solo bloques limpios .jp-fx-mx y grupos .jp-fx-grp; Bodybuilding no lleva esas clases)
+     · Un trabajo en partes es una sola sección: cada parte abre con su pastilla («Parte 1»), su formato y su INICIAR.
+     · Pastillas de ronda («Ronda 1»), de tipo («Superset»), de esquema («21-15-9») y de parte en vidrio oscuro: fondo translúcido,
+       filete fino, brillo interior y el oro #E5C378 solo como acento (texto del esquema / filete tenue), sin bordes planos duros ni celestes.
+========================================================= */
+
+/* ── pastilla vidriada (una sola receta para ronda, tipo, esquema y parte) ─────────────────────────── */
+html body .jp-fx-mx .jp-fx-cod, html body .jp-fx .jp-fx-esq{
+  position:relative; border:1px solid rgba(229,195,120,.26); border-radius:8px;
+  background:linear-gradient(180deg, rgba(255,255,255,.075), rgba(255,255,255,.015) 60%), rgba(10,17,34,.62);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07), inset 0 -1px 0 rgba(0,0,0,.25), 0 1px 3px rgba(0,0,0,.35);
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px); }
+html body .jp-fx-mx .jp-fx-cod{ color:#E8EDF6; padding:5px 8px 4px; letter-spacing:.05em; }
+html body .jp-fx .jp-fx-esq{ color:#E5C378; }
+html body .jp-fx .jp-fx-tipo{ color:#E8EDF6; letter-spacing:.1em; text-transform:uppercase; font-size:calc(10.5px * var(--fx-k, 1)); padding:5px 9px 4px; }
+html body .jp-fx .jp-fx-pp{ margin:0; color:#E5C378; letter-spacing:.12em; text-transform:uppercase; font-size:calc(10.5px * var(--fx-k, 1)); padding:5px 9px 4px; }
+.jp-fx-pills{ display:inline-flex; flex-wrap:wrap; gap:6px; align-self:flex-start; margin-top:3px; }
+.jp-fx-pills > .jp-fx-esq{ margin:0; }
+html.jp-claro body .jp-fx-mx .jp-fx-cod, html.jp-claro body .jp-fx .jp-fx-esq{
+  border-color:rgba(166,124,40,.32); background:linear-gradient(180deg, rgba(255,255,255,.92), rgba(244,247,252,.78)); box-shadow:inset 0 1px 0 #fff, 0 1px 2px rgba(15,23,42,.08); }
+html.jp-claro body .jp-fx-mx .jp-fx-cod, html.jp-claro body .jp-fx .jp-fx-tipo{ color:#141B2E; }
+html.jp-claro body .jp-fx .jp-fx-esq, html.jp-claro body .jp-fx .jp-fx-pp{ color:#8A6A24; }
+/* ficha de dato del formato libre (descanso, tope) en un bloque limpio: el mismo vidrio */
+html body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________):not(#_______________) .jp-fx .jp-fx-mx .jp-fx-meta > span{
+  border-color:rgba(229,195,120,.22); background:linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.01)), rgba(10,17,34,.55); box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
+html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________):not(#______________):not(#_______________) .jp-fx .jp-fx-mx .jp-fx-meta > span{
+  border-color:rgba(166,124,40,.28); background:#FBFCFE; box-shadow:inset 0 1px 0 #fff; }
+
+/* ── trabajo en partes ───────────────────────────────────────────────────────────────────────────── */
+.jp-fx-parte{ position:relative; }
+/* sub-cabecera de cada parte: [Parte N][pauta], alineados con los ejercicios (18 px); el INICIAR va al pie del trabajo */
+.jp-fx-ph{ display:flex; align-items:center; padding:16px 14px 6px 18px; }
+.jp-fx-phl{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.jp-fx-phl > .jp-fx-esq{ margin:0; }
+.jp-fx-phl{ row-gap:6px; }
+/* «Parte N»: el mismo chip de esquinas cortadas que la pauta, en oro (la marca del trabajo); misma altura */
+html body .jp-fx .jp-fx-phl > .jp-fx-pp{ --c:6px; display:inline-flex; align-items:center; min-height:30px; padding:0 8px; border-radius:0; border-color:rgba(229,195,120,.5); box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; letter-spacing:.1em;
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(229,195,120,.7) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(229,195,120,.7) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(229,195,120,.14), rgba(229,195,120,.03)), rgba(7,10,22,.62);
+  background-origin:border-box; }
+html.jp-claro body .jp-fx .jp-fx-phl > .jp-fx-pp{ border-color:rgba(148,112,31,.5);
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(148,112,31,.6) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(148,112,31,.6) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(148,112,31,.1), rgba(148,112,31,.02)), rgba(255,255,255,.92);
+  background-origin:border-box; }
+/* pauta de trabajo («5 MIN AMRAP»): chip táctico con esquinas cortadas, reloj cian y texto claro con peso */
+.jp-fx-pf{ --c:6px; display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 8px 0 7px; border:1px solid rgba(56,189,248,.42);
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(56,189,248,.6) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(56,189,248,.6) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(56,189,248,.16), rgba(56,189,248,.04)), rgba(7,10,22,.62);
+  background-origin:border-box; white-space:nowrap; }
+.jp-fx-pf svg{ width:13px; height:13px; flex:0 0 auto; fill:none; stroke:#38BDF8; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.jp-fx-pf b{ color:#EEF2FA; font:700 calc(11.5px * var(--fx-k, 1))/1 var(--fx-font); letter-spacing:.08em; text-transform:uppercase; }
+html.jp-claro .jp-fx-pf{ border-color:rgba(3,105,161,.4);
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(3,105,161,.55) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(3,105,161,.55) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(3,105,161,.09), rgba(3,105,161,.02)), rgba(255,255,255,.92); }
+html.jp-claro .jp-fx-pf svg{ stroke:#0369A1; }
+html.jp-claro .jp-fx-pf b{ color:#0B1530; }
+
+/* INICIAR con la caja táctica del sistema (v111: dos esquinas cortadas, filete fino, escuadras en L), solo en bloques limpios y trabajos en partes */
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj{ --c:8px; --k:238,90,18; --l:#EE5A12; min-height:44px; border-radius:0; border:1px solid rgba(var(--k), .45); box-shadow:none; color:#E5C378;
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  background:
+    linear-gradient(var(--l), var(--l)) right top / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) right top / 2px 8px no-repeat,
+    linear-gradient(var(--l), var(--l)) left bottom / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) left bottom / 2px 8px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .6) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .6) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(var(--k), .2), rgba(var(--k), .05)), rgba(7,10,22,.62);
+  background-origin:border-box; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj:hover{ border-color:rgba(var(--k), .7); }
+/* foco en oro, por dentro (las esquinas cortadas no lo recortan) */
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj:focus-visible{ outline:2px solid #E5C378; outline-offset:-5px; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj{ --k:194,65,12; --l:#C2410C; color:#7A5A12;
+  background:
+    linear-gradient(var(--l), var(--l)) right top / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) right top / 2px 8px no-repeat,
+    linear-gradient(var(--l), var(--l)) left bottom / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) left bottom / 2px 8px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .55) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .55) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(var(--k), .09), rgba(var(--k), .02)), rgba(255,255,255,.92);
+  background-origin:border-box; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj:focus-visible{ outline-color:#8A6A24; }
+/* entre una parte y la siguiente: el descanso de transición ya divide; sin él, un filete tenue */
+.jp-fx-parte + .jp-fx-parte::before{ content:''; position:absolute; left:18px; right:16px; top:0; height:1px; pointer-events:none;
+  background:linear-gradient(90deg, rgba(168,190,255,0), rgba(168,190,255,.14) 20%, rgba(168,190,255,.14) 80%, rgba(168,190,255,0)); }
+html.jp-claro .jp-fx-parte + .jp-fx-parte::before{ background:linear-gradient(90deg, rgba(11,21,48,0), rgba(11,21,48,.12) 20%, rgba(11,21,48,.12) 80%, rgba(11,21,48,0)); }
+.jp-fx-parte .jp-fx-sep:last-child:not(.jp-fx-sep-fin){ margin-bottom:2px; }
+.jp-fx-grp > .jp-fx-bh .jp-fx-bt > span{ overflow-wrap:anywhere; }
+
+/* ── carga descriptiva («heavy load») en un renglón ─────────────────────────────────────────────── */
+.jp-fx-mx .jp-fx-carga .jp-fx-nw{ display:inline-block; }
+
+/* ── v120 · cierre: INICIAR al pie, tiempos en cajas, DESCANSO y SUPERSET tácticos (solo .jp-fx-mx / .jp-fx-grp) ── */
+/* receta de caja táctica: dos esquinas cortadas y su diagonal en el color del acento; --k = acento en r,g,b */
+.jp-fx-tc, html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb::before, html body .jp-fx .jp-fx-tipo{
+  --c:6px; border-radius:0;
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  border:1px solid rgba(var(--k), var(--kb, .4));
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k2, var(--k)), .65) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k2, var(--k)), .65) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(var(--k), .14), rgba(var(--k), .03)), var(--base, rgba(7,10,22,.62));
+  background-origin:border-box; box-shadow:none; }
+html.jp-claro .jp-fx-tc, html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb::before, html.jp-claro body .jp-fx .jp-fx-tipo{ --base:rgba(255,255,255,.92); }
+
+/* cabecera limpia: tiempos y consigna en cajas debajo del título */
+.jp-fx-tcs{ display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:9px; }
+.jp-fx-tcs > .jp-fx-esq, .jp-fx-tcs > .jp-fx-pills{ margin:0; }
+.jp-fx-tc{ --k:168,190,255; --kb:.24; display:inline-flex; align-items:center; gap:6px; min-height:28px; padding:0 9px 0 8px; white-space:nowrap; }
+.jp-fx-tc b{ color:#EEF2FA; font:700 calc(11px * var(--fx-k, 1))/1 var(--fx-font); letter-spacing:.1em; text-transform:uppercase; }
+.jp-fx-tc-t{ --k:56,189,248; --kb:.42; }
+.jp-fx-tc svg{ width:13px; height:13px; flex:0 0 auto; fill:none; stroke:#38BDF8; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+html.jp-claro .jp-fx-tc{ --k:94,108,140; }
+html.jp-claro .jp-fx-tc-t{ --k:3,105,161; }
+html.jp-claro .jp-fx-tc b{ color:#0B1530; }
+html.jp-claro .jp-fx-tc svg{ stroke:#0369A1; }
+
+/* SUPERSET (tipo de consigna): vidrio táctico con filete oro y diagonales cian */
+html body .jp-fx .jp-fx-tipo{ --k:229,195,120; --k2:56,189,248; --kb:.45; -webkit-backdrop-filter:none; backdrop-filter:none; display:inline-flex; align-items:center; min-height:28px; padding:1px 10px 0; line-height:1; vertical-align:middle; color:#EEF2FA; }
+html.jp-claro body .jp-fx .jp-fx-tipo{ --k:148,112,31; --k2:3,105,161; color:#0B1530; }
+
+/* DESCANSO entre partes o al cierre: caja táctica compacta y centrada (ancho al contenido), hairlines sutiles a los costados, acento cian.
+   La caja se dibuja en ::before con 5 px de aire arriba y abajo: se ve de 34 px y el toque sigue siendo de 44 px */
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sep{ padding:6px 16px 6px 18px; min-height:0; gap:10px; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb{ --k:56,189,248; --kb:.4; position:relative; isolation:isolate; flex:0 0 auto; justify-content:center; min-height:44px; padding:0 16px; gap:8px; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb::before{ content:''; position:absolute; inset:5px 0; z-index:-1; pointer-events:none; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb i{ color:rgba(203,213,225,.72); }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb b{ font-size:calc(15px * var(--fx-k, 1)); }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) button.jp-fx-sepb:hover{ --kb:.65; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb:focus-visible{ outline:2px solid #E5C378; outline-offset:-2px; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb{ --k:3,105,161; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb i{ color:rgba(51,65,85,.7); }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-sepb:focus-visible{ outline-color:#8A6A24; }
+
+/* INICIAR al pie: una sola línea, caja táctica naranja centrada y de ancho al contenido; la cola va en la cabecera del bloque */
+.jp-fx-pie{ display:flex; justify-content:center; padding:6px 16px 14px 18px; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-go{ width:auto; min-width:156px; min-height:44px; padding:0 22px; justify-content:center; }
+
+@media print{
+  html body .jp-fx-mx .jp-fx-cod, html body .jp-fx .jp-fx-esq{ background:none !important; box-shadow:none !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
+  .jp-fx-parte + .jp-fx-parte::before{ display:none; }
+  .jp-fx-pf, .jp-fx-tc, .jp-fx-pie, html body .jp-fx .jp-fx-tipo, html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) :is(.jp-fx-reloj, .jp-fx-sepb, .jp-fx-sepb::before){ -webkit-clip-path:none !important; clip-path:none !important; background:none !important; }
 }
 </style>
 
@@ -92394,7 +92814,8 @@ function jpFormatoBloque(lineas, titulo){
      «30s L-sit hold + 15 GHD sit-ups»). Se lee entera, como un complejo: la cantidad de un tramo nunca pasa a ser la de toda la fila */
   function cadena(s){
     var tr2 = s.split(/\s+\+\s+/); if(tr2.length < 2) return false;
-    var A2 = rx('[' + A + ']{2,}'), conCant = tr2.filter(function(x){ return /\d/.test(x) && A2.test(x); }).length;
+    /* v120 · cantidad = número suelto («20», «100m», «10/7 cal») o «Max reps»; un dígito dentro de una palabra («T2B», «C2 Bike») no cuenta */
+    var A2 = rx('[' + A + ']{2,}'), conCant = tr2.filter(function(x){ return /(?:^|[\s(])(?:[x×]?\d+(?:[.,\/]\d+)*[a-z"']{0,4}|max)(?=[\s,)]|$)/i.test(x) && A2.test(x); }).length;
     return tr2.every(function(x){ return A2.test(x); }) && conCant >= 2;
   }
   function dosPuntos(t){

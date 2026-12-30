@@ -108,9 +108,14 @@
     var cont = el.closest('.jp-sb-ex, .jp-sb-biset, .jp-sb-board, .block');
     return cont ? cont.querySelector('.jp-qc') : null;
   }
+  /* v120 · ORIGEN = el bloque desde el que se tocó algo sin tarjeta de registro (el descanso de un AMRAP, de una parte o de un bloque CrossFit, tocado en la
+     tarjeta o desde la Tabla): ahí «Sigue» es lo que viene en el orden real del día. Con tarjeta de registro (Bodybuilding, series) sigue el camino de siempre */
+  var ORIGEN = null, SIG = null;
   D.addEventListener('click', function(e){
     var c = tarjetaDe(e.target);
-    if(c) ULT = { qk: c.getAttribute('data-qk'), qi: c.getAttribute('data-qi'), blk: (c.closest('.block') || {}).getAttribute ? c.closest('.block').getAttribute('data-block-id') : '' };
+    if(c){ ULT = { qk: c.getAttribute('data-qk'), qi: c.getAttribute('data-qi'), blk: (c.closest('.block') || {}).getAttribute ? c.closest('.block').getAttribute('data-block-id') : '' }; ORIGEN = null; return; }
+    var bl = e.target && e.target.closest ? e.target.closest('.block') : null;
+    ORIGEN = bl ? { blk: bl, el: e.target, t: Date.now() } : null;      /* un toque fuera de los bloques (la hoja de registro, el menú) no deja un origen viejo */
   }, true);
   function nombreDe(card){
     var g = card.querySelector('.jp-tb'), a = g ? g.getAttribute('aria-label') || '' : '';
@@ -128,6 +133,11 @@
     return m ? 'Ronda ' + m[1] + (rt.closest('.jp-sb-biset') && /triset/i.test(rt.closest('.jp-sb-biset').textContent.slice(0, 60)) ? ' del triset' : ' del biset') : '';
   }
   function siguiente(){
+    SIG = null;
+    if(ORIGEN && ORIGEN.blk.isConnected && Date.now() - ORIGEN.t < 2000 && window.jpFicha && typeof window.jpFicha.siguienteDe === 'function'){
+      var s = null; try{ s = window.jpFicha.siguienteDe(ORIGEN.blk, ORIGEN.el); }catch(eS){ s = null; }
+      if(s && s.texto){ SIG = s; return s.texto; }
+    }
     var cards = Array.prototype.slice.call(D.querySelectorAll('.jp-qc')).filter(function(c){ return c.offsetParent !== null || c.closest('.jp-tb-cerrado'); });
     var ix = -1;
     if(ULT){ cards.some(function(c, i){ if(c.getAttribute('data-qk') === ULT.qk && c.getAttribute('data-qi') === ULT.qi){ ix = i; return true; } return false; }); }
@@ -149,6 +159,12 @@
     return s;
   }
   window.jpRestSigue = restSigue;
+  /* v120 · al terminar o saltar ese descanso: la Tabla lleva a lo que decía «Sigue» (solo con ORIGEN; el flujo con tarjeta de registro no cambia) */
+  window.jpRestFin = function(){
+    var s = SIG; SIG = null;
+    if(s && window.jpFicha && typeof window.jpFicha.irSiguiente === 'function'){ try{ return window.jpFicha.irSiguiente(s); }catch(e){} }
+    return false;
+  };
 
   /* ---------- 3 · menú del encabezado: «Cargas de RM y %» ---------- */
   D.addEventListener('click', function(e){
