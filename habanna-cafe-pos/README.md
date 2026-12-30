@@ -1,0 +1,19 @@
+# La Habanna Cafe · Comandas
+
+Comandas, catálogo, stock y personal. Sistema a medida por ZIRKEL.
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # build de producción
+```
+
+**Datos:** se guardan en el `localStorage` del navegador: cada dispositivo tiene los suyos y no se sincronizan entre sí.
+
+| Qué cambiar | Dónde |
+| --- | --- |
+| Tipos, acciones y persistencia (punto de migración a Supabase) | `src/lib/store.ts` |
+| Datos de ejemplo | `src/lib/seed.ts` |
+| Colores y tipografía | `src/app/globals.css` |
+
+**Vercel:** importá el repositorio como proyecto nuevo y elegí `habanna-cafe-pos` como *Root Directory*. No necesita variables de entorno.
