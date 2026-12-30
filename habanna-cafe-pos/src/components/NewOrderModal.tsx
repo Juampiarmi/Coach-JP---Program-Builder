@@ -173,7 +173,7 @@ export function NewOrderModal({ onClose }: { onClose: () => void }) {
                       key={p.id}
                       type="button"
                       onClick={() => changeQty(p, 1)}
-                      className={`relative min-h-20 rounded-lg border bg-raised px-3 py-2 text-left transition active:scale-95 ${qty ? 'border-gold' : 'border-line hover:border-slate-500'}`}
+                      className={`relative min-h-20 rounded-lg border bg-raised px-3 py-2 text-left transition duration-150 active:scale-95 ${qty ? 'border-gold' : 'border-line hover:border-white/25 hover:bg-white/[0.09]'}`}
                     >
                       <span className="block font-display text-xl leading-tight font-bold text-gold">{p.code}</span>
                       <span className="block text-sm leading-tight text-white">{p.name}</span>
@@ -276,8 +276,8 @@ function Choice({ active, onClick, children }: { active: boolean; onClick: () =>
       type="button"
       aria-pressed={active}
       onClick={onClick}
-      className={`flex min-h-12 items-center justify-center gap-2 rounded-lg border px-2 font-semibold transition ${
-        active ? 'border-gold bg-gold/10 text-gold' : 'border-line text-slate-300 hover:border-slate-500'
+      className={`flex min-h-12 items-center justify-center gap-2 rounded-lg border px-2 font-semibold transition duration-150 active:scale-[0.98] ${
+        active ? 'border-gold/70 bg-gold/15 text-gold' : 'border-line bg-white/[0.03] text-slate-300 hover:border-white/25 hover:bg-white/[0.07]'
       }`}
     >
       {children}

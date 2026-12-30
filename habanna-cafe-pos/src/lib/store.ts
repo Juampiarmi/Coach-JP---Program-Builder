@@ -1,5 +1,5 @@
 /**
- * Capa de datos de La Habanna Cafe.
+ * Capa de datos de La Habana Café.
  *
  * Fase 1: todo vive en localStorage. Los componentes solo usan `useDb()`, los selectores
  * y las acciones exportadas acá; nunca tocan localStorage directamente.
@@ -108,6 +108,7 @@ export interface DB {
 
 // ───────────────────── Persistencia ─────────────────────
 
+/** No renombrar: es donde ya están guardados los datos de cada dispositivo. */
 const KEY = 'habanna-pos:v1';
 
 /** Estado del render en servidor; sirve también para saber si todavía no cargaron los datos. */
@@ -269,12 +270,24 @@ export const cancelOrder = (id: string) =>
     };
   });
 
+/** Minutos de espera a partir de los cuales un pedido sin entregar se marca en ámbar y en rojo. */
+export const WAIT_WARNING = 15;
+export const WAIT_LATE = 20;
+export type WaitLevel = 'normal' | 'warning' | 'late';
+
+export function waitLevel(order: Order, now: number): WaitLevel {
+  const minutes = (now - order.createdAt) / 60_000;
+  if (order.status === 'entregado' || minutes <= WAIT_WARNING) return 'normal';
+  return minutes > WAIT_LATE ? 'late' : 'warning';
+}
+
 export function salesSummary(orders: Order[], now: number) {
   const today = dayKey(now);
-  const summary = { open: 0, sold: 0, collected: 0, owed: 0, owedCount: 0 };
+  const summary = { open: 0, delayed: 0, sold: 0, collected: 0, owed: 0, owedCount: 0 };
   for (const order of orders) {
     const total = orderTotal(order);
     if (order.status !== 'entregado') summary.open += 1;
+    if (waitLevel(order, now) !== 'normal') summary.delayed += 1;
     if (dayKey(order.createdAt) === today) summary.sold += total;
     if (order.paidAt === null) {
       // Las deudas no vencen a medianoche: se cuentan las de todos los días.

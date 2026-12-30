@@ -8,8 +8,8 @@ const chakra = Chakra_Petch({ subsets: ['latin'], weight: ['500', '600', '700'],
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
-  title: { default: 'Comandas | La Habanna Cafe', template: '%s | La Habanna Cafe' },
-  description: 'Sistema de comandas, stock y personal de La Habanna Cafe. Powered by ZIRKEL.',
+  title: { default: 'La Habana Café — Panel de Comandas', template: '%s | La Habana Café' },
+  description: 'Sistema de comandas, stock y personal de La Habana Café. Powered by ZIRKEL.',
   robots: { index: false },
 };
 

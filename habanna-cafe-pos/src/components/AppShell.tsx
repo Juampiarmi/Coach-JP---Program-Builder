@@ -1,11 +1,13 @@
 'use client';
 
-import { BookOpen, ClipboardList, Coffee, Package, TriangleAlert, Users } from 'lucide-react';
+import { BookOpen, CircleHelp, ClipboardList, Package, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { clearActivity, EMPTY_DB, stockLevel, useDb, useSaveFailed } from '@/lib/store';
 import { hideToast, showToast, useToast } from '@/lib/toast';
+import { Ambient, Logo } from './brand';
+import { HelpModal } from './HelpModal';
 import { ConfirmModal } from './ui';
 
 const TABS = [
@@ -15,23 +17,31 @@ const TABS = [
   { href: '/personal', label: 'Personal', Icon: Users },
 ];
 
+const TAB_STYLE =
+  'relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-200 md:min-h-11 md:flex-none md:flex-row md:gap-1.5 md:rounded-lg md:px-2 md:text-sm lg:gap-2 lg:px-4';
+const TAB_IDLE = 'text-slate-300 hover:text-white md:hover:bg-white/[0.04]';
+
 export function AppShell({ children }: { children: ReactNode }) {
   const db = useDb();
   const saveFailed = useSaveFailed();
   const [clearing, setClearing] = useState(false);
+  const [helping, setHelping] = useState(false);
+  const pathname = usePathname();
   const ready = db !== EMPTY_DB;
 
   return (
     <>
-      {/* Sin backdrop-blur ni transform: harían que la barra inferior fija se ancle al header. */}
-      <header className="sticky top-0 z-20 border-b border-line bg-ink pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-7xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-6">
-          <Coffee aria-hidden className="size-7 shrink-0 text-gold" strokeWidth={1.75} />
-          <p className="font-display text-base font-bold whitespace-nowrap text-white min-[360px]:text-lg sm:text-xl">La Habanna Cafe</p>
-          <span className="ml-auto rounded border border-gold/30 px-2 py-0.5 text-[11px] whitespace-nowrap text-gold md:ml-0">
+      <Ambient />
+      {/* El vidrio va en ::before: un backdrop-filter en el header mismo anclaría a él la barra inferior fija. */}
+      <header className="sticky top-0 z-20 border-b border-line pt-[env(safe-area-inset-top)] before:absolute before:inset-0 before:-z-10 before:bg-ink/80 before:backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl items-center gap-3 px-4 py-2 sm:px-6">
+          <Link href="/" className="shrink-0 rounded transition-opacity hover:opacity-85">
+            <Logo className="h-12 md:h-14" />
+          </Link>
+          <span className="ml-auto rounded border border-gold/25 bg-gold/5 px-2 py-0.5 text-[11px] whitespace-nowrap text-gold md:ml-0">
             Powered by ZIRKEL
           </span>
-          <Navigation />
+          <Navigation onHelp={() => setHelping(true)} />
         </div>
       </header>
 
@@ -42,11 +52,17 @@ export function AppShell({ children }: { children: ReactNode }) {
         </p>
       )}
 
-      <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 sm:px-6">
-        {ready ? children : <p className="py-24 text-center text-slate-400">Cargando…</p>}
+      <main className="mx-auto max-w-7xl px-4 py-5 sm:px-6">
+        {ready ? (
+          <div key={pathname} className="animate-page space-y-5">
+            {children}
+          </div>
+        ) : (
+          <p className="py-24 text-center text-slate-400">Cargando…</p>
+        )}
       </main>
 
-      <footer className="mx-auto max-w-7xl px-4 pt-4 pb-44 text-center text-xs text-slate-500 sm:px-6 md:pb-8">
+      <footer className="mx-auto max-w-7xl px-4 pt-4 pb-44 text-center text-xs text-slate-400 sm:px-6 md:pb-8">
         Los datos se guardan solo en este dispositivo.{' '}
         <button type="button" className="py-2 underline underline-offset-2 hover:text-white" onClick={() => setClearing(true)}>
           Borrar movimientos y empezar de cero
@@ -55,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <ToastBar />
 
+      {helping && <HelpModal path={pathname} onClose={() => setHelping(false)} />}
       {clearing && (
         <ConfirmModal
           title="Empezar de cero"
@@ -73,13 +90,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function Navigation() {
+function Navigation({ onHelp }: { onHelp: () => void }) {
   const pathname = usePathname();
   const db = useDb();
   const levels = db.stock.map(stockLevel).filter((level) => level !== 'ok');
   const open = db.orders.filter((o) => o.status !== 'entregado').length;
   const badges: Record<string, { count: number; tone: string; text: string }> = {
-    '/': { count: open, tone: 'bg-white', text: 'pedidos sin entregar' },
+    '/': { count: open, tone: 'bg-cream', text: 'pedidos sin entregar' },
     '/stock': {
       count: levels.length,
       tone: levels.includes('critical') ? 'bg-stop' : 'bg-wait',
@@ -90,7 +107,7 @@ function Navigation() {
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:static md:ml-auto md:gap-1 md:border-0 md:bg-transparent md:pb-0"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-ink/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:static md:ml-auto md:border-0 lg:gap-1 md:bg-transparent md:pb-0 md:backdrop-blur-none"
     >
       {TABS.map(({ href, label, Icon }) => {
         const active = pathname === href;
@@ -100,11 +117,9 @@ function Navigation() {
             key={href}
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition md:min-h-11 md:flex-none md:flex-row md:gap-2 md:rounded-lg md:px-4 md:text-sm ${
-              active ? 'text-gold md:bg-raised' : 'text-slate-400 hover:text-white'
-            }`}
+            className={`${TAB_STYLE} ${active ? 'text-gold md:bg-white/[0.07]' : TAB_IDLE}`}
           >
-            <Icon aria-hidden className="size-6 md:size-5" />
+            <Icon aria-hidden className="size-6 md:hidden lg:block lg:size-5" />
             {label}
             {badge?.count > 0 && (
               <span
@@ -117,6 +132,10 @@ function Navigation() {
           </Link>
         );
       })}
+      <button type="button" onClick={onHelp} className={`${TAB_STYLE} ${TAB_IDLE}`}>
+        <CircleHelp aria-hidden className="size-6 md:hidden lg:block lg:size-5" />
+        Guía
+      </button>
     </nav>
   );
 }
@@ -129,7 +148,7 @@ function ToastBar() {
       className="pointer-events-none fixed inset-x-4 bottom-40 z-30 flex justify-center md:bottom-6"
     >
       {toast && (
-        <div className="pointer-events-auto flex min-h-12 items-center gap-4 rounded-lg bg-white px-4 font-semibold text-ink shadow-xl">
+        <div className="pointer-events-auto flex min-h-12 items-center gap-4 animate-dialog rounded-lg bg-cream px-4 font-semibold text-ink shadow-xl shadow-black/50">
           {toast.text}
           {toast.undo && (
             <button

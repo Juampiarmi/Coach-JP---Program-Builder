@@ -60,7 +60,7 @@ export function StaffView() {
 
       <ul className="grid items-start gap-4 lg:grid-cols-2">
         {rows.map(({ employee, own, balance }) => (
-          <li key={employee.id} className="rounded-xl border border-line bg-surface p-5">
+          <li key={employee.id} className="glass rounded-xl p-5">
             <div className="flex items-center">
               <h2 className="flex-1 font-display text-xl font-bold text-white">{employee.name}</h2>
               <IconButton label={`Editar a ${employee.name}`} onClick={() => setEditing(employee)}>
@@ -113,7 +113,7 @@ export function StaffView() {
       </ul>
 
       {employees.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-gold/40 bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 glass rounded-xl border-gold/40 p-5">
           <p>
             <span className="block text-slate-300">Total a pagar el sábado</span>
             <span className="font-display text-3xl font-bold text-white tabular-nums">{money(totalToPay)}</span>
@@ -129,7 +129,7 @@ export function StaffView() {
         {closures.length === 0 ? (
           <Empty>Cuando cierres la primera semana, el detalle queda guardado acá.</Empty>
         ) : (
-          <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+          <ul className="divide-y divide-line glass rounded-xl">
             {closures.map((c) => {
               const paid = c.lines.reduce((sum, l) => sum + Math.max(0, l.salary - sumAdvances(l.advances)), 0);
               return (

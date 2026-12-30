@@ -3,8 +3,9 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { money } from '@/lib/format';
-import { salesSummary, useDb, type Order } from '@/lib/store';
+import { salesSummary, useDb, WAIT_WARNING, type Order } from '@/lib/store';
 import { useNow } from '@/lib/useNow';
+import { Watermark } from './brand';
 import { NewOrderModal } from './NewOrderModal';
 import { OrderCard } from './OrderCard';
 import { Button, Empty } from './ui';
@@ -25,6 +26,13 @@ export function OrdersView() {
   const [filterId, setFilterId] = useState<FilterId>('activos');
   const [limit, setLimit] = useState(PAGE);
   const [creating, setCreating] = useState(false);
+  // Recién entregados: siguen un instante en Activos para que se vea el cambio a verde.
+  const [leaving, setLeaving] = useState<string[]>([]);
+
+  const onDelivered = (id: string) => {
+    setLeaving((ids) => [...ids, id]);
+    setTimeout(() => setLeaving((ids) => ids.filter((x) => x !== id)), 700);
+  };
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -46,14 +54,19 @@ export function OrdersView() {
   const filter = FILTERS.find((f) => f.id === filterId)!;
   // Activos: primero el que más espera. El resto: primero el más nuevo.
   const direction = filterId === 'activos' ? 1 : -1;
-  const visible = orders.filter(filter.test).sort((a, b) => direction * (a.createdAt - b.createdAt));
+  const visible = orders
+    .filter((o) => filter.test(o) || (filterId === 'activos' && leaving.includes(o.id)))
+    .sort((a, b) => direction * (a.createdAt - b.createdAt));
 
   return (
     <>
+      <Watermark />
       <h1 className="sr-only">Comandas</h1>
 
-      <section aria-label="Resumen de hoy" className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-line bg-line lg:grid-cols-4">
-        <Stat label="Sin entregar" value={String(summary.open)} highlight={summary.open > 0} onClick={() => selectFilter('activos')} />
+      <section aria-label="Resumen de hoy" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
+        <Stat label="Sin entregar" value={String(summary.open)} alert={summary.delayed > 0 ? 'late' : summary.open > 0 ? 'open' : undefined}
+          detail={summary.delayed > 0 ? `${summary.delayed} con más de ${WAIT_WARNING} min` : undefined}
+          onClick={() => selectFilter('activos')} />
         <Stat label="Vendido hoy" value={money(summary.sold)} />
         <Stat label="Cobrado hoy" value={money(summary.collected)} />
         <Stat label={`Pendiente de cobro (${summary.owedCount})`} value={money(summary.owed)} onClick={() => selectFilter('debe')} />
@@ -67,8 +80,8 @@ export function OrdersView() {
               type="button"
               aria-pressed={f.id === filterId}
               onClick={() => selectFilter(f.id)}
-              className={`min-h-11 rounded-lg border px-3.5 text-sm font-semibold whitespace-nowrap transition ${
-                f.id === filterId ? 'border-gold bg-gold/10 text-gold' : 'border-line text-slate-300 hover:border-slate-500'
+              className={`min-h-11 rounded-lg border px-3.5 text-sm font-semibold whitespace-nowrap backdrop-blur-md transition duration-200 ${
+                f.id === filterId ? 'border-gold/70 bg-gold/15 text-gold' : 'border-line bg-white/[0.03] text-slate-300 hover:border-white/25 hover:bg-white/[0.07]'
               }`}
             >
               {f.label} <span className="tabular-nums opacity-70">{orders.filter(f.test).length}</span>
@@ -93,7 +106,13 @@ export function OrdersView() {
       ) : (
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {visible.slice(0, limit).map((order) => (
-            <OrderCard key={order.id} order={order} now={now} />
+            <OrderCard
+              key={order.id}
+              order={order}
+              now={now}
+              leaving={filterId === 'activos' && order.status === 'entregado'}
+              onDelivered={onDelivered}
+            />
           ))}
         </ul>
       )}
@@ -108,15 +127,34 @@ export function OrdersView() {
   );
 }
 
-function Stat({ label, value, highlight, onClick }: { label: string; value: string; highlight?: boolean; onClick?: () => void }) {
+const ALERTS = {
+  open: 'border-warn/40 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_0_20px_rgb(255_159_67/0.1)]',
+  late: 'border-stop/80 shadow-[inset_0_1px_0_rgb(255_255_255/0.06),0_0_28px_rgb(255_107_107/0.28)]',
+};
+
+function Stat({
+  label,
+  value,
+  detail,
+  alert,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  detail?: string;
+  alert?: keyof typeof ALERTS;
+  onClick?: () => void;
+}) {
   const Tag = onClick ? 'button' : 'div';
+  const accent = alert === 'late' ? 'text-stop' : 'text-warn';
   return (
     <Tag
       onClick={onClick}
-      className={`px-4 py-3 text-left -outline-offset-2 sm:px-5 ${highlight ? 'bg-white text-ink' : 'bg-surface text-white'} ${onClick && !highlight ? 'hover:bg-raised' : ''}`}
+      className={`glass flex flex-col rounded-xl px-4 py-3 text-left backdrop-blur-md transition duration-300 sm:px-5 ${alert ? ALERTS[alert] : ''} ${onClick ? 'hover:bg-white/[0.04] active:scale-[0.98]' : ''}`}
     >
-      <span className={`block text-xs sm:text-sm ${highlight ? 'font-semibold' : 'text-slate-400'}`}>{label}</span>
-      <span className="block font-display text-2xl font-bold tabular-nums sm:text-3xl">{value}</span>
+      <span className="text-xs text-slate-300 sm:text-sm">{label}</span>
+      <span className={`mt-auto font-display text-2xl font-bold tabular-nums sm:text-3xl ${alert ? accent : 'text-white'}`}>{value}</span>
+      {detail && <span className={`text-xs font-semibold sm:text-sm ${accent}`}>{detail}</span>}
     </Tag>
   );
 }
