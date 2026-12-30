@@ -7160,6 +7160,8 @@ function impModalidadSB(b, tag){
   if(/cardio|cinta|finisher/.test(txt)) return 'metcon';
   const mr = b.items.join(' ').match(/(?:^|\s)\d+x(\d+)/);
   if(mr && parseInt(mr[1], 10) <= 6) return 'fuerza';
+  /* v121b: sin dosis NxM, una carga referida a un máximo («@ 80%», «70% del máximo de hoy», «% 1RM») es un levantamiento de fuerza, no hipertrofia */
+  if(!mr && /@\s*~?\d+(?:\s*[-–]\s*\d+)?\s*%|\d\s*%\s*(?:del\s+)?(?:1?rm|m[aá]x)/i.test(b.items.join(' '))) return 'fuerza';
   return 'hipertrofia';
 }
 const IMP_CAT_DE_MODALIDAD = { fuerza:'strength', hipertrofia:'strength', core:'accessory', accesorio:'accessory', calentamiento:'warmup', metcon:'metcon' };

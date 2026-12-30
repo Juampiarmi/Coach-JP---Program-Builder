@@ -5096,7 +5096,7 @@
     var m = block.modalidad || '';
     if(esCalent || m === 'calentamiento') return 'ACTIVACI&Oacute;N';
     if(m === 'fuerza') return 'FUERZA';
-    if(m === 'hipertrofia') return 'HIPERTROFIA';
+    if(m === 'hipertrofia') return typeof jpFuerzaEscrita === 'function' && jpFuerzaEscrita(block) ? 'FUERZA' : 'HIPERTROFIA';      /* v121b */
     if(m === 'core') return 'CORE';
     if(m === 'accesorio') return 'ACCESORIO';
     if(m === 'metcon') return 'CARDIO';

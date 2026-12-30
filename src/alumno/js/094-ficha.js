@@ -79,7 +79,10 @@
   /* el renglón está dentro de un trabajo contra reloj o por rondas (AMRAP, For Time, intervalos, escalera, warm up por rondas): ahí los tramos son trabajo, no un complejo */
   function esWod(el){
     var sec = el && el.closest ? el.closest('section.jp-fl') : null, fm = sec ? sec.getAttribute('data-fmt') : '';
-    if(sec) return !/^(?:every|emom|lista)?$/.test(fm || '');
+    if(sec){      /* v121b: en un bloque de fuerza «3 sets:» / «4 series:» son series de un levantamiento, no las rondas de un WOD */
+      var bk = el.closest('.block'); if(fm === 'rondas' && bk && /cat-strength/.test(bk.className) && setsEscritos(bk)) return false;
+      return !/^(?:every|emom|lista)?$/.test(fm || '');
+    }
     var b = el && el.closest ? el.closest('.block') : null; if(!b) return false;
     if(/cat-(?:warmup|metcon|accessory)/.test(b.className)) return true;
     return /\b(?:amrap|for\s*time|rft|chipper|rounds?|rondas?|on\s*\/|work|intervalos?|tabata|escalera|ladder)\b/i.test(plano(b.querySelector('.jp-cf-fmtbadge')) + ' ' + plano(b.querySelector('.jp-ux-cab')) + ' ' + plano(b.querySelector('.jp-cf-header')));
@@ -428,6 +431,8 @@
     return null;
   }
   function canonico(b){ var x = datosBloque(b); return !!(x && Array.isArray(x.weekItems) && x.weekItems.indexOf(false) >= 0); }
+  function setsEscritos(b){ var x = datosBloque(b); return !!(x && Array.isArray(x.items) && x.items.some(function(l){ return /^\s*\d+(?:\s*[-–]\s*\d+)?\s*(?:sets?|series)\b[^:]{0,40}:\s*$/i.test(String(l || '')); })); }
+  function escritoCF(b){ return typeof jpBloqueEscritoCF === 'function' && jpBloqueEscritoCF(datosBloque(b)); }
   var RX_TIEMPO = /\b(?:cada|every|e\d*mom|amrap|for\s*time|intervalos?|intervals?|tabata|rft|chipper)\b/i;      /* formatos con reloj: no son Bodybuilding */
   /* v119 · «DB Snatch @ 22,5 kg» -> nombre «DB Snatch» + carga «22,5 kg» (solo una carga con unidad al final del nombre) */
   /* v121 · también rangos y pares: «@ 75-90%», «@ 45-50 kg», «@ 2x15-20 kg» (dos mancuernas de 15 a 20 kg) */
@@ -500,8 +505,10 @@
         if(/\d+:\d\d|\d\s*(?:min|s)\b/.test(h.fmt)) h.min = '';      /* el formato ya dice cuánto dura */
         var tl = nrm(h.titulo); if(tl && h.fmt && (nrm(h.fmt).indexOf(tl) === 0 || (tl === nrm(h.cat) && !/^\d+(?:-\d+)?\s*(?:series|rondas?|sets?)$/i.test(h.fmt)))){ h.titulo = h.fmt; h.fmt = ''; } }      /* «EMOM» + «EMOM 9 min»: el título ya es el formato */      /* v112: cabecera compacta del formato libre */
       var ej = h.filas.filter(function(f){ return f.tipo === 'ej'; });
-      h.canon = canonico(b);
+      h.canon = canonico(b) || escritoCF(b);      /* v121b: un bloque viejo escrito en notación CrossFit se lee igual que uno canónico */
       if(cfDisc() || h.canon) ej.forEach(function(f){ if(f.carga) return; var c = cargaDelNombre(f.nombre); if(c.carga){ f.completo = f.completo || f.nombre; f.nombre = c.nombre; f.carga = c.carga; } });      /* v119 */
+      /* v121b · «5 Deadlifts @ 70-75%»: la cantidad que encabeza el renglón va a REPS (la carga ya está en su columna); una cadena con « + » ya tiene sus reps */
+      if(cfDisc() || h.canon) ej.forEach(function(f){ if(f.reps || f.cadena) return; var mq = /^(\d{1,3}(?:\s*[-–]\s*\d{1,3})?)\s+([A-Za-zÁÉÍÓÚÑáéíóúñ][^+]*)$/.exec(String(f.nombre || '')); if(mq){ f.reps = mq[1]; f.nombre = mq[2].trim(); } });
       /* v113: un superset de zona media (A1 / A2 / A3) sigue el criterio de los bisets: naranja, igual que en la tarjeta; el core en serie recta sigue cian */
       if(h.cl === 'ac' && ej.filter(function(f){ return /^[A-F]\d+$/i.test(f.cod || ''); }).length >= 2) h.cl = 'st';
       /* «C1 · Prone Barbell Row» con un solo ejercicio del mismo nombre: el código pasa al renglón y el título queda en la categoría */

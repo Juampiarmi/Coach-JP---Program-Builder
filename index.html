@@ -7160,6 +7160,8 @@ function impModalidadSB(b, tag){
   if(/cardio|cinta|finisher/.test(txt)) return 'metcon';
   const mr = b.items.join(' ').match(/(?:^|\s)\d+x(\d+)/);
   if(mr && parseInt(mr[1], 10) <= 6) return 'fuerza';
+  /* v121b: sin dosis NxM, una carga referida a un máximo («@ 80%», «70% del máximo de hoy», «% 1RM») es un levantamiento de fuerza, no hipertrofia */
+  if(!mr && /@\s*~?\d+(?:\s*[-–]\s*\d+)?\s*%|\d\s*%\s*(?:del\s+)?(?:1?rm|m[aá]x)/i.test(b.items.join(' '))) return 'fuerza';
   return 'hipertrofia';
 }
 const IMP_CAT_DE_MODALIDAD = { fuerza:'strength', hipertrofia:'strength', core:'accessory', accesorio:'accessory', calentamiento:'warmup', metcon:'metcon' };
@@ -17122,10 +17124,32 @@ function jpDiaTieneCardio(day){
 /* v121 · SIN ESTÁNDAR / EXTENDIDA EN CROSSFIT E HÍBRIDO: un día pegado en formato canónico (CrossFit / híbrido: el importador deja sus semanas sin programar
    en false, cosa que un plan de Bodybuilding nunca tiene) o un día CrossFit sin bloques complementarios no tiene versión corta: el selector, su leyenda y su
    fila del menú no se muestran y el día muestra todos sus bloques. Bodybuilding (Sports sin marca canónica) sigue igual. La preferencia guardada (state.mode) no se toca. */
+/* v121b · BLOQUE ESCRITO EN NOTACIÓN CROSSFIT / HÍBRIDA: un plan pegado antes de v118 quedó con sus semanas programadas (sin la marca canónica), pero
+   sus renglones siguen diciendo la estructura del trabajo en una línea propia que termina en «:» («15 min:», «3 sets:», «Every 90s x 5 sets:», «2 rondas:»).
+   Bodybuilding nunca escribe así (sus dosis van en el renglón del ejercicio: «4x8», «3 | 10-12»), por eso es una marca estructural segura. */
+var JP_RX_ESTRUCT_CF = /^\\s*(?:\\d+(?:\\s*[-–]\\s*\\d+)?\\s*(?:min(?:utos?)?|sets?|series|rondas?|rounds?)\\b|every\\b|cada\\b|e\\d*mom\\b|emom\\b|amrap\\b|for\\s*time\\b)[^:]{0,60}:\\s*$/i;
+/* los planes de musculación (Hipertrofia & Musculación, Fuerza Pura, Recomposición: metadata del plan) quedan exactamente como estaban, aunque traigan un finisher escrito así */
+var JP_DISC_MUSCULACION = /^(?:hiper|fuerza|recomp)$/;
+function jpBloqueEscritoCF(b){
+  var dc = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.disciplina) || '';
+  if(JP_DISC_MUSCULACION.test(String(dc))) return false;
+  return !!b && Array.isArray(b.items) && b.items.some(function(l){ return JP_RX_ESTRUCT_CF.test(String(l || '')); });
+}
+/* en esos bloques «hipertrofia» era el valor por defecto del importador viejo: con la carga referida a un máximo («@ 80%», «70% del máximo de hoy») o
+   todos los renglones a 5 reps o menos («1 Power clean + 1 Hang squat clean», «5 Deadlifts») es un levantamiento de fuerza */
+function jpFuerzaEscrita(b){
+  if(!jpBloqueEscritoCF(b) || b.modalidad !== 'hipertrofia') return false;
+  var ls = b.items.map(function(l){ return String(l || '').trim(); }).filter(function(l){ return l && !JP_RX_ESTRUCT_CF.test(l) && !/^(?:rest|descanso|pausa|nota)\\b/i.test(l); });
+  if(!ls.length) return false;
+  if(ls.some(function(l){ return /@\\s*~?\\d+(?:\\s*[-–]\\s*\\d+)?\\s*%|\\d\\s*%\\s*(?:del\\s+)?(?:1?rm|m[aá]x)/i.test(l); })) return true;
+  return ls.every(function(l){ var ns = (l.replace(/@.*$/, '').match(/(?:^|\\+\\s*)(\\d+)\\s+[A-Za-zÁÉÍÓÚáéíóúñ]/g) || []).map(function(x){ return parseInt(x.replace(/\\D/g, ''), 10); }); return ns.length && ns.every(function(n){ return n <= 5; }); });
+}
 function jpDiaCanonico(day){ return !!day && (day.blocks || []).some(function(b){ return b && Array.isArray(b.weekItems) && b.weekItems.indexOf(false) >= 0; }); }
 function jpVersionQuitada(day){
   if(!day) return false;
   if(jpDiaCanonico(day)) return true;
+  /* v121b: también un día viejo escrito en notación CrossFit (un bloque de trabajo con su estructura en un renglón: «15 min:», «3 sets:»); los planes de musculación quedan afuera */
+  if((day.blocks || []).some(function(b){ return b && b.category !== 'warmup' && jpBloqueEscritoCF(b); })) return true;
   return window.COACH_DISCIPLINA === 'crossfit' && !(day.blocks || []).some(function(b){ return b && b.optional; });
 }
 function jpSelectorVersionVisible(day){
@@ -24877,7 +24901,7 @@ var JP_NOMBRES_CORTOS = {
     var m = block.modalidad || '';
     if(esCalent || m === 'calentamiento') return 'ACTIVACI&Oacute;N';
     if(m === 'fuerza') return 'FUERZA';
-    if(m === 'hipertrofia') return 'HIPERTROFIA';
+    if(m === 'hipertrofia') return typeof jpFuerzaEscrita === 'function' && jpFuerzaEscrita(block) ? 'FUERZA' : 'HIPERTROFIA';      /* v121b */
     if(m === 'core') return 'CORE';
     if(m === 'accesorio') return 'ACCESORIO';
     if(m === 'metcon') return 'CARDIO';
@@ -52522,7 +52546,10 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   /* el renglón está dentro de un trabajo contra reloj o por rondas (AMRAP, For Time, intervalos, escalera, warm up por rondas): ahí los tramos son trabajo, no un complejo */
   function esWod(el){
     var sec = el && el.closest ? el.closest('section.jp-fl') : null, fm = sec ? sec.getAttribute('data-fmt') : '';
-    if(sec) return !/^(?:every|emom|lista)?$/.test(fm || '');
+    if(sec){      /* v121b: en un bloque de fuerza «3 sets:» / «4 series:» son series de un levantamiento, no las rondas de un WOD */
+      var bk = el.closest('.block'); if(fm === 'rondas' && bk && /cat-strength/.test(bk.className) && setsEscritos(bk)) return false;
+      return !/^(?:every|emom|lista)?$/.test(fm || '');
+    }
     var b = el && el.closest ? el.closest('.block') : null; if(!b) return false;
     if(/cat-(?:warmup|metcon|accessory)/.test(b.className)) return true;
     return /\\b(?:amrap|for\\s*time|rft|chipper|rounds?|rondas?|on\\s*\\/|work|intervalos?|tabata|escalera|ladder)\\b/i.test(plano(b.querySelector('.jp-cf-fmtbadge')) + ' ' + plano(b.querySelector('.jp-ux-cab')) + ' ' + plano(b.querySelector('.jp-cf-header')));
@@ -52871,6 +52898,8 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     return null;
   }
   function canonico(b){ var x = datosBloque(b); return !!(x && Array.isArray(x.weekItems) && x.weekItems.indexOf(false) >= 0); }
+  function setsEscritos(b){ var x = datosBloque(b); return !!(x && Array.isArray(x.items) && x.items.some(function(l){ return /^\\s*\\d+(?:\\s*[-–]\\s*\\d+)?\\s*(?:sets?|series)\\b[^:]{0,40}:\\s*$/i.test(String(l || '')); })); }
+  function escritoCF(b){ return typeof jpBloqueEscritoCF === 'function' && jpBloqueEscritoCF(datosBloque(b)); }
   var RX_TIEMPO = /\\b(?:cada|every|e\\d*mom|amrap|for\\s*time|intervalos?|intervals?|tabata|rft|chipper)\\b/i;      /* formatos con reloj: no son Bodybuilding */
   /* v119 · «DB Snatch @ 22,5 kg» -> nombre «DB Snatch» + carga «22,5 kg» (solo una carga con unidad al final del nombre) */
   /* v121 · también rangos y pares: «@ 75-90%», «@ 45-50 kg», «@ 2x15-20 kg» (dos mancuernas de 15 a 20 kg) */
@@ -52943,8 +52972,10 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
         if(/\\d+:\\d\\d|\\d\\s*(?:min|s)\\b/.test(h.fmt)) h.min = '';      /* el formato ya dice cuánto dura */
         var tl = nrm(h.titulo); if(tl && h.fmt && (nrm(h.fmt).indexOf(tl) === 0 || (tl === nrm(h.cat) && !/^\\d+(?:-\\d+)?\\s*(?:series|rondas?|sets?)$/i.test(h.fmt)))){ h.titulo = h.fmt; h.fmt = ''; } }      /* «EMOM» + «EMOM 9 min»: el título ya es el formato */      /* v112: cabecera compacta del formato libre */
       var ej = h.filas.filter(function(f){ return f.tipo === 'ej'; });
-      h.canon = canonico(b);
+      h.canon = canonico(b) || escritoCF(b);      /* v121b: un bloque viejo escrito en notación CrossFit se lee igual que uno canónico */
       if(cfDisc() || h.canon) ej.forEach(function(f){ if(f.carga) return; var c = cargaDelNombre(f.nombre); if(c.carga){ f.completo = f.completo || f.nombre; f.nombre = c.nombre; f.carga = c.carga; } });      /* v119 */
+      /* v121b · «5 Deadlifts @ 70-75%»: la cantidad que encabeza el renglón va a REPS (la carga ya está en su columna); una cadena con « + » ya tiene sus reps */
+      if(cfDisc() || h.canon) ej.forEach(function(f){ if(f.reps || f.cadena) return; var mq = /^(\\d{1,3}(?:\\s*[-–]\\s*\\d{1,3})?)\\s+([A-Za-zÁÉÍÓÚÑáéíóúñ][^+]*)$/.exec(String(f.nombre || '')); if(mq){ f.reps = mq[1]; f.nombre = mq[2].trim(); } });
       /* v113: un superset de zona media (A1 / A2 / A3) sigue el criterio de los bisets: naranja, igual que en la tarjeta; el core en serie recta sigue cian */
       if(h.cl === 'ac' && ej.filter(function(f){ return /^[A-F]\\d+$/i.test(f.cod || ''); }).length >= 2) h.cl = 'st';
       /* «C1 · Prone Barbell Row» con un solo ejercicio del mismo nombre: el código pasa al renglón y el título queda en la categoría */
@@ -58570,15 +58601,28 @@ html body .jp-fx .jp-fx-mx .jp-fx-cod{ min-width:38px; text-align:center; font-v
 /* 5 · barra del día (D1 · …) sin filtraciones: con la barra a la vista es opaca (no se trasluce el texto de atrás) y una franja del color del fondo la
    acompaña desde el borde de arriba de la pantalla y hasta los costados, de modo que no asoma una tira cortada de columnas ni queda un halo o doble borde */
 html body.jp-dia-mx.jp-scrolled:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________) #jpMiniBar{
-  background:rgb(10,16,36) !important; box-shadow:0 -64px 0 64px rgb(11,19,43), 0 18px 36px -22px rgba(0,0,0,.9) !important; }
+  background:rgb(10,16,36) !important; box-shadow:0 -64px 0 64px rgb(11,19,43), 0 14px 12px -8px rgba(11,19,43,.92), 0 18px 36px -22px rgba(0,0,0,.9) !important; }      /* v121b: fundido corto bajo la barra: el renglón que pasa por debajo no queda como una tira cortada */
 html.jp-claro body.jp-dia-mx.jp-scrolled:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________) #jpMiniBar{
-  background:#FFFFFF !important; box-shadow:0 -64px 0 64px rgb(220,230,250), 0 10px 24px -18px rgba(11,21,48,.45) !important; }
+  background:#FFFFFF !important; box-shadow:0 -64px 0 64px rgb(220,230,250), 0 14px 12px -8px rgba(228,236,251,.92), 0 10px 24px -18px rgba(11,21,48,.45) !important; }
 /* y abajo: los accesos rápidos (% 1RM, Timer, KG…) quedan sobre una franja del color del fondo hasta el borde de la pantalla (sombra sin desenfoque,
    por fuera del panel: el vidrio del panel no cambia), para que no asome una tira de columnas por debajo ni a los costados */
 html body.jp-dia-mx:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________) #hdDock{
   box-shadow:inset 0 1px 0 rgba(255,255,255,.07), 0 121px 0 60px rgb(11,19,43), 0 18px 40px -18px rgba(0,0,0,.9) !important; }
 html.jp-claro body.jp-dia-mx:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______):not(#_______):not(#________):not(#_________):not(#__________):not(#___________):not(#____________):not(#_____________) #hdDock{
   box-shadow:0 121px 0 60px rgb(238,242,252), 0 10px 22px -12px rgba(28,50,120,.6) !important; }
+/* v121b · bloques de levantamiento (CLEANS · MÁXIMO DEL DÍA, SERIES DE BAJADA, DEADLIFTS) en la Tabla limpia (.jp-fx-mx: CrossFit, canónicos y bloques
+   escritos en notación CrossFit). Bodybuilding no lleva .jp-fx-mx: no cambia.
+   1 · el nombre del ejercicio tiene un ancho mínimo real junto al foquito y la miniatura (no se parte en columnas de una o dos palabras) y corta en renglones
+       parejos («Power clean + / Hang squat clean», no «… Hang squat / clean»)
+   2 · la carga escrita («80% max hoy», «70% del máximo de hoy») corta en renglones parejos y nunca en una columna de una palabra */
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-top > .jp-fx-ej{ flex:1 1 9em; min-width:min(9em, 100%); }
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-top{ flex-wrap:wrap; row-gap:6px; }
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-top > .jp-fx-acc{ margin-left:auto; }
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-nom{ text-wrap:balance; }
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-vals > .jp-fx-carga{ text-wrap:balance; min-width:min(7.5em, 100%); }
+/* 3 · en anchos angostos (vista previa del Builder, 340 px) el título del bloque sigue al lado del número y corta en renglones; las cajas de tiempo van debajo */
+html body .jp-fx .jp-fx-blk:is(.jp-fx-mx, .jp-fx-grp) > .jp-fx-bh > .jp-fx-bt{ flex:1 1 0; min-width:0; }
+html body .jp-fx .jp-fx-blk:is(.jp-fx-mx, .jp-fx-grp) > .jp-fx-bh > .jp-fx-bt > span{ text-wrap:balance; }
 </style>
 
 </body>
