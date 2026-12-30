@@ -63,7 +63,7 @@ export function StepForm({ step, index, answers, onAnswer, onNavigate }: Props) 
           type="submit"
           className="focus-gold flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-gold px-6 font-semibold text-ink transition-colors hover:bg-[#f0d596] sm:ml-auto sm:flex-none"
         >
-          {index === STEPS.length - 1 ? 'Generar Blueprint' : 'Continuar'}
+          {index === STEPS.length - 1 ? 'Terminar diagnóstico' : 'Continuar'}
           <ArrowRight aria-hidden className="size-4" />
         </button>
       </div>

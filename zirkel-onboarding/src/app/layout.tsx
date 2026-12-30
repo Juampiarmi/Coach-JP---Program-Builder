@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 
 export const metadata: Metadata = {
   title: `${BRAND.name} | ${BRAND.slogan}`,
-  description: 'Contanos cómo trabaja tu negocio y recibí el blueprint técnico del sistema que necesitás.',
+  description: 'Contanos cómo trabaja tu negocio y te respondemos cómo ordenarlo con un sistema a medida.',
 };
 
 export const viewport: Viewport = { themeColor: '#0A0D12', colorScheme: 'dark' };

@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { STEPS } from '@/data/onboardingConfig';
 
-const NAMES = [...STEPS.map((s) => s.name), 'Blueprint'];
+const NAMES = [...STEPS.map((s) => s.name), 'Enviar'];
 
 interface Props {
   step: number;
