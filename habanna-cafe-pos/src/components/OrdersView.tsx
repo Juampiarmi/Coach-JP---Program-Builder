@@ -3,7 +3,7 @@
 import { Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { money } from '@/lib/format';
-import { salesSummary, useDb, type Order } from '@/lib/store';
+import { salesSummary, useDb, WAIT_WARNING, type Order } from '@/lib/store';
 import { useNow } from '@/lib/useNow';
 import { Watermark } from './brand';
 import { NewOrderModal } from './NewOrderModal';
@@ -65,7 +65,7 @@ export function OrdersView() {
 
       <section aria-label="Resumen de hoy" className="grid grid-cols-2 gap-3 lg:grid-cols-4 lg:gap-4">
         <Stat label="Sin entregar" value={String(summary.open)} alert={summary.delayed > 0 ? 'late' : summary.open > 0 ? 'open' : undefined}
-          detail={summary.delayed > 0 ? `${summary.delayed} con más de 15 min` : undefined}
+          detail={summary.delayed > 0 ? `${summary.delayed} con más de ${WAIT_WARNING} min` : undefined}
           onClick={() => selectFilter('activos')} />
         <Stat label="Vendido hoy" value={money(summary.sold)} />
         <Stat label="Cobrado hoy" value={money(summary.collected)} />

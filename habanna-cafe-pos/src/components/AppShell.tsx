@@ -1,12 +1,13 @@
 'use client';
 
-import { BookOpen, ClipboardList, Package, TriangleAlert, Users } from 'lucide-react';
+import { BookOpen, CircleHelp, ClipboardList, Package, TriangleAlert, Users } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useState, type ReactNode } from 'react';
 import { clearActivity, EMPTY_DB, stockLevel, useDb, useSaveFailed } from '@/lib/store';
 import { hideToast, showToast, useToast } from '@/lib/toast';
 import { Ambient, Logo } from './brand';
+import { HelpModal } from './HelpModal';
 import { ConfirmModal } from './ui';
 
 const TABS = [
@@ -16,10 +17,15 @@ const TABS = [
   { href: '/personal', label: 'Personal', Icon: Users },
 ];
 
+const TAB_STYLE =
+  'relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-200 md:min-h-11 md:flex-none md:flex-row md:gap-1.5 md:rounded-lg md:px-2 md:text-sm lg:gap-2 lg:px-4';
+const TAB_IDLE = 'text-slate-300 hover:text-white md:hover:bg-white/[0.04]';
+
 export function AppShell({ children }: { children: ReactNode }) {
   const db = useDb();
   const saveFailed = useSaveFailed();
   const [clearing, setClearing] = useState(false);
+  const [helping, setHelping] = useState(false);
   const pathname = usePathname();
   const ready = db !== EMPTY_DB;
 
@@ -35,7 +41,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="ml-auto rounded border border-gold/25 bg-gold/5 px-2 py-0.5 text-[11px] whitespace-nowrap text-gold md:ml-0">
             Powered by ZIRKEL
           </span>
-          <Navigation />
+          <Navigation onHelp={() => setHelping(true)} />
         </div>
       </header>
 
@@ -65,6 +71,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       <ToastBar />
 
+      {helping && <HelpModal path={pathname} onClose={() => setHelping(false)} />}
       {clearing && (
         <ConfirmModal
           title="Empezar de cero"
@@ -83,7 +90,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function Navigation() {
+function Navigation({ onHelp }: { onHelp: () => void }) {
   const pathname = usePathname();
   const db = useDb();
   const levels = db.stock.map(stockLevel).filter((level) => level !== 'ok');
@@ -100,7 +107,7 @@ function Navigation() {
   return (
     <nav
       aria-label="Secciones"
-      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-ink/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:static md:ml-auto md:gap-1 md:border-0 md:bg-transparent md:pb-0 md:backdrop-blur-none"
+      className="fixed inset-x-0 bottom-0 z-20 flex border-t border-line bg-ink/80 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:static md:ml-auto md:border-0 lg:gap-1 md:bg-transparent md:pb-0 md:backdrop-blur-none"
     >
       {TABS.map(({ href, label, Icon }) => {
         const active = pathname === href;
@@ -110,11 +117,9 @@ function Navigation() {
             key={href}
             href={href}
             aria-current={active ? 'page' : undefined}
-            className={`relative flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-xs font-semibold transition-colors duration-200 md:min-h-11 md:flex-none md:flex-row md:gap-2 md:rounded-lg md:px-4 md:text-sm ${
-              active ? 'text-gold md:bg-white/[0.07]' : 'text-slate-300 hover:text-white md:hover:bg-white/[0.04]'
-            }`}
+            className={`${TAB_STYLE} ${active ? 'text-gold md:bg-white/[0.07]' : TAB_IDLE}`}
           >
-            <Icon aria-hidden className="size-6 md:size-5" />
+            <Icon aria-hidden className="size-6 md:hidden lg:block lg:size-5" />
             {label}
             {badge?.count > 0 && (
               <span
@@ -127,6 +132,10 @@ function Navigation() {
           </Link>
         );
       })}
+      <button type="button" onClick={onHelp} className={`${TAB_STYLE} ${TAB_IDLE}`}>
+        <CircleHelp aria-hidden className="size-6 md:hidden lg:block lg:size-5" />
+        Guía
+      </button>
     </nav>
   );
 }

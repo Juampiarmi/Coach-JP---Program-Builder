@@ -271,8 +271,8 @@ export const cancelOrder = (id: string) =>
   });
 
 /** Minutos de espera a partir de los cuales un pedido sin entregar se marca en ámbar y en rojo. */
-const WAIT_WARNING = 15;
-const WAIT_LATE = 20;
+export const WAIT_WARNING = 15;
+export const WAIT_LATE = 20;
 export type WaitLevel = 'normal' | 'warning' | 'late';
 
 export function waitLevel(order: Order, now: number): WaitLevel {
