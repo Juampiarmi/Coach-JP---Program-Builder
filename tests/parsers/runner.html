@@ -5233,6 +5233,39 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           F.poner('tarjetas'); out.barraSoloMx = !d.body.classList.contains('jp-dia-mx'); F.poner('ficha');
           out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k01;
         } finally { w.COACH_DISCIPLINA = disc1; fal1.forEach(function(e){ var a = DY1[0].blocks, q = a.indexOf(e); if(q >= 0) a.splice(q, 1); }); sb1.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'd3v121b'){
+        /* v121b · día viejo (pegado antes de v118) escrito en notación CrossFit: semanas programadas, «hipertrofia» por defecto. En memoria, nada se guarda */
+        var BQ7 = [
+          { id: 'tv7a', title: 'Cleans · máximo del día', category: 'strength', modalidad: 'hipertrofia', items: ['15 min:', '1 Power clean + 1 Hang squat clean @ 80% max hoy'], tips: 'Terminá con levantamientos técnicamente sólidos.' },
+          { id: 'tv7b', title: 'Cleans · series de bajada', category: 'strength', modalidad: 'hipertrofia', items: ['3 sets:', '1 Power clean + 1 Hang squat clean @ 70% del máximo de hoy', 'Rest 90s'] },
+          { id: 'tv7c', title: 'Deadlifts', category: 'strength', modalidad: 'hipertrofia', items: ['11 min:', '5 Deadlifts @ 70-75%'] },
+          { id: 'tv7d', title: 'Bíceps', category: 'strength', modalidad: 'hipertrofia', items: ['Curl con barra', '3x12'] }], c7 = [], disc7 = w.COACH_DISCIPLINA, DY7 = w.eval('DAYS'), k07 = Object.keys(w.localStorage).sort().join('|');
+        try{
+          w.COACH_DISCIPLINA = 'sports';
+          out = { escrito: BQ7.map(function(x){ return w.jpBloqueEscritoCF(x) ? 1 : 0; }).join(''), fuerza: BQ7.map(function(x){ return w.jpFuerzaEscrita(x) ? 1 : 0; }).join('') };
+          var PC7 = w.eval('PROGRAM_CONFIG'), dc7 = PC7.disciplina; PC7.disciplina = 'hiper'; out.musculacion = w.jpBloqueEscritoCF(BQ7[0]) || w.jpFuerzaEscrita(BQ7[0]); out.versionMusc = w.jpVersionQuitada({ blocks: BQ7 }); PC7.disciplina = 'wl'; out.olimpico = w.jpBloqueEscritoCF(BQ7[0]); PC7.disciplina = dc7;
+          out.sinVersion = w.jpVersionQuitada({ blocks: BQ7 }); out.bbVersion = w.jpVersionQuitada({ blocks: [BQ7[3], { id: 'tv7e', category: 'warmup', items: ['2 rondas:', 'Remo 250m'] }] });
+          out.importador = [win.impModalidadSB({ titulo: 'Cleans · máximo del día', items: BQ7[0].items.slice() }, ''), win.impModalidadSB({ titulo: 'Bíceps', items: ['3x12 Curl con barra @ 70%'] }, ''),
+            win.impModalidadSB({ titulo: 'Bíceps', items: ['Curl con barra', '3 series de 12'] }, '')].join(',');
+          BQ7.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-strength'; b.setAttribute('data-block-id', x.id);
+            b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.title + '</span></div><div class="block-body"></div>';
+            dv.querySelector('.blocks-stack').appendChild(b); c7.push(b); DY7[0].blocks.push(x);
+            w.jpPizarraSports(b, { id: x.id, title: x.title, subtitle: '', category: x.category, modalidad: x.modalidad, objective: '', tips: x.tips || '', items: x.items }, 0, 'dia1'); });
+          if(w.jpRotulosSinCortes) w.jpRotulosSinCortes.aplicar(dv);
+          out.tag = c7.map(function(b){ var t = b.querySelector('.jp-sb-tag .jp-cat'); return t ? t.textContent.replace(/[\[\]·\s]/g, '') : ''; }).join(',');
+          F.poner('ficha'); F.pintar();
+          var M7 = F.filas(dv), H7 = c7.map(function(b){ return M7.filter(function(h){ return h.el === b; })[0]; }), ej7 = function(h){ return h ? h.filas.filter(function(f){ return f.tipo === 'ej'; }) : []; };
+          out.limpio = H7.map(function(h){ return h && h.mx ? 1 : 0; }).join('');
+          out.sinCod = H7.slice(0, 3).every(function(h){ return ej7(h).length === 1 && !ej7(h)[0].cod; }); out.bbCod = (ej7(H7[3])[0] || {}).cod || '';
+          var fx7 = dv.querySelector('.jp-fx'), sec7 = function(h){ return fx7.querySelector('[data-fxbi="' + M7.indexOf(h) + '"]'); };
+          out.categorias = H7.slice(0, 3).map(function(h){ var s = sec7(h), sm = s && s.querySelector('.jp-fx-bh .jp-fx-bt small'); return sm ? sm.textContent.trim() : ''; }).join(',');
+          out.sinCodVisible = H7.slice(0, 3).every(function(h){ var s = sec7(h); return !!s && !s.querySelector('.jp-fx-cod'); });
+          var e2 = ej7(H7[1])[0] || {}; out.bajada = [e2.sets, e2.reps, e2.nombre].join('|'); var e3 = ej7(H7[2])[0] || {}; out.deadlift = [e3.sets, e3.reps, e3.nombre, e3.carga].join('|');
+          var s1 = sec7(H7[0]), ej1 = s1 && s1.querySelector('.jp-fx-row .jp-fx-ej'), cg = s1 && s1.querySelector('.jp-fx-vals .jp-fx-carga');
+          out.nombreAncho = !!ej1 && parseFloat(w.getComputedStyle(ej1).flexBasis) >= 120 && /min\(/.test(w.getComputedStyle(ej1).minWidth) && ej1.getBoundingClientRect().width >= 140; out.cargaPareja = !!cg && /balance/.test(w.getComputedStyle(cg).textWrap || w.getComputedStyle(cg).getPropertyValue('text-wrap'));
+          out.barraFondo = d.body.classList.contains('jp-dia-mx');
+          out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k07;
+        } finally { w.COACH_DISCIPLINA = disc7; BQ7.forEach(function(x){ var q = DY7[0].blocks.indexOf(x); if(q >= 0) DY7[0].blocks.splice(q, 1); }); c7.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'tipsCF121'){
         /* v121 · CrossFit: la nota técnica del tablero va al foquito del único ejercicio; un descanso suelto no es un tip; «Cada 1:30» */
         var CF6 = [{ id: 'tv121a', title: 'Snatch', category: 'strength', cfPizarra: true, pizarra: true, boardFmt: 'emom', scoreType: 'reps', objective: '', tips: '', items: ['Every 90s x 5 sets:', '2 Snatch Balance + 1 Overhead Squat @ 60%', 'Rest 1:30'], cierre: { tips: 'Trabajá la velocidad con cargas livianas.' } },

@@ -2376,10 +2376,32 @@ function jpDiaTieneCardio(day){
 /* v121 · SIN ESTÁNDAR / EXTENDIDA EN CROSSFIT E HÍBRIDO: un día pegado en formato canónico (CrossFit / híbrido: el importador deja sus semanas sin programar
    en false, cosa que un plan de Bodybuilding nunca tiene) o un día CrossFit sin bloques complementarios no tiene versión corta: el selector, su leyenda y su
    fila del menú no se muestran y el día muestra todos sus bloques. Bodybuilding (Sports sin marca canónica) sigue igual. La preferencia guardada (state.mode) no se toca. */
+/* v121b · BLOQUE ESCRITO EN NOTACIÓN CROSSFIT / HÍBRIDA: un plan pegado antes de v118 quedó con sus semanas programadas (sin la marca canónica), pero
+   sus renglones siguen diciendo la estructura del trabajo en una línea propia que termina en «:» («15 min:», «3 sets:», «Every 90s x 5 sets:», «2 rondas:»).
+   Bodybuilding nunca escribe así (sus dosis van en el renglón del ejercicio: «4x8», «3 | 10-12»), por eso es una marca estructural segura. */
+var JP_RX_ESTRUCT_CF = /^\s*(?:\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:utos?)?|sets?|series|rondas?|rounds?)\b|every\b|cada\b|e\d*mom\b|emom\b|amrap\b|for\s*time\b)[^:]{0,60}:\s*$/i;
+/* los planes de musculación (Hipertrofia & Musculación, Fuerza Pura, Recomposición: metadata del plan) quedan exactamente como estaban, aunque traigan un finisher escrito así */
+var JP_DISC_MUSCULACION = /^(?:hiper|fuerza|recomp)$/;
+function jpBloqueEscritoCF(b){
+  var dc = (typeof PROGRAM_CONFIG !== 'undefined' && PROGRAM_CONFIG && PROGRAM_CONFIG.disciplina) || '';
+  if(JP_DISC_MUSCULACION.test(String(dc))) return false;
+  return !!b && Array.isArray(b.items) && b.items.some(function(l){ return JP_RX_ESTRUCT_CF.test(String(l || '')); });
+}
+/* en esos bloques «hipertrofia» era el valor por defecto del importador viejo: con la carga referida a un máximo («@ 80%», «70% del máximo de hoy») o
+   todos los renglones a 5 reps o menos («1 Power clean + 1 Hang squat clean», «5 Deadlifts») es un levantamiento de fuerza */
+function jpFuerzaEscrita(b){
+  if(!jpBloqueEscritoCF(b) || b.modalidad !== 'hipertrofia') return false;
+  var ls = b.items.map(function(l){ return String(l || '').trim(); }).filter(function(l){ return l && !JP_RX_ESTRUCT_CF.test(l) && !/^(?:rest|descanso|pausa|nota)\b/i.test(l); });
+  if(!ls.length) return false;
+  if(ls.some(function(l){ return /@\s*~?\d+(?:\s*[-–]\s*\d+)?\s*%|\d\s*%\s*(?:del\s+)?(?:1?rm|m[aá]x)/i.test(l); })) return true;
+  return ls.every(function(l){ var ns = (l.replace(/@.*$/, '').match(/(?:^|\+\s*)(\d+)\s+[A-Za-zÁÉÍÓÚáéíóúñ]/g) || []).map(function(x){ return parseInt(x.replace(/\D/g, ''), 10); }); return ns.length && ns.every(function(n){ return n <= 5; }); });
+}
 function jpDiaCanonico(day){ return !!day && (day.blocks || []).some(function(b){ return b && Array.isArray(b.weekItems) && b.weekItems.indexOf(false) >= 0; }); }
 function jpVersionQuitada(day){
   if(!day) return false;
   if(jpDiaCanonico(day)) return true;
+  /* v121b: también un día viejo escrito en notación CrossFit (un bloque de trabajo con su estructura en un renglón: «15 min:», «3 sets:»); los planes de musculación quedan afuera */
+  if((day.blocks || []).some(function(b){ return b && b.category !== 'warmup' && jpBloqueEscritoCF(b); })) return true;
   return window.COACH_DISCIPLINA === 'crossfit' && !(day.blocks || []).some(function(b){ return b && b.optional; });
 }
 function jpSelectorVersionVisible(day){

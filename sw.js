@@ -12,7 +12,8 @@
    La página manda { tipo:'jp-voz', accion:'precachear', urls:[...] } al activar la voz: se guardan todos los clips del idioma y se descartan los que ya no están en la lista. */
 const VOZ = 'coachjp-voz-v1';
 const esVoz = u => /\/voz\/(manifest\.json|[a-z]{2}\/[\w-]+\.mp3)$/.test(u.pathname);
-const CACHE = 'coachjp-athlete-v104';      /* v121: sin Estándar / Extendida en días CrossFit e híbridos, Warm up compacto, fuerza sin «01» ni pausa repetida, accesorios encadenados en un bloque, tips de CrossFit al foquito, intervalo «Cada 1:30» y barra del día sin filtraciones */
+const CACHE = 'coachjp-athlete-v105';      /* v121b: días viejos escritos en notación CrossFit leídos como canónicos (sin «01» suelto, FUERZA en vez de hipertrofia por defecto, cada bloque con su categoría), títulos y cargas con corte parejo, barra del día con fundido */
+// const CACHE = 'coachjp-athlete-v104';      /* v121: sin Estándar / Extendida en días CrossFit e híbridos, Warm up compacto, fuerza sin «01» ni pausa repetida, accesorios encadenados en un bloque, tips de CrossFit al foquito, intervalo «Cada 1:30» y barra del día sin filtraciones */
 // const CACHE = 'coachjp-athlete-v98';      /* v115: notas y explicaciones del coach (CrossFit) y el objetivo / tips escritos dentro de un bloque libre van al foquito, como en Bodybuilding */
 // const CACHE = 'coachjp-athlete-v97';      /* v113: importador con columnas «|», badge de modalidad junto a la categoría, intervalos con su descanso y superset de zona media en el naranja de los bisets */
 // const CACHE = 'coachjp-athlete-v96';      /* v112 · header en el dorado del escudo, trabajos especiales (EMOM, AMRAP, Every, 1:1 / 2:1, circuitos, core) leídos por la Tabla */
