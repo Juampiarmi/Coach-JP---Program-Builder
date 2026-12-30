@@ -29,10 +29,70 @@ html.jp-claro body:not(#_):not(#__):not(#___):not(#____):not(#_____):not(#______
 
 /* ── trabajo en partes ───────────────────────────────────────────────────────────────────────────── */
 .jp-fx-parte{ position:relative; }
-.jp-fx-ph{ display:flex; align-items:center; flex-wrap:wrap; gap:8px 10px; padding:14px 16px 4px 18px; }
-.jp-fx-pf{ color:var(--fx-ac); font:600 calc(10px * var(--fx-k, 1))/1.3 var(--fx-font); letter-spacing:.18em; text-transform:uppercase; }
-.jp-fx-ph > .jp-fx-reloj{ margin-left:auto; }
-.jp-fx-ph > .jp-fx-esq:not(.jp-fx-pp){ margin:0; }
+/* sub-cabecera en grilla: [Parte N][pauta] a la izquierda, alineados con los ejercicios (18 px); INICIAR a la derecha */
+.jp-fx-ph{ display:grid; grid-template-columns:minmax(0, 1fr) auto; align-items:center; column-gap:8px; padding:16px 14px 6px 18px; }
+.jp-fx-phl{ display:flex; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
+.jp-fx-phl > .jp-fx-esq{ margin:0; }
+.jp-fx-phl{ row-gap:6px; }
+/* «Parte N»: el mismo chip de esquinas cortadas que la pauta, en oro (la marca del trabajo); misma altura */
+html body .jp-fx .jp-fx-phl > .jp-fx-pp{ --c:6px; display:inline-flex; align-items:center; min-height:30px; padding:0 8px; border-radius:0; border-color:rgba(229,195,120,.5); box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none; letter-spacing:.1em;
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(229,195,120,.7) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(229,195,120,.7) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(229,195,120,.14), rgba(229,195,120,.03)), rgba(7,10,22,.62);
+  background-origin:border-box; }
+html.jp-claro body .jp-fx .jp-fx-phl > .jp-fx-pp{ border-color:rgba(148,112,31,.5);
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(148,112,31,.6) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(148,112,31,.6) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(148,112,31,.1), rgba(148,112,31,.02)), rgba(255,255,255,.92);
+  background-origin:border-box; }
+/* INICIAR de cada parte un poco más compacto: [Parte N][pauta] entran en un renglón a 390 px */
+html body .jp-fx .jp-fx-ph > .jp-fx-reloj{ gap:7px; padding:0 11px 0 10px; }
+/* pauta de trabajo («5 MIN AMRAP»): chip táctico con esquinas cortadas, reloj cian y texto claro con peso */
+.jp-fx-pf{ --c:6px; display:inline-flex; align-items:center; gap:6px; min-height:30px; padding:0 8px 0 7px; border:1px solid rgba(56,189,248,.42);
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(56,189,248,.6) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(56,189,248,.6) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(56,189,248,.16), rgba(56,189,248,.04)), rgba(7,10,22,.62);
+  background-origin:border-box; white-space:nowrap; }
+.jp-fx-pf svg{ width:13px; height:13px; flex:0 0 auto; fill:none; stroke:#38BDF8; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.jp-fx-pf b{ color:#EEF2FA; font:700 calc(11.5px * var(--fx-k, 1))/1 var(--fx-font); letter-spacing:.08em; text-transform:uppercase; }
+html.jp-claro .jp-fx-pf{ border-color:rgba(3,105,161,.4);
+  background:
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(3,105,161,.55) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(3,105,161,.55) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(3,105,161,.09), rgba(3,105,161,.02)), rgba(255,255,255,.92); }
+html.jp-claro .jp-fx-pf svg{ stroke:#0369A1; }
+html.jp-claro .jp-fx-pf b{ color:#0B1530; }
+
+/* INICIAR con la caja táctica del sistema (v111: dos esquinas cortadas, filete fino, escuadras en L), solo en bloques limpios y trabajos en partes */
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj{ --c:8px; --k:238,90,18; --l:#EE5A12; min-height:44px; border-radius:0; border:1px solid rgba(var(--k), .45); box-shadow:none; color:#E5C378;
+  -webkit-clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  clip-path:polygon(var(--c) 0, 100% 0, 100% calc(100% - var(--c)), calc(100% - var(--c)) 100%, 0 100%, 0 var(--c));
+  background:
+    linear-gradient(var(--l), var(--l)) right top / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) right top / 2px 8px no-repeat,
+    linear-gradient(var(--l), var(--l)) left bottom / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) left bottom / 2px 8px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .6) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .6) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(var(--k), .2), rgba(var(--k), .05)), rgba(7,10,22,.62);
+  background-origin:border-box; }
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj:hover{ border-color:rgba(var(--k), .7); }
+/* foco en oro, por dentro (las esquinas cortadas no lo recortan) */
+html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj:focus-visible{ outline:2px solid #E5C378; outline-offset:-5px; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj{ --k:194,65,12; --l:#C2410C; color:#7A5A12;
+  background:
+    linear-gradient(var(--l), var(--l)) right top / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) right top / 2px 8px no-repeat,
+    linear-gradient(var(--l), var(--l)) left bottom / 11px 2px no-repeat, linear-gradient(var(--l), var(--l)) left bottom / 2px 8px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .55) 50%, transparent calc(50% + .8px)) left top / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - .8px), rgba(var(--k), .55) 50%, transparent calc(50% + .8px)) right bottom / var(--c) var(--c) no-repeat,
+    linear-gradient(135deg, rgba(var(--k), .09), rgba(var(--k), .02)), rgba(255,255,255,.92);
+  background-origin:border-box; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj:focus-visible{ outline-color:#8A6A24; }
 /* entre una parte y la siguiente: el descanso de transición ya divide; sin él, un filete tenue */
 .jp-fx-parte + .jp-fx-parte::before{ content:''; position:absolute; left:18px; right:16px; top:0; height:1px; pointer-events:none;
   background:linear-gradient(90deg, rgba(168,190,255,0), rgba(168,190,255,.14) 20%, rgba(168,190,255,.14) 80%, rgba(168,190,255,0)); }
@@ -46,4 +106,5 @@ html.jp-claro .jp-fx-parte + .jp-fx-parte::before{ background:linear-gradient(90
 @media print{
   html body .jp-fx-mx .jp-fx-cod, html body .jp-fx .jp-fx-esq{ background:none !important; box-shadow:none !important; -webkit-backdrop-filter:none; backdrop-filter:none; }
   .jp-fx-parte + .jp-fx-parte::before{ display:none; }
+  .jp-fx-pf, html body .jp-fx :is(.jp-fx-mx, .jp-fx-grp) .jp-fx-reloj{ -webkit-clip-path:none !important; clip-path:none !important; background:none !important; }
 }

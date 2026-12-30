@@ -577,8 +577,9 @@
       var fis = h.filas.map(function(f, fi){ return fi; }), pf = h.fmt || '', s0 = h.filas.filter(function(f){ return f.tipo === 'sub' || f.tipo === 'ej'; })[0];
       if(s0 && s0.tipo === 'sub'){ var i0 = h.filas.indexOf(s0); if(!pf || nrm(s0.texto).indexOf(nrm(pf)) >= 0){ pf = s0.texto; fis.splice(fis.indexOf(i0), 1); } }
       pf = [pf, h.min && !/\bmin\b/i.test(pf) ? h.min + ' min' : ''].filter(Boolean).join(' · ');
-      html += '<div class="jp-fx-parte' + (h.mx ? ' jp-fx-mx' : '') + (h.linea ? ' jp-fx-linea' : '') + '" data-fxparte="' + bi + '"><div class="jp-fx-ph"><em class="jp-fx-esq jp-fx-pp">' + esc(h.grp.et) + '</em>' +
-        (pf ? '<span class="jp-fx-pf">' + esc(pf) + '</span>' : '') + pastillas(h) + (h.reloj ? botonReloj(h, bi) : '') + '</div>' + cuerpoHtml(h, bi, fis) + '</div>';
+      /* v120 · sub-cabecera en grilla: a la izquierda la parte y la pauta de trabajo (chip con reloj cian), alineadas con los ejercicios; a la derecha INICIAR */
+      html += '<div class="jp-fx-parte' + (h.mx ? ' jp-fx-mx' : '') + (h.linea ? ' jp-fx-linea' : '') + '" data-fxparte="' + bi + '"><div class="jp-fx-ph"><span class="jp-fx-phl"><em class="jp-fx-esq jp-fx-pp">' + esc(h.grp.et) + '</em>' +
+        (pf ? '<span class="jp-fx-pf">' + IC.reloj + '<b>' + esc(pf) + '</b></span>' : '') + pastillas(h) + '</span>' + (h.reloj ? botonReloj(h, bi) : '') + '</div>' + cuerpoHtml(h, bi, fis) + '</div>';
     });
     return html + '</section>';
   }
