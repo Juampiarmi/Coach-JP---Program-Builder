@@ -10,6 +10,6 @@
 export const CONSULTANT_WHATSAPP = '4915231631001';
 
 export const BRAND = {
-  name: 'ZIRKEL',
+  name: 'Seven Tangos',
   slogan: 'Sistemas a medida para ordenar tu negocio',
 } as const;

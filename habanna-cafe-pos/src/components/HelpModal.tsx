@@ -2,11 +2,11 @@
 
 import { BookOpen, ChevronDown, ClipboardList, MessageCircle, Package, Undo2, Users, type LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { SUPPORT_WHATSAPP } from '@/config';
+import { DEVELOPER, SUPPORT_WHATSAPP } from '@/config';
 import { WAIT_LATE, WAIT_WARNING } from '@/lib/store';
 import { Modal } from './ui';
 
-const SUPPORT_LABEL = '¿Dudas? Escribir a soporte (ZIRKEL)';
+const SUPPORT_LABEL = `¿Dudas? Escribir a soporte (${DEVELOPER})`;
 const supportLink = `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent('Hola, tengo una duda con el sistema de La Habana Café.')}`;
 
 const SECTIONS: { path: string; title: string; Icon: LucideIcon; content: ReactNode }[] = [

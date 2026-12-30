@@ -1,6 +1,6 @@
 # La Habana Café · Comandas
 
-Comandas, catálogo, stock y personal. Sistema a medida por ZIRKEL.
+Comandas, catálogo, stock y personal. Sistema a medida por Seven Tangos.
 
 ```bash
 npm install

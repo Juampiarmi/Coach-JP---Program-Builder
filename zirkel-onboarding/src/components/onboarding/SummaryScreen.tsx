@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { BRAND } from '@/config';
 import type { Answers } from '@/data/onboardingConfig';
 import { getSections } from '@/lib/answers';
 import { buildJson, buildMarkdown, buildWhatsAppUrl, getActiveModules, getFileName, getRecommendedTables } from '@/lib/blueprint';
@@ -65,7 +66,7 @@ export function SummaryScreen({ answers, completedAt, onEdit, onRestart }: Props
 
       <section aria-labelledby="blueprint">
         <h2 id="blueprint" className={H2}>
-          Blueprint Técnico ZIRKEL
+          Blueprint Técnico {BRAND.name}
         </h2>
         <p className="mt-1 text-sm text-slate-400">
           {output.modules.length} módulos y {output.tableCount} tablas recomendadas para Supabase.
