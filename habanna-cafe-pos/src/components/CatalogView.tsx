@@ -36,7 +36,7 @@ export function CatalogView() {
         return (
           <section key={category}>
             <h2 className="mb-2 font-display text-lg font-semibold text-gold">{category}</h2>
-            <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+            <ul className="divide-y divide-line glass rounded-xl">
               {list.map((p) => (
                 <li key={p.id} className="flex items-center gap-3 py-2 pr-2 pl-4">
                   <span className="w-14 shrink-0 font-display text-xl font-bold text-gold">{p.code}</span>
@@ -170,7 +170,7 @@ function ProductModal({ product, onClose }: { product: Product | null; onClose: 
                 </label>
                 <select
                   id={`use-${s.id}`}
-                  className="min-h-11 rounded bg-surface px-2 text-base text-white"
+                  className="min-h-11 rounded bg-transparent px-2 text-base text-white"
                   value={consumes[s.id] ?? 0}
                   onChange={(e) => setConsumes({ ...consumes, [s.id]: Number(e.target.value) })}
                 >

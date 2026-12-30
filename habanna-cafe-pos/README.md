@@ -1,4 +1,4 @@
-# La Habanna Cafe · Comandas
+# La Habana Café · Comandas
 
 Comandas, catálogo, stock y personal. Sistema a medida por ZIRKEL.
 
@@ -13,6 +13,7 @@ npm run build    # build de producción
 | Qué cambiar | Dónde |
 | --- | --- |
 | Tipos, acciones y persistencia (punto de migración a Supabase) | `src/lib/store.ts` |
+| Logo (PNG de trazo claro con fondo transparente) | `public/logo-habana.png` |
 | Datos de ejemplo | `src/lib/seed.ts` |
 | Colores y tipografía | `src/app/globals.css` |
 

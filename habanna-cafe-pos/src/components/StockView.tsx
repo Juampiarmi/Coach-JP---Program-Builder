@@ -8,8 +8,8 @@ import { showToast } from '@/lib/toast';
 import { Button, ConfirmModal, Empty, Field, IconButton, Modal, PageHeader, QuantityInput } from './ui';
 
 const LEVELS: Record<StockLevel, { label: string; badge: string; border: string }> = {
-  critical: { label: 'REPONER YA', badge: 'bg-stop text-ink', border: 'border-stop' },
-  low: { label: 'Por acabarse', badge: 'bg-wait text-ink', border: 'border-wait' },
+  critical: { label: 'REPONER YA', badge: 'bg-stop text-ink', border: 'border-stop/75' },
+  low: { label: 'Por acabarse', badge: 'bg-wait text-ink', border: 'border-wait/75' },
   ok: { label: 'OK', badge: 'bg-go text-ink', border: 'border-line' },
 };
 
@@ -59,7 +59,7 @@ export function StockView() {
         {stock.map((s) => {
           const level = LEVELS[stockLevel(s)];
           return (
-            <li key={s.id} className={`flex flex-col gap-3 rounded-xl border bg-surface p-4 ${level.border}`}>
+            <li key={s.id} className={`flex flex-col gap-3 glass rounded-xl p-4 transition-colors duration-300 ${level.border}`}>
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-lg font-semibold text-white">{s.name}</h2>
                 <span className={`shrink-0 rounded px-2 py-0.5 text-sm font-bold ${level.badge}`}>{level.label}</span>

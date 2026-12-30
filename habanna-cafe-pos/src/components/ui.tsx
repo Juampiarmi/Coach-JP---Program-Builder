@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from
 import { parseQuantity } from '@/lib/format';
 
 const VARIANTS = {
-  gold: 'bg-gold text-ink hover:brightness-110',
-  outline: 'border border-line bg-raised text-white hover:border-slate-500',
+  gold: 'bg-gold text-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.4),0_4px_18px_rgb(229_195_120/0.18)] hover:brightness-110',
+  outline: 'border border-line bg-raised text-white hover:border-white/25 hover:bg-white/[0.09]',
   ghost: 'text-slate-300 hover:bg-raised hover:text-white',
   danger: 'bg-stop text-ink hover:brightness-110',
 };
@@ -20,7 +20,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold transition active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 font-semibold transition duration-150 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 ${VARIANTS[variant]} ${className}`}
       {...props}
     />
   );
@@ -32,7 +32,7 @@ export function IconButton({ label, className = '', ...props }: ComponentProps<'
       type="button"
       aria-label={label}
       title={label}
-      className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition hover:bg-raised hover:text-white [&_svg]:size-5 ${className}`}
+      className={`inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-slate-400 transition duration-150 active:scale-90 hover:bg-white/[0.08] hover:text-white [&_svg]:size-5 ${className}`}
       {...props}
     />
   );
@@ -51,7 +51,7 @@ export function PageHeader({ title, hint, children }: { title: string; hint?: Re
 }
 
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-dashed border-line px-6 py-12 text-center text-slate-400">{children}</p>;
+  return <p className="rounded-xl border border-dashed border-line bg-white/[0.02] px-6 py-12 text-center text-slate-400">{children}</p>;
 }
 
 export function Field({ label, error, children }: { label: string; error?: string; children: ReactNode }) {
@@ -149,7 +149,7 @@ export function Modal({
         ref.current?.showModal();
         onClose();
       }}
-      className={`m-0 mt-auto max-h-[96dvh] w-full max-w-none rounded-t-2xl border border-line bg-surface p-0 text-slate-200 backdrop:bg-black/75 sm:m-auto sm:rounded-2xl ${wide ? 'sm:max-w-5xl' : 'sm:max-w-md'}`}
+      className={`m-0 mt-auto max-h-[96dvh] w-full max-w-none rounded-t-2xl border border-line bg-[#0f1318]/85 p-0 text-slate-200 shadow-2xl shadow-black/60 backdrop-blur-xl backdrop:bg-black/60 open:animate-dialog sm:m-auto sm:rounded-2xl ${wide ? 'sm:max-w-5xl' : 'sm:max-w-md'}`}
     >
       <form
         noValidate
