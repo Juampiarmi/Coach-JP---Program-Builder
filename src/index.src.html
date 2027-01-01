@@ -8174,6 +8174,8 @@ function ejecutarImportacion(texto, modo, opts){
         d.bloques = bs;
         if(porSemana) porSemana[activeCfWeek()] = bs;
         bs.forEach(b => creados.push(b.id));
+        /* v123 · cada ejercicio importado recibe su tip establecido del catálogo (solo CrossFit / híbrido; lo que trae el texto manda) */
+        if(window.JPTC) bs.forEach(b => { try{ window.JPTC.completar(b, null, p); }catch(eT){} });
       }
     });
   }catch(err){
@@ -11838,6 +11840,8 @@ function bindBuilder(){
          ningún desvío especial por campo/disciplina como antes. */
       setBlockField(b, t.dataset.bf, t.type === 'checkbox' ? t.checked : t.value, t.dataset.bf === 'items' ? wkTa : undefined);
       if(t.dataset.bf === 'items') jpRefrescarFranja(t.closest('.block'), b, wkTa);
+      /* v123 · elegir, escribir o cambiar un ejercicio adjunta su tip establecido (catálogo; las líneas del coach no se tocan) */
+      if(t.dataset.bf === 'items' && !wkTa && window.JPTC) window.JPTC.alEditar(b, itemsPrevios);
       /* el coach escribió a mano el objetivo o los tips (tecla real, no un volcado de un generador): queda marcado y "Alinear con la ficha" lo respeta */
       if(e.isTrusted && (t.dataset.bf === 'objective' || t.dataset.bf === 'tips')){ b.jpMano = b.jpMano || {}; b.jpMano[t.dataset.bf === 'objective' ? 'o' : 't'] = true; }
       /* FIX (bug introducido en la directiva de independencia de semanas):
@@ -46586,6 +46590,7 @@ var jpLectorSB = (function(window){
 <script>
 @@include shared/i18n/es.motor.js@@
 @@include shared/i18n/es.tips.js@@
+@@include shared/i18n/es.tips-cf.js@@
 </script>
 <script>
 @@include shared/i18n/en.motor.js@@
@@ -54865,4 +54870,5 @@ SEGURIDAD: Calentá 5 minutos antes del primer sprint y cortá el bloque ante cu
 </script>
 <script>
 @@include coach/builder-ia-estado.js@@
+@@include coach/tips-catalogo.js@@
 </script>
