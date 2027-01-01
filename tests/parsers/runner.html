@@ -143,6 +143,7 @@
 <script src="cases-v119.js"></script>
 <script src="cases-v120.js"></script>
 <script src="cases-v121.js"></script>
+<script src="cases-v123.js"></script>
 <script src="contrato/corpus.js"></script>
 <script src="contrato/lectores.js"></script>
 <script src="contrato/linea-base.js"></script>
@@ -229,6 +230,7 @@
     v98:          { run: function(i){ return v98Caso(i); }, valor: function(r){ return r; } },
     v99:          { run: function(i){ return v99Caso(i); }, valor: function(r){ return r; } },
     v100:         { run: function(i){ return v100Caso(i); }, valor: function(r){ return r; } },
+    tc123:        { run: function(i){ return tc123Caso(i); }, valor: function(r){ return r; } },
     v101:         { run: function(i){ return v101Caso(i); }, valor: function(r){ return r; } },
     v102:         { run: function(i){ return v102Caso(i); }, valor: function(r){ return r; } },
     v104:         { run: function(i){ return v104Caso(i); }, valor: function(r){ return r; } },
@@ -4275,6 +4277,71 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
     return o;
   }
   /* v100 · importador con el formato de lista por bloques (volcado ficticio de 3 días en cases-v100.js) */
+  /* v123 · catálogo de tips establecidos del Builder (JPTC): resolver, importar, cambiar un ejercicio y musculación intacta. Alumno de prueba, solo en memoria */
+  function tc123Caso(i){
+    var S = getS(), J = JSON.stringify, TC = win.JPTC, o = {};
+    if(!TC) return { falta: 'JPTC' };
+    var lbs = function(t){ return String(t || '').split('\n').filter(Boolean); };
+    if(i.caso === 'catalogo'){
+      var id = function(n){ var t = TC.tipDe(n); return t ? t.id : null; };
+      o.box = id('Box jumps'); o.wall = id('Wall Ball'); o.clean = id('Power clean'); o.pm = id('Deadlifts'); o.bici = id('Assault bike'); o.nada = id('Movimiento inventado');
+      var todos = TC.MOV.map(function(m){ return m[1]; }).filter(function(v, k, a){ return a.indexOf(v) === k; }).map(function(k){ return TC.tipDe(k.split('.')[1].replace(/_/g, ' ')) || { id: k, h: win.jpT('motor.' + k + '.h'), n: win.jpT('motor.' + k + '.n') }; });
+      var pal = function(x){ return String(x || '').split(/\s+/).filter(Boolean).length; };
+      o.cortos = todos.every(function(t){ return !/^motor\./.test(t.h) && pal(t.h) <= 26 && pal(t.n) <= 18; });
+      o.sinEmojis = todos.every(function(t){ return !/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(t.h + t.n); });
+      o.partes = (TC.ejercicios(['3 sets:', '1 Power clean + 1 Hang squat clean @ 70%', 'Rest 1:30'])[0] || { partes: [] }).partes.join('|');
+      if(!o.cortos) o._largos = todos.filter(function(t){ return pal(t.h) > 26 || pal(t.n) > 18 || /^motor\./.test(t.h); }).map(function(t){ return t.id; });
+      return o;
+    }
+    /* un alumno de prueba con un plan de la disciplina pedida: importa el texto y devuelve los bloques del día 1 */
+    var act0 = S.activeId, dia0 = S.ui.day, sem0 = S.ui.week, cf0 = win.confirm, ts = win.toast, aid = 'ath_prueba_v123';
+    var otros = J(Object.keys(S.plans).filter(function(k){ return k !== aid; }).map(function(k){ return [k, S.plans[k]]; }));
+    var al = { id: aid, nombre: 'Alumno de', apellido: 'prueba', freq: 1, nivel: 'Intermedio', genero: 'F', tags: [], prohibidos: [], createdAt: Date.now() };
+    var importar = function(txt, disc){ S.plans[aid] = win.newPlan(al); S.plans[aid].meta = S.plans[aid].meta || {}; S.plans[aid].meta.mesoDisc = disc; S.activeId = aid; S.ui.day = 0; S.ui.week = 0;
+      var ok = win.ejecutarImportacion(txt, 'semana') === true; return { ok: ok, p: S.plans[aid], bs: S.plans[aid].dias[0].bloques }; };
+    S.athletes.push(al); win.confirm = function(){ return true; }; win.toast = function(){};
+    try {
+      if(i.caso === 'importa'){
+        var r = importar(window.JP_V123_CF, 'crossfit'), B = r.bs;
+        o.ok = r.ok && B.length === 3;
+        var tp = function(b){ return b ? TC.leer(b, TC.campo(r.p)) : ''; }, cab = function(b){ return lbs(tp(b)).map(function(l){ return l.split(':')[0]; }).join('|'); };
+        o.warm = cab(B[0]);
+        var lc = lbs(tp(B[1])); o.clean = [lc[0]].concat(lc.slice(1).map(function(l){ return l.split(':')[0]; })).join('|');
+        var lm = lbs(tp(B[2]));
+        o.coachManda = lm.filter(function(l){ return /^A1 /.test(l); }).join('/') === 'A1 · EJECUCIÓN: Texto propio del coach.' && lm.filter(function(l){ return /^A2 /.test(l); }).length === 2;
+        o.sinInventar = !lm.some(function(l){ return /^A3 /.test(l); });
+        var h = win.compile(al); o.alumno = h.indexOf(win.JPTC.tipDe('Wall balls').h) > 0 && h.indexOf('Texto propio del coach.') > 0;
+        if(!o.warm || !o.clean || !o.ok) o._tips = [r.ok, B.length].concat(B.map(tp));
+      }
+      if(i.caso === 'cambia'){
+        var pp = { meta: {} }, b = { id: 'tc123b', tipo: 'list', items: ['3 rounds:', '15 Box jumps', '20 Wall balls @ 9/6 kg'], tips: 'Ritmo parejo.' };
+        o.cambia = TC.completar(b, null, pp) === true && lbs(b.tips).length === 5;
+        b.tips = b.tips.replace(/A2 · CUIDADO: .*/, 'A2 · CUIDADO: Mi texto.');
+        var prev = b.items.slice(); b.items[1] = '15 Burpees';
+        TC.completar(b, prev, pp); var l2 = lbs(b.tips);
+        o.reemplaza = l2.indexOf('A1 · EJECUCIÓN: ' + TC.tipDe('Burpees').h) >= 0 && !l2.some(function(l){ return l.indexOf(TC.tipDe('Box jumps').h) >= 0; }) && l2[0] === 'Ritmo parejo.';
+        o.manual = l2.indexOf('A2 · CUIDADO: Mi texto.') >= 0 && l2.indexOf('A2 · EJECUCIÓN: ' + TC.tipDe('Wall balls').h) >= 0;
+        var antes = b.tips; o.igualSinCambio = TC.completar(b, b.items.slice(), pp) === false && b.tips === antes;
+        /* el textarea de renglones del Builder le avisa al catálogo con los renglones de antes (solo si cambian) */
+        var r2 = importar(window.JP_V123_CF, 'crossfit'), b3 = r2.bs[2], ta = win.document.querySelector('textarea[data-bf="items"][data-b="' + b3.id + '"]'), ae = TC.alEditar, llam = [];
+        TC.alEditar = function(bx, pv){ llam.push([bx.id, pv]); };
+        try{ if(ta){ var v0 = ta.value; ta.value = v0.replace('15 Box jumps', '15 Burpees'); ta.dispatchEvent(new win.Event('input', { bubbles: true })); ta.value = v0; ta.dispatchEvent(new win.Event('input', { bubbles: true })); } }
+        finally { TC.alEditar = ae; }
+        o.llamaAlEditar = !!ta && llam.length === 2 && llam[0][0] === b3.id && Array.isArray(llam[0][1]) && llam[0][1].indexOf('15 Box jumps') >= 0;
+        if(!o.llamaAlEditar) o._llam = [!!ta, llam.length];
+      }
+      if(i.caso === 'musculacion'){
+        var sin = function(t){ return String(t || '').split('\n').filter(function(l){ return /EJECUCIÓN|CUIDADO/.test(l); }).length === 0; };
+        var rh = importar(window.JP_V123_BB, 'hiper'); o.hiperIgual = rh.ok && rh.bs.every(function(b){ return sin(b.tips); });
+        var bx = { id: 'tc123m', tipo: 'list', items: ['3 rounds:', '15 Box jumps'], tips: '' };
+        o.fuerzaIgual = ['fuerza', 'recomp', 'hiper'].every(function(dc){ return TC.completar(bx, null, { meta: { mesoDisc: dc } }) === false && bx.tips === ''; });
+        var by = { id: 'tc123n', tipo: 'list', items: ['Sentadilla con barra', '4x6 | RPE 8', 'Rest 150s'], tips: '' };
+        o.sinEstructuraIgual = TC.completar(by, null, { meta: {} }) === false && by.tips === '';
+      }
+      o.nadaMas = J(Object.keys(S.plans).filter(function(k){ return k !== aid; }).map(function(k){ return [k, S.plans[k]]; })) === otros;
+    } finally { win.confirm = cf0; win.toast = ts; delete S.plans[aid]; S.athletes = S.athletes.filter(function(x){ return x.id !== aid; }); S.activeId = act0; S.ui.day = dia0; S.ui.week = sem0; try{ win.renderBuilder(); }catch(e){} }
+    return o;
+  }
   function v100Caso(i){
     var S = getS(), J = JSON.stringify, V = window.JP_V100_VOLCADO, imp = function(t){ return win.parsearImportacion(t, true); }, o = {};
     var plano = function(r){ return r.dias.map(function(d){ return { t: d.titulo, f: d.foco, b: d.bloques.map(function(b){ return { tag: b.tag || '', tit: b.titulo || '', fase: b.fase, mod: b.modalidad, items: b.items, c: b.cierre || {} }; }) }; }); };
@@ -5233,6 +5300,59 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           F.poner('tarjetas'); out.barraSoloMx = !d.body.classList.contains('jp-dia-mx'); F.poner('ficha');
           out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k01;
         } finally { w.COACH_DISCIPLINA = disc1; fal1.forEach(function(e){ var a = DY1[0].blocks, q = a.indexOf(e); if(q >= 0) a.splice(q, 1); }); sb1.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
+      } else if(i.caso === 'tipsMedia122'){
+        /* v122 · foquito y video en la Tabla limpia: Warm up en 2 partes, levantamiento con video y metcon de varios ejercicios con la nota del bloque. En memoria */
+        var BQ8 = [
+          { id: 'tv8a', title: 'Warm up · parte 1', category: 'warmup', modalidad: 'calentamiento', items: ['2 rondas:', '2 min Bike', '10 Air squats', '10 PVC pass throughs', 'Rest 30s'], tips: 'Subí el ritmo de la bici en el segundo minuto.' },
+          { id: 'tv8b', title: 'Warm up · parte 2', category: 'warmup', modalidad: 'calentamiento', items: ['3 rondas:', '5 Hip hinge + 5 Hang muscle clean', '5 Front squats con barra vacía'], tips: 'Barra cerca del cuerpo en todo el recorrido.' },
+          { id: 'tv8c', title: 'Cleans · máximo del día', category: 'strength', modalidad: 'hipertrofia', items: ['15 min:', '1 Power clean + 1 Hang squat clean @ 80% max hoy'], tips: 'Terminá con levantamientos técnicamente sólidos.' },
+          { id: 'tv8d', title: 'Cardio · basic but brutal', category: 'metcon', modalidad: 'metcon', items: ['3 rounds:', '15 Box jumps', '20 Wall balls @ 9/6 kg', '20 Jumping lunges'], tips: 'Ritmo sostenible: no frenes en los wall balls.\nA2 · EJECUCIÓN: Pelota al pecho y tirá con las piernas.' },
+          { id: 'tv8e', title: 'Bíceps', category: 'strength', modalidad: 'hipertrofia', items: ['Curl con barra', '3x12'], tips: 'Codos quietos al costado del cuerpo.' },
+          { id: 'tv8f', title: 'Cleans · series de bajada', category: 'strength', modalidad: 'hipertrofia', items: ['3 sets:', '1 Power clean + 1 Hang squat clean @ 70% del máximo de hoy', 'Rest 90s'], tips: 'Misma técnica que en el máximo.' }], c8 = [], disc8 = w.COACH_DISCIPLINA, DY8 = w.eval('DAYS'), k08 = Object.keys(w.localStorage).sort().join('|');
+        try{
+          w.COACH_DISCIPLINA = 'sports';
+          BQ8.forEach(function(x){ var b = d.createElement('div'); b.className = 'block cat-' + x.category; b.setAttribute('data-block-id', x.id);
+            b.innerHTML = '<div class="block-header"><span class="block-header-text">' + x.title + '</span></div><div class="block-body"></div>';
+            dv.querySelector('.blocks-stack').appendChild(b); c8.push(b); DY8[0].blocks.push(x);
+            w.jpPizarraSports(b, { id: x.id, title: x.title, subtitle: '', category: x.category, modalidad: x.modalidad, objective: '', tips: x.tips || '', items: x.items }, 0, 'dia1'); });
+          /* un video en cada ejercicio de los bloques de prueba (como los de la biblioteca) */
+          c8.forEach(function(b){ $('.jp-sb-ex-nombre, .jp-fl-n, .jp-sb-plain-nombre, .jp-fl-r, .jp-sb-subex-head', b).forEach(function(x){ if(x.querySelector('[data-yt]')) return; var v = d.createElement('button'); v.type = 'button'; v.className = 'jp-ux-vid'; v.setAttribute('data-yt', '0aP3tgKZcHQ'); x.appendChild(v); }); });
+          F.poner('ficha'); F.pintar();
+          var M8 = F.filas(dv), H8 = c8.map(function(b){ return M8.filter(function(h){ return h.el === b; })[0]; }), fx8 = dv.querySelector('.jp-fx'), sec8 = function(h){ return h ? fx8.querySelector('[data-fxbi="' + M8.indexOf(h) + '"]') : null; };
+          var ej8 = function(h){ return h ? h.filas.filter(function(f){ return f.tipo === 'ej'; }) : []; }, R = function(e){ return e.getBoundingClientRect(); };
+          /* (a) v123 · levantamiento: el foquito pegado al nombre (inline), el renglón sin video; el video en la pestaña «Videos» del pie, plegada */
+          var sC = sec8(H8[2]), rowC = sC && sC.querySelector('.jp-fx-row'), tC = rowC && rowC.querySelector('.jp-fx-tip'), nC = rowC && rowC.querySelector('.jp-fx-ej');
+          var vtC = sC && sC.querySelector(':scope > .jp-fx-vtab'), itC = vtC ? $('.jp-fx-vit[data-fxvid]', vtC) : [], idC = itC[0] ? itC[0].getAttribute('data-fxvid').split(':') : [];
+          out = { tipFuera: !!tC && !!tC.closest('.jp-fx-tipin') && tC.closest('.jp-fx-tipin').previousElementSibling === nC && (R(tC).left - R(nC).right) <= 6 && !rowC.querySelector('.jp-fx-vid, .jp-fx-acc'),
+            slot: !!vtC && !vtC.open && itC.length === 1 && !!itC[0].querySelector('.jp-fx-vbox > .jp-fx-vth[data-yt]') && !!(H8[2].filas[+idC[1]] || {}).vidBtn && !itC[0].checkVisibility() && (vtC.open = true, R(itC[0]).height >= 44 && itC[0].checkVisibility()) && !(vtC.open = false),      /* plegada: la grilla no se ve; abierta, miniatura de 44 px o más */
+            tipRenglon: !!tC && !!nC && R(tC).top < R(nC).bottom && R(tC).bottom > R(nC).top && R(tC).width >= 44 && R(tC).height >= 44 };
+          /* (b) Warm up en 2 partes: un foquito por parte en su sub-cabecera, ninguno suelto en una fila; columnas parejas y la pausa de la ronda como separador */
+          var sW = sec8(H8[0]), gW = sW && sW.classList.contains('jp-fx-grp');
+          out.partes = gW ? $('.jp-fx-parte', sW).length : 0;
+          out.tipsParte = gW ? $('.jp-fx-parte', sW).map(function(p){ return $('.jp-fx-ph > .jp-fx-tip-cab', p).length; }).join(',') : '';
+          out.sinHuerfano = gW && $('.jp-fx-row .jp-fx-tip', sW).every(function(t){ var top = t.closest('.jp-fx-top'), n = top && top.querySelector('.jp-fx-ej'); return !!n && R(t).top < R(n).bottom; }) && $('.jp-fx-row', sW).every(function(r){ var tp = r.querySelector('.jp-fx-top'); return !tp || w.getComputedStyle(tp).flexWrap === 'nowrap'; });
+          out.wuReps = ej8(H8[0]).concat(ej8(H8[1])).map(function(f){ return f.reps; }).join(',');
+          out.wuComplejo = (ej8(H8[1])[0] || {}).nombre || '';
+          out.wuCols = gW ? $('.jp-fx-row:not(.jp-fx-row-l)', sW).map(function(r){ return $('.jp-fx-vals > [data-col]', r).map(function(c){ return c.getAttribute('data-col'); }).join('+'); }).join(',') : '';
+          var xs = gW ? $('.jp-fx-row:not(.jp-fx-row-l) .jp-fx-vals > [data-col="sets"]', sW).map(function(c){ return Math.round(R(c).left); }) : [];
+          out.setsAlineados = xs.length === 5 && xs.every(function(x){ return Math.abs(x - xs[0]) <= 1; });
+          out.pausaFila = gW ? $('.jp-fx-row-l', sW).filter(function(r){ return /pausa/i.test(r.textContent) && !!r.querySelector('[data-fxrest]'); }).length : -1;
+          /* (c) metcon de varios ejercicios: la nota del bloque, una vez, en el foquito de la cabecera; las filas sin foquito suelto */
+          var sM = sec8(H8[3]);
+          out.multi = [(H8[3] && H8[3].tipsB || []).length, sM ? $('.jp-fx-tcs > .jp-fx-tip-cab, .jp-fx-bh > .jp-fx-tip-cab', sM).length : -1, sM ? $('.jp-fx-row .jp-fx-tip', sM).length : -1, sM ? $('.jp-fx-row .jp-fx-vid', sM).length : -1, sM ? $('.jp-fx-vtab .jp-fx-vit', sM).length : -1].join('|');
+          out.estacion = ej8(H8[3]).map(function(f){ return (f.tips || []).map(function(t){ return t.lb + '=' + t.tx; }).join('/'); }).join(' | ');
+          var bM = sM && sM.querySelector('.jp-fx-tip-cab'); if(bM){ bM.click(); var pM = d.getElementById('jpFxTips'); out.abreMulti = !!pM && /Ritmo sostenible/.test(pM.textContent); F.cerrarTips(); }
+          /* ningún renglón de la Tabla limpia lleva video (van a la pestaña); Bodybuilding sigue con el suyo */
+          out.videoAdentro = $('.jp-fx-blk.jp-fx-mx', fx8).every(function(sx){ return !sx.querySelector('.jp-fx-row .jp-fx-vid, .jp-fx-play-in'); }) && $('.jp-fx-blk.jp-fx-mx .jp-fx-vtab', fx8).length >= 4;
+          /* v123 · series de bajada: la pausa al pie con su reloj; SETS · REPS · CARGA en una fila aunque la carga sea larga; los datos sin cambios */
+          var sF = sec8(H8[5]), cF = sF ? $('.jp-fx-row:not(.jp-fx-row-l) .jp-fx-vals > [data-col]', sF) : [], eF = ej8(H8[5])[0] || {};
+          out.bajada = [cF.map(function(c){ return c.getAttribute('data-col'); }).join('+'), cF.length > 1 && cF.every(function(c){ return Math.abs(R(c).top - R(cF[0]).top) <= 1; }) ? 'una fila' : 'partida',
+            sF ? $('.jp-fx-row-l', sF).filter(function(r){ return /pausa/i.test(r.textContent) && !!r.querySelector('[data-fxrest]'); }).length : -1, [eF.sets, eF.reps, eF.carga].join('|'), (H8[5] && H8[5].filas.filter(function(f){ return f.tipo === 'pausa'; })[0] || {}).pausa].join(' · ');
+          /* Bodybuilding: el foquito sigue en su caja, sin cabecera nueva */
+          var sB = sec8(H8[4]);
+          out.bbIgual = !!sB && !sB.classList.contains('jp-fx-mx') && !sB.querySelector('.jp-fx-tipslot, .jp-fx-tip-cab') && !!sB.querySelector('.jp-fx-acc .jp-fx-tip');
+          out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k08;
+        } finally { w.COACH_DISCIPLINA = disc8; BQ8.forEach(function(x){ var q = DY8[0].blocks.indexOf(x); if(q >= 0) DY8[0].blocks.splice(q, 1); }); c8.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
       } else if(i.caso === 'd3v121b'){
         /* v121b · día viejo (pegado antes de v118) escrito en notación CrossFit: semanas programadas, «hipertrofia» por defecto. En memoria, nada se guarda */
         var BQ7 = [
@@ -5262,7 +5382,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
           out.sinCodVisible = H7.slice(0, 3).every(function(h){ var s = sec7(h); return !!s && !s.querySelector('.jp-fx-cod'); });
           var e2 = ej7(H7[1])[0] || {}; out.bajada = [e2.sets, e2.reps, e2.nombre].join('|'); var e3 = ej7(H7[2])[0] || {}; out.deadlift = [e3.sets, e3.reps, e3.nombre, e3.carga].join('|');
           var s1 = sec7(H7[0]), ej1 = s1 && s1.querySelector('.jp-fx-row .jp-fx-ej'), cg = s1 && s1.querySelector('.jp-fx-vals .jp-fx-carga');
-          out.nombreAncho = !!ej1 && parseFloat(w.getComputedStyle(ej1).flexBasis) >= 120 && /min\(/.test(w.getComputedStyle(ej1).minWidth) && ej1.getBoundingClientRect().width >= 140; out.cargaPareja = !!cg && /balance/.test(w.getComputedStyle(cg).textWrap || w.getComputedStyle(cg).getPropertyValue('text-wrap'));
+          out.nombreAncho = !!ej1 && ej1.getBoundingClientRect().width >= 140 && !ej1.closest('.jp-fx-row').querySelector('.jp-fx-acc, .jp-fx-vid');      /* v123: sin video en el renglón, el nombre usa todo el ancho */ out.cargaPareja = !!cg && /balance/.test(w.getComputedStyle(cg).textWrap || w.getComputedStyle(cg).getPropertyValue('text-wrap'));
           out.barraFondo = d.body.classList.contains('jp-dia-mx');
           out.noGuarda = Object.keys(w.localStorage).sort().join('|') === k07;
         } finally { w.COACH_DISCIPLINA = disc7; BQ7.forEach(function(x){ var q = DY7[0].blocks.indexOf(x); if(q >= 0) DY7[0].blocks.splice(q, 1); }); c7.forEach(function(b){ b.remove(); }); F.pintar(); F.poner('tarjetas'); }
@@ -7481,6 +7601,7 @@ function(F){ [3, 2, 1].forEach(function(n){ [''].concat(Object.keys(F.variantes)
       o.enFormatoLibre = it(1)[1] === '10 ' + t3 + ' (9 kg)' && it(1)[0] === b2[0] && it(1)[2] === b2[2]; if(!o.enFormatoLibre) o._libre = it(1);
       o.soloEsaSemana = J(S2.plans[a.id].dias[0].bloquesPorSemana[1]) === s2;
       /* Previsualización */
+      if(w2.JPTC) w2.JPTC.pendientes();      /* v123: el tip establecido del ejercicio recién elegido (catálogo) se adjunta tras la pausa de tipeo: se aplica antes de tomar la foto del plan */
       var sinSello = function(){ var x = JSON.parse(J(S2.plans[a.id])); delete x._ts; return J(x); }, p1 = sinSello(); /* _ts es la hora del guardado automático */ w2.abrirPreviewModal(w2.compile(a), 'Prueba'); var fr = d2.getElementById('prevFrame'), ok = null;
       for(var i = 0; i < 40 && !ok; i++){ await espera(250); try{ if(fr.contentWindow.eval('state.currentDay') !== 'dia1') fr.contentWindow.eval("state.currentDay = 'dia1'; renderMain();"); ok = fr.contentDocument.querySelector('.jp-fl') && fr.contentDocument.querySelector('.jp-sb-ex-nombre'); }catch(e){} }
       var md = d2.getElementById('mPrev'), EP = /[\u{1F300}-\u{1FAFF}\u{2190}-\u{21FF}\u{2600}-\u{27BF}]/u; o.sinEmojis = !EP.test(d2.querySelector('#mPrev .modal-h').textContent.replace(/[✕×]/g, ''));

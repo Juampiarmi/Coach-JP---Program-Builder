@@ -8174,6 +8174,8 @@ function ejecutarImportacion(texto, modo, opts){
         d.bloques = bs;
         if(porSemana) porSemana[activeCfWeek()] = bs;
         bs.forEach(b => creados.push(b.id));
+        /* v123 · cada ejercicio importado recibe su tip establecido del catálogo (solo CrossFit / híbrido; lo que trae el texto manda) */
+        if(window.JPTC) bs.forEach(b => { try{ window.JPTC.completar(b, null, p); }catch(eT){} });
       }
     });
   }catch(err){
@@ -11838,6 +11840,8 @@ function bindBuilder(){
          ningún desvío especial por campo/disciplina como antes. */
       setBlockField(b, t.dataset.bf, t.type === 'checkbox' ? t.checked : t.value, t.dataset.bf === 'items' ? wkTa : undefined);
       if(t.dataset.bf === 'items') jpRefrescarFranja(t.closest('.block'), b, wkTa);
+      /* v123 · elegir, escribir o cambiar un ejercicio adjunta su tip establecido (catálogo; las líneas del coach no se tocan) */
+      if(t.dataset.bf === 'items' && !wkTa && window.JPTC) window.JPTC.alEditar(b, itemsPrevios);
       /* el coach escribió a mano el objetivo o los tips (tecla real, no un volcado de un generador): queda marcado y "Alinear con la ficha" lo respeta */
       if(e.isTrusted && (t.dataset.bf === 'objective' || t.dataset.bf === 'tips')){ b.jpMano = b.jpMano || {}; b.jpMano[t.dataset.bf === 'objective' ? 'o' : 't'] = true; }
       /* FIX (bug introducido en la directiva de independencia de semanas):
@@ -52868,24 +52872,67 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
   function tipsDe(f, b, unico){
     var out = [];
     var roots = f.cod ? $$('.jp-pauta-ex', b).filter(function(x){ return plano(x.querySelector('.jp-pauta-ex-id')) === f.cod; }) : [];
-    function leer(r){
-      if(!r) return;
-      $$('.jp-tip-it', r).forEach(function(it){ var lb = plano(it.querySelector('b')); out.push({ lb: lb, tx: plano(it).slice(lb.length).trim() }); });
-      $$('.jp-tip-det', r).forEach(function(d){ var tx = d.querySelector(':scope > .jp-tip-tx'); if(!tx || tx.querySelector('.jp-tip-it')) return; out.push({ lb: plano(d.querySelector(':scope > summary b')), tx: plano(tx) }); });
-    }
+    function leer(r){ leerTips(r, out); }
     roots.forEach(function(x){ leer(x.querySelector('.jp-ex-tips-b') || x); });
     if(!out.length && unico) leer(b.querySelector('.jp-sb-pauta-txt'));
     if(!out.length && unico && (cfDisc() || canonico(b))) leerAccCF(b, out);      /* v121 */
     var vistos = {};
     return out.filter(function(t){ var k = low(t.lb + t.tx); if(!t.tx || vistos[k]) return false; vistos[k] = 1; return true; });
   }
+  function leerTips(r, out){
+    if(!r) return;
+    $$('.jp-tip-it', r).forEach(function(it){ var lb = plano(it.querySelector('b')); out.push({ lb: lb, tx: plano(it).slice(lb.length).trim() }); });
+    $$('.jp-tip-det', r).forEach(function(d){ var tx = d.querySelector(':scope > .jp-tip-tx'); if(!tx || tx.querySelector('.jp-tip-it')) return; out.push({ lb: plano(d.querySelector(':scope > summary b')), tx: plano(tx) }); });
+  }
+  /* v123 · tips por ejercicio escritos en los datos del bloque (los que adjunta el catálogo del Builder o escribe el coach): «A2 · EJECUCIÓN: …» es del
+     2.º ejercicio del bloque; en un bloque de un solo ejercicio, «EJECUCIÓN: …» / «CUIDADO: …» son de ese. Regla por posición y rótulo, igual en Sports
+     y en CrossFit (el tablero CrossFit no los reparte por ejercicio). Lo que ya tiene su ejercicio no se repite ni queda en las notas del bloque */
+  var RX_TIP_EST = /^A(\\d{1,2})\\s*[\\u00b7.:)\\-]\\s*([A-Z\\u00c1\\u00c9\\u00cd\\u00d3\\u00da\\u00d1][A-Z\\u00c1\\u00c9\\u00cd\\u00d3\\u00da\\u00d1 \\/-]{1,30}?)\\s*:\\s*(.+)$/;
+  var RX_TIP_LB = /^(EJECUCI[\\u00d3O]N|CUIDADO(?:\\s*\\/\\s*ERROR\\s+COM[\\u00daU]N)?|SET-?UP|CUE EFICIENTE|T[\\u00c9E]CNICA)\\s*:\\s*(.+)$/i;
+  function tipsDatos(b, h, ej){
+    var x = datosBloque(b), t = x ? [x.tips, (cfDisc() || canonico(b)) && x.cierre && x.cierre.tips].filter(function(v){ return typeof v === 'string' && v.trim(); }).join('\\n') : ''; if(!t || !ej.length) return;      /* CrossFit: los tips del bloque viajan en cierre.tips */
+    var puesto = {}, notasB = [];
+    t.split(/\\r?\\n/).forEach(function(l){
+      l = String(l || '').trim(); if(!l || RX_SOLO_DESC.test(l)) return;      /* un descanso suelto («Rest 2:00») no es un tip */
+      var m = RX_TIP_EST.exec(l), f = null, lb = '', tx = '';
+      if(m){ f = ej[parseInt(m[1], 10) - 1] || null; lb = m[2]; tx = m[3]; }
+      else if(ej.length === 1){ var m2 = RX_TIP_LB.exec(l); if(m2){ f = ej[0]; lb = m2[1]; tx = m2[2]; } }
+      tx = String(tx || '').trim();
+      /* una nota sin rótulo en un bloque de varios ejercicios es del bloque: va al foquito de la cabecera si todavía no está */
+      if(!m && !f && ej.length > 1 && !RX_TIP_LB.test(l)){ notasB.push(l); return; }
+      /* un solo ejercicio: la nota sin rótulo es suya (el tablero de Sports la perdía al lado de EJECUCIÓN / CUIDADO) */
+      if(!m && !f && ej.length === 1){ var kl = low(l); if(kl && !(ej[0].tips || []).some(function(o){ var q = low(o.tx); return q && (q === kl || q.indexOf(kl) >= 0 || kl.indexOf(q) >= 0); })) (ej[0].tips = ej[0].tips || []).unshift({ lb: 'Nota', tx: l }); return; }
+      if(!f || !tx) return;
+      var k = low(tx); puesto[k] = 1;
+      if((f.tips || []).some(function(o){ return low(o.tx) === k; })) return;
+      (f.tips = f.tips || []).push({ lb: String(lb).trim().toUpperCase(), tx: tx });
+    });
+    if(h.tipsB && h.tipsB.length) h.tipsB = h.tipsB.filter(function(o){ return !puesto[low(o.tx)]; });
+    return notasB;
+  }
+  /* las notas del bloque que el tablero no mostró (se suman al final, sin repetir lo que ya está) */
+  function notasFaltantes(h, ns){
+    (ns || []).forEach(function(l){ var k = low(l); if(!k || (h.tipsB || []).some(function(o){ var q = low(o.tx); return q && (q === k || q.indexOf(k) >= 0 || k.indexOf(q) >= 0); })) return; (h.tipsB = h.tipsB || []).push({ lb: '', tx: l }); });
+  }
+  /* v122 · la pauta de un bloque con varios ejercicios (o de una parte del Warm up) no es de ningún renglón: va al foquito de la cabecera del bloque.
+     Solo lo que el coach escribió (tips de la tarjeta o del desplegable CrossFit); lo que ya tiene un renglón no se repite */
+  function tipsBloque(b, h, ej){
+    var out = [], ya = {};
+    ej.forEach(function(f){ (f.tips || []).forEach(function(t){ ya[low(t.tx)] = 1; }); });
+    (h.tipsB || []).forEach(function(t){ ya[low(t.tx)] = 1; });
+    leerTips(b.querySelector('.jp-sb-pauta-txt'), out);
+    if(cfDisc() || canonico(b)) leerAccCF(b, out, true);
+    [h.titulo, h.fmt, h.cat].forEach(function(x){ if(x) ya[low(x)] = 1; });
+    return out.filter(function(t){ var k = low(t.tx); if(!t.tx || ya[k]) return false; ya[k] = 1; return true; });
+  }
   /* v121 · CrossFit / canónico: el tablero guarda las pautas del bloque en su desplegable (.jp-cf-acc): nota técnica, foco del estímulo, pacing, escalado.
      Las notas del coach por ejercicio ya las reparte notasCF (v115). Un renglón que solo repite un descanso («Rest 1:30») no es un tip de coaching */
   var RX_SOLO_DESC = /^(?:rest|descanso|pausa|recuperaci[oó]n)\\s*:?\\s*\\d[\\d:.,]*(?:\\s*[-–]\\s*\\d[\\d:.,]*)?\\s*(?:s|seg\\w*|sec\\w*|min\\w*|'|")?\\s*\\.?$/i;
-  function leerAccCF(b, out){
+  function leerAccCF(b, out, multi){
     $$('.jp-cf-acc > .jp-cf-accrow:not(.jp-cf-notas-acc)', b).forEach(function(r){
       var lb = plano(r.querySelector('.lb')), tx = $$('p', r).map(function(p){ return Array.prototype.map.call(p.childNodes, function(n){ return String(n.textContent || '').trim(); }).filter(Boolean).join(' '); }).filter(Boolean).join(' ').replace(/\\s+/g, ' ').trim();
       if(!tx || RX_SOLO_DESC.test(tx)) return;
+      if(multi && /foco\\s+del\\s+bloque/i.test(lb)) return;      /* v122: el subtítulo del bloque no es una pauta del coach */
       out.push({ lb: /t[eé]cnica/i.test(lb) ? 'Nota' : /est[ií]mulo|foco/i.test(lb) ? 'Foco' : /pacing/i.test(lb) ? 'Pacing' : /escalado/i.test(lb) ? 'Escalado' : '', tx: tx });
     });
   }
@@ -53019,6 +53066,26 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       /* v121 · un solo ejercicio en el bloque (o en la parte): sin la numeración «01»; el nombre queda alineado con la pastilla de la parte */
       if(h.mx && ej.length === 1 && /^0*1$/.test(String(ej[0].cod || ''))){ ej[0].codUno = ej[0].cod; ej[0].cod = ''; }
       h.sep = h.mx && h.cols.indexOf('sets') < 0;      /* sin series, la pausa es descanso entre partes: va como separador, fuera de las filas */
+      /* v122 · Warm up por series con dos o más ejercicios: (a) una cadena con todos sus tramos contados va a REPS («5+5») cuando las otras filas
+         tienen su cantidad en REPS; si el tablero ya separó la primera cantidad («5» + «Hip hinge + 5 Hang…»), se rearma igual.
+         (b) Un descanso solo en el último ejercicio es el de la ronda: va a su renglón «Pausa» con su reloj (como el Warm up canónico) y las filas quedan con las mismas columnas */
+      if(h.mx && h.cl === 'wu' && ej.length >= 2 && h.cols.indexOf('sets') >= 0){
+        if(ej.some(function(f){ return f.reps && !f.cadena; })) ej.forEach(function(f){
+          var cx = !f.reps && f.cadena ? cadenaDe(f.nombre) : (/^\\d{1,2}$/.test(String(f.reps || '')) && /\\s\\+\\s+\\d{1,2}\\s+[A-Za-zÁÉÍÓÚÑáéíóúñ]/.test(f.nombre || '') ? cadenaDe(f.reps + ' ' + f.nombre) : null);
+          if(cx && cx.contados){ f.reps = cx.contados.reps; f.nombre = cx.contados.nombre; f.completo = f.completo || f.nombre; }
+        });
+      }
+      /* v123 · (b) vale también para el bloque de un solo ejercicio con series (no solo el Warm up; los circuitos quedan igual): el descanso del último ejercicio (o del
+         único) va a su renglón «Pausa» con su reloj al pie; las métricas (SETS · REPS · CARGA) quedan en una fila sin partirse en el celular */
+      if(h.mx && !h.linea && ej.length && (h.cl === 'wu' || ej.length === 1) && h.cols.indexOf('sets') >= 0){
+        var pzE = ej.filter(function(f){ return f.pausa; }), fu = pzE[0];
+        if(pzE.length === 1 && fu === ej[ej.length - 1] && !/sin pausa/i.test(fu.pausa)){
+          h.filas.splice(h.filas.indexOf(fu) + 1, 0, { tipo: 'pausa', nombre: 'Pausa', pausa: fu.pausa, restBtn: fu.restBtn, restSeg: fu.restSeg, el: fu.el });
+          fu.pausa = ''; fu.restBtn = null; fu.restSeg = 0; h.cols = h.cols.filter(function(k){ return k !== 'pausa'; });
+        }
+      }
+      var notasD = h.mx ? tipsDatos(b, h, ej) : [];      /* v123 */
+      if(h.mx && ej.length > 1){ h.tipsB = h.tipsB.concat(tipsBloque(b, h, ej)); notasFaltantes(h, notasD); }      /* v122 */
       if(h.mx) esquemaBloque(h);
       if(h.mx && (cfDisc() || h.canon)) rondasFmt(h, ej);      /* v121: también la nota «2 rondas …:» que esquemaBloque sube al encabezado */
       h.conVid = ej.some(function(f){ return f.vidBtn; });
@@ -53068,6 +53135,26 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var v = k === 'pausa' ? pausaHtml(f, id) : esc(f[k]);
     return '<span class="jp-fx-c jp-fx-' + k + (k === 'reps' && String(f[k] || '').length > 6 ? ' jp-fx-largo' : '') + '" data-col="' + k + '">' + (f[k] ? v : '<i aria-hidden="true">–</i>') + '</span>';
   }
+  function tipBtn(f, id){ return '<button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + id + '" aria-label="Tips de coaching de ' + esc(f.nombre) + '" aria-haspopup="dialog">' + IC.tip + '</button>'; }
+  /* v122 · notas del bloque (o de la parte) en la cabecera: un foquito propio a la derecha del título */
+  function tipCab(h, bi){ return h.mx && h.tipsB && h.tipsB.length ? '<button type="button" class="jp-fx-ic jp-fx-tip jp-fx-tip-cab" data-fxtip="' + bi + ':b" aria-label="Notas del coach de ' + esc(h.grp ? h.grp.et : h.titulo) + '" aria-haspopup="dialog">' + IC.tip + '</button>' : ''; }
+  function tipIn(f, id){ return f.tips && f.tips.length ? '<span class="jp-fx-tipin">' + tipBtn(f, id) + '</span>' : ''; }
+  /* v123 · pestaña «Videos» al pie del bloque (o del trabajo en partes): las miniaturas oscuras de cada ejercicio con video, plegada por defecto.
+     Tocar una abre el mismo reproductor que la tarjeta. El cuerpo del bloque queda con todo su ancho para el nombre y las métricas */
+  var VTAB = {};
+  function videosHtml(bis){
+    var it = [], vistos = {};
+    bis.forEach(function(bi){ var h = MODELO[bi]; if(!h || !h.mx) return; h.filas.forEach(function(f, fi){
+      if(f.tipo !== 'ej' || !f.vidBtn) return; var yt = f.vidBtn.getAttribute('data-yt') || '', k = yt + '|' + low(f.nombre); if(vistos[k]) return; vistos[k] = 1;
+      it.push({ f: f, id: bi + ':' + fi, yt: yt }); }); });
+    if(!it.length) return '';
+    var ab = !!VTAB[bis[0]];
+    return '<details class="jp-fx-vtab" data-fxvtab="' + bis[0] + '"' + (ab ? ' open' : '') + '><summary><span class="jp-fx-vtab-lb">' + IC.play + '<b>Videos</b></span><em>' + it.length + '</em><i class="jp-fx-vtab-ch" aria-hidden="true"></i></summary>' +
+      '<div class="jp-fx-vgrid">' + it.map(function(x){
+        return '<button type="button" class="jp-fx-vit" data-fxvid="' + x.id + '" aria-label="Ver el video de ' + esc(x.f.nombre) + '"><span class="jp-fx-vbox">' + (x.yt ? '<span class="jp-fx-vth" data-yt="' + esc(x.yt) + '" aria-hidden="true"></span>' : '') + IC.play + '</span>' +
+          '<span class="jp-fx-vnm">' + (x.f.cod ? '<b>' + esc(x.f.cod) + '</b>' : '') + '<span>' + esc(x.f.nombre) + '</span></span></button>';
+      }).join('') + '</div></details>';
+  }
   function filaHtml(f, h, bi, fi){
     if(f.tipo === 'sub') return '<div class="jp-fx-sub">' + esc(f.texto) + '</div>';
     if(f.tipo === 'nota') return '<div class="jp-fx-sub jp-fx-sub-n">' + esc(f.texto) + '</div>';
@@ -53075,9 +53162,10 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var id = bi + ':' + fi, fin = !h.filas.slice(fi + 1).some(function(x){ return x.tipo === 'ej'; }) && !(h.grp && h.grp.pos < h.grp.total - 1);      /* v120: al final de una parte que no es la última, el descanso es la transición a la parte siguiente */
     if(f.tipo === 'pausa' && h.sep) return separador(f, id, fin);
     if(f.tipo === 'pausa') return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '"><span class="jp-fx-ej jp-fx-ej-p">Pausa</span><span class="jp-fx-c jp-fx-pausa">' + pausaHtml(f, id) + '</span></div>';
-    var mini = h.mx && h.cl === 'wu' && !h.linea && !!f.vidBtn, soloVid = mini && !f.regK && !(f.tips && f.tips.length);      /* v121 */
-    var acc = (f.tips && f.tips.length ? '<button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + id + '" aria-label="Tips de coaching de ' + esc(f.nombre) + '" aria-haspopup="dialog">' + IC.tip + '</button>' : '') +
-      (soloVid ? '' : mini ? '<button type="button" class="jp-fx-ic jp-fx-vid jp-fx-vid-mini" data-fxvid="' + id + '" aria-label="Ver el video de ' + esc(f.nombre) + '">' + IC.play + '</button>' : f.vidBtn ? '<button type="button" class="jp-fx-ic jp-fx-vid" data-fxvid="' + id + '" aria-label="Ver el video de ' + esc(f.nombre) + '">' + (f.vidBtn.getAttribute('data-yt') ? '<span class="jp-fx-vth" data-yt="' + esc(f.vidBtn.getAttribute('data-yt')) + '" aria-hidden="true"></span>' : '') + IC.play + '</button>' : (h.conVid ? '<span class="jp-fx-ic jp-fx-ic-no" aria-hidden="true"></span>' : ''));
+    /* v123 · en la Tabla limpia (.jp-fx-mx) el video no va en el renglón: todos los del bloque van a la pestaña «Videos» del pie (videosHtml) */
+    var vidFila = !h.mx, mini = vidFila && h.cl === 'wu' && !h.linea && !!f.vidBtn, soloVid = mini && !f.regK && !(f.tips && f.tips.length);      /* v121 */
+    var acc = (f.tips && f.tips.length ? tipBtn(f, id) : '') + (!vidFila ? '' :
+      soloVid ? '' : mini ? '<button type="button" class="jp-fx-ic jp-fx-vid jp-fx-vid-mini" data-fxvid="' + id + '" aria-label="Ver el video de ' + esc(f.nombre) + '">' + IC.play + '</button>' : f.vidBtn ? '<button type="button" class="jp-fx-ic jp-fx-vid" data-fxvid="' + id + '" aria-label="Ver el video de ' + esc(f.nombre) + '">' + (f.vidBtn.getAttribute('data-yt') ? '<span class="jp-fx-vth" data-yt="' + esc(f.vidBtn.getAttribute('data-yt')) + '" aria-hidden="true"></span>' : '') + IC.play + '</button>' : (h.conVid ? '<span class="jp-fx-ic jp-fx-ic-no" aria-hidden="true"></span>' : ''));
     /* v110: tocar el nombre ya no pasa a las tarjetas (el formato anterior): abre el registro de ese ejercicio encima de la tabla; sin registro, sus tips o su video */
     var accion = f.regK ? 'Registrar ' : (f.tips && f.tips.length ? 'Tips de coaching de ' : (f.vidBtn ? 'Ver el video de ' : ''));
     var adentro = (f.cod ? '<b class="jp-fx-cod">' + esc(f.cod) + '</b>' : '') + '<span class="jp-fx-nom">' + (h.mx ? sinCorte(esc(f.nombre)) : esc(f.nombre)) + (soloVid ? '<i class="jp-fx-play-in" aria-hidden="true">' + IC.play + '</i>' : '') + (f.sub ? '<small>' + esc(f.sub) + '</small>' : '') + '</span>';
@@ -53086,18 +53174,19 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var reg = f.reg && !/^0\\//.test(f.reg) ? '<em class="jp-fx-reg" title="Series registradas">' + esc(f.reg) + '</em>' : '';
     if(h.mx && !h.linea){
       var ks = h.cols.filter(function(k){ return f[k] && !(k === 'pausa' && h.sep); });
-      return '<div class="jp-fx-row" data-fxrow="' + id + '"><div class="jp-fx-top">' + nom + reg + '<span class="jp-fx-acc">' + acc + '</span></div>' +
+      /* v123 · el foquito va pegado al nombre (solo si el ejercicio tiene tip propio: sin tip no queda hueco ni botón); el renglón no lleva video */
+      return '<div class="jp-fx-row" data-fxrow="' + id + '"><div class="jp-fx-top">' + nom + tipIn(f, id) + reg + '</div>' +
         (ks.length ? '<div class="jp-fx-vals">' + ks.map(function(k){ return celdaMx(f, k, id, h); }).join('') + '</div>' : '') + '</div>' +
         (h.sep && f.pausa ? separador(f, id, fin) : '');
     }
-    if(h.linea && h.mx) return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '">' + nom + (f.reps ? '<span class="jp-fx-c jp-fx-reps" data-col="reps">' + sinCorte(esc(f.reps)) + '</span>' : '<span></span>') + '<span class="jp-fx-acc">' + acc + '</span></div>' + (h.sep && f.pausa ? separador(f, id, fin) : '');      /* v120: sin «–» en una fila sin cantidad («Ronda 1: 20 Box jump overs + Max reps T2B» se lee entera) */
+    if(h.linea && h.mx) return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '"><span class="jp-fx-ejw">' + nom + tipIn(f, id) + '</span>' + (f.reps ? '<span class="jp-fx-c jp-fx-reps" data-col="reps">' + sinCorte(esc(f.reps)) + '</span>' : '<span></span>') + '<span class="jp-fx-acc"></span></div>' + (h.sep && f.pausa ? separador(f, id, fin) : '');      /* v120: sin «–» en una fila sin cantidad («Ronda 1: 20 Box jump overs + Max reps T2B» se lee entera) */
     if(h.linea) return '<div class="jp-fx-row jp-fx-row-l" data-fxrow="' + id + '">' + nom + (h.cols.length ? celda(f, 'reps', id) : '<span></span>') + '<span class="jp-fx-acc">' + acc + '</span></div>';
     return '<div class="jp-fx-row" data-fxrow="' + id + '"><div class="jp-fx-top">' + nom + reg + '<span class="jp-fx-acc">' + acc + '</span></div>' +
       '<div class="jp-fx-vals">' + COLS.map(function(c){ return h.cols.indexOf(c[0]) >= 0 ? celda(f, c[0], id) : '<span class="jp-fx-gap" aria-hidden="true"></span>'; }).join('') + '</div></div>';
   }
   function cabHtml(h, bi, imp){
     /* v120 · bloque limpio: arriba solo la categoría; tiempos y consigna en cajas debajo del título; INICIAR va al pie (botonPie) */
-    if(h.mx && !imp) return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (h.cat ? '<small>' + esc(h.cat) + '</small>' : '') + '<span>' + esc(h.titulo) + '</span></span>' + chipsHtml(h) + '</div>';      /* v121: las cajas del formato, al eje izquierdo del bloque */
+    if(h.mx && !imp) return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (h.cat ? '<small>' + esc(h.cat) + '</small>' : '') + '<span>' + esc(h.titulo) + '</span></span>' + cajasConTip(h, h.cabSinTip ? '' : tipCab(h, bi)) + '</div>';      /* v121: las cajas del formato, al eje izquierdo del bloque */
     var arriba = [h.cat, h.fmt, imp && h.esq ? h.esq : '', h.min ? h.min + ' min' : ''].filter(Boolean).join(' · ');      /* v119: en papel la consigna sigue en el rótulo */
     return '<div class="jp-fx-bh"><b class="jp-fx-n">' + h.n + '</b><span class="jp-fx-bt">' + (arriba ? '<small>' + esc(arriba) + '</small>' : '') + '<span>' + esc(imp && h.tipoEsq ? h.titulo + ' · ' + h.tipoEsq : h.titulo) + '</span>' + (imp ? '' : pastillas(h)) + '</span>' +
       (h.reloj && !imp ? botonReloj(h, bi) : '') + '</div>';
@@ -53173,7 +53262,9 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     });
   }
   function cadaFmt(t){ return String(t || '').split(' · ').map(cadaEs).join(' · '); }
-  function chipsHtml(h){
+  /* v122 · el foquito del bloque va al final de la fila de cajas (como en la sub-cabecera de una parte): el título conserva su ancho; sin cajas, junto al título */
+  function cajasConTip(h, tc){ return chipsHtml(h, tc) || tc; }
+  function chipsHtml(h, extra){
     /* «RONDAS 5» se lee «5 RONDAS», igual en CrossFit y en Sports */
     var ps = String(h.fmt || '').split(/\\s+·\\s+/).filter(Boolean).map(function(p){ return cadaEs(p.replace(/^(rondas?|rounds?|vueltas?)\\s+(\\d+)$/i, '$2 $1')); });
     /* consigna on/off escrita en el bloque («2 min work / 2 min rest x 5») y no en su formato: la misma caja INTERVALOS que arma Sports */
@@ -53182,7 +53273,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     if(h.min && !ps.some(function(p){ return new RegExp('\\\\b' + h.min + '\\\\s*min', 'i').test(p); })) ps.push(h.min + ' min');
     var c = ps.map(tChip).join('');
     var p = pastillas(h);
-    return c || p ? '<span class="jp-fx-tcs">' + c + p + '</span>' : '';
+    return c || p ? '<span class="jp-fx-tcs">' + c + p + (extra || '') + '</span>' : '';
   }
   function botonReloj(h, bi){ return '<button type="button" class="jp-fx-reloj" data-fxreloj="' + bi + '" aria-label="' + esc(plano(h.reloj).replace(/^\\s*INICIAR\\s+/i, 'Iniciar el reloj del ').replace(/\\s*\\d+\\s*min.*$/i, '')) + '">' + IC.play + '<span>Iniciar</span></button>'; }
   function conTiempo(h){ return h.filas.some(function(f){ return f.tipo === 'ej' && /\\d\\s*(s|seg|segundos?|min|minutos?|m|mts|km|cal)\\b|["']/i.test(f.reps || ''); }); }
@@ -53193,13 +53284,13 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var cuerpo = '', puesto = !lb;
     h.filas.forEach(function(f, fi){ if(filasH && filasH.indexOf(fi) < 0) return; if(!puesto && f.tipo === 'ej'){ cuerpo += lb; puesto = true; } cuerpo += filaHtml(f, h, bi, fi); });
     /* v115: notas del coach de todo el bloque (CrossFit): un renglón al pie con el mismo foquito que abre los tips */
-    if(h.tipsB && h.tipsB.length) cuerpo += '<div class="jp-fx-row jp-fx-row-l jp-fx-notab"><button type="button" class="jp-fx-ej jp-fx-ej-p" data-fxtip="' + bi + ':b" aria-haspopup="dialog">Notas del coach</button><span class="jp-fx-acc"><button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + bi + ':b" aria-label="Notas del coach del bloque ' + esc(h.titulo) + '" aria-haspopup="dialog">' + IC.tip + '</button></span></div>';
+    if(h.tipsB && h.tipsB.length && (!h.mx || h.notabFila)) cuerpo += '<div class="jp-fx-row jp-fx-row-l jp-fx-notab"><button type="button" class="jp-fx-ej jp-fx-ej-p" data-fxtip="' + bi + ':b" aria-haspopup="dialog">Notas del coach</button><span class="jp-fx-acc"><button type="button" class="jp-fx-ic jp-fx-tip" data-fxtip="' + bi + ':b" aria-label="Notas del coach del bloque ' + esc(h.titulo) + '" aria-haspopup="dialog">' + IC.tip + '</button></span></div>';
     return (h.filas.length ? cuerpo : (h.notas.length ? '' : '<div class="jp-fx-sub jp-fx-sub-n jp-fx-vacio">El coach no cargó ejercicios en este bloque.</div>')) +      /* v111: sin cartel bloqueado; solo si el origen no trae nada */
       h.notas.map(function(t){ return '<p class="jp-fx-nota"><b>Nota</b>' + esc(t) + '</p>'; }).join('');
   }
   function bloqueHtml(h, bi){
     h.conT = conTiempo(h);
-    return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + (h.mx ? ' jp-fx-mx' : '') + '" data-fxbi="' + bi + '">' + cabHtml(h, bi) + cuerpoHtml(h, bi) + (h.mx ? botonPie([bi]) : '') + '</section>';
+    return '<section class="jp-fx-blk jp-fx-' + h.cl + (h.hecho ? ' jp-fx-hecho' : '') + (h.linea ? ' jp-fx-linea' : '') + (h.mx ? ' jp-fx-mx' : '') + '" data-fxbi="' + bi + '">' + cabHtml(h, bi) + cuerpoHtml(h, bi) + (h.mx ? botonPie([bi]) + videosHtml([bi]) : '') + '</section>';
   }
   /* v120 · un trabajo en partes: una sola sección con el número, la categoría y el nombre del trabajo, y cada parte con su pastilla («Parte 1»), su formato
      («5 min AMRAP»); el descanso de transición queda una vez, entre las partes, y un solo INICIAR al pie lanza la cola encadenada */
@@ -53218,9 +53309,9 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
       if(h.mx) pf = cadaFmt(pf);      /* v121 */
       /* v120 · sub-cabecera: la parte y la pauta de trabajo (chip con reloj cian), alineadas con los ejercicios */
       html += '<div class="jp-fx-parte' + (h.mx ? ' jp-fx-mx' : '') + (h.linea ? ' jp-fx-linea' : '') + '" data-fxparte="' + bi + '"><div class="jp-fx-ph"><span class="jp-fx-phl"><em class="jp-fx-esq jp-fx-pp">' + esc(h.grp.et) + '</em>' +
-        (pf ? '<span class="jp-fx-pf">' + IC.reloj + '<b>' + esc(pf) + '</b></span>' : '') + pastillas(h) + '</span></div>' + cuerpoHtml(h, bi, fis) + '</div>';
+        (pf ? '<span class="jp-fx-pf">' + IC.reloj + '<b>' + esc(pf) + '</b></span>' : '') + pastillas(h) + '</span>' + tipCab(h, bi) + '</div>' + cuerpoHtml(h, bi, fis) + '</div>';
     });
-    return html + botonPie(bis) + '</section>';      /* un solo INICIAR al pie: la cola encadenada de las partes */
+    return html + botonPie(bis) + videosHtml(bis) + '</section>';      /* un solo INICIAR al pie: la cola encadenada de las partes. v123: y una sola pestaña de videos */
   }
   /* v121 · superset encadenado: el formateador partió un superset en bloques seguidos («Lower accessory» + «· superset 2») y entre ellos no hay descanso
      (ningún renglón de pausa antes del último) o la nota del coach dice que se pasa sin pausa. Es UN bloque: una cabecera, los ejercicios seguidos y
@@ -53240,13 +53331,13 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var cols = COLS.map(function(c){ return c[0]; }).filter(function(k){ return hs.some(function(h){ return h.cols.indexOf(k) >= 0; }); });
     if(ejs.length >= 2 && ejs.every(function(f){ return /^\\d*$/.test(f.codUno || f.cod || ''); })) ejs.forEach(function(f, i){ f.cod = (i < 9 ? '0' : '') + (i + 1); });      /* numeración seguida, como un solo superset */
     var conT = hs.some(conTiempo);
-    var cab = Object.create(h0); cab.titulo = h0.grp.base; cab.tipoEsq = h0.tipoEsq || hs.map(function(h){ return h.tipoEsq; }).filter(Boolean)[0] || '';
+    var cab = Object.create(h0); cab.cabSinTip = true; cab.titulo = h0.grp.base; cab.tipoEsq = h0.tipoEsq || hs.map(function(h){ return h.tipoEsq; }).filter(Boolean)[0] || '';
     var html = '<section class="jp-fx-blk jp-fx-' + h0.cl + ' jp-fx-mx jp-fx-cadena' + (hs.every(function(h){ return h.hecho; }) ? ' jp-fx-hecho' : '') + '" data-fxbi="' + bis[0] + '">' + cabHtml(cab, bis[0]);
     hs.forEach(function(h, k){
-      var v = Object.create(h); v.cols = cols; v.linea = false; v.conT = conT; if(k < hs.length - 1) v.grp = { pos: 0, total: 2 }; else v.grp = null;
+      var v = Object.create(h); v.cols = cols; v.linea = false; v.conT = conT; v.notabFila = true;      /* v122: en la cadena, las notas de cada eslabón siguen al pie del suyo */ if(k < hs.length - 1) v.grp = { pos: 0, total: 2 }; else v.grp = null;
       html += '<div class="jp-fx-eslabon" data-fxparte="' + bis[k] + '">' + cuerpoHtml(v, bis[k]) + '</div>';
     });
-    return html + botonPie(bis) + '</section>';
+    return html + botonPie(bis) + videosHtml(bis) + '</section>';
   }
   /* hoja impresa: siempre las cuatro columnas, un solo encabezado arriba */
   function bloqueImp(h, bi){
@@ -53471,6 +53562,7 @@ html body.cf-disc .jp-done-btn.jp-done-foot:not(.on), html body.cf-disc .jp-done
     var w = t.closest('[data-fxreloj]'); if(w){ var h = MODELO && MODELO[+w.getAttribute('data-fxreloj')]; if(h && h.reloj) h.reloj.click(); return; }
     var i = t.closest('[data-fxir]'); if(i){ tocar(i.getAttribute('data-fxir')); return; }
   });
+  D.addEventListener('toggle', function(e){ var d = e.target; if(d && d.matches && d.matches('.jp-fx-vtab')){ var k = d.getAttribute('data-fxvtab'); if(d.open) VTAB[k] = 1; else delete VTAB[k]; } }, true);      /* v123 */
   /* el día, la semana o lo registrado cambian: se vuelve a leer (la propia ficha no cuenta) */
   function observar(){
     var raiz = D.querySelector('.day-view') && D.querySelector('.day-view').parentNode; if(!raiz) return false;
@@ -58623,6 +58715,57 @@ html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-vals > .jp-fx-carga{ text-wrap:balan
 /* 3 · en anchos angostos (vista previa del Builder, 340 px) el título del bloque sigue al lado del número y corta en renglones; las cajas de tiempo van debajo */
 html body .jp-fx .jp-fx-blk:is(.jp-fx-mx, .jp-fx-grp) > .jp-fx-bh > .jp-fx-bt{ flex:1 1 0; min-width:0; }
 html body .jp-fx .jp-fx-blk:is(.jp-fx-mx, .jp-fx-grp) > .jp-fx-bh > .jp-fx-bt > span{ text-wrap:balance; }
+/* v122 / v123 · foquito (tips del coach) y videos en la Tabla limpia (.jp-fx-mx: CrossFit, canónicos y bloques escritos en notación CrossFit).
+   Bodybuilding no lleva .jp-fx-mx: no cambia.
+   1 · el renglón del ejercicio no lleva video (van a la pestaña «Videos» del pie del bloque). El foquito va pegado al nombre, solo si el ejercicio
+       tiene tip propio: sin tip no hay hueco ni botón. Nombre y foquito en un renglón: el foquito nunca baja solo debajo del nombre */
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-top{ flex-wrap:nowrap; }
+html body .jp-fx .jp-fx-blk.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-top > .jp-fx-ej{ flex:0 1 auto; min-width:0; }
+html body .jp-fx .jp-fx-mx .jp-fx-tipin{ flex:0 0 auto; display:inline-flex; align-items:center; margin-left:-6px; }
+html body .jp-fx .jp-fx-mx .jp-fx-tipin > .jp-fx-tip{ width:44px; height:44px; }
+html body .jp-fx .jp-fx-mx .jp-fx-ejw{ display:flex; align-items:center; min-width:0; }
+html body .jp-fx .jp-fx-mx .jp-fx-ejw > .jp-fx-ej{ flex:0 1 auto; min-width:0; }
+html body .jp-fx :is(.jp-fx-mx .jp-fx-tipin > .jp-fx-tip, .jp-fx-tip-cab)::before{ width:30px; height:30px; border-radius:50%; border-color:rgba(229,195,120,.28); background:linear-gradient(180deg, rgba(10,16,34,.72), rgba(6,10,22,.82)); }
+html body .jp-fx :is(.jp-fx-mx .jp-fx-tipin > .jp-fx-tip, .jp-fx-tip-cab):hover::before{ border-color:rgba(229,195,120,.55); background:rgba(229,195,120,.08); }
+html body .jp-fx :is(.jp-fx-mx .jp-fx-tipin > .jp-fx-tip, .jp-fx-tip-cab) svg{ width:15px; height:15px; opacity:.92; }
+html.jp-claro body .jp-fx :is(.jp-fx-mx .jp-fx-tipin > .jp-fx-tip, .jp-fx-tip-cab)::before{ border-color:rgba(138,106,36,.32); background:rgba(255,255,255,.8); }
+/* 2 · notas del bloque o de la parte: foquito al final de la fila de cajas (o de la sub-cabecera de la parte); sin cajas, a la derecha del título */
+html body .jp-fx .jp-fx-bh > .jp-fx-tip-cab{ flex:0 0 44px; margin-left:auto; align-self:flex-start; margin-top:-6px; margin-right:-8px; }
+html body .jp-fx .jp-fx-tcs > .jp-fx-tip-cab{ flex:0 0 44px; margin:-6px -8px -6px auto; }
+html body .jp-fx .jp-fx-ph > .jp-fx-tip-cab{ flex:0 0 44px; margin-left:auto; margin-top:-10px; margin-bottom:-10px; }
+/* 3 · Warm up en partes: las columnas de todas las filas de la parte con el mismo ancho, así SETS y REPS caen uno debajo del otro */
+html body .jp-fx .jp-fx-blk.jp-fx-wu.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-top > .jp-fx-ej{ min-width:0; }
+html body .jp-fx .jp-fx-blk.jp-fx-wu.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-vals > .jp-fx-c[data-col="sets"]{ flex:0 0 52px; min-width:52px; }
+html body .jp-fx .jp-fx-blk.jp-fx-wu.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-vals > .jp-fx-c[data-col="reps"]{ flex:0 0 94px; min-width:94px; }
+html body .jp-fx .jp-fx-blk.jp-fx-wu.jp-fx-mx .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-vals > .jp-fx-c[data-col="carga"]{ flex:0 0 78px; min-width:78px; }
+/* 4 · filete izquierdo del Warm up más suave: se integra al vidrio oscuro */
+html body .jp-fx .jp-fx-blk.jp-fx-wu.jp-fx-mx > .jp-fx-bh{ box-shadow:inset 2px 0 0 color-mix(in srgb, var(--fx-ac) 40%, transparent), inset 0 -1px 0 rgba(168,190,255,.05); }
+html.jp-claro body .jp-fx .jp-fx-blk.jp-fx-wu.jp-fx-mx > .jp-fx-bh{ box-shadow:inset 2px 0 0 color-mix(in srgb, var(--fx-ac) 45%, transparent), inset 0 -1px 0 rgba(11,21,48,.04); }
+/* 5 · grilla del celular: SETS · REPS · CARGA en una fila (la pausa va al pie con su reloj); una carga larga se parte en dos renglones parejos
+       dentro de su columna en vez de bajar sola a otra fila */
+html body .jp-fx .jp-fx-blk.jp-fx-mx:not(.jp-fx-wu) .jp-fx-row:not(.jp-fx-row-l) > .jp-fx-vals > .jp-fx-carga{ flex:0 1 auto; min-width:72px; max-width:min(9.5em, calc(100% - 164px)); }
+/* 6 · pestaña «Videos» al pie del bloque: plegada muestra un renglón con el conteo; abierta, las miniaturas oscuras en grilla (toque de 44 px o más) */
+html body .jp-fx .jp-fx-vtab{ margin:4px 0 0; border-top:1px solid rgba(168,190,255,.08); background:linear-gradient(180deg, rgba(6,10,22,.18), rgba(6,10,22,.42)); border-radius:0 0 inherit inherit; }
+html body .jp-fx .jp-fx-vtab > summary{ list-style:none; display:flex; align-items:center; gap:10px; min-height:46px; padding:0 18px; cursor:pointer; color:var(--fx-tx2); -webkit-tap-highlight-color:transparent; }
+html body .jp-fx .jp-fx-vtab > summary::-webkit-details-marker{ display:none; }
+html body .jp-fx .jp-fx-vtab > summary:focus-visible{ outline:2px solid rgba(56,189,248,.6); outline-offset:-2px; }
+html body .jp-fx .jp-fx-vtab-lb{ display:inline-flex; align-items:center; gap:9px; }
+html body .jp-fx .jp-fx-vtab-lb svg{ width:9px; height:9px; fill:var(--fx-cy); margin-left:1px; }
+html body .jp-fx .jp-fx-vtab-lb b{ font:600 11.5px/1 var(--fx-font); letter-spacing:.16em; text-transform:uppercase; color:var(--fx-tx2); }
+html body .jp-fx .jp-fx-vtab > summary > em{ font:600 11px/1 var(--fx-font); font-style:normal; min-width:22px; padding:4px 7px; border-radius:999px; border:1px solid rgba(56,189,248,.32); color:var(--fx-cy); text-align:center; }
+html body .jp-fx .jp-fx-vtab-ch{ margin-left:auto; width:7px; height:7px; border-right:1.5px solid var(--fx-mu); border-bottom:1.5px solid var(--fx-mu); transform:translateY(-2px) rotate(45deg); transition:transform .2s ease; }
+html body .jp-fx .jp-fx-vtab[open] .jp-fx-vtab-ch{ transform:translateY(2px) rotate(-135deg); }
+html body .jp-fx .jp-fx-vgrid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(136px, 1fr)); gap:12px 10px; padding:2px 16px 16px 18px; }
+html body .jp-fx .jp-fx-vit{ display:flex; flex-direction:column; gap:7px; min-height:44px; padding:0; border:0; background:none; text-align:left; cursor:pointer; color:var(--fx-tx); }
+html body .jp-fx .jp-fx-vbox{ position:relative; display:grid; place-items:center; aspect-ratio:16 / 9; border-radius:10px; border:1px solid rgba(229,195,120,.16); background:linear-gradient(180deg, rgba(10,16,34,.72), rgba(6,10,22,.86)); overflow:hidden; }
+html body .jp-fx .jp-fx-vbox > .jp-fx-vth{ inset:0; top:0; left:0; width:auto; height:auto; border:0; border-radius:inherit; }
+html body .jp-fx .jp-fx-vbox > svg{ position:relative; width:11px; height:11px; padding:8px 7px 8px 9px; border-radius:50%; background:rgba(8,13,28,.62); box-shadow:0 0 0 1px rgba(255,255,255,.3); fill:#fff; box-sizing:content-box; }
+html body .jp-fx .jp-fx-vit:hover .jp-fx-vbox, html body .jp-fx .jp-fx-vit:focus-visible .jp-fx-vbox{ border-color:rgba(56,189,248,.5); }
+html body .jp-fx .jp-fx-vit:focus-visible{ outline:none; }
+html body .jp-fx .jp-fx-vnm{ display:flex; align-items:baseline; gap:6px; min-width:0; font:600 13px/1.25 var(--fx-font); color:var(--fx-tx); }
+html body .jp-fx .jp-fx-vnm > b{ flex:0 0 auto; font:600 10.5px/1 var(--fx-font); letter-spacing:.06em; color:var(--fx-mu); }
+html.jp-claro body .jp-fx .jp-fx-vtab{ border-top-color:rgba(11,21,48,.08); background:rgba(11,21,48,.025); }
+html.jp-claro body .jp-fx .jp-fx-vbox{ border-color:rgba(138,106,36,.22); background:#0B1226; }
 </style>
 
 </body>
@@ -95471,6 +95614,104 @@ JP_I18N.add('es', {
   "motor.kb.gen.h": "Posición estable y postura neutra. Bajá controlado y usá el recorrido completo.",
   "motor.kb.gen.n": "No pierdas la técnica por mover más peso."
 });
+/* Diccionario base (español rioplatense) · TIPS ESTABLECIDOS DE MOVIMIENTOS CROSSFIT / HÍBRIDOS / FUNCIONALES (v123).
+   Los usa el catálogo del Builder (src/coach/tips-catalogo.js) para adjuntar a cada ejercicio su tip al elegirlo o importarlo, sin generarlo de nuevo.
+   Por movimiento, motor.cf.<id>.<h|n>: h = EJECUCIÓN (postura y gesto, hasta 24 palabras) · n = CUIDADO (el error a evitar, hasta 16).
+   Los levantamientos que ya tiene el Banco (clean, snatch, jerk, peso muerto, sentadilla, core) usan sus textos (es.tips.js, motor.kb.*). */
+JP_I18N.add('es', {
+  "motor.cf.box_jump.h": "Pies al ancho de cadera, brazos atrás y saltá extendiendo cadera. Aterrizá suave arriba, con los pies enteros, y pará del todo.",
+  "motor.cf.box_jump.n": "Bajá caminando si hay muchas reps: el rebote desde arriba castiga el tendón de Aquiles.",
+  "motor.cf.burpee_bjo.h": "Pecho al piso, subí con los pies juntos y saltá al cajón con los dos pies. Del otro lado, directo al próximo burpee.",
+  "motor.cf.burpee_bjo.n": "No rebotes contra el cajón: apoyá entero y bajá controlado.",
+  "motor.cf.burpee.h": "Manos al piso, pecho y cadera abajo juntos. Subí con los pies cerca de las manos y terminá con un salto chico y aplauso arriba.",
+  "motor.cf.burpee.n": "No caigas con la espalda baja hundida: el abdomen firme también abajo.",
+  "motor.cf.wall_ball.h": "Pelota al pecho, codos abajo. Sentadilla profunda y subí explosivo: la pierna lanza y los brazos solo terminan el tiro al blanco.",
+  "motor.cf.wall_ball.n": "No bajes a recibir con el torso caído: recibí alto y entrá directo a la sentadilla.",
+  "motor.cf.jumping_lunge.h": "Torso alto y paso largo. Bajá hasta casi tocar con la rodilla de atrás y cambiá de pierna en el aire.",
+  "motor.cf.jumping_lunge.n": "No dejes que la rodilla golpee el piso ni se vaya hacia adentro al caer.",
+  "motor.cf.lunge.h": "Paso largo, torso alto y peso en el talón de adelante. Bajá hasta rozar el piso con la rodilla de atrás y empujá.",
+  "motor.cf.lunge.n": "La rodilla de adelante acompaña la punta del pie: que no se vaya hacia adentro.",
+  "motor.cf.air_squat.h": "Pies al ancho de hombros, cadera atrás y abajo hasta pasar la rodilla. Subí firme, extendiendo completa la cadera arriba.",
+  "motor.cf.air_squat.n": "Talones apoyados todo el recorrido y rodillas siguiendo la punta de los pies.",
+  "motor.cf.jump_squat.h": "Bajá a media sentadilla con los brazos atrás y saltá extendiendo todo. Caé suave y encadená el siguiente.",
+  "motor.cf.jump_squat.n": "Aterrizá con las rodillas afuera, nunca con las rodillas juntas.",
+  "motor.cf.front_squat.h": "Barra en los hombros, codos altos y pecho arriba. Bajá profundo con el torso vertical y subí manteniendo los codos altos.",
+  "motor.cf.front_squat.n": "Si caen los codos, la barra se va adelante: subilos antes de cada rep.",
+  "motor.cf.ohs.h": "Agarre ancho, barra sobre la nuca con los brazos bloqueados. Bajá profundo empujando la barra hacia arriba y atrás.",
+  "motor.cf.ohs.n": "No dejes que la barra se vaya adelante: hombros activos y mirada al frente.",
+  "motor.cf.thruster.h": "Front squat profundo y subí explosivo: la cadera impulsa la barra y la terminás con los brazos bloqueados sobre la cabeza.",
+  "motor.cf.thruster.n": "No empujes con los brazos antes de extender la cadera: se pierde la potencia.",
+  "motor.cf.push_press.h": "Barra en los hombros, media flexión corta de rodillas y empujá con las piernas. Terminá con brazos bloqueados y cabeza adelante.",
+  "motor.cf.push_press.n": "La flexión es corta y vertical: no adelantes las rodillas ni arquees la espalda.",
+  "motor.cf.pull_up.h": "Agarre al ancho de hombros, cuerpo firme. Tirá hasta pasar el mentón sobre la barra y bajá hasta estirar los brazos.",
+  "motor.cf.pull_up.n": "Si usás kipping, primero dominá la estricta: el hombro manda.",
+  "motor.cf.c2b.h": "Igual que la dominada, pero tirá hasta que el pecho toque la barra. Codos atrás y abajo, cuerpo firme.",
+  "motor.cf.c2b.n": "No cortes el recorrido abajo: brazos estirados en cada repetición.",
+  "motor.cf.t2b.h": "Colgado con el cuerpo firme, balanceo corto desde los hombros y subí los pies a tocar la barra entre las manos.",
+  "motor.cf.t2b.n": "Controlá la bajada: si el balanceo se descontrola, frená y volvé a empezar.",
+  "motor.cf.k2e.h": "Colgado con el cuerpo firme, subí las rodillas hasta tocar los codos y bajá controlado.",
+  "motor.cf.k2e.n": "No te balancees de más: la rodilla sube por el abdomen, no por el impulso.",
+  "motor.cf.hspu.h": "Manos un poco más anchas que los hombros, cabeza en triángulo con las manos. Bajá controlado y empujá hasta bloquear.",
+  "motor.cf.hspu.n": "Bajá despacio y con el cuello neutro: nunca caigas de golpe sobre la cabeza.",
+  "motor.cf.push_up.h": "Manos debajo de los hombros y cuerpo en línea. Bajá el pecho al piso y empujá hasta estirar los brazos.",
+  "motor.cf.push_up.n": "No hundas la cadera: si se cae, apoyá las rodillas o elevá las manos.",
+  "motor.cf.ring_dip.h": "Anillas pegadas al cuerpo y brazos bloqueados arriba. Bajá hasta que el hombro pase el codo y empujá.",
+  "motor.cf.ring_dip.n": "No dejes que las anillas se abran: hombros abajo y atrás.",
+  "motor.cf.muscle_up.h": "Balanceo desde los hombros, tirá la cadera a la barra o anillas y pasá el pecho por arriba rápido. Terminá con un fondo.",
+  "motor.cf.muscle_up.n": "Dominá dominadas y fondos estrictos antes de sumar volumen.",
+  "motor.cf.du.h": "Saltos cortos sobre la punta de los pies y muñecas que giran la cuerda, con los codos pegados al cuerpo.",
+  "motor.cf.du.n": "No patees las piernas atrás ni saltes alto: el giro lo dan las muñecas.",
+  "motor.cf.su.h": "Saltos chicos y livianos sobre la punta de los pies. La cuerda la giran las muñecas, con los codos cerca del cuerpo.",
+  "motor.cf.su.n": "No aterrices con los talones: el salto es corto y elástico.",
+  "motor.cf.row.h": "Piernas, cadera y brazos en ese orden al tirar; al volver, brazos, cadera y piernas. La fuerza sale de las piernas.",
+  "motor.cf.row.n": "No tires primero con los brazos ni encorves la espalda al final.",
+  "motor.cf.bike.h": "Asiento a la altura de la cadera, tronco firme. Empujá y tirá con piernas y brazos a un ritmo que puedas sostener.",
+  "motor.cf.bike.n": "No arranques a fondo: subí el ritmo de a poco en cada tramo.",
+  "motor.cf.ski.h": "Brazos arriba, tirá hacia abajo flexionando cadera y rodillas juntas. Volvé estirando todo el cuerpo.",
+  "motor.cf.ski.n": "No tires solo con los brazos: el tirón sale de la cadera.",
+  "motor.cf.run.h": "Torso apenas adelante, pasos cortos y rápidos y apoyo debajo de la cadera. Brazos relajados acompañando.",
+  "motor.cf.run.n": "No alargues el paso para ir más rápido: subí la cadencia.",
+  "motor.cf.kb_swing.h": "Pesa entre las piernas, cadera atrás como una bisagra. Extendé la cadera explosivo y dejá que la pesa suba con los brazos sueltos.",
+  "motor.cf.kb_swing.n": "No levantes con los brazos ni con la espalda: la que empuja es la cadera.",
+  "motor.cf.db_snatch.h": "Mancuerna en el piso entre los pies, cadera atrás. Tirá explosivo extendiendo la cadera y terminá con el brazo bloqueado arriba.",
+  "motor.cf.db_snatch.n": "Espalda neutra al levantarla del piso: no la redondees para ir más rápido.",
+  "motor.cf.devil_press.h": "Burpee con las mancuernas, subí con la espalda neutra y pasalas por encima de la cabeza en un solo tirón de cadera.",
+  "motor.cf.devil_press.n": "No tires con la espalda redonda desde el piso: cadera atrás primero.",
+  "motor.cf.ghd_situp.h": "Cadera apoyada en el borde y pies trabados. Bajá hasta la horizontal o un poco más y subí con el abdomen y las piernas.",
+  "motor.cf.ghd_situp.n": "Si recién empezás, limitá el rango: el volumen alto irrita la zona lumbar.",
+  "motor.cf.situp.h": "Pies apoyados y espalda completa en el piso. Subí el torso con el abdomen hasta tocar los pies y bajá controlado.",
+  "motor.cf.situp.n": "No tires del cuello con las manos: el que trabaja es el abdomen.",
+  "motor.cf.v_up.h": "Acostado con brazos y piernas estirados, subí los dos juntos hasta tocarte los pies y bajá controlado.",
+  "motor.cf.v_up.n": "La espalda baja pegada al piso al bajar: si se arquea, flexioná las rodillas.",
+  "motor.cf.l_sit.h": "Brazos bloqueados, hombros abajo y piernas estiradas a la altura de la cadera. Sostené el abdomen firme.",
+  "motor.cf.l_sit.n": "Si no llegás con las piernas rectas, flexioná las rodillas y sostené igual.",
+  "motor.cf.mountain_climber.h": "Manos debajo de los hombros y cuerpo en línea. Llevá las rodillas al pecho alternadas, rápido y sin subir la cadera.",
+  "motor.cf.mountain_climber.n": "Que la cadera no suba ni se hunda: el tronco queda firme.",
+  "motor.cf.pvc.h": "Agarre ancho y brazos estirados. Pasá el palo por encima de la cabeza hasta la espalda y volvé, sin doblar los codos.",
+  "motor.cf.pvc.n": "Si tenés que doblar los codos, abrí un poco más el agarre.",
+  "motor.cf.hip_hinge.h": "Rodillas apenas flexionadas, llevá la cadera atrás con la espalda neutra hasta sentir los isquios y volvé apretando glúteos.",
+  "motor.cf.hip_hinge.n": "La espalda no se redondea: el movimiento sale de la cadera, no de la cintura.",
+  "motor.cf.good_morning.h": "Barra en la espalda, rodillas apenas flexionadas. Llevá la cadera atrás con la espalda neutra y volvé con los glúteos.",
+  "motor.cf.good_morning.n": "Bajá solo hasta donde mantenés la espalda recta; la carga siempre liviana.",
+  "motor.cf.farmer.h": "Pesas a los costados, hombros abajo y atrás. Caminá con pasos cortos y el tronco firme.",
+  "motor.cf.farmer.n": "No dejes que los hombros se caigan hacia adelante ni te inclines de costado.",
+  "motor.cf.sled.h": "Brazos firmes y cuerpo inclinado en línea. Empujá con pasos cortos y potentes, apoyando la punta de los pies.",
+  "motor.cf.sled.n": "No te pares derecho: la inclinación es la que transmite la fuerza.",
+  "motor.cf.wall_walk.h": "Desde el piso, subí caminando los pies por la pared mientras las manos se acercan, hasta casi tocarla con el pecho.",
+  "motor.cf.wall_walk.n": "Abdomen firme para no arquear la espalda; bajá igual de controlado.",
+  "motor.cf.rope_climb.h": "Trabá la soga con los pies, pará las piernas y estirá; las manos suben de a una. Bajá mano sobre mano.",
+  "motor.cf.rope_climb.n": "Nunca te dejes caer deslizando: bajá controlado mano por mano.",
+  "motor.cf.step_up.h": "Pie entero arriba del cajón y torso alto. Subí empujando con la pierna de arriba hasta estirarla del todo.",
+  "motor.cf.step_up.n": "No te impulses con el pie de abajo: que trabaje la pierna de arriba.",
+  "motor.cf.sandbag.h": "Bolsa pegada al cuerpo y espalda neutra. Levantala con la cadera y llevala al hombro o al pecho.",
+  "motor.cf.sandbag.n": "No la levantes con la espalda redonda: sentadilla primero, tirón de cadera después.",
+  "motor.cf.ring_row.h": "Cuerpo en línea y talones apoyados. Tirá llevando el pecho a las anillas y bajá hasta estirar los brazos.",
+  "motor.cf.ring_row.n": "No dejes caer la cadera: el cuerpo se mueve como una tabla.",
+  "motor.cf.pull_apart.h": "Brazos estirados a la altura del pecho. Separá la banda llevando las manos atrás y juntando los omóplatos.",
+  "motor.cf.pull_apart.n": "No subas los hombros a las orejas ni arquees la espalda.",
+  "motor.cf.tgu.h": "Brazo con la pesa bloqueado y mirada en ella. Subí por etapas: codo, mano, cadera, rodilla y de pie; bajá igual.",
+  "motor.cf.tgu.n": "El brazo de la pesa nunca se dobla: si tiembla, bajá la carga."
+});
 </script>
 <script>
 /* English dictionary · template engine (Builder). Reserved: motor.kb.* (exercise texts) and motor.wu.* (warm-up copy) are not translated yet and fall back to Spanish.
@@ -115650,5 +115891,206 @@ html body:not(#_):not(#__):not(#___):not(#____) #dayPanel .block-body > details.
   }
   function detener(){ Object.keys(vivos).forEach(function(k){ var v = vivos[k]; try{ v.cancelar && v.cancelar(); }catch(e){} }); if(typeof toast === 'function') toast('Generación con IA detenida', 'info'); }
   window.JPIA = { abrir: abrir, avance: avance, cerrar: cerrar, detener: detener, tope: tope, activos: function(){ return Object.keys(vivos).length; } };
+})();
+/* =========================================================
+   v123 · CATÁLOGO DE TIPS ESTABLECIDOS POR EJERCICIO (Builder)
+   Al importar o elegir un ejercicio en un bloque CrossFit / híbrido, se le adjunta su tip establecido (EJECUCIÓN · CUIDADO) en los Coaching Tips del
+   bloque, sin generarlo de nuevo ni depender de la IA:
+     · el catálogo se busca por el nombre canónico del ejercicio (biblioteca: es / en) contra una tabla de movimientos (MOV, abajo) y, si no está, contra
+       la base por patrón del Banco (__jpPB.kbDe: clean, snatch, jerk, sentadilla, peso muerto, core…). Los textos viven en el diccionario:
+       es.tips-cf.js (motor.cf.*) y es.tips.js (motor.kb.*).
+     · bloque de varios ejercicios: «A2 · EJECUCIÓN: …» es del 2.º ejercicio (la app del alumno lo pone en el foquito de ese renglón); bloque de un
+       solo ejercicio: «EJECUCIÓN: …» / «CUIDADO: …».
+     · el coach manda: una línea que escribió o editó (distinta del texto del catálogo) nunca se toca, y un ejercicio que ya tiene sus líneas no recibe
+       otras. Al cambiar un ejercicio, solo se reemplazan las líneas automáticas del que estaba.
+   Solo bloques de pizarra (tipo list) de planes que NO son de musculación (Hipertrofia, Fuerza, Recomposición quedan exactamente igual) y escritos
+   como CrossFit / híbrido: plan CrossFit, bloque canónico (semanas sin programar en false) o estructura en su propia línea («3 rondas:», «15 min:»).
+   No crea claves de guardado ni campos del plan: escribe en el campo de tips que ya edita el coach (CrossFit: «Coaching tips» = cfCierre.tips; el resto: tips).
+   API: window.JPTC = { tipDe, ejercicios, lineas, completar, aplica, alEditar }
+   ========================================================= */
+(function(){
+  'use strict';
+  function nz(s){ return String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function T(k){ try{ return typeof window.jpT === 'function' ? window.jpT(k) : k; }catch(e){ return k; } }
+
+  /* movimiento -> texto del catálogo (el primero que coincide). cf.<id> = es.tips-cf.js · kb.<id> = base del Banco (es.tips.js) */
+  var MOV = [
+    [/burpee box jump over|\bbbjo\b/, 'cf.burpee_bjo'],
+    [/box jump|salto al cajon/, 'cf.box_jump'],
+    [/devil press/, 'cf.devil_press'],
+    [/burpee/, 'cf.burpee'],
+    [/wall ?balls?|lanzamiento a la pared/, 'cf.wall_ball'],
+    [/jumping lunges?|(zancadas?|estocadas?) con salto/, 'cf.jumping_lunge'],
+    [/jump squats?|sentadillas? con salto/, 'cf.jump_squat'],
+    [/air squats?|sentadillas? (libres?|sin peso|al aire)/, 'cf.air_squat'],
+    [/overhead squats?|\bohs\b|sentadillas? overhead/, 'cf.ohs'],
+    [/front squats?|sentadillas? frontal/, 'cf.front_squat'],
+    [/back squats?/, 'kb.sentadilla'],
+    [/thrusters?/, 'cf.thruster'],
+    [/push press/, 'cf.push_press'],
+    [/(db|dumbbell|mancuerna) snatch|snatch con mancuerna/, 'cf.db_snatch'],
+    [/romanian deadlift|\brdl\b|peso muerto rumano/, 'kb.rdl'],
+    [/deadlifts?|peso muerto/, 'kb.pmuerto'],
+    [/chest to bar|\bc2b\b/, 'cf.c2b'],
+    [/toes to bar|\bt2b\b/, 'cf.t2b'],
+    [/knees to elbows?|\bk2e\b/, 'cf.k2e'],
+    [/muscle ?-?ups?/, 'cf.muscle_up'],
+    [/handstand push|\bhspu\b|flexiones de pino/, 'cf.hspu'],
+    [/ring dips?|fondos en anillas/, 'cf.ring_dip'],
+    [/ring rows?|remo (en|con) anillas|remo invertido/, 'cf.ring_row'],
+    [/pull ?-?ups?|dominadas?/, 'cf.pull_up'],
+    [/push ?-?ups?|flexiones de brazos?/, 'cf.push_up'],
+    [/double ?-?unders?|\bdu\b|saltos? dobles?/, 'cf.du'],
+    [/single ?-?unders?|jump rope|saltos? (a la|de) (soga|cuerda)/, 'cf.su'],
+    [/rope climbs?|(trepada|subida) de soga/, 'cf.rope_climb'],
+    [/^(?:row|rowing|rower)\b|remo (ergometro|en ergometro|concept)|concept ?2/, 'cf.row'],
+    [/ski ?-?erg|^ski\b/, 'cf.ski'],
+    [/\bbike\b|assault|air ?bike|bicicleta|\bbici\b/, 'cf.bike'],
+    [/^(?:run|running)\b|\bshuttle run|\bcorrer\b|\btrote\b/, 'cf.run'],
+    [/kettlebell swing|\bkb swing|\bswings?\b/, 'cf.kb_swing'],
+    [/ghd/, 'cf.ghd_situp'],
+    [/v-? ?ups?\b/, 'cf.v_up'],
+    [/sit ?-?ups?|abdominales cortos/, 'cf.situp'],
+    [/l-? ?sit/, 'cf.l_sit'],
+    [/mountain climbers?|escaladores?/, 'cf.mountain_climber'],
+    [/\bpvc\b|pass ?throughs?|dislocaciones/, 'cf.pvc'],
+    [/hip hinge|bisagra de cadera/, 'cf.hip_hinge'],
+    [/good ?mornings?/, 'cf.good_morning'],
+    [/farmers?'? (carry|walk)|paseo del granjero|caminata del granjero/, 'cf.farmer'],
+    [/\bsled\b|trineo/, 'cf.sled'],
+    [/wall walks?/, 'cf.wall_walk'],
+    [/step ?-?ups?|box step/, 'cf.step_up'],
+    [/sandbag|bolsa de arena/, 'cf.sandbag'],
+    [/pull ?aparts?/, 'cf.pull_apart'],
+    [/turkish get ?-?up|\btgu\b/, 'cf.tgu'],
+    [/lunges?|zancadas?|estocadas?/, 'cf.lunge']
+  ];
+  function texto(fuente){
+    var p = String(fuente).split('.'), h = '', n = '';
+    if(p[0] === 'cf'){ h = T('motor.cf.' + p[1] + '.h'); n = T('motor.cf.' + p[1] + '.n'); if(/^motor\./.test(h)) return null; }
+    else { var PB = window.__jpPB, k = PB && PB.KB && PB.KB[p[1]]; if(!k) return null; h = k.h; n = k.n; if(!h || /^motor\./.test(h)) return null; }
+    return { id: fuente, h: String(h).trim(), n: String(n || '').trim() };
+  }
+  /* la ficha de la biblioteca de un nombre (coincidencia exacta en español o inglés; «Box jumps» = «Box Jump») */
+  function libEx(nombre){
+    var lista = (typeof S !== 'undefined' && S && S.exercises) || [], n = nz(nombre), sg = n.replace(/s\b/g, '');
+    if(!n) return null;
+    for(var i = 0; i < lista.length; i++){ var e = lista[i], a = nz(e.es), b = nz(e.en); if(a === n || b === n || a.replace(/s\b/g, '') === sg || (b && b.replace(/s\b/g, '') === sg)) return e; }
+    return null;
+  }
+  /* tip establecido de UN ejercicio: { id, h, n } o null (sin catálogo: no se inventa nada) */
+  function tipDe(nombre){
+    var n = nz(nombre); if(!n) return null;
+    var ex = libEx(nombre), hay = [n, ex ? nz(ex.es) : '', ex ? nz(ex.en) : ''].filter(Boolean);
+    for(var i = 0; i < MOV.length; i++){ if(hay.some(function(x){ return MOV[i][0].test(x); })){ var t = texto(MOV[i][1]); if(t) return t; } }
+    var PB = window.__jpPB;
+    if(PB && typeof PB.kbDe === 'function'){
+      var cands = [ex ? ex.es : '', nombre].filter(Boolean);
+      for(var j = 0; j < cands.length; j++){ var k = PB.kbDe(cands[j]); if(k && PB.KB && k !== PB.KB.gen && k.h && !/^motor\./.test(k.h)) return { id: 'kb.' + k.id, h: String(k.h).trim(), n: String(k.n || '').trim() }; }
+    }
+    return null;
+  }
+
+  /* ---------- los ejercicios de un bloque de pizarra, en el orden de la tabla del alumno ---------- */
+  var RX_EST = /^\s*(?:\d+(?:\s*[-–]\s*\d+)?\s*(?:min(?:utos?)?|sets?|series|rondas?|rounds?)\b|every\b|cada\b|e\d*mom\b|emom\b|amrap\b|for\s*time\b)[^:]{0,60}:\s*$/i;
+  var RX_CAB = /^\s*(?:\d+(?:\s*[-–]\s*\d+)?\s*(?:sets?|series|rondas?|rounds?)\.?|(?:amrap|emom|e\d+mom|every|cada|for\s*time|tabata|rft|chipper)\b.*|\d+(?:\s*-\s*\d+){2,}(?:\s*reps?)?)\s*$/i;
+  var RX_NO = /^\s*(?:rest|descanso|pausa|recuperaci[oó]n|nota|notas|tips?|objetivo|foco|score|cap|time\s*cap)\b/i;
+  var RX_CANT = /^\s*\d+(?:[.,]\d+)?(?:\s*[-–\/]\s*\d+(?:[.,]\d+)?)?\s*(?:x\s*)?(?:(?:min(?:utos?|s)?|seg(?:undos?)?|sec|s|m|mts|metros?|km|k?cals?|reps?)\b\.?)?\s*/i;
+  function limpio(t){
+    var s = String(t || '').replace(/^\s*[A-F]\d{1,2}\s*[.):\-]\s*/i, '').replace(/^\s*(?:ronda|round|min(?:uto)?)\s*\d+\s*[:.\-]\s*/i, '')
+      .replace(/\s*@.*$/, '').replace(/\s*\|.*$/, '').replace(/\([^)]*\)/g, ' ').replace(RX_CANT, '').replace(/\s+\d+(?:[.,]\d+)?\s*(?:m|mts|metros?|km|k?cals?|s|seg|min)\b.*$/i, '');
+    return s.replace(/\s+/g, ' ').trim();
+  }
+  /* cada renglón de ejercicio -> los movimientos que nombra («5 Hip hinge + 5 Hang muscle clean» -> dos) */
+  function ejercicios(items){
+    var out = [];
+    (items || []).forEach(function(l){
+      var t = String(l == null ? '' : l).trim();
+      if(!t || RX_EST.test(t) || RX_CAB.test(t) || RX_NO.test(t) || /^\[.*\]$/.test(t) || /:\s*$/.test(t)) return;
+      if(t.length > 38 && !/\d/.test(t.slice(0, 4)) && t.indexOf('+') < 0) return;      /* como la tabla del alumno: un texto largo sin cantidad es una nota */
+      var partes = t.split(/\s\+\s/).map(limpio).filter(Boolean);
+      if(partes.length) out.push({ linea: t, partes: partes });
+    });
+    return out;
+  }
+  function tipEjercicio(e){ if(!e) return null; for(var i = 0; i < e.partes.length; i++){ var t = tipDe(e.partes[i]); if(t) return t; } return null; }
+  /* las líneas automáticas de un ejercicio en su estación (k desde 1) */
+  function lineas(e, k, multi){
+    var t = tipEjercicio(e); if(!t) return [];
+    var pre = multi ? 'A' + k + ' · ' : '';
+    return [pre + 'EJECUCIÓN: ' + t.h].concat(t.n ? [pre + 'CUIDADO: ' + t.n] : []);
+  }
+
+  /* ---------- a qué bloques se aplica ---------- */
+  var MUSC = /^(?:hiper|fuerza|recomp)$/;
+  function planDe(p){ if(p) return p; try{ return (typeof plan === 'function' && typeof S !== 'undefined') ? plan(S.activeId) : null; }catch(e){ return null; } }
+  function discDe(p){ p = planDe(p); return String((p && p.meta && p.meta.mesoDisc) || ''); }
+  /* el campo de tips que edita el coach: CrossFit = «Coaching tips» del bloque (cfCierre.tips); el resto = tips */
+  function campo(p){ return discDe(p) === 'crossfit' ? 'cfCierre.tips' : 'tips'; }
+  function leer(b, c){ return c === 'cfCierre.tips' ? String((b.cfCierre && b.cfCierre.tips) || '') : String(b.tips || ''); }
+  function escribir(b, c, v){ if(c === 'cfCierre.tips'){ b.cfCierre = b.cfCierre || {}; b.cfCierre.tips = v; } else b.tips = v; }
+  function aplica(b, p){
+    if(!b || b.tipo !== 'list' || !Array.isArray(b.items) || !b.items.length) return false;
+    var dc = discDe(p);
+    if(MUSC.test(dc)) return false;
+    if(dc === 'crossfit') return true;
+    if(Array.isArray(b.weekItems) && b.weekItems.indexOf(false) >= 0) return true;
+    return b.items.some(function(l){ return RX_EST.test(String(l == null ? '' : l)); });
+  }
+
+  var RX_PRE = /^\s*A(\d{1,2})\s*[\u00b7.:)\-]\s*/;
+  var RX_LB = /^\s*(?:EJECUCI[ÓO]N|CUIDADO(?:\s*\/\s*ERROR\s+COM[ÚU]N)?|SET-?UP|CUE EFICIENTE|T[ÉE]CNICA)\s*:/i;
+  function estacion(l, multi){ var m = RX_PRE.exec(l); if(m) return parseInt(m[1], 10); return !multi && RX_LB.test(l) ? 1 : 0; }
+  /* completa los tips del bloque: true si cambió. prev = los renglones de antes del cambio (para reconocer las líneas automáticas del ejercicio que estaba) */
+  function completar(b, prev, p){
+    if(!aplica(b, p)) return false;
+    var nuevos = ejercicios(b.items), viejos = ejercicios(Array.isArray(prev) ? prev : b.items);
+    if(!nuevos.length) return false;
+    var c = campo(p), otro = leer(b, c === 'tips' ? 'cfCierre.tips' : 'tips');
+    var mN = nuevos.length > 1, mV = viejos.length > 1, antes = leer(b, c);
+    var ls = antes.split(/\r?\n/).map(function(l){ return l.replace(/\s+$/, ''); }).filter(function(l){ return l.trim(); });
+    /* las líneas automáticas (iguales al catálogo del ejercicio que estaba en esa estación) se recalculan si el ejercicio cambió; las del coach quedan siempre */
+    var quedan = ls.filter(function(l){
+      var s = estacion(l, mV), t = l.trim(); if(!s || !viejos[s - 1]) return true;
+      if(lineas(viejos[s - 1], s, mV).indexOf(t) < 0) return true;
+      return !!nuevos[s - 1] && lineas(nuevos[s - 1], s, mN).indexOf(t) >= 0;
+    });
+    /* orden: las notas del bloque primero, después cada ejercicio en el orden de la tabla (sus líneas del coach o las del catálogo) */
+    var nuevas = 0, suma = quedan.filter(function(l){ var k = estacion(l, mN); return !k || k > nuevos.length; });
+    nuevos.forEach(function(e, i){
+      var k = i + 1, suyas = quedan.filter(function(l){ return estacion(l, mN) === k; });
+      if(suyas.length){ suma = suma.concat(suyas); return; }      /* el ejercicio ya tiene sus líneas (del coach): no se agregan otras */
+      if(c !== 'tips' && otro.split(/\r?\n/).some(function(l){ return l.trim() && estacion(l.trim(), mN) === k; })) return;      /* ni si las tiene en el otro campo */
+      var ls2 = lineas(e, k, mN); nuevas += ls2.length; suma = suma.concat(ls2);
+    });
+    if(!nuevas && quedan.length === ls.length) return false;      /* nada que sacar ni agregar: el texto del coach queda tal cual, sin reordenar */
+    var txt = suma.join('\n');
+    if(txt === antes.trim() || txt === antes) return false;
+    escribir(b, c, txt);
+    return true;
+  }
+
+  /* ---------- en el editor: al escribir, elegir o cambiar un ejercicio (textarea de renglones, el mismo camino que el buscador y la planilla) ---------- */
+  var pend = {};
+  function alEditar(b, prev){
+    if(!b || !b.id) return;
+    /* solo un cambio real de renglones (abrir la vista previa o repintar vuelve a disparar el evento sin cambiar nada: el plan queda igual) */
+    if(!pend[b.id] && (!Array.isArray(prev) || JSON.stringify(prev) === JSON.stringify(b.items))) return;
+    var k = b.id, q = pend[k] || (pend[k] = { prev: Array.isArray(prev) ? prev.slice() : null, t: 0 });
+    clearTimeout(q.t);
+    q.fn = function(){
+      delete pend[k];
+      var bx = (typeof findBlock === 'function' && findBlock(k)) || b;
+      var cambio = false; try{ cambio = completar(bx, q.prev); }catch(e){ return; }
+      if(!cambio) return;
+      var c = campo(), ta = document.querySelector('textarea[data-bf="' + c + '"][data-b="' + k + '"]');
+      if(ta && document.activeElement !== ta) ta.value = leer(bx, c);
+      try{ if(typeof save === 'function') save(); }catch(e){}
+    };
+    q.t = setTimeout(q.fn, 650);
+  }
+  /* aplica ya lo que está esperando la pausa de tipeo */
+  function pendientes(){ Object.keys(pend).forEach(function(k){ var q = pend[k]; clearTimeout(q.t); q.fn(); }); }
+  window.JPTC = { campo: campo, leer: leer, tipDe: tipDe, ejercicios: ejercicios, lineas: lineas, completar: completar, aplica: aplica, alEditar: alEditar, pendientes: pendientes, MOV: MOV };
 })();
 </script>
