@@ -1,7 +1,8 @@
 import { ChevronDown, MessageCircle } from 'lucide-react';
+import Image from 'next/image';
 import { useMemo, useState } from 'react';
 import type { Answers } from '@/data/onboardingConfig';
-import { getSections } from '@/lib/answers';
+import { getRubro, getSections } from '@/lib/answers';
 import { buildWhatsAppUrl } from '@/lib/blueprint';
 import { InternalBlueprint } from './InternalBlueprint';
 import { RestartButton } from './RestartButton';
@@ -25,12 +26,16 @@ export function SummaryScreen({ answers, completedAt, onEdit, onRestart }: Props
 
   return (
     <div className="space-y-10">
-      <div>
+      <div className="glass rounded-2xl px-5 py-8 text-center sm:px-12 sm:py-12">
+        <Image src="/seven-tangos-icon.svg" alt="" width={96} height={78} className="mx-auto h-14 w-auto drop-shadow-[0_0_22px_rgb(229_195_120/0.45)]" />
+        <p className="mt-5 text-sm font-medium break-words text-gold">
+          {String(answers.negocio_nombre).trim()} · {getRubro(answers)?.label}
+        </p>
         <div role="status">
-          <h1 tabIndex={-1} className="font-display text-2xl font-semibold text-balance text-white outline-none sm:text-3xl">
+          <h1 tabIndex={-1} className="mt-2 font-display text-[1.75rem] leading-tight font-bold text-balance text-white outline-none sm:text-4xl">
             {opened ? '¡Gracias! Ya casi está' : 'Último paso: envianos tu diagnóstico'}
           </h1>
-          <p className="mt-2 max-w-prose text-slate-400">
+          <p className="mx-auto mt-3 max-w-md text-base text-balance text-slate-300 sm:text-lg">
             {opened
               ? 'Cuando nos llegue tu mensaje de WhatsApp, te respondo en 24 hs.'
               : 'Tocá el botón y enviá el mensaje que ya queda escrito en WhatsApp. Te respondo en 24 hs.'}
@@ -41,8 +46,8 @@ export function SummaryScreen({ answers, completedAt, onEdit, onRestart }: Props
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => setOpened(true)}
-          className={`focus-gold mt-6 flex min-h-14 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-center font-semibold transition-colors ${
-            opened ? 'border border-slate-700 bg-surface text-slate-100 hover:border-slate-500' : 'bg-gold text-ink hover:bg-[#f0d596]'
+          className={`focus-gold mx-auto mt-8 min-h-14 max-w-md gap-2.5 px-4 py-2.5 text-lg ${
+            opened ? 'btn-ghost' : 'btn-gold'
           }`}
         >
           <MessageCircle aria-hidden className="size-5" />
@@ -62,7 +67,7 @@ export function SummaryScreen({ answers, completedAt, onEdit, onRestart }: Props
 
       {isInternal() && <InternalBlueprint answers={answers} completedAt={completedAt} />}
 
-      <div className="flex justify-center border-t border-slate-800/80 pt-6">
+      <div className="flex justify-center border-t border-line pt-7">
         <RestartButton onRestart={onRestart} />
       </div>
     </div>

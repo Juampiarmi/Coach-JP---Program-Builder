@@ -39,7 +39,7 @@ export function OnboardingWizard() {
     <>
       <ProgressBar step={state.step} maxStep={getMaxStep(state.answers)} onSelect={navigate} />
       <main ref={mainRef} className="overflow-x-clip">
-        <div key={state.step} className={`mx-auto max-w-3xl px-4 pt-8 pb-16 sm:px-6 sm:pt-12 ${animation}`}>
+        <div key={state.step} className={`mx-auto max-w-3xl px-4 pt-10 pb-20 sm:px-6 sm:pt-16 ${animation}`}>
           {current ? (
             <StepForm step={current} index={state.step} answers={state.answers} onAnswer={setAnswer} onNavigate={navigate} />
           ) : (

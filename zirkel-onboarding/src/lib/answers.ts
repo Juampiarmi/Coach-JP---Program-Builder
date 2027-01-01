@@ -22,7 +22,14 @@ export function getStepFields(step: Step, answers: Answers): Field[] {
   return fields
     .filter(({ showIf }) => !showIf || [answers[showIf.fieldId]].flat().includes(showIf.optionId))
     .map((field) =>
-      'options' in field ? { ...field, options: field.options.filter((o) => !rubro || !o.hideFor?.includes(rubro.id)) } : field,
+      'options' in field && rubro
+        ? {
+            ...field,
+            options: field.options
+              .filter((o) => !o.hideFor?.includes(rubro.id))
+              .map((o) => ({ ...o, label: o.labelFor?.[rubro.id] ?? o.label })),
+          }
+        : field,
     );
 }
 
@@ -30,7 +37,7 @@ export function validateField(field: Field, value: AnswerValue | undefined): str
   const text = typeof value === 'string' ? value.trim() : '';
   if (field.type === 'tel' && text) {
     const digits = text.replace(/\D/g, '').length;
-    if (digits < 8 || digits > 15) return 'Revisá el número: tiene que tener entre 8 y 15 dígitos.';
+    if (digits < 8 || digits > 15) return 'Revisá el número e incluí el código de área. Ej: 381 555 1234.';
   }
   if (!field.required) return null;
   switch (field.type) {
@@ -48,6 +55,14 @@ export function validateField(field: Field, value: AnswerValue | undefined): str
     case 'checkbox':
       return null;
   }
+}
+
+/** Aviso que no frena el envío: el número parece argentino y no llega a los 10 dígitos de área + número. */
+export function missingAreaCode(phone: string): boolean {
+  const digits = phone.replace(/\D/g, '');
+  if (!digits || (phone.trim().startsWith('+') && !digits.startsWith('54'))) return false;
+  const national = digits.replace(/^(00)?54(?=\d{5})/, '').replace(/^9(?=\d{8})/, '').replace(/^0/, '');
+  return national.length < 10;
 }
 
 export function validateStep(step: Step, answers: Answers): Record<string, string> {

@@ -18,7 +18,7 @@ export function RestartButton({ onRestart }: { onRestart: () => void }) {
     <div role="group" aria-label="Confirmar empezar de nuevo" className="flex flex-wrap items-center justify-center gap-3">
       <p className="text-slate-300">Se van a borrar todas las respuestas de este dispositivo.</p>
       <div className="flex gap-2">
-        <button type="button" autoFocus onClick={() => setConfirming(false)} className={`${BUTTON} border border-slate-700 text-slate-200 hover:border-slate-500`}>
+        <button type="button" autoFocus onClick={() => setConfirming(false)} className={`${BUTTON} border border-white/15 text-slate-200 hover:border-gold/55`}>
           Cancelar
         </button>
         <button type="button" onClick={onRestart} className={`${BUTTON} bg-red-400 text-ink hover:bg-red-300`}>

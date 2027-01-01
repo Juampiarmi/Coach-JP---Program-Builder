@@ -3,11 +3,12 @@
  *
  * - Agregar una pregunta: sumá un campo al paso (o al rubro) que corresponda, con un `id` único.
  * - Agregar un rubro: sumá una entrada a RUBROS con sus `fields`. EXTRAS_FIELD se agrega solo al final.
- * - Opciones: `exclusive` desmarca al resto ("Nada de esto"); `hideFor` la oculta en esos rubros.
+ * - Opciones: `exclusive` desmarca al resto ("Nada de esto"); `hideFor` la oculta en esos rubros;
+ *   `labelFor` le cambia el nombre en un rubro sin cambiar qué significa para el Blueprint.
  * - Preguntas: `showIf` las muestra solo si se eligió cierta opción de otra pregunta del mismo paso.
  * - Para que una respuesta active módulos o tablas del Blueprint: src/data/blueprintRules.ts
  */
-import { BedDouble, CalendarCheck, Shapes, ShoppingBag, UtensilsCrossed, type LucideIcon } from 'lucide-react';
+import { BedDouble, CalendarCheck, Factory, Shapes, ShoppingBag, UtensilsCrossed, type LucideIcon } from 'lucide-react';
 
 export type AnswerValue = string | string[] | boolean;
 export type Answers = Record<string, AnswerValue>;
@@ -21,6 +22,8 @@ export interface Option {
   exclusive?: boolean;
   /** Rubros en los que esta opción no se ofrece. */
   hideFor?: string[];
+  /** Nombre distinto según el rubro, por id de rubro. */
+  labelFor?: Record<string, string>;
 }
 
 interface FieldBase {
@@ -32,6 +35,8 @@ interface FieldBase {
   hint?: string;
   required?: boolean;
   showIf?: { fieldId: string; optionId: string };
+  /** Ocupa media fila en escritorio. */
+  half?: boolean;
 }
 
 export interface TextField extends FieldBase {
@@ -45,6 +50,10 @@ export interface ChoiceField extends FieldBase {
   /** `cards`: opción única con ícono y descripción. */
   type: 'single' | 'multi' | 'cards';
   options: Option[];
+  /** Columnas en escritorio. Por defecto, 3 si las opciones son 3 o 6, y si no 2. */
+  columns?: 2 | 3 | 4;
+  /** Etiquetas cortas: dos columnas también en el celular. Usar con una cantidad par de opciones. */
+  compact?: boolean;
 }
 
 export interface BooleanField extends FieldBase {
@@ -76,7 +85,7 @@ export const RUBROS: Rubro[] = [
   {
     id: 'gastronomia',
     label: 'Gastronomía',
-    description: 'Bar, restaurante, cafetería, dark kitchen',
+    description: 'Restaurantes, bares, cafeterías, dark kitchens',
     icon: UtensilsCrossed,
     fields: [
       {
@@ -135,7 +144,7 @@ export const RUBROS: Rubro[] = [
   {
     id: 'comercio',
     label: 'Comercio',
-    description: 'Retail, tienda de ropa, almacén, e-commerce',
+    description: 'Retail, distribuidoras, mayoristas, e‑commerce, showrooms',
     icon: ShoppingBag,
     fields: [
       {
@@ -159,7 +168,8 @@ export const RUBROS: Rubro[] = [
         options: [
           { id: 'variantes', label: 'Talles, colores o medidas' },
           { id: 'codigo_barras', label: 'Lector de código de barras' },
-          { id: 'stock_minimo', label: 'Aviso cuando queda poco stock' },
+          { id: 'stock_minimo', label: 'Alertas de stock mínimo' },
+          { id: 'lotes', label: 'Control de vencimientos o lotes' },
           { id: 'devoluciones', label: 'Cambios y devoluciones' },
           NONE,
         ],
@@ -168,8 +178,8 @@ export const RUBROS: Rubro[] = [
   },
   {
     id: 'servicios',
-    label: 'Servicios',
-    description: 'Gimnasio, consultorio, estética, taller, estudio',
+    label: 'Servicios y Profesionales',
+    description: 'Clínicas, estudios jurídicos/contables, consultoras, arquitectura, centros deportivos',
     icon: CalendarCheck,
     fields: [
       {
@@ -178,11 +188,12 @@ export const RUBROS: Rubro[] = [
         label: '¿Qué de esto necesitan manejar?',
         summaryLabel: 'Necesidades del servicio',
         required: true,
+        columns: 2,
         options: [
-          { id: 'agenda', label: 'Agenda de citas o turnos' },
+          { id: 'agenda', label: 'Gestión de turnos / agenda' },
           { id: 'senas', label: 'Cobro de señas' },
           { id: 'cuotas', label: 'Cuotas o membresías', description: 'Pagos que se repiten' },
-          { id: 'ordenes', label: 'Presupuestos y órdenes de trabajo', description: 'Reparaciones, repuestos, "ya está listo"' },
+          { id: 'ordenes', label: 'Presupuestos y órdenes de trabajo', description: 'Diagnóstico, aprobación y aviso de entrega' },
           { id: 'ficha', label: 'Ficha o historial del cliente', description: 'Rutinas, preferencias, trabajos anteriores' },
           { id: 'ficha_salud', label: 'Historia clínica o datos de salud' },
           NONE,
@@ -191,9 +202,48 @@ export const RUBROS: Rubro[] = [
     ],
   },
   {
+    id: 'produccion',
+    label: 'Producción y Logística',
+    description: 'Fábricas, talleres especializados, depósitos, flotas y distribución',
+    icon: Factory,
+    fields: [
+      {
+        id: 'produccion_actividad',
+        type: 'multi',
+        label: '¿Qué hacen?',
+        summaryLabel: 'Actividad',
+        required: true,
+        options: [
+          { id: 'fabricacion', label: 'Fabricación propia', description: 'En serie o por lotes' },
+          { id: 'taller', label: 'Trabajos a pedido', description: 'Taller, reparación, armado a medida' },
+          { id: 'deposito', label: 'Depósito y almacenamiento', description: 'Mercadería propia o de terceros' },
+          { id: 'distribucion', label: 'Distribución y reparto', description: 'Con flota propia o contratada' },
+        ],
+      },
+      {
+        id: 'produccion_funciones',
+        type: 'multi',
+        label: '¿Qué de esto necesitan manejar?',
+        summaryLabel: 'Necesidades de producción y logística',
+        required: true,
+        options: [
+          { id: 'orden_produccion', label: 'Órdenes de producción', description: 'Qué se fabrica, cuánto y en qué etapa está' },
+          { id: 'materias_primas', label: 'Materias primas y costo de producción' },
+          { id: 'ordenes', label: 'Presupuestos y órdenes de trabajo', description: 'Diagnóstico, aprobación y aviso de entrega' },
+          { id: 'stock_minimo', label: 'Alertas de stock mínimo' },
+          { id: 'hojas_ruta', label: 'Hojas de ruta y entregas', description: 'Recorridos, paradas y comprobante de entrega' },
+          { id: 'flota', label: 'Mantenimiento de flota', description: 'Services, seguros y vencimientos' },
+          { id: 'lotes', label: 'Control de vencimientos o lotes' },
+          { id: 'listas', label: 'Precios por cliente o volumen' },
+          NONE,
+        ],
+      },
+    ],
+  },
+  {
     id: 'hoteleria',
     label: 'Hotelería y alquileres',
-    description: 'Hotel, alquiler temporario, flota de vehículos',
+    description: 'Hoteles, alquiler temporario, alquiler de vehículos y equipos',
     icon: BedDouble,
     fields: [
       {
@@ -263,10 +313,10 @@ export const EXTRAS_FIELD: ChoiceField = {
   summaryLabel: 'También hacen',
   required: true,
   options: [
-    { id: 'productos', label: 'Vender productos con stock', hideFor: ['comercio'] },
-    { id: 'turnos', label: 'Dar citas o turnos', hideFor: ['servicios'] },
-    { id: 'cuotas', label: 'Cobrar cuotas o membresías', hideFor: ['servicios'] },
-    { id: 'mesas', label: 'Atender mesas o tomar pedidos de comida', hideFor: ['gastronomia'] },
+    { id: 'productos', label: 'Venta de productos con stock', hideFor: ['comercio', 'produccion'] },
+    { id: 'turnos', label: 'Gestión de turnos / agenda', hideFor: ['servicios'] },
+    { id: 'cuotas', label: 'Cobro de cuotas o membresías', hideFor: ['servicios'] },
+    { id: 'mesas', label: 'Comandas / pedidos gastronómicos', hideFor: ['gastronomia'] },
     NONE,
   ],
 };
@@ -280,10 +330,10 @@ export const STEPS: Step[] = [
     title: 'Contanos sobre tu negocio',
     description: 'Con estos datos y tu rubro, las próximas preguntas se adaptan a cómo trabajás.',
     fields: [
-      { id: 'negocio_nombre', type: 'text', label: 'Nombre del negocio o marca', summaryLabel: 'Negocio', required: true, autoComplete: 'organization', maxLength: 100 },
-      { id: 'responsable', type: 'text', label: 'Nombre del responsable o dueño', summaryLabel: 'Responsable', required: true, autoComplete: 'name', maxLength: 100 },
-      { id: 'whatsapp', type: 'tel', label: 'WhatsApp o teléfono de contacto', summaryLabel: 'WhatsApp / Teléfono', required: true, autoComplete: 'tel', placeholder: 'Ej: +54 9 11 2233 4455', maxLength: 30 },
-      { id: 'ubicacion', type: 'text', label: 'Ciudad y país', summaryLabel: 'Ciudad / País', required: true, placeholder: 'Ej: Córdoba, Argentina', maxLength: 100 },
+      { id: 'negocio_nombre', type: 'text', label: 'Nombre del negocio o marca', summaryLabel: 'Negocio', required: true, half: true, autoComplete: 'organization', maxLength: 100 },
+      { id: 'responsable', type: 'text', label: 'Nombre del responsable o dueño', summaryLabel: 'Responsable', required: true, half: true, autoComplete: 'name', maxLength: 100 },
+      { id: 'whatsapp', type: 'tel', label: 'WhatsApp o teléfono de contacto', summaryLabel: 'WhatsApp / Teléfono', required: true, half: true, autoComplete: 'tel', placeholder: 'Ej: +54 9 381 555 1234', maxLength: 30 },
+      { id: 'ubicacion', type: 'text', label: 'Ciudad y país', summaryLabel: 'Ciudad / País', required: true, half: true, placeholder: 'Ej: Tucumán, Argentina', maxLength: 100 },
       { id: RUBRO_FIELD_ID, type: 'cards', label: '¿Cuál es tu rubro?', summaryLabel: 'Rubro', required: true, options: RUBROS },
     ],
   },
@@ -299,6 +349,8 @@ export const STEPS: Step[] = [
         label: '¿Cuántas personas van a usar el sistema?',
         summaryLabel: 'Tamaño del equipo',
         required: true,
+        columns: 4,
+        compact: true,
         options: [
           { id: '1-3', label: '1-3' },
           { id: '4-10', label: '4-10' },
@@ -312,12 +364,13 @@ export const STEPS: Step[] = [
         label: '¿Qué roles necesitan?',
         summaryLabel: 'Roles',
         required: true,
+        compact: true,
         options: [
           { id: 'admin', label: 'Dueño/Admin' },
           { id: 'encargado', label: 'Encargado' },
-          { id: 'cajero', label: 'Cajero' },
-          { id: 'vendedor', label: 'Vendedor/Mozo' },
-          { id: 'operativo', label: 'Operativo/Cocina/Taller' },
+          { id: 'cajero', label: 'Cajero/Administración', labelFor: { gastronomia: 'Cajero' } },
+          { id: 'vendedor', label: 'Vendedor/Asesor', labelFor: { gastronomia: 'Mozo' } },
+          { id: 'operativo', label: 'Operativo/Depósito', labelFor: { gastronomia: 'Cocina/Barra' } },
           { id: 'contador', label: 'Contador' },
         ],
       },
@@ -328,9 +381,9 @@ export const STEPS: Step[] = [
         summaryLabel: 'Dispositivos',
         required: true,
         options: [
-          { id: 'pc', label: 'PC/Notebook en caja' },
-          { id: 'tablet', label: 'Tablet fija' },
-          { id: 'celulares', label: 'Celulares del staff' },
+          { id: 'pc', label: 'PC/Notebook en caja', description: 'Puesto fijo de trabajo' },
+          { id: 'tablet', label: 'Tablet fija', description: 'Mostrador o depósito' },
+          { id: 'celulares', label: 'Celulares del staff', description: 'Incluye el tuyo' },
         ],
       },
       {
@@ -339,12 +392,14 @@ export const STEPS: Step[] = [
         label: '¿Qué medios de pago manejan?',
         summaryLabel: 'Medios de pago',
         required: true,
+        compact: true,
         options: [
           { id: 'efectivo', label: 'Efectivo' },
-          { id: 'transferencia', label: 'Transferencia/QR' },
+          { id: 'transferencia', label: 'Transferencia' },
+          { id: 'qr', label: 'QR/Billetera virtual' },
           { id: 'debito', label: 'Débito' },
           { id: 'credito', label: 'Crédito' },
-          { id: 'cuenta_corriente', label: 'Cuenta corriente / Fiado' },
+          { id: 'cuenta_corriente', label: 'Cuenta corriente' },
         ],
       },
       {
@@ -408,7 +463,7 @@ export const STEPS: Step[] = [
         options: [
           { id: 'explorando', label: 'Explorando ideas' },
           { id: '1-2_meses', label: 'Lo necesito en 1-2 meses' },
-          { id: 'urgente', label: 'Urgente (esta semana)' },
+          { id: 'urgente', label: 'Lo antes posible (próximas semanas)' },
         ],
       },
       {

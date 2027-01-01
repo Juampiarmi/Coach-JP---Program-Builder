@@ -57,6 +57,12 @@ export const TABLES = {
   bienes_cliente: { purpose: 'Vehículos o equipos que trae el cliente', columns: [ID, 'cliente_id uuid -> clientes', 'descripcion text', 'identificador text', 'datos jsonb'] },
   ordenes_trabajo: { purpose: 'Del presupuesto a la entrega, por estado', columns: [ID, 'numero int', 'sucursal_id uuid -> sucursales', 'cliente_id uuid -> clientes', 'bien_id uuid -> bienes_cliente', 'responsable_id uuid -> perfiles', 'diagnostico text', 'estado text', 'aprobado_el timestamptz', 'prometido_para date', 'total numeric(12,2)', CREATED] },
   orden_items: { purpose: 'Mano de obra y repuestos de cada orden', columns: [ID, 'orden_id uuid -> ordenes_trabajo', 'producto_id uuid -> productos', 'tipo text', 'descripcion text', 'cantidad numeric', 'precio_unitario numeric(12,2)'] },
+  ordenes_produccion: { purpose: 'Qué se fabrica, cantidad y etapa', columns: [ID, 'numero int', 'sucursal_id uuid -> sucursales', 'producto_id uuid -> productos', 'responsable_id uuid -> perfiles', 'cantidad numeric', 'cantidad_terminada numeric', 'etapa text', 'prometida_para date', CREATED] },
+  lotes: { purpose: 'Partidas con vencimiento y cantidad disponible', columns: [ID, 'sucursal_id uuid -> sucursales', 'producto_id uuid -> productos', 'variante_id uuid -> producto_variantes', 'insumo_id uuid -> insumos', 'codigo text', 'vence_el date', 'cantidad numeric', CREATED] },
+  flota: { purpose: 'Vehículos propios o contratados para reparto', columns: [ID, 'patente text unique', 'descripcion text', 'km_actual int', 'seguro_vence date', 'revision_vence date', 'activo boolean'] },
+  flota_servicios: { purpose: 'Mantenimiento hecho y programado por vehículo', columns: [ID, 'flota_id uuid -> flota', 'tipo text', 'km int', 'fecha date', 'proximo_el date', 'costo numeric(12,2)'] },
+  hojas_ruta: { purpose: 'Recorridos de reparto por día', columns: [ID, 'fecha date', 'flota_id uuid -> flota', 'chofer_id uuid -> perfiles', 'estado text', CREATED] },
+  hoja_ruta_paradas: { purpose: 'Entregas de cada recorrido y su comprobante', columns: [ID, 'hoja_ruta_id uuid -> hojas_ruta', 'venta_id uuid -> ventas', 'cliente_id uuid -> clientes', 'orden int', 'direccion text', 'estado text', 'comprobante_url text', 'entregada_el timestamptz'] },
   operaciones: { purpose: 'Trabajos o pedidos en curso, por estado', columns: [ID, 'cliente_id uuid -> clientes', 'responsable_id uuid -> perfiles', 'titulo text', 'detalle text', 'estado text', 'vence_el date', CREATED] },
   caja_turnos: { purpose: 'Apertura, cierre y arqueo por turno', columns: [ID, 'sucursal_id uuid -> sucursales', 'usuario_id uuid -> perfiles', 'apertura timestamptz', 'cierre timestamptz', 'monto_inicial numeric(12,2)', 'monto_declarado numeric(12,2)', 'diferencia numeric(12,2)'] },
   caja_movimientos: { purpose: 'Ingresos y retiros manuales de caja', columns: [ID, 'caja_turno_id uuid -> caja_turnos', 'tipo text', 'monto numeric(12,2)', 'motivo text', CREATED] },
@@ -107,15 +113,17 @@ type When = (a: AnswerReader) => boolean;
 
 // Necesidades que pueden venir del rubro principal o de la pregunta de extras (negocios híbridos).
 const hasStock: When = (a) =>
-  a.has('rubro', 'comercio') || a.has('extras', 'productos') || a.has('gastronomia_stock', 'unidad') || a.has('gastronomia_stock', 'receta');
+  ['comercio', 'produccion'].some((r) => a.has('rubro', r)) || a.has('extras', 'productos') || a.has('gastronomia_stock', 'unidad') || a.has('gastronomia_stock', 'receta');
 const hasAgenda: When = (a) => a.has('servicios_funciones', 'agenda') || a.has('extras', 'turnos');
 const hasCuotas: When = (a) => a.has('servicios_funciones', 'cuotas') || a.has('extras', 'cuotas');
 const hasPedidos: When = (a) => a.has('rubro', 'gastronomia') || a.has('extras', 'mesas');
 const hasMesas: When = (a) => a.has('gastronomia_modalidad', 'mesas') || a.has('extras', 'mesas');
 const hasSenas: When = (a) => a.has('servicios_funciones', 'senas') || a.has('hoteleria_funciones', 'senas');
+const hasOrdenes: When = (a) => a.has('servicios_funciones', 'ordenes') || a.has('produccion_funciones', 'ordenes');
+const hasLotes: When = (a) => a.has('comercio_funciones', 'lotes') || a.has('produccion_funciones', 'lotes');
 const hasCatalogo: When = (a) => !a.has('rubro', 'hoteleria') || hasStock(a) || hasAgenda(a) || hasCuotas(a) || hasPedidos(a);
 const hasClientes: When = (a) =>
-  ['servicios', 'hoteleria', 'otro'].some((r) => a.has('rubro', r)) ||
+  ['servicios', 'produccion', 'hoteleria', 'otro'].some((r) => a.has('rubro', r)) ||
   hasAgenda(a) ||
   hasCuotas(a) ||
   a.has('comercio_listas_precios', 'mayorista') ||
@@ -132,7 +140,7 @@ export const MODULES: ModuleRule[] = [
   { id: 'facturacion', name: 'Facturación electrónica', detail: 'Emisión de facturas y notas de crédito desde la venta (en Argentina, ARCA con CAE).', when: (a) => a.has('alcance', 'factura'), tables: ['puntos_venta', 'comprobantes'] },
   { id: 'catalogo', name: 'Catálogo y precios', detail: 'Alta, categorías, precio y costo de productos o servicios.', when: hasCatalogo, tables: ['categorias', 'productos'] },
   { id: 'clientes', name: 'Base de clientes', detail: 'Datos de contacto e historial de operaciones.', when: hasClientes, tables: ['clientes'] },
-  { id: 'cuenta_corriente', name: 'Cuenta corriente / Fiado', detail: 'Saldo por cliente, pagos parciales y deuda pendiente.', when: (a) => a.has('medios_pago', 'cuenta_corriente'), tables: ['cuenta_corriente_movimientos'] },
+  { id: 'cuenta_corriente', name: 'Cuenta corriente', detail: 'Saldo por cliente, pagos parciales y deuda pendiente.', when: (a) => a.has('medios_pago', 'cuenta_corriente'), tables: ['cuenta_corriente_movimientos'] },
   { id: 'caja', name: 'Caja', detail: 'Apertura, cierre, arqueo y diferencia por responsable.', when: (a) => a.has('finanzas', 'caja_turnos'), tables: ['caja_turnos', 'caja_movimientos'] },
   { id: 'gastos', name: 'Gastos y proveedores', detail: 'Carga de gastos diarios con categoría y comprobante.', when: (a) => a.has('finanzas', 'gastos'), tables: ['proveedores', 'gastos'] },
   { id: 'adelantos', name: 'Adelantos a empleados', detail: 'Registro y descuento de adelantos por persona.', when: (a) => a.has('finanzas', 'adelantos'), tables: ['empleados', 'adelantos'] },
@@ -150,14 +158,15 @@ export const MODULES: ModuleRule[] = [
 
   { id: 'variantes', name: 'Variantes de producto', detail: 'Stock y precio por talle, color y medida.', when: (a) => a.has('comercio_funciones', 'variantes'), tables: ['producto_variantes'] },
   { id: 'codigo_barras', name: 'Código de barras', detail: 'Búsqueda y venta con lector USB o cámara.', when: (a) => a.has('comercio_funciones', 'codigo_barras'), tables: ['codigos_barras'] },
-  { id: 'listas_precios', name: 'Listas de precios', detail: 'Precio según tipo de cliente o canal de venta.', when: (a) => a.has('comercio_listas_precios', 'mayorista') || a.has('comercio_listas_precios', 'por_canal'), tables: ['listas_precios', 'precios'] },
-  { id: 'stock_minimo', name: 'Alertas de stock mínimo', detail: 'Aviso automático cuando un producto baja del mínimo.', when: (a) => a.has('comercio_funciones', 'stock_minimo'), tables: ['alertas_stock'] },
+  { id: 'listas_precios', name: 'Listas de precios', detail: 'Precio según tipo de cliente o canal de venta.', when: (a) => a.has('comercio_listas_precios', 'mayorista') || a.has('comercio_listas_precios', 'por_canal') || a.has('produccion_funciones', 'listas'), tables: ['listas_precios', 'precios'] },
+  { id: 'stock_minimo', name: 'Alertas de stock mínimo', detail: 'Aviso automático cuando un producto baja del mínimo.', when: (a) => a.has('comercio_funciones', 'stock_minimo') || a.has('produccion_funciones', 'stock_minimo'), tables: ['alertas_stock'] },
+  { id: 'lotes', name: 'Lotes y vencimientos', detail: 'Partidas con fecha de vencimiento, aviso previo y trazabilidad.', when: hasLotes, tables: ['lotes'] },
   { id: 'devoluciones', name: 'Cambios y devoluciones', detail: 'Cambio de producto, reingreso al stock y vale con saldo a favor.', when: (a) => a.has('comercio_funciones', 'devoluciones'), tables: ['devoluciones', 'devolucion_items', 'vales'] },
 
   { id: 'agenda', name: 'Agenda y turnos', detail: 'Calendario por profesional, sin superposiciones.', when: hasAgenda, tables: ['horarios_atencion', 'turnos'] },
   { id: 'senas', name: 'Señas', detail: 'Cobro anticipado que se descuenta del total o se retiene si cancelan.', when: hasSenas, tables: ['senas'] },
   { id: 'cuotas', name: 'Cuotas y membresías', detail: 'Planes, vencimientos y estado de pago de cada cliente.', when: hasCuotas, tables: ['planes', 'suscripciones', 'cuotas'] },
-  { id: 'ordenes', name: 'Presupuestos y órdenes de trabajo', detail: 'Presupuesto, aprobación, avance, repuestos y aviso de entrega.', when: (a) => a.has('servicios_funciones', 'ordenes'), tables: ['bienes_cliente', 'ordenes_trabajo', 'orden_items'] },
+  { id: 'ordenes', name: 'Presupuestos y órdenes de trabajo', detail: 'Presupuesto, aprobación, avance, repuestos y aviso de entrega.', when: hasOrdenes, tables: ['bienes_cliente', 'ordenes_trabajo', 'orden_items'] },
   { id: 'fichas', name: 'Ficha e historial del cliente', detail: 'Ficha con evolución cronológica y adjuntos.', when: (a) => a.has('servicios_funciones', 'ficha') || a.has('servicios_funciones', 'ficha_salud'), tables: ['fichas', 'ficha_entradas'] },
 
   { id: 'reservas', name: 'Reservas y disponibilidad', detail: 'Calendario por unidad con tarifa según modalidad, sin superposiciones.', when: (a) => a.has('rubro', 'hoteleria'), tables: ['unidades', 'tarifas', 'reservas'] },
@@ -166,6 +175,11 @@ export const MODULES: ModuleRule[] = [
   { id: 'garantias', name: 'Depósitos de garantía', detail: 'Garantías tomadas, devueltas o retenidas con motivo.', when: (a) => a.has('hoteleria_funciones', 'garantia'), tables: ['garantias'] },
   { id: 'limpieza', name: 'Limpieza y mantenimiento', detail: 'Panel con el estado de cada unidad y tareas asignadas.', when: (a) => a.has('hoteleria_funciones', 'limpieza'), tables: ['tareas_unidad'] },
   { id: 'tarifas_dinamicas', name: 'Tarifas dinámicas', detail: 'Ajustes por fin de semana y temporada.', when: (a) => a.has('hoteleria_funciones', 'tarifas_dinamicas'), tables: ['reglas_tarifa'] },
+
+  { id: 'produccion', name: 'Órdenes de producción', detail: 'Cantidad, etapa, responsable y fecha prometida de cada orden.', when: (a) => a.has('produccion_funciones', 'orden_produccion'), tables: ['ordenes_produccion'] },
+  { id: 'materias_primas', name: 'Materias primas y costos', detail: 'Cada producción descuenta los insumos y calcula el costo.', when: (a) => a.has('produccion_funciones', 'materias_primas'), tables: ['insumos', 'recetas'] },
+  { id: 'hojas_ruta', name: 'Hojas de ruta y entregas', detail: 'Recorridos por vehículo y chofer, con estado y comprobante de cada entrega.', when: (a) => a.has('produccion_funciones', 'hojas_ruta'), tables: ['flota', 'hojas_ruta', 'hoja_ruta_paradas'] },
+  { id: 'flota', name: 'Mantenimiento de flota', detail: 'Services por fecha o kilometraje y vencimientos de seguro y revisión.', when: (a) => a.has('produccion_funciones', 'flota'), tables: ['flota', 'flota_servicios'] },
 
   { id: 'operaciones', name: 'Seguimiento de operaciones', detail: 'Tablero de trabajos por estado, responsable y vencimiento.', when: (a) => a.has('rubro', 'otro'), tables: ['operaciones'] },
 
@@ -189,7 +203,7 @@ export const ROLES: RoleRule[] = [
   { id: 'encargado', scope: 'Opera todos los módulos, sin gestionar usuarios ni permisos.' },
   { id: 'cajero', edits: ['ventas', 'venta_online', 'facturacion', 'caja', 'cuenta_corriente', 'pedidos', 'senas', 'cuotas', 'devoluciones', 'garantias'], reads: ['catalogo', 'clientes', 'reservas', 'agenda', 'ordenes'] },
   { id: 'vendedor', edits: ['ventas', 'pedidos', 'salon', 'clientes', 'agenda', 'reservas'], reads: ['catalogo', 'inventario', 'cuotas'] },
-  { id: 'operativo', edits: ['kds', 'delivery', 'ordenes', 'fichas', 'limpieza', 'vehiculos', 'operaciones'], reads: ['pedidos', 'recetas', 'agenda', 'inventario'] },
+  { id: 'operativo', edits: ['kds', 'delivery', 'ordenes', 'fichas', 'limpieza', 'vehiculos', 'operaciones', 'produccion', 'lotes', 'hojas_ruta', 'flota'], reads: ['pedidos', 'recetas', 'materias_primas', 'agenda', 'inventario'] },
   { id: 'contador', reads: ['ventas', 'facturacion', 'caja', 'gastos', 'adelantos', 'ganancia', 'cuenta_corriente', 'auditoria'] },
 ];
 
@@ -221,7 +235,11 @@ export const PENDING_QUESTIONS: Note[] = [
   { text: '¿Cuántos profesionales atienden y los clientes van a reservar solos?', when: hasAgenda },
   { text: '¿Cobran las cuotas con débito automático? ¿Qué pasa cuando alguien se atrasa?', when: hasCuotas },
   { text: '¿Qué pasa con la seña si el cliente cancela?', when: hasSenas },
-  { text: '¿Cómo aprueba el cliente un presupuesto y cómo le avisan que el trabajo está listo?', when: (a) => a.has('servicios_funciones', 'ordenes') },
+  { text: '¿Cómo aprueba el cliente un presupuesto y cómo le avisan que el trabajo está listo?', when: hasOrdenes },
+  { text: '¿Por qué etapas pasa la producción y quién registra cada avance?', when: (a) => a.has('produccion_funciones', 'orden_produccion') },
+  { text: '¿Cuántos vehículos y entregas por día manejan? ¿La flota es propia o contratada?', when: (a) => a.has('produccion_actividad', 'distribucion') || a.has('produccion_funciones', 'hojas_ruta') },
+  { text: '¿Almacenan mercadería propia o de terceros? ¿Cómo ubican cada producto en el depósito?', when: (a) => a.has('produccion_actividad', 'deposito') },
+  { text: '¿Con cuánta anticipación quieren el aviso de vencimiento? ¿Necesitan rastrear a qué cliente fue cada lote?', when: hasLotes },
   { text: '¿Qué datos de salud guardan, quién puede verlos y qué normativa aplica?', when: (a) => a.has('servicios_funciones', 'ficha_salud') },
   { text: '¿Cuántas unidades alquilan y de cuántos tipos?', when: (a) => a.has('rubro', 'hoteleria') },
   { text: '¿Hay límite de kilómetros y cómo se cobran excedentes, combustible y daños?', when: (a) => a.has('hoteleria_que', 'vehiculos') },
@@ -242,7 +260,8 @@ export const TECH_NOTES: Note[] = [
   { text: 'Tablet fija: modo quiosco con botones grandes y sesión persistente.', when: (a) => a.has('dispositivos', 'tablet') },
   { text: 'PC en caja: operación completa con teclado y atajos.', when: (a) => a.has('dispositivos', 'pc') },
   { text: 'Efectivo: calcular el vuelto y comparar el efectivo esperado con el contado al cerrar.', when: (a) => a.has('medios_pago', 'efectivo') },
-  { text: 'Transferencia/QR: marcar cada pago como pendiente o acreditado en `pagos.acreditado_el`.', when: (a) => a.has('medios_pago', 'transferencia') },
+  { text: 'Transferencia y QR: marcar cada pago como pendiente o acreditado en `pagos.acreditado_el`.', when: (a) => a.has('medios_pago', 'transferencia') || a.has('medios_pago', 'qr') },
+  { text: 'Lotes: descontar primero lo que vence antes y no permitir la venta de partidas vencidas.', when: hasLotes },
   { text: 'Débito: registrar comisión y fecha de acreditación de cada pago.', when: (a) => a.has('medios_pago', 'debito') },
   { text: 'Crédito: registrar comisión, cuotas y recargo de cada pago.', when: (a) => a.has('medios_pago', 'credito') },
   { text: 'Filtrar por `sucursal_id` en las políticas RLS según `perfil_sucursales`.', when: (a) => a.has('alcance', 'sucursales') },
