@@ -1,6 +1,8 @@
 # Seven Tangos · Onboarding
 
-Diagnóstico por rubro que genera un Blueprint Técnico (Markdown / JSON) y lo envía por WhatsApp. Corre 100% en el navegador.
+Diagnóstico por rubro que el cliente envía por WhatsApp. Corre 100% en el navegador: si no envía el mensaje, sus respuestas no llegan a ningún lado.
+
+**Blueprint Técnico (Markdown / JSON):** el cliente no lo ve. Para generarlo, abrí el sitio con `?interno` al final de la dirección y completá el formulario. No es una clave: solo oculta la sección.
 
 ```bash
 npm install

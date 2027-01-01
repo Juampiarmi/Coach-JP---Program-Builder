@@ -13,7 +13,7 @@ import {
   type TableName,
 } from '@/data/blueprintRules';
 import { STEPS, type Answers } from '@/data/onboardingConfig';
-import { EMPTY_TEXT, getRubro, getSections, type SummaryItem } from '@/lib/answers';
+import { EMPTY_TEXT, getRubro, getSections, getStepFields, type SummaryItem } from '@/lib/answers';
 
 function createReader(answers: Answers): AnswerReader {
   // Las secciones solo traen el rubro activo: respuestas de otro rubro no activan módulos.
@@ -72,8 +72,8 @@ const notesToMarkdown = (notes: Note[], reader: AnswerReader) =>
   notes.filter((n) => !n.when || n.when(reader)).map((n) => `- ${n.text}`).join('\n');
 
 /** Solo nombra módulos recomendados; si a un rol no le queda ninguno, se marca para definir. */
-function rolesToMarkdown(modules: ModuleRule[], reader: AnswerReader): string {
-  const roles = [STEPS.flatMap((s) => (s.fields === 'rubro' ? [] : s.fields)).find((f) => f.id === 'roles')]
+function rolesToMarkdown(answers: Answers, modules: ModuleRule[], reader: AnswerReader): string {
+  const roles = [STEPS.flatMap((s) => getStepFields(s, answers)).find((f) => f.id === 'roles')]
     .flatMap((f) => (f && 'options' in f ? f.options : []))
     .filter((o) => reader.has('roles', o.id));
   const names = (ids: string[] = []) => modules.filter((m) => ids.includes(m.id)).map((m) => m.name).join(', ');
@@ -108,7 +108,7 @@ export function buildMarkdown(answers: Answers, completedAt: string): string {
     '## 4. Módulos del sistema',
     modules.map((m) => `- [x] **${m.name}:** ${m.detail}`).join('\n'),
     '## 5. Roles y permisos',
-    rolesToMarkdown(modules, reader),
+    rolesToMarkdown(answers, modules, reader),
     '## 6. Tablas base para Supabase',
     ...tables.map(
       (t) => `### \`${t.name}\`${t.isView ? ' (vista)' : ''}\n\n${t.purpose}.\n\n${t.columns.map((c) => `- \`${c}\``).join('\n')}`,

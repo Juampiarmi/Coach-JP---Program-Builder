@@ -7,7 +7,7 @@
  *
  * Mientras esté vacío, WhatsApp le pide al cliente que elija a quién enviarle el mensaje.
  */
-export const CONSULTANT_WHATSAPP = '4915231631001';
+export const CONSULTANT_WHATSAPP = '5493816299911';
 
 export const BRAND = {
   name: 'Seven Tangos',

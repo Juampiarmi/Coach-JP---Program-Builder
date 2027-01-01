@@ -31,12 +31,12 @@ export function StepForm({ step, index, answers, onAnswer, onNavigate }: Props) 
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} noValidate>
-      <h1 tabIndex={-1} className="font-display text-2xl font-semibold text-balance text-white outline-none sm:text-3xl">
+      <h1 tabIndex={-1} className="font-display text-[1.75rem] leading-tight font-bold text-balance text-white outline-none sm:text-4xl">
         {rubro ? `${step.title}: ${rubro.label}` : step.title}
       </h1>
-      <p className="mt-2 max-w-prose text-slate-400">{step.description}</p>
+      <p className="mt-3 max-w-prose text-base text-slate-300 sm:text-lg">{step.description}</p>
 
-      <div className="mt-8 space-y-9">
+      <div className="mt-10 grid gap-x-5 gap-y-10 sm:mt-12 sm:grid-cols-2">
         {fields.map((field) => (
           <FieldRenderer
             key={field.id}
@@ -48,23 +48,23 @@ export function StepForm({ step, index, answers, onAnswer, onNavigate }: Props) 
         ))}
       </div>
 
-      <div className="mt-10 flex gap-3 border-t border-slate-800/80 pt-6">
+      <div className="mt-12 flex gap-3 border-t border-line pt-7">
         {index > 0 && (
           <button
             type="button"
             onClick={() => onNavigate(index - 1)}
-            className="focus-gold flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-slate-700 px-5 font-medium text-slate-200 transition-colors hover:border-slate-500"
+            className="btn-ghost focus-gold min-h-13 gap-2 px-5"
           >
-            <ArrowLeft aria-hidden className="size-4" />
+            <ArrowLeft aria-hidden className="size-4.5" strokeWidth={2.5} />
             Atrás
           </button>
         )}
         <button
           type="submit"
-          className="focus-gold flex min-h-12 flex-1 cursor-pointer items-center justify-center gap-2 rounded-lg bg-gold px-6 font-semibold text-ink transition-colors hover:bg-[#f0d596] sm:ml-auto sm:flex-none"
+          className="btn-gold focus-gold min-h-13 flex-1 gap-2.5 px-3 text-base whitespace-nowrap sm:px-7 sm:ml-auto sm:flex-none"
         >
-          {index === STEPS.length - 1 ? 'Generar Blueprint' : 'Continuar'}
-          <ArrowRight aria-hidden className="size-4" />
+          {index === STEPS.length - 1 ? 'Terminar diagnóstico' : 'Continuar'}
+          <ArrowRight aria-hidden className="size-4.5" strokeWidth={2.5} />
         </button>
       </div>
     </form>

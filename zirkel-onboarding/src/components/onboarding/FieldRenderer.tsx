@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { AnswerValue, Field } from '@/data/onboardingConfig';
+import { missingAreaCode } from '@/lib/answers';
 import { ChoiceGroup } from './ChoiceGroup';
 
 interface Props {
@@ -15,12 +16,18 @@ const YES_NO = [
 ];
 
 const INPUT_CLASS =
-  'focus-gold block w-full rounded-lg border bg-surface px-4 py-3 text-base text-white transition-colors placeholder:text-slate-500';
+  'block w-full rounded-xl border bg-white/[0.04] px-4 py-3.5 text-base text-white shadow-[inset_0_1px_2px_rgb(0_0_0/0.35)] outline-none transition-[border-color,background-color,box-shadow] duration-200 placeholder:text-slate-400/80 focus:border-gold focus:bg-white/[0.06] focus:ring-4 focus:ring-gold/15';
+const LABEL_CLASS = 'font-semibold text-white';
 
 export function FieldRenderer({ field, value, error, onChange }: Props) {
+  // El aviso del código de área espera a que salga del campo: mientras escribe, todo número está incompleto.
+  const [left, setLeft] = useState(false);
+  const areaHint = field.type === 'tel' && left && !error && typeof value === 'string' && missingAreaCode(value);
+  const span = field.half ? 'min-w-0' : 'min-w-0 sm:col-span-2';
+
   const hintId = field.hint ? `${field.id}-ayuda` : undefined;
   const errorId = error ? `${field.id}-error` : undefined;
-  const describedBy = [hintId, errorId].filter(Boolean).join(' ') || undefined;
+  const describedBy = [hintId, errorId, areaHint && `${field.id}-area`].filter(Boolean).join(' ') || undefined;
 
   const label = (
     <>
@@ -33,6 +40,11 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
       {field.hint && (
         <p id={hintId} className="mt-2 text-sm text-slate-400">
           {field.hint}
+        </p>
+      )}
+      {field.type === 'tel' && (
+        <p id={`${field.id}-area`} role="status" className={areaHint ? 'mt-2 text-sm text-gold' : undefined}>
+          {areaHint && '¿Falta el código de área? Por ejemplo, 381 para Tucumán.'}
         </p>
       )}
       {error && (
@@ -53,17 +65,17 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
       'aria-required': field.required,
       'aria-invalid': !!error,
       'aria-describedby': describedBy,
-      className: `${INPUT_CLASS} ${error ? 'border-red-400' : 'border-slate-700 hover:border-slate-600'}`,
+      className: `${INPUT_CLASS} ${error ? 'border-red-400' : 'border-white/15 hover:border-white/30'}`,
     };
     return (
-      <div data-field={field.id}>
-        <label htmlFor={field.id} className="mb-2 block font-medium text-white">
+      <div data-field={field.id} className={span}>
+        <label htmlFor={field.id} className={`mb-2.5 block ${LABEL_CLASS}`}>
           {label}
         </label>
         {field.type === 'textarea' ? (
           <textarea {...common} rows={4} onChange={(e) => onChange(e.target.value)} />
         ) : (
-          <input {...common} type={field.type} autoComplete={field.autoComplete ?? 'off'} onChange={(e) => onChange(e.target.value)} />
+          <input {...common} type={field.type} autoComplete={field.autoComplete ?? 'off'} onBlur={() => setLeft(true)} onChange={(e) => onChange(e.target.value)} />
         )}
         {messages}
       </div>
@@ -74,7 +86,7 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
   switch (field.type) {
     case 'checkbox':
       return (
-        <div data-field={field.id}>
+        <div data-field={field.id} className={span}>
           <ChoiceGroup
             name={field.id}
             multiple
@@ -89,6 +101,7 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
       control = (
         <ChoiceGroup
           name={field.id}
+          compact
           options={YES_NO}
           selected={typeof value === 'boolean' ? [value ? 'si' : 'no'] : []}
           onChange={([id]) => onChange(id === 'si')}
@@ -96,7 +109,7 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
       );
       break;
     case 'multi':
-      control = <ChoiceGroup name={field.id} multiple options={field.options} selected={Array.isArray(value) ? value : []} onChange={onChange} />;
+      control = <ChoiceGroup name={field.id} multiple columns={field.columns} compact={field.compact} options={field.options} selected={Array.isArray(value) ? value : []} onChange={onChange} />;
       break;
     case 'single':
     case 'cards':
@@ -104,6 +117,8 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
         <ChoiceGroup
           name={field.id}
           cards={field.type === 'cards'}
+          columns={field.columns}
+          compact={field.compact}
           options={field.options}
           selected={typeof value === 'string' ? [value] : []}
           onChange={([id]) => onChange(id)}
@@ -112,10 +127,10 @@ export function FieldRenderer({ field, value, error, onChange }: Props) {
   }
 
   return (
-    <fieldset data-field={field.id} aria-describedby={describedBy} className="min-w-0">
-      <legend className="mb-3 font-medium text-white">
+    <fieldset data-field={field.id} aria-describedby={describedBy} className={span}>
+      <legend className={`mb-3.5 ${LABEL_CLASS}`}>
         {label}
-        {field.type === 'multi' && <span className="block text-sm font-normal text-slate-400">Podés elegir más de una opción.</span>}
+        {field.type === 'multi' && <span className="mt-0.5 block text-sm font-normal text-slate-400">Podés elegir más de una opción.</span>}
       </legend>
       {control}
       {messages}
