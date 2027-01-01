@@ -78,7 +78,7 @@ export const GeaModoHot: React.FC = () => {
   );
 };
 
-export const Frase: React.FC<{ lines: readonly { t: string; at: number }[]; from: number; to: number; num?: string; size?: number }> = ({ lines, from, to, num, size = 80 }) => {
+export const Frase: React.FC<{ lines: readonly { t: string; at: number; size?: number }[]; from: number; to: number; num?: string; size?: number }> = ({ lines, from, to, num, size = 80 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   if (frame < from || frame > to) return null;
@@ -95,7 +95,7 @@ export const Frase: React.FC<{ lines: readonly { t: string; at: number }[]; from
         const y = Math.round((1 - p + out) * 112);
         return (
           <div key={l.t} style={{ overflow: 'hidden', padding: '6px 12px', margin: '-6px -12px' }}>
-            <div style={{ visibility: p > 0 ? 'visible' : 'hidden', transform: y === 0 ? 'none' : `translate3d(0, ${y}%, 0)`, fontFamily: FAM, fontWeight: 800, fontSize: size, lineHeight: 1.08, letterSpacing: '-0.01em', color: '#fff', textShadow: '0 2px 22px rgba(0,0,0,0.85)', whiteSpace: 'nowrap' }}>
+            <div style={{ visibility: p > 0 ? 'visible' : 'hidden', transform: y === 0 ? 'none' : `translate3d(0, ${y}%, 0)`, fontFamily: FAM, fontWeight: 800, fontSize: l.size ?? size, lineHeight: 1.08, letterSpacing: '-0.01em', color: '#fff', textShadow: '0 2px 22px rgba(0,0,0,0.85)', whiteSpace: 'nowrap' }}>
               <Rich text={l.t} />
             </div>
           </div>

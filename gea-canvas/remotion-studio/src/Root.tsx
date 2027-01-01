@@ -17,6 +17,8 @@ import { GeaHotHistoria, GeaHotPlaca, GeaModoHot } from './GeaModoHot';
 import { HOT_CARRUSEL_IDS, HOT_HISTORIA_IDS, HOT_REEL } from './guion/modoHot';
 import { GeaModoHot2 } from './GeaModoHot2';
 import { GeaEscapada } from './GeaEscapada';
+import { GeaFeliz2027 } from './GeaFeliz2027';
+import { FELIZ_2027 } from './guion/feliz2027';
 import { ESCAPADA } from './guion/escapada';
 import { HOT2_CARRUSEL_IDS, HOT2_HISTORIA_IDS, HOT2_REEL } from './guion/modoHot2';
 import { FIN_HISTORIA_IDS } from './guion/finDeAno';
@@ -165,6 +167,8 @@ export const Root: React.FC = () => (
     <Composition id="GeaModoHot2" component={GeaModoHot2} width={1080} height={1920} fps={FPS} durationInFrames={HOT2_REEL.duration} />
     {/* Reel "Escapada" (mudo: la música se agrega en Instagram) */}
     <Composition id="GeaEscapada" component={GeaEscapada} width={1080} height={1920} fps={FPS} durationInFrames={ESCAPADA.duration} />
+    {/* Reel "Feliz 2027" (mudo) */}
+    <Composition id="GeaFeliz2027" component={GeaFeliz2027} width={1080} height={1920} fps={FPS} durationInFrames={FELIZ_2027.duration} />
     {HOT2_CARRUSEL_IDS.map((id) => (
       <Composition key={id} id={`Hot-${id}`} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
     ))}

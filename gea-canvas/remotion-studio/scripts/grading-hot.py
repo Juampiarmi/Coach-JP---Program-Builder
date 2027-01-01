@@ -175,6 +175,10 @@ VIDEOS = {
     'hot-v-bordado': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 0.0, 3.2, ESC_SPOT, ESC),
     'hot-v-jacuzzi-cemento': ('gea-bordado-cama-jacuzzi-cemento-paneo.mp4', 6.6, 10.0, ESC_SPOT, dict(ESC, bright=1.0)),
     'hot-v-leds': ('gea-puerta-12-leds-tv.mp4', 5.0, 8.4, ESC_SPOT, dict(ESC, bright=1.0)),
+    # Reel "Feliz 2027" (clip del baño, Jacuzzi blanco y sillón tántrico, reservado entero en la Escapada)
+    'hot-v-f27-sillon': ('gea-suite-bano-jacuzzi-sillon-paneo.mp4', 10.4, 13.4, ESC_SPOT, dict(ESC, gamma=0.95, gain=1.1)),
+    'hot-v-f27-jacuzzi': ('gea-suite-bano-jacuzzi-sillon-paneo.mp4', 5.8, 9.0, ESC_SPOT, ESC),
+    'hot-v-f27-bacha': ('gea-suite-bano-jacuzzi-sillon-paneo.mp4', 0.0, 3.6, ESC_SPOT, dict(ESC, ambient=0.16)),
 }
 
 if __name__ == '__main__':

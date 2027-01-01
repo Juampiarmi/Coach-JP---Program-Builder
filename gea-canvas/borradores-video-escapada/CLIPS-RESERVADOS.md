@@ -21,3 +21,7 @@ Los 4 clips están enderezados (venían rotados), en 30 fps y sin audio en `medi
 | `gea-bordado-cama-jacuzzi-cemento-paneo.mp4` | **00:03.2–00:05** | Cama con almohada y velador | ⚠️ Entre 3 y 5 s aparece la **carta** apoyada en la cama. Muestra precios, así que hay que reencuadrar o cortar antes. |
 | `gea-bordado-cama-jacuzzi-cemento-paneo.mp4` | **00:05–00:06.6** | Paneo de la cama a la pared con LED azul, toallero y el Jacuzzi entrando | Transición. |
 | `gea-puerta-7-ingreso.mp4` | — | — | Usado completo. |
+
+## Usado después en el Reel "Feliz 2027"
+- `gea-suite-bano-jacuzzi-sillon-paneo.mp4` · **00:00–00:03.6** (bacha), **00:05.8–00:09.0** (Jacuzzi blanco) y **00:10.4–00:13.4** (sillón tántrico).
+- Siguen libres de ese clip: **00:03.6–00:05.8** (paneo de la bacha al Jacuzzi), **00:09.0–00:10.4** (entrada al sillón) y **00:13.4–00:16.6** (Smart TV, mesa alta y puerta).
