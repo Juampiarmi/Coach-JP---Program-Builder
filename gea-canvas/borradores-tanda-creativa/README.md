@@ -1,6 +1,6 @@
 # Tanda creativa · borradores
 
-Todo en borrador: Reels en **540p** y estáticas a su medida de publicación. **Ningún 1080p renderizado.**
+**Aprobadas las cuatro.** Los Reels finales 1080×1920 están en `remotion-studio/out/gea-modo-noche-master.mp4` y `out/gea-pov-detalles-master.mp4` (copia en `../entrega-tanda-creativa/`, no se versiona). Las estáticas de esta carpeta ya son finales; los MP4 de 540p quedan como referencia.
 Se regenera con `npm run borradores:tanda` (desde `remotion-studio/`). Copys e ideas: `COPYS.md`. Láminas limpias: `_laminas/`.
 
 | # | Pieza | Archivos | Fondos | Final (solo tras aprobación) |

@@ -13,6 +13,16 @@ import { GeaNochebuenaV2, NOCHEBUENA_V2 } from './GeaNochebuenaV2';
 import { GeaModoNoche, MODO_NOCHE } from './GeaModoNoche';
 import { GeaPovDetalles, POV } from './GeaPovDetalles';
 import { GeaDiccionario } from './GeaDiccionario';
+import { GeaHotHistoria, GeaHotPlaca, GeaModoHot } from './GeaModoHot';
+import { HOT_CARRUSEL_IDS, HOT_HISTORIA_IDS, HOT_REEL } from './guion/modoHot';
+import { GeaModoHot2 } from './GeaModoHot2';
+import { GeaEscapada } from './GeaEscapada';
+import { GeaFeliz2027 } from './GeaFeliz2027';
+import { FELIZ_2027 } from './guion/feliz2027';
+import { ESCAPADA } from './guion/escapada';
+import { HOT2_CARRUSEL_IDS, HOT2_HISTORIA_IDS, HOT2_REEL } from './guion/modoHot2';
+import { FIN_HISTORIA_IDS } from './guion/finDeAno';
+import { PICARON_IDS } from './guion/carruselPicaron';
 import { DICC_IDS, PLAN, PLAN_IDS } from './guion/tandaCreativa';
 import { Placa } from './components/Placa';
 import { FontGate } from './components/FontGate';
@@ -144,6 +154,34 @@ export const Root: React.FC = () => (
     ))}
     {DICC_IDS.map((id) => (
       <Composition key={id} id={`Tanda-${id}`} component={GeaDiccionario} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Modo hot (borradores): Reel corto, carrusel de 4 placas y 2 historias nocturnas */}
+    <Composition id="GeaModoHot" component={GeaModoHot} width={1080} height={1920} fps={FPS} durationInFrames={HOT_REEL.duration} />
+    {HOT_CARRUSEL_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {HOT_HISTORIA_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Modo hot · paquete 2 (borradores): Reel "Reglas de la suite", carrusel "Qué traer" y 2 historias */}
+    <Composition id="GeaModoHot2" component={GeaModoHot2} width={1080} height={1920} fps={FPS} durationInFrames={HOT2_REEL.duration} />
+    {/* Reel "Escapada" (mudo: la música se agrega en Instagram) */}
+    <Composition id="GeaEscapada" component={GeaEscapada} width={1080} height={1920} fps={FPS} durationInFrames={ESCAPADA.duration} />
+    {/* Reel "Feliz 2027" (mudo) */}
+    <Composition id="GeaFeliz2027" component={GeaFeliz2027} width={1080} height={1920} fps={FPS} durationInFrames={FELIZ_2027.duration} />
+    {HOT2_CARRUSEL_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {HOT2_HISTORIA_IDS.map((id) => (
+      <Composition key={id} id={`Hot-${id}`} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Fin de año (borradores): 4 historias, lunes 28 a jueves 31, con el lote nuevo de fotos */}
+    {FIN_HISTORIA_IDS.map((id) => (
+      <Composition key={id} id={id} component={GeaHotHistoria} width={1080} height={1920} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
+    ))}
+    {/* Carrusel picarón "para mandar sin decir mucho" (borrador, atemporal) */}
+    {PICARON_IDS.map((id) => (
+      <Composition key={id} id={id} component={GeaHotPlaca} width={1080} height={1350} fps={FPS} durationInFrames={1} defaultProps={{ id }} />
     ))}
   </>
 );
