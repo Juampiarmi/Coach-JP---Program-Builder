@@ -4,10 +4,10 @@ Dura 13.5 s, va **mudo** (la música se agrega en Instagram) y no tiene voz en o
 
 | Tramo | Plano | En pantalla |
 |---|---|---|
-| 0–3.0 s | Sillón tántrico, cerrado, con zoom lento | **Feliz 2027.** · Gracias por elegirnos todo el 2026. *(arriba, sobre la pared, para no tapar el sillón)* |
+| 0–3.0 s | Sillón tántrico, cerrado, con zoom lento | Feliz año **nuevo.** · Gracias por elegirnos todo el 2026. *(arriba, sobre la pared, para no tapar el sillón)* |
 | 3.0–6.2 s | Jacuzzi blanco con plantas | Para este 2027, / les deseamos / **salud, prosperidad / y amor…** |
 | 6.2–9.8 s | Bacha y espejo en luz baja | Pero sobre todo, / mucho mucho / **S×XO.** *(210 px, rosa, 800)* |
-| 9.8–13.5 s | Mármol borgoña | Isotipo · Nosotros ponemos / **la suite.** · Asunción 345 · San Miguel de Tucumán · ■ ABIERTO 24 HS · 365 DÍAS |
+| 9.8–13.5 s | Mármol borgoña, sin líneas | Isotipo · Nosotros ponemos / **la suite.** · Asunción 345 · San Miguel de Tucumán · ■ ABIERTO 24 HS · 365 DÍAS |
 
 ## Pie de foto
 > Arrancamos el 2027 con los mismos deseos que ustedes.

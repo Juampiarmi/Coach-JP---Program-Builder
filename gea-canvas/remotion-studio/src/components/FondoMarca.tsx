@@ -12,7 +12,7 @@ import { enter } from './Stickers';
  * El micro-grano va encima, desde la composición.
  */
 export type Textura = 'pizarra' | 'marmol' | 'borgona';
-export type Lineas = 'arco' | 'marco' | 'reticula' | 'horizontales';
+export type Lineas = 'arco' | 'marco' | 'reticula' | 'horizontales' | 'ninguna';
 export type FondoMarcaSpec = {
   textura: Textura;
   lineas: Lineas;
@@ -48,6 +48,8 @@ const trazos = (kind: Lineas, h: number): { d: string; accent?: boolean }[] => {
         { d: `M110 ${Math.round(h * 0.62)}H970` },
         { d: `M110 ${Math.round(h * 0.62)}H330`, accent: true },
       ];
+    case 'ninguna':
+      return [];
     case 'horizontales':
       return [
         { d: `M0 ${Math.round(h * 0.14)}H1080M0 ${Math.round(h * 0.6)}H1080` },

@@ -56,7 +56,7 @@ export const GeaFeliz2027: React.FC = () => {
           </Sequence>
         ))}
         <Sequence from={C} durationInFrames={F - C} layout="none">
-          <FondoMarca spec={{ textura: 'borgona', lineas: 'arco', iso: false }} />
+          <FondoMarca spec={{ textura: 'borgona', lineas: 'ninguna', iso: false }} />
         </Sequence>
         {arriba ? <Velo top={0.85} bottom={0.35} /> : <Velo />}
         {logoOut > 0 && (

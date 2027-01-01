@@ -16,7 +16,7 @@ export const FELIZ_2027 = {
     { from: 186, to: 294, clip: 'hot-v-f27-bacha.mp4', rate: 1, trim: 0, z: [1.06, 1.16], origin: '45% 40%' },
   ],
   frases: [
-    { from: 0, to: 89, size: 120, place: 'arriba', sub: 'Gracias por elegirnos todo el 2026.', lines: L(0, 'Feliz **2027.**') },
+    { from: 0, to: 89, size: 120, place: 'arriba', sub: 'Gracias por elegirnos todo el 2026.', lines: L(0, 'Feliz año', '**nuevo.**') },
     { from: 90, to: 185, size: 68, lines: L(90, 'Para este 2027,', 'les deseamos', '**salud, prosperidad**', '**y amor…**') },
     { from: 186, to: 293, size: 76, lines: L(186, 'Pero sobre todo,', 'mucho mucho', ['**S×XO.**', 210]) },
   ],
