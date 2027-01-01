@@ -1,13 +1,13 @@
 # Reel "Feliz 2027" · copy para el feed (borrador)
 
-Dura 13.5 s, va **mudo** (la música se agrega en Instagram) y no tiene voz en off. Sale entero del clip que estaba reservado (`gea-suite-bano-jacuzzi-sillon-paneo.mp4`), con el grading nocturno.
+Dura 17.2 s (v2, con ~0.9 s más de aire por tramo), va **mudo** (la música se agrega en Instagram) y no tiene voz en off. Sale entero del clip que estaba reservado (`gea-suite-bano-jacuzzi-sillon-paneo.mp4`), con el grading nocturno.
 
 | Tramo | Plano | En pantalla |
 |---|---|---|
-| 0–3.0 s | Sillón tántrico, cerrado, con zoom lento | Feliz año **nuevo.** · Gracias por elegirnos todo el 2026. *(arriba, sobre la pared, para no tapar el sillón)* |
-| 3.0–6.2 s | Jacuzzi blanco con plantas | Para este 2027, / les deseamos / **salud, prosperidad / y amor…** |
-| 6.2–9.8 s | Bacha y espejo en luz baja | Pero sobre todo, / mucho mucho / **S×XO.** *(210 px, rosa, 800)* |
-| 9.8–13.5 s | Mármol borgoña, sin líneas | Isotipo · Nosotros ponemos / **la suite.** · Asunción 345 · San Miguel de Tucumán · ■ ABIERTO 24 HS · 365 DÍAS |
+| 0–3.9 s | Sillón tántrico, cerrado, con zoom lento | Feliz año **nuevo.** · Gracias por elegirnos todo el 2026. *(arriba, sobre la pared, para no tapar el sillón)* |
+| 3.9–8.0 s | Jacuzzi blanco con plantas | Para este 2027, / les deseamos / **salud, prosperidad / y amor…** |
+| 8.0–12.6 s | Bacha y espejo en luz baja | Pero sobre todo, / mucho mucho / **S×XO.** *(210 px, rosa, 800)* |
+| 12.6–17.2 s | Mármol borgoña, sin líneas | Isotipo · Nosotros ponemos / **la suite.** · Asunción 345 · San Miguel de Tucumán · ■ ABIERTO 24 HS · 365 DÍAS |
 
 ## Pie de foto
 > Arrancamos el 2027 con los mismos deseos que ustedes.

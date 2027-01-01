@@ -23,5 +23,5 @@ Los 4 clips están enderezados (venían rotados), en 30 fps y sin audio en `medi
 | `gea-puerta-7-ingreso.mp4` | — | — | Usado completo. |
 
 ## Usado después en el Reel "Feliz 2027"
-- `gea-suite-bano-jacuzzi-sillon-paneo.mp4` · **00:00–00:03.6** (bacha), **00:05.8–00:09.0** (Jacuzzi blanco) y **00:10.4–00:13.4** (sillón tántrico).
-- Siguen libres de ese clip: **00:03.6–00:05.8** (paneo de la bacha al Jacuzzi), **00:09.0–00:10.4** (entrada al sillón) y **00:13.4–00:16.6** (Smart TV, mesa alta y puerta).
+- `gea-suite-bano-jacuzzi-sillon-paneo.mp4` · **00:00–00:04.0** (bacha), **00:05.4–00:09.2** (Jacuzzi blanco) y **00:10.5–00:13.3** (sillón tántrico, estirado a 0.72×).
+- Siguen libres de ese clip: **00:04.0–00:05.4** (paneo de la bacha al Jacuzzi), **00:09.2–00:10.5** (entrada al sillón) y **00:13.3–00:16.6** (Smart TV, mesa alta y puerta).

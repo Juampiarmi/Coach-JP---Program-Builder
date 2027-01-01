@@ -11,7 +11,7 @@ import { FAM, Frase, Velo } from './GeaModoHot';
 import { FELIZ_2027 } from './guion/feliz2027';
 
 /**
- * Reel "Feliz 2027" (13.5 s, mudo). Sillón tántrico → Jacuzzi blanco → bacha en luz baja con "S×XO" gigante en rosa,
+ * Reel "Feliz 2027" (17.2 s, mudo). Sillón tántrico → Jacuzzi blanco → bacha en luz baja con "S×XO" gigante en rosa,
  * y cierre en mármol borgoña: "Nosotros ponemos la suite.", dirección e identificador editorial.
  */
 const Clip: React.FC<{ clip: string; from: number; to: number; rate: number; trim: number; z: readonly [number, number]; origin: string }> = ({ clip, from, to, rate, trim, z, origin }) => {
@@ -46,7 +46,7 @@ export const GeaFeliz2027: React.FC = () => {
   const p = enter(frame - C - 6, fps, 22);
   const q = enter(frame - C - 18, fps, 20);
   const r = enter(frame - C - 30, fps, 20);
-  const arriba = frame < 90;
+  const arriba = frame < FELIZ_2027.tomas[1].from;
   return (
     <FontGate>
       <AbsoluteFill style={{ backgroundColor: GEA.night }}>
